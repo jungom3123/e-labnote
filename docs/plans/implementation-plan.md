@@ -297,10 +297,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: ActorContext.mode, action. 출력: enforce_session_mode(actor: ActorContext, action: str) -> None.
 - **시험 파일:** `backend/tests/security/test_mobile_mode.py; frontend/tests/e2e/mobile-review.spec.ts`
 
-- [ ] 시험: REVIEW_ONLY에서 PATCH·생성·복제·보관·관리·내보내기 직접 API 요청도 거부; 허용된 승인·반려·의견은 정상; 모바일에서 검토 버전·표 스크롤 확인.
-- [ ] 구현: 모바일 탐색·읽기·검토·의견 화면과 서버 세션 한도를 구현한다. 물리적 기기 강제 통제가 필요한지 출시 결정 기록을 남긴다.
-- [ ] 검증: `cd backend && pytest tests/security/test_mobile_mode.py -q`
-- [ ] 커밋: `feat: add restricted mobile review mode`
+- [x] 시험: REVIEW_ONLY에서 PATCH·생성·복제·보관·관리·내보내기 직접 API 요청도 거부; 허용된 승인·반려·의견은 정상; 모바일에서 검토 버전·표 스크롤 확인.
+- [x] 구현: 모바일 탐색·읽기·검토·의견 화면과 서버 세션 한도를 구현한다. 물리적 기기 강제 통제가 필요한지 출시 결정 기록을 남긴다.
+- [x] 검증: `cd backend && pytest tests/security/test_mobile_mode.py -q`
+- [x] 커밋: `feat: add restricted mobile review mode`
+
+> **T14 작업 기록 (2026-10-19, SQLite):** RED — 세션 모드 한도 미구현으로 4건 실패 확인. GREEN — SQLite 184 passed·5 skipped, PostgreSQL(아래 커밋 직전 실행) 통과, `npm run test:e2e` 20 passed(iPhone 13 에뮬레이션: 검토 전용 표시, 작성 메뉴 없음, 페이지 가로 넘침 없음, 직접 API 작성 403 `MODE_RESTRICTED`, 재인증 승인 성공). 구현: 세션 모드는 로그인 때 서버가 정해 세션 속성으로 고정(사용자가 ‘검토 전용’ 선택 또는 모바일 브라우저 식별자 → `REVIEW_ONLY`, 모바일에서 작업 모드 요청은 무시, 같은 세션에서 헤더로 올릴 수 없음). REVIEW_ONLY 허용 기능은 열람(`notes.read`·`notes.draft.read`·`catalog.read`·`assets.read`)·검토(`notes.review`)·의견(`comments.write`)뿐이며 `authorize()`와 권한 변경 경로에서 강제하고, 미들웨어가 변경 요청 경로 허용 목록(로그인·로그아웃·재인증·검토 결정·의견·알림 읽음)으로 한 번 더 막는다(이중 방어). 원본 내려받기·내보내기는 MVP 기본 불가. 화면: 축소 메뉴, 홈=검토함, 내보내기 숨김, 표 자체 가로 스크롤. **출시 결정 기록(O-10, 결정 필요 유지):** 현재 통제는 서버 세션 한도이며 실제 기기 종류를 강제로 보장하지 않는다(브라우저 식별자는 위조 가능). `/me`가 `device_control: false`를 돌려주고 화면에도 표시한다. 기기 강제 통제가 필요하면 MDM·기기 인증서 등 별도 수단을 출시 전에 결정해야 하며, 그 전까지 ‘PC 전용 보안 검증 완료’로 표시하지 않는다.
 
 ### T15. MVP 통합 인수·CI·출시 준비
 

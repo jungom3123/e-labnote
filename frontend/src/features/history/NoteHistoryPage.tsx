@@ -18,7 +18,7 @@ const REVIEW: Record<string, string> = { OPEN: "검토 대기", APPROVED: "승�
 const KIND: Record<string, string> = { AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" };
 
 /** 노트 열람·이력: 특정 개정본(불변 스냅샷), 내부 확인 서명, 두 버전 비교, 후속 의견(본문과 분리). */
-export function NoteHistoryPage({ noteId, userId, revisionId }: { noteId: string; userId: string; revisionId?: string }) {
+export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false }: { noteId: string; userId: string; revisionId?: string; reviewOnly?: boolean }) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [selected, setSelected] = useState<Revision | null>(null);
   const [from, setFrom] = useState("");
@@ -113,7 +113,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId }: { noteId: string
           {diff.attachments.removed.map((a) => <p key={a.sha256} style={{ margin: 0 }}>- 첨부 제거: {a.filename}</p>)}
         </section>
       )}
-      {revisions.length > 0 && <ExportPanel scopeType="NOTE" scopeId={noteId} />}
+      {revisions.length > 0 && !reviewOnly && <ExportPanel scopeType="NOTE" scopeId={noteId} />}
       <Comments noteId={noteId} userId={userId} revisions={revisions} />
     </main>
   );

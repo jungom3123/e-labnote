@@ -39,6 +39,7 @@ def me_payload(request):
         "display_name": user.display_name,
         "mode": request.session.get("mode", "WORKSPACE"),
         "session_expires_at": request.session.get_expiry_date().isoformat(),
+        "device_control": False,  # 실제 기기 종류 강제 통제는 없다(O-10)
     }
 
 
@@ -55,7 +56,8 @@ def csrf(request):
 @authentication_classes([])
 def login(request):
     require_csrf(request)
-    login_input = LoginInput(text(request, "login_name"), text(request, "password"), request.META.get("REMOTE_ADDR", ""))
+    login_input = LoginInput(text(request, "login_name"), text(request, "password"), request.META.get("REMOTE_ADDR", ""),
+                             text(request, "mode"))
     services.authenticate_user(request._request, login_input, anonymous_meta(request))
     return ok(me_payload(request))
 

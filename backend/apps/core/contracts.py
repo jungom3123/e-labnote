@@ -72,3 +72,4 @@ class LoginInput:
     login_name: str
     password: str
     client_ip: str = ""
+    mode: str = ""  # 요청 모드(REVIEW_ONLY만 의미 있음)

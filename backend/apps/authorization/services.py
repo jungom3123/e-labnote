@@ -4,6 +4,7 @@ from typing import Optional
 from uuid import UUID
 
 from apps.audit.services import append_event
+from apps.authorization.mode_policy import enforce_session_mode
 from apps.authorization.models import PermissionGrant
 from apps.authorization.policy import BOOTSTRAP_ADMIN, CATALOG, POLICY_VERSION, SYSTEM
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
@@ -44,6 +45,7 @@ def authorize(actor: ActorContext, action: str, target: ResourceRef, owner_id: O
     """허용되지 않으면 PermissionDeniedError. 매 요청 DB를 조회하므로 회수는 다음 요청부터 반영된다."""
     if action not in CATALOG:
         raise PermissionDeniedError()
+    enforce_session_mode(actor, action)
     held = _active_grants(actor.user_id)
     scope_type = "SYSTEM" if target.resource_type == "system" else target.resource_type.upper()
     scope_id = None if scope_type == "SYSTEM" else str(target.resource_id)
@@ -156,6 +158,7 @@ def _require_any_manager(manager: set) -> None:
 def _plan(actor: ActorContext, target_user_id: UUID, grants) -> tuple:
     from apps.accounts.models import User
 
+    enforce_session_mode(actor, "permissions.manage")
     manager = _active_grants(actor.user_id)
     _require_any_manager(manager)
     wanted = _normalize(grants)

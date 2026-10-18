@@ -42,6 +42,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.operations.middleware.MaintenanceMiddleware",
+    "apps.accounts.middleware.SessionModeMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 

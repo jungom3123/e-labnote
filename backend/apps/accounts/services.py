@@ -58,7 +58,10 @@ def authenticate_user(request, login_input: LoginInput, meta: CommandMeta) -> Ac
         raise AuthenticationFailedError()
     cache.delete(fail_key)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    request.session["mode"] = "WORKSPACE"  # REVIEW_ONLY 진입 경로는 T14
+    from apps.authorization.mode_policy import mode_for_login
+
+    # 세션 모드는 로그인 때 서버가 정하고 세션이 끝날 때까지 바뀌지 않는다
+    request.session["mode"] = mode_for_login(login_input.mode, request.META.get("HTTP_USER_AGENT", "")).value
     actor = actor_of(request)
     append_event(actor, "auth.login", _user_ref(user.id), meta)
     return actor

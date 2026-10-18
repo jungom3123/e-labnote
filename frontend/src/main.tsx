@@ -41,38 +41,53 @@ function App() {
 
   if (me === undefined) return null;
   if (me === null) return <LoginPage onLogin={setMe} />;
-  // 메뉴 표시는 편의일 뿐, 실제 권한은 서버가 매 요청 검사한다.
+  // 메뉴 표시는 편의일 뿐, 실제 권한·세션 모드는 서버가 매 요청 검사한다.
   const can = (a: string) => !!caps?.grants.some((g) => g.action === a);
+  const reviewOnly = me.mode === "REVIEW_ONLY";
+  const home = hash === "" || hash === "#/";
   return (
     <>
-      <header style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
-        <a href="#/">하루 작성</a>
+      <header style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
+        {!reviewOnly && <a href="#/">하루 작성</a>}
         <a href="#/search">검색</a>
         <a href="#/reviews">검토함</a>
         <a href="#/notifications">알림</a>
-        <a href="#/projects">프로젝트</a>
-        <a href="#/catalog">자료실</a>
-        <a href="#/templates">템플릿</a>
-        {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
-        {can("audit.read") && <a href="#/audit">감사기록</a>}
-        {can("operations.view") && <a href="#/operations">운영</a>}
+        {!reviewOnly && (
+          <>
+            <a href="#/projects">프로젝트</a>
+            <a href="#/catalog">자료실</a>
+            <a href="#/templates">템플릿</a>
+            {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
+            {can("audit.read") && <a href="#/audit">감사기록</a>}
+            {can("operations.view") && <a href="#/operations">운영</a>}
+          </>
+        )}
         <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
       </header>
-      {(hash === "" || hash === "#/") && <DailyWorkspace userId={me.id} />}
-      {hash === "#/permissions" && <PermissionsPage />}
+      {reviewOnly && (
+        <p role="status" aria-label="세션 모드" style={{ margin: 0, padding: "6px 12px", background: "#e8f3ff" }}>
+          검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.
+        </p>
+      )}
+      {home && (reviewOnly ? <ReviewInbox /> : <DailyWorkspace userId={me.id} />)}
       {hash === "#/reviews" && <ReviewInbox />}
       {hash === "#/notifications" && <NotificationsPage />}
-      {hash === "#/audit" && <AuditPage />}
       {hash === "#/search" && <SearchPage />}
-      {hash === "#/operations" && <OperationsPage />}
       {hash.startsWith("#/notes/") && (() => {
         const [noteId, , revisionId] = hash.slice("#/notes/".length).split("/");
-        return <NoteHistoryPage key={hash} noteId={noteId} revisionId={revisionId} userId={me.id} />;
+        return <NoteHistoryPage key={hash} noteId={noteId} revisionId={revisionId} userId={me.id} reviewOnly={reviewOnly} />;
       })()}
-      {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
-      {hash === "#/catalog" && <CatalogPage />}
-      {hash === "#/templates" && <TemplatesPage />}
+      {!reviewOnly && (
+        <>
+          {hash === "#/permissions" && <PermissionsPage />}
+          {hash === "#/audit" && <AuditPage />}
+          {hash === "#/operations" && <OperationsPage />}
+          {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
+          {hash === "#/catalog" && <CatalogPage />}
+          {hash === "#/templates" && <TemplatesPage />}
+        </>
+      )}
     </>
   );
 }
