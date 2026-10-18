@@ -36,6 +36,7 @@ def add_attachment(actor: ActorContext, note_id, data: dict, meta: CommandMeta) 
     def apply():
         att, _ = DraftAttachment.objects.get_or_create(note=note, asset_version=av, defaults={"caption": caption, "added_by_id": actor.user_id})
         append_event(actor, "note.attachment_added", ResourceRef("note", note.id), meta, after_ref=f"asset_version:{av.id}")
+        index_draft(note)
         return att.id, 0
 
     run_once(actor, "notes.attach", str(note.id), meta, {"av": str(av.id), "c": caption}, apply)
@@ -52,6 +53,7 @@ def remove_attachment(actor: ActorContext, note_id, attachment_id, meta: Command
     with transaction.atomic():
         DraftAttachment.objects.filter(id=att.id).delete()
         append_event(actor, "note.attachment_removed", ResourceRef("note", note.id), meta, after_ref=f"asset_version:{att.asset_version_id}")
+        index_draft(note)
 
 
 # ---- 제출 ----

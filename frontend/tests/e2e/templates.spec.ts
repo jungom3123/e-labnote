@@ -18,13 +18,14 @@ test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }
   const list = page.getByRole("list", { name: "템플릿 목록" });
   await expect(list).toContainText("합성 기록 · 버전 없음");
 
-  for (const text of ["목적:", "목적과 결과:"]) {
+  for (const [i, text] of ["목적:", "목적과 결과:"].entries()) {
     await list.getByRole("button", { name: "새 버전" }).click();
     await page.getByLabel("기본 본문").fill(text);
     await page.getByRole("button", { name: "입력 항목 추가" }).click();
     await page.getByLabel("항목 1 이름").fill("반응 온도");
     await page.getByLabel("항목 1 형식").selectOption("number");
     await page.getByRole("button", { name: "버전 저장" }).click();
+    await expect(list).toContainText(`합성 기록 · 버전 ${i + 1}`);
   }
   await expect(list).toContainText("합성 기록 · 버전 2");
 

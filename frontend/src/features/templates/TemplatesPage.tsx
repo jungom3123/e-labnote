@@ -14,6 +14,7 @@ export function TemplatesPage() {
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api.get<Collection[]>("/collections").then(setCollections, () => setCollections([]));
@@ -25,11 +26,14 @@ export function TemplatesPage() {
 
   async function run(fn: () => Promise<unknown>) {
     setError("");
+    setBusy(true);
     try {
       await fn();
       await reload();
     } catch (e) {
       setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -54,7 +58,7 @@ export function TemplatesPage() {
                 {!t.active && " · 사용 중지"}
                 {t.active && (
                   <>
-                    {" "}<button onClick={() => setEditing(t.id)}>새 버전</button>
+                    {" "}<button onClick={() => setEditing(t.id)} disabled={busy}>새 버전</button>
                     {!t.is_default && t.latest_version_no && (
                       <button onClick={() => run(() => api.post(`/templates/${t.id}/default`, {}, newRequestKey()))}>기본으로 지정</button>
                     )}

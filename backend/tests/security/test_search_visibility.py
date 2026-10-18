@@ -162,3 +162,31 @@ def test_search_api(api, world):
     assert res["total"] == 1 and res["items"][0]["title"] == "API 검색"
     sug = r.get("/api/v1/search/suggest?q=P-A").json()["data"]
     assert any(s["label"].startswith("P-A-0001") for s in sug)
+
+
+def test_attachment_captions_are_searchable_but_filenames_are_not(world):
+    from tests.integration.test_submission import _attach
+
+    world.project = world.a
+    v = complete_draft(world)
+    v, _ = _attach(world, v, "기밀파일명.png", b"\x89PNG\r\n\x1a\n" + b"\0" * 32)
+    rev = submit(world, v)
+    decide(world, open_review(rev.id).id, rev.id)
+    assert search(world.reader, "측정 원본").total == 1  # 캡션은 노트 본문의 일부
+    assert search(world.reader, "기밀파일명").total == 0  # 파일명은 원본 권한으로만 보인다
+
+
+def test_archived_project_records_remain_readable(world):
+    """AT-052: 보관한 프로젝트의 기록은 허용 사용자에게 계속 열람·검색된다."""
+    from apps.notes.services import get_revision
+    from apps.projects.contracts import LifecycleInput
+    from apps.projects.services import change_project_state, get_project
+
+    v = finalized(world, world.a, title="보관 전 기록")
+    a = actor_for(world.admin)
+    change_project_state(a, world.a, LifecycleInput("ARCHIVED", get_project(a, world.a)["row_version"], "과제 종료 보관"), meta())
+    from apps.notes.models import Note
+
+    rev_id = Note.objects.get(id=v.note_id).latest_finalized_revision_id
+    assert get_revision(actor_for(world.reader), v.note_id, rev_id)["snapshot"]["title"] == "보관 전 기록"
+    assert search(world.reader, "보관 전").total == 1

@@ -38,7 +38,7 @@ fi
 echo "PASS: 변조된 세트 복원 거부"
 
 echo "== 5. 증빙을 원본(운영 가정) 환경에 기록"
-export DJANGO_SECRET_KEY="source-record" SQLITE_PATH="$WORK/source.sqlite3" ASSET_ROOT="$WORK/source-assets"
+export DJANGO_SECRET_KEY="source-record-not-a-real-secret" SQLITE_PATH="$WORK/source.sqlite3" ASSET_ROOT="$WORK/source-assets"
 manage record_restore_drill --evidence "$WORK/evidence.json"
 if [ -n "${EVIDENCE_OUT:-}" ]; then cp "$WORK/evidence.json" "$EVIDENCE_OUT"; fi
 echo "복구 시험 통과"

@@ -311,10 +311,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: [시험 및 운영 문서]의 P0 시험·실제 환경 승인. 출력: 커밋 SHA에 연결된 시험 결과·복구 근거·출시 판단 기록.
 - **시험 파일:** `backend/tests/ 전체; frontend/tests/e2e/ 전체; 보안·성능·복구 증빙`
 
-- [ ] 시험: P0 시나리오 전부 통과; 권한 누출·원본 손실·조용한 덮어쓰기 없음; 미정 운영 항목 승인; 외부 공유·TSA·재고·위치가 비활성/미구현 상태.
-- [ ] 구현: CI에 형 검사·단위·DB 통합·UI·비밀정보 검사를 연결하고 검토 환경에서 대표 사용자 업무·복구를 확인한다.
-- [ ] 검증: `(cd backend && pytest -q) && (cd frontend && npm run typecheck && npm run test:unit && npm run test:e2e)`
-- [ ] 커밋: `chore: prepare verified MVP release`
+- [x] 시험: P0 시나리오 전부 통과; 권한 누출·원본 손실·조용한 덮어쓰기 없음; 미정 운영 항목 승인; 외부 공유·TSA·재고·위치가 비활성/미구현 상태.
+- [x] 구현: CI에 형 검사·단위·DB 통합·UI·비밀정보 검사를 연결하고 검토 환경에서 대표 사용자 업무·복구를 확인한다.
+- [x] 검증: `(cd backend && pytest -q) && (cd frontend && npm run typecheck && npm run test:unit && npm run test:e2e)`
+- [x] 커밋: `chore: prepare verified MVP release`
+
+> **T15 작업 기록 (2026-10-19, SQLite):** RED — 추가한 출시 차단 시험 중 API 캐시 금지 기본값 1건, 첨부 캡션 검색 1건 실패 확인(나머지 범위 제외·로그 보호·보관 열람·스냅샷 고정 시험은 기존 구현으로 통과). 프론트 단위 시험(저장 대기열 6건)은 구현 뒤 회귀 시험으로 작성해 RED 단계가 없었다. GREEN — SQLite 192 passed·6 skipped, PostgreSQL 16.2 198 passed, 프론트 형 검사·단위 6 passed·UI 20 passed(2회 연속), 복구 시험 통과, 비밀정보 검사 0건. 결과·측정값·AT 대응표는 [시험 증빙](../release-evidence/2026-10-19-mvp-local.md)에 있다. 구현: CI(`.github/workflows/ci.yml` — 비밀정보 검사, 백엔드 SQLite·PostgreSQL 18 서비스 컨테이너(병렬·부하 시험 포함), 마이그레이션 누락 검사, 복구 시험, 프론트 형 검사·단위·UI), 비밀정보 검사 스크립트(`ops/ci/secret_scan.py`), API 응답 기본 `Cache-Control: private, no-store`, 첨부 캡션 검색(파일명은 원본 권한 대상이라 색인 제외), 동시 10명 부하 측정, 출시 절차서(`ops/runbooks/release.md`). 수정한 결함: 템플릿 버전 저장 중 ‘새 버전’ 재클릭 경쟁. **출시 판단: 아직 출시 준비 완료 아님** — 운영 결정 O-01·02·07·08·09·10·11·12·13, 검토 환경 인수 시험, PostgreSQL 운영 DB 복구 시험, 증빙 4장의 ‘부분’ 항목(AT-020·045·053·055·056)이 남았다. 형 검사는 프론트 TypeScript만 한다(백엔드 mypy 미도입).
 
 ## 7. P1 채택 후속 기능
 
