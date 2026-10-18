@@ -185,10 +185,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: UploadInput. 출력: begin_upload(actor: ActorContext, data: UploadInput, meta: CommandMeta) -> UUID; complete_upload(actor: ActorContext, upload_id: UUID, meta: CommandMeta) -> JobRef; fetch_asset(actor: ActorContext, version_id: UUID, purpose: str) -> StorageStream.
 - **시험 파일:** `backend/tests/security/test_uploads.py; backend/tests/integration/test_asset_jobs.py`
 
-- [ ] 시험: 가짜 형식·과대 압축·경로 이탈·검사 실패 안전 처리; 미검사 파일 차단; 추출 실패 후 CLEAN 원본 보존; 원본 버전 불변; worker 중단 재시도 출력 중복 없음.
-- [ ] 구현: 격리 업로드·검사·불변 원본·안전 미리보기·지원 문서의 기본 텍스트 추출·DB 작업 큐를 구현한다. 표 자동 삽입은 하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/security/test_uploads.py tests/integration/test_asset_jobs.py -q`
-- [ ] 커밋: `feat: add private immutable assets and processing jobs`
+- [x] 시험: 가짜 형식·과대 압축·경로 이탈·검사 실패 안전 처리; 미검사 파일 차단; 추출 실패 후 CLEAN 원본 보존; 원본 버전 불변; worker 중단 재시도 출력 중복 없음.
+- [x] 구현: 격리 업로드·검사·불변 원본·안전 미리보기·지원 문서의 기본 텍스트 추출·DB 작업 큐를 구현한다. 표 자동 삽입은 하지 않는다.
+- [x] 검증: `cd backend && pytest tests/security/test_uploads.py tests/integration/test_asset_jobs.py -q`
+- [x] 커밋: `feat: add private immutable assets and processing jobs`
+
+> **T06 작업 기록 (2026-10-19, SQLite):** RED — `apps.assets`·`apps.jobs` 미존재로 27건 실패·2건 오류 확인. GREEN — `pytest tests -q` 94 passed, `npm run test:e2e` 9 passed(원본 업로드·격리·내려받기 시험 추가). 구현: 업로드 세션 → 격리 영역 스트리밍(신고 길이·50 MiB 한도 즉시 적용) → 완료 시 서버 길이·sha256 확인, 내용 주소 객체키로 쓰기 1회 확정, `AssetVersion`(불변)·`AssetScan`(PENDING)·검사 작업을 한 트랜잭션에 등록. 검사는 서명 바이트 기반 형식 판별(위장 형식), ZIP 경로 이탈·과대 압축(총량·압축비)·매크로(vbaProject.bin) 격리, 선택적 외부 검사 명령(종료코드 0/1/기타 → CLEAN/QUARANTINED/FAILED). 외부 검사기를 설정하지 않으면 구조 검사만 하고 엔진을 `structural-v1`로 기록한다 — 운영 전 악성코드 검사기 연결 여부는 O-12와 함께 결정 필요. 추출은 TXT/CSV(UTF-8·CP949)·DOCX 문단(표준 라이브러리, DTD 거부)·PDF 내장 텍스트(`pypdf` 5.x 추가)이며 실패·미지원을 원본 검사 상태와 별도로 기록한다. DB 작업 큐(`BackgroundJob`)는 고유키·임대 만료 재획득·지수 대기 재시도·최대 시도 후 FAILED, 오류는 예외 종류만 남긴다. 다운로드는 서버 인증 경로·`attachment`·`nosniff`·`no-store`, 미리보기는 이미지(CSP sandbox) 또는 추출 텍스트만. 문서 개정본에 CLEAN 원본 연결(`FILE`)을 추가했다. 남은 것: 버려진 격리 파일·미연결 객체 정리 작업, 노트 첨부 연결(T07~T09), 운영 객체 저장소(O-13).
 
 ### T07. 노트 ID·초안·하루 카드 화면
 

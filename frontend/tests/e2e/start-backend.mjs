@@ -10,6 +10,7 @@ const venvPy = join(backend, ".venv", process.platform === "win32" ? "Scripts/py
 const python = process.env.PYTHON ?? (existsSync(venvPy) ? venvPy : "python");
 const db = join(backend, "e2e.sqlite3");
 rmSync(db, { force: true });
+rmSync(join(backend, "var", "e2e-assets"), { recursive: true, force: true });
 
 const { E2E_USER, E2E_MEMBER } = await import("./e2e-user.ts").catch(() => import("./e2e-user.js"));
 const env = {
@@ -18,6 +19,7 @@ const env = {
   PYTHONUNBUFFERED: "1",
   DJANGO_SECRET_KEY: randomBytes(32).toString("hex"),
   SQLITE_PATH: db,
+  ASSET_ROOT: join(backend, "var", "e2e-assets"),
   DJANGO_SUPERUSER_PASSWORD: E2E_USER.password,
 };
 const run = (args) => {
@@ -27,4 +29,5 @@ const run = (args) => {
 run(["migrate", "--noinput"]);
 run(["createsuperuser", "--noinput", "--login_name", E2E_USER.login, "--display_name", E2E_USER.display]);
 run(["shell", "-c", `from apps.accounts.models import User; User.objects.create_user(${JSON.stringify(E2E_MEMBER.login)}, ${JSON.stringify(E2E_MEMBER.display)}, ${JSON.stringify(E2E_MEMBER.password)})`]);
+spawn(python, ["manage.py", "run_worker", "--interval", "0.5"], { cwd: backend, env, stdio: "inherit" });
 spawn(python, ["manage.py", "runserver", "127.0.0.1:8000", "--noreload"], { cwd: backend, env, stdio: "inherit" });

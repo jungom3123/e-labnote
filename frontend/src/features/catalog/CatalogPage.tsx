@@ -1,5 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import { AssetsPanel } from "../assets/AssetsPanel";
 import { listProjects, Project } from "../projects/api";
 
 type Collection = { id: string; scope: "PERSONAL" | "PROJECT" | "LAB"; name: string };
@@ -89,6 +90,7 @@ export function CatalogPage() {
 
       {collId && (
         <>
+          <AssetsPanel collectionId={collId} />
           <Panel title="원료">
             <ul>
               {materials.map((m) => (

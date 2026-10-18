@@ -1,4 +1,5 @@
 import os
+import shlex
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -23,6 +24,8 @@ INSTALLED_APPS = [
     "apps.projects",
     "apps.catalog",
     "apps.templates",
+    "apps.jobs",
+    "apps.assets",
 ]
 
 MIDDLEWARE = [
@@ -97,3 +100,10 @@ REST_FRAMEWORK = {
 }
 
 LOGIN_RATE_LIMIT = (5, 15 * 60)  # (실패 횟수, 초)
+
+# 원본 저장 (O-12 임시 기준: 50 MiB, 승인된 형식 목록). 웹 공개 경로 밖 비공개 디렉터리.
+ASSET_ROOT = Path(os.environ.get("ASSET_ROOT", BASE_DIR / "var" / "assets"))
+ASSET_MAX_BYTES = 50 * 1024 * 1024
+ASSET_MAX_UNZIPPED_BYTES = 200 * 1024 * 1024
+# 외부 악성코드 검사 명령(예: clamdscan --no-summary). 미설정이면 구조 검사만 하고 엔진을 structural-v1로 기록한다.
+ASSET_SCAN_COMMAND = shlex.split(os.environ["ASSET_SCAN_COMMAND"]) if os.environ.get("ASSET_SCAN_COMMAND") else None

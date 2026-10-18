@@ -1,0 +1,166 @@
+"""검사·추출 작업 처리기. 같은 버전을 다시 처리해도 결과가 중복되지 않는다."""
+import io
+import os
+import subprocess
+import zipfile
+from xml.etree import ElementTree
+
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.assets import storage
+from apps.assets.models import AssetScan, AssetVersion, ExtractionArtifact
+from apps.jobs.services import enqueue
+
+# 업로드 허용 확장자 → 형식. 원본 보관 허용과 추출 지원은 별도 목록이다.
+ALLOWED = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".csv": "csv", ".txt": "txt", ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg"}
+EXTRACTABLE = {"pdf", "docx", "txt", "csv"}
+EXTRACTOR_ID, EXTRACTOR_VERSION = "text-basic", "1"
+TEXT_KINDS = {"txt", "csv"}
+
+
+class Rejected(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def detect(data: bytes) -> str:
+    if data.startswith(b"%PDF-"):
+        return "pdf"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if data.startswith(b"PK\x03\x04"):
+        try:
+            names = set(zipfile.ZipFile(io.BytesIO(data)).namelist())
+        except zipfile.BadZipFile:
+            return "unknown"
+        if "word/document.xml" in names:
+            return "docx"
+        if "xl/workbook.xml" in names:
+            return "xlsx"
+        return "zip"
+    head = data[:65536]
+    if b"\0" not in head:
+        for enc in ("utf-8", "cp949"):
+            try:
+                head.decode(enc)
+                return "text"
+            except UnicodeDecodeError as e:
+                if e.start > len(head) - 4:  # 잘린 다중바이트 문자
+                    return "text"
+    return "unknown"
+
+
+def _check_archive(data: bytes) -> None:
+    total = 0
+    for info in zipfile.ZipFile(io.BytesIO(data)).infolist():
+        name = info.filename.replace("\\", "/")
+        if name.startswith("/") or ".." in name.split("/") or ":" in name.split("/")[0]:
+            raise Rejected("ARCHIVE_PATH")
+        if name.lower().endswith("vbaproject.bin"):
+            raise Rejected("MACRO_PRESENT")
+        total += info.file_size
+        if total > settings.ASSET_MAX_UNZIPPED_BYTES or (info.file_size > 1_000_000 and info.file_size > 200 * max(info.compress_size, 1)):
+            raise Rejected("ARCHIVE_TOO_LARGE")
+
+
+def _external_scan(path) -> tuple:
+    cmd = settings.ASSET_SCAN_COMMAND
+    if not cmd:
+        return "CLEAN", "structural-v1", ""
+    engine = f"external:{os.path.basename(cmd[0])}"[:50]
+    try:
+        r = subprocess.run([*cmd, str(path)], capture_output=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired):
+        return "FAILED", engine, "SCANNER_ERROR"
+    if r.returncode == 0:
+        return "CLEAN", engine, ""
+    if r.returncode == 1:
+        return "QUARANTINED", engine, "MALWARE_DETECTED"
+    return "FAILED", engine, "SCANNER_ERROR"
+
+
+def scan_version(version_id) -> None:
+    scan = AssetScan.objects.select_related("asset_version").get(asset_version_id=version_id)
+    if scan.state != "PENDING":
+        return  # 이미 처리됨(재시도·중복 작업)
+    v: AssetVersion = scan.asset_version
+    data = storage.read_bytes(v.storage_key)
+    detected = detect(data)
+    expected = "text" if v.declared_type in TEXT_KINDS else v.declared_type
+    try:
+        if detected != expected:
+            raise Rejected("TYPE_MISMATCH")
+        if detected in ("docx", "xlsx"):
+            _check_archive(data)
+        state, engine, code = _external_scan(storage.path_of(v.storage_key))
+    except Rejected as r:
+        state, engine, code = "QUARANTINED", "structural-v1", r.code
+    with transaction.atomic():
+        AssetScan.objects.filter(pk=scan.pk, state="PENDING").update(
+            state=state, detected_type=detected, engine=engine, error_code=code, scanned_at=timezone.now()
+        )
+        if state == "CLEAN":
+            if v.declared_type in EXTRACTABLE:
+                enqueue("asset.extract", {"version_id": str(v.id)}, unique_key=f"extract:{v.id}:{EXTRACTOR_ID}:{EXTRACTOR_VERSION}")
+            else:
+                _save_artifact(v, "UNSUPPORTED")
+
+
+def _save_artifact(v, status, key="", error=""):
+    try:
+        with transaction.atomic():
+            ExtractionArtifact.objects.create(
+                asset_version=v, extractor_id=EXTRACTOR_ID, extractor_version=EXTRACTOR_VERSION,
+                status=status, text_object_key=key, error_code=error,
+            )
+    except IntegrityError:
+        pass  # 이미 같은 결과가 있다
+
+
+def _decode(data: bytes) -> str:
+    for enc in ("utf-8-sig", "cp949"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    raise ValueError("undecodable")
+
+
+def _docx_text(data: bytes) -> str:
+    xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml")
+    if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
+        raise ValueError("dtd not allowed")
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    root = ElementTree.fromstring(xml)
+    return "\n".join("".join(t.text or "" for t in p.iter(f"{ns}t")) for p in root.iter(f"{ns}p"))
+
+
+def _pdf_text(data: bytes) -> str:
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data), strict=True)
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
+
+
+EXTRACTORS = {"txt": _decode, "csv": _decode, "docx": _docx_text, "pdf": _pdf_text}
+
+
+def extract_version(version_id) -> None:
+    v = AssetVersion.objects.get(id=version_id)
+    if ExtractionArtifact.objects.filter(asset_version=v, extractor_id=EXTRACTOR_ID, extractor_version=EXTRACTOR_VERSION).exists():
+        return
+    if v.scan.state != "CLEAN":
+        return  # 검사 전·격리 파일은 추출하지 않는다
+    try:
+        text = EXTRACTORS[v.declared_type](storage.read_bytes(v.storage_key))
+    except Exception as e:  # noqa: BLE001 — 추출 실패는 원본 보존과 별개 상태로 기록
+        _save_artifact(v, "FAILED", error=type(e).__name__[:50])
+        return
+    key = f"derived/{v.id}/{EXTRACTOR_ID}-{EXTRACTOR_VERSION}.txt"
+    storage.write_derived(key, text.encode("utf-8"))
+    _save_artifact(v, "SUCCEEDED", key=key)

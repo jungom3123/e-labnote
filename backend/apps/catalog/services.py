@@ -322,15 +322,27 @@ def add_document_version(actor: ActorContext, document_id, data: dict, meta: Com
     lots = [_get(MaterialLot, x, "lot_ids") for x in (data.get("lot_ids") or [])]
     for lot in lots:
         authorize(actor, "catalog.read", ResourceRef("collection", lot.material.collection_id))
+    asset_version = None
+    if data.get("asset_version_id"):
+        from apps.assets.models import AssetVersion
+
+        asset_version = _get(AssetVersion, data["asset_version_id"], "asset_version_id")
+        authorize(actor, "assets.read", ResourceRef("collection", asset_version.asset.collection_id))
+        if asset_version.scan.state != "CLEAN":
+            raise ValidationFailedError(fields={"asset_version_id": "안전 검사를 통과한 원본만 연결할 수 있습니다."})
 
     def apply():
-        v = SourceDocumentVersion.objects.create(document=doc, revision_code=revision, issued_date=issued)
+        v = SourceDocumentVersion.objects.create(
+            document=doc, revision_code=revision, issued_date=issued,
+            source_kind="FILE" if asset_version else "MANUAL_ENTRY",
+            asset_version_id=asset_version.id if asset_version else None,
+        )
         for lot in lots:
             DocumentLotLink.objects.create(document_version=v, material_lot=lot)
         _audit(actor, "document.version_added", "source_document_version", v.id, meta)
         return v.id, 0
 
-    payload = {"r": revision, "i": str(issued), "l": sorted(str(x.id) for x in lots)}
+    payload = {"r": revision, "i": str(issued), "l": sorted(str(x.id) for x in lots), "a": str(asset_version and asset_version.id)}
     return run_once(actor, "documents.version", str(doc.id), meta, payload, apply).resource_id
 
 
