@@ -27,6 +27,8 @@ INSTALLED_APPS = [
     "apps.jobs",
     "apps.assets",
     "apps.notes",
+    "apps.reviews",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [

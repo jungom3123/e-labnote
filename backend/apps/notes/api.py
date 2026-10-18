@@ -95,6 +95,53 @@ def responsibility_transfers(request, uid):
     return Response(status=204)
 
 
+@api_view(["POST"])
+def submissions(request, nid):
+    from apps.notes.contracts import SubmitInput
+
+    d = body(request)
+    data = SubmitInput(version(d, "expected_draft_version"), _uuid(d.get("reviewer_id"), "reviewer_id"),
+                       d.get("auth_event_id"), str(d.get("statement_version") or ""))
+    rev = s.submit_note(actor_of(request), nid, data, command_meta(request))
+    return ok({"revision_id": str(rev.id), "revision_no": rev.version}, status=201)
+
+
+@api_view(["GET"])
+def revisions(request, nid):
+    return ok(s.list_revisions(actor_of(request), nid))
+
+
+@api_view(["GET"])
+def revision(request, nid, rid):
+    res = ok(s.get_revision(actor_of(request), nid, rid))
+    res["Cache-Control"] = "private, no-store"
+    return res
+
+
+@api_view(["POST"])
+def amendments(request, nid):
+    d = body(request)
+    view = s.start_amendment(actor_of(request), nid, _uuid(d.get("base_revision_id"), "base_revision_id"),
+                             command_meta(request, reason=str(d.get("reason") or "")))
+    return _draft_response(view)
+
+
+@api_view(["POST"])
+def resume_returned(request, nid):
+    return _draft_response(s.resume_returned(actor_of(request), nid, command_meta(request)))
+
+
+@api_view(["POST"])
+def attachments(request, nid):
+    return _draft_response(s.add_attachment(actor_of(request), nid, body(request), command_meta(request)))
+
+
+@api_view(["DELETE"])
+def attachment(request, nid, aid):
+    s.remove_attachment(actor_of(request), nid, aid, command_meta(request))
+    return Response(status=204)
+
+
 urlpatterns = [
     path("notes", notes),
     path("notes/<uuid:nid>", note),
@@ -102,5 +149,12 @@ urlpatterns = [
     path("notes/<uuid:nid>/checkpoints", checkpoints),
     path("notes/<uuid:nid>/restore-checkpoint", restore_checkpoint),
     path("notes/<uuid:nid>/lifecycle", lifecycle),
+    path("notes/<uuid:nid>/submissions", submissions),
+    path("notes/<uuid:nid>/revisions", revisions),
+    path("notes/<uuid:nid>/revisions/<uuid:rid>", revision),
+    path("notes/<uuid:nid>/amendments", amendments),
+    path("notes/<uuid:nid>/resume-returned", resume_returned),
+    path("notes/<uuid:nid>/attachments", attachments),
+    path("notes/<uuid:nid>/attachments/<uuid:aid>", attachment),
     path("users/<uuid:uid>/responsibility-transfers", responsibility_transfers),
 ]

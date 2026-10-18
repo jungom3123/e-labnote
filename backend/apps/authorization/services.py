@@ -251,7 +251,7 @@ def replace_grants(
 PROJECT_CREATOR_PRESET = [
     ("projects.manage", "ANY"), ("projects.members.manage", "ANY"), ("permissions.manage", "ANY"),
     ("notes.read", "ANY"), ("notes.create", "ANY"), ("notes.draft.read", "SELF"),
-    ("notes.edit", "SELF"), ("notes.submit", "SELF"), ("comments.write", "ANY"),
+    ("notes.edit", "SELF"), ("notes.submit", "SELF"), ("notes.amend", "ANY"), ("comments.write", "ANY"),
 ]
 
 

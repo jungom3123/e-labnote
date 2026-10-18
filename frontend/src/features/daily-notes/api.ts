@@ -20,6 +20,9 @@ export type Draft = {
   primary_formulation_state: NumberState;
   primary_formulation: { id: string; code: string; version_no: number } | null;
   formulation_none_reason: string | null;
+  latest_submitted_revision_no: number | null;
+  latest_finalized_revision_no: number | null;
+  latest_finalized_revision_id: string | null;
 };
 export type DraftResponse = { note_id: string; draft_version: number; etag: string; draft: Draft; warnings?: string[] };
 
@@ -32,6 +35,11 @@ export const saveDraft = (d: Draft, changes: object, key: string) =>
   api.patch<DraftResponse>(`/notes/${d.note_id}/draft`, changes, key, { "If-Match": etagOf(d) });
 export const discardNote = (noteId: string, reason: string) =>
   api.post(`/notes/${noteId}/lifecycle`, { action: "VOID", reason }, newRequestKey());
+
+export const resumeReturned = (noteId: string) => api.post<DraftResponse>(`/notes/${noteId}/resume-returned`, {}, newRequestKey());
+export const startAmendment = (noteId: string, baseRevisionId: string, reason: string) =>
+  api.post<DraftResponse>(`/notes/${noteId}/amendments`, { base_revision_id: baseRevisionId, reason }, newRequestKey());
+export const getDraft = (noteId: string) => api.get<DraftResponse>(`/notes/${noteId}/draft`);
 
 export function todaySeoul(): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());

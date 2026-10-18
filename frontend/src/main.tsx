@@ -9,6 +9,8 @@ import { CatalogPage } from "./features/catalog/CatalogPage";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
 import { DailyWorkspace } from "./features/daily-notes/DailyWorkspace";
 import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
+import { NotificationsPage } from "./features/notifications/NotificationsPage";
+import { ReviewInbox } from "./features/reviews/ReviewInbox";
 
 type Caps = { grants: { action: string }[] };
 
@@ -41,6 +43,8 @@ function App() {
     <>
       <header style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
         <a href="#/">하루 작성</a>
+        <a href="#/reviews">검토함</a>
+        <a href="#/notifications">알림</a>
         <a href="#/projects">프로젝트</a>
         <a href="#/catalog">자료실</a>
         <a href="#/templates">템플릿</a>
@@ -50,6 +54,8 @@ function App() {
       </header>
       {(hash === "" || hash === "#/") && <DailyWorkspace userId={me.id} />}
       {hash === "#/permissions" && <PermissionsPage />}
+      {hash === "#/reviews" && <ReviewInbox />}
+      {hash === "#/notifications" && <NotificationsPage />}
       {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
       {hash === "#/catalog" && <CatalogPage />}
       {hash === "#/templates" && <TemplatesPage />}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { Project } from "../projects/api";
-import { createNote, discardNote, Draft, DraftResponse, NumberState, saveDraft } from "./api";
+import { SubmitDialog } from "../reviews/SubmitDialog";
+import { createNote, discardNote, Draft, DraftResponse, getDraft, NumberState, resumeReturned, saveDraft, startAmendment } from "./api";
 import { Card } from "./cardStore";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
 import { SaveQueue, SaveStatus } from "./saveQueue";
@@ -83,6 +84,7 @@ export function NoteCard(props: {
   const [discarding, setDiscarding] = useState(false);
   const [reason, setReason] = useState("");
   const [recovery, setRecovery] = useState<Form | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const draftRef = useRef(draft);
   const formRef = useRef(form);
   const queue = useRef<SaveQueue<Form, DraftResponse> | null>(null);
@@ -183,6 +185,28 @@ export function NoteCard(props: {
     }
   }
 
+  /** 제출 전 저장 대기열을 비워 최신 서버 버전을 확보한다. */
+  async function openSubmit() {
+    if (status !== "saved" && status !== "clean") {
+      const ok = await queue.current!.flush();
+      if (!ok) return;
+    }
+    setSubmitting(true);
+  }
+
+  async function reloadDraft() {
+    const res = await getDraft(draftRef.current!.note_id);
+    reopened(res.draft);
+  }
+
+  function reopened(d: Draft) {
+    draftRef.current = d;
+    setDraft(d);
+    formRef.current = formOf(d);
+    setForm(formRef.current);
+    setStatusState("clean");
+  }
+
   if (!draft || !form) {
     return (
       <article aria-label="새 노트" style={cardStyle}>
@@ -198,6 +222,10 @@ export function NoteCard(props: {
         {error && <p role="alert">{error}</p>}
       </article>
     );
+  }
+
+  if (draft.workflow_state !== "DRAFT") {
+    return <LockedCard draft={draft} onReopen={reopened} onHide={props.onHide} />;
   }
 
   const ime = {
@@ -219,6 +247,9 @@ export function NoteCard(props: {
         <span>{draft.project_code} · {draft.project_name}</span>
         <span role="status" style={{ marginLeft: "auto" }}>{STATUS_TEXT[status]}</span>
       </header>
+      {draft.latest_finalized_revision_no && (
+        <p style={{ margin: 0, background: "#e8f3ff", padding: 6 }}>정정 작성 중 · 기존 v{draft.latest_finalized_revision_no} 확정</p>
+      )}
       {recovery && (
         <div role="region" aria-label="복구 안내" style={{ background: "#fff8e1", padding: 8 }}>
           서버에 저장되지 않은 입력이 이 탭에 남아 있습니다(백업 아님).{" "}
@@ -287,7 +318,12 @@ export function NoteCard(props: {
         <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
         <button onClick={props.onHide}>닫기</button>
         <button onClick={() => setDiscarding(true)}>폐기</button>
+        <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} style={{ marginLeft: "auto" }}>제출</button>
       </footer>
+      {submitting && (
+        <SubmitDialog draft={draft} onCancel={() => setSubmitting(false)}
+          onDone={() => { setSubmitting(false); void reloadDraft(); }} />
+      )}
       {discarding && (
         <div>
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -295,6 +331,48 @@ export function NoteCard(props: {
           <button onClick={() => setDiscarding(false)}>취소</button>
         </div>
       )}
+      {error && <p role="alert">{error}</p>}
+    </article>
+  );
+}
+
+/** 제출·반려·확정 상태의 카드. 제출본은 직접 수정하지 않고, 반려 후 다시 작성·정정으로 새 작업 초안을 연다. */
+function LockedCard({ draft, onReopen, onHide }: { draft: Draft; onReopen: (d: Draft) => void; onHide: () => void }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const n = draft.latest_submitted_revision_no;
+  const label =
+    draft.workflow_state === "SUBMITTED" ? `제출됨 · v${n} 검토 대기`
+    : draft.workflow_state === "RETURNED" ? `반려됨 · v${n}`
+    : `확정 v${draft.latest_finalized_revision_no}`;
+
+  async function run(fn: () => Promise<{ draft: Draft }>) {
+    setError("");
+    try {
+      onReopen((await fn()).draft);
+    } catch (e) {
+      setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
+    }
+  }
+
+  return (
+    <article aria-label={`${draft.display_number} ${draft.project_code}`} style={{ ...cardStyle, background: "#fafafa" }}>
+      <header style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+        <strong>{draft.display_number}</strong>
+        <span>{draft.project_code} · {draft.project_name}</span>
+        <span role="status" style={{ marginLeft: "auto" }}>{label}</span>
+      </header>
+      <p style={{ margin: 0 }}><strong>{draft.title}</strong> — {draft.result_summary}</p>
+      {draft.workflow_state === "RETURNED" && <button onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</button>}
+      {draft.workflow_state === "FINALIZED" && draft.latest_finalized_revision_id && (
+        <div>
+          <label>정정 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <button disabled={!reason.trim()} onClick={() => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))}>
+            정정 시작
+          </button>
+        </div>
+      )}
+      <button onClick={onHide} style={{ justifySelf: "start" }}>닫기</button>
       {error && <p role="alert">{error}</p>}
     </article>
   );

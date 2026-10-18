@@ -120,3 +120,43 @@ class DraftCheckpoint(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("체크포인트는 삭제하지 않는다.")
+
+
+class DraftAttachment(models.Model):
+    """작업 초안의 원본 첨부. 원본 버전을 고정해 참조한다. 원본 내려받기 권한은 별도로 유지된다."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    note = models.ForeignKey(Note, on_delete=models.PROTECT, related_name="attachments")
+    asset_version = models.ForeignKey("assets.AssetVersion", on_delete=models.PROTECT, related_name="+")
+    caption = models.CharField(max_length=300, blank=True)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["note", "asset_version"], name="uniq_draft_attachment")]
+
+
+class NoteRevision(models.Model):
+    """제출 때 만드는 불변 전체 스냅샷. 같은 노트 ID에서 v1, v2… 로 이어진다."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    note = models.ForeignKey(Note, on_delete=models.PROTECT, related_name="revisions")
+    revision_no = models.IntegerField()
+    base_revision = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="+")
+    snapshot_schema_version = models.IntegerField(default=1)
+    snapshot_json = models.JSONField()
+    snapshot_hash = models.CharField(max_length=64)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    amendment_reason = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["note", "revision_no"], name="uniq_revision_no")]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise PermissionError("제출 개정본은 수정할 수 없다.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("제출 개정본은 삭제할 수 없다.")

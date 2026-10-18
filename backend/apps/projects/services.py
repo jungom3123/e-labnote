@@ -131,7 +131,11 @@ def change_project_state(actor: ActorContext, pid: UUID, data: LifecycleInput, m
             raise StateConflictError("공통 업무 프로젝트는 종료·보관할 수 없습니다.")
         if data.target_status not in TRANSITIONS[p.status]:
             raise StateConflictError("현재 상태에서 바꿀 수 없는 상태입니다.")
-        # 열린 검토가 있는 프로젝트의 보관 차단은 검토 모델이 생기는 T09에서 이 지점에 추가한다.
+        if data.target_status == "ARCHIVED":
+            from apps.reviews.services import has_open_reviews
+
+            if has_open_reviews(p.id):
+                raise StateConflictError("미처리 제출본(열린 검토 요청)이 있어 보관할 수 없습니다.")
         before = p.status
         p.status = data.target_status
         p.row_version += 1

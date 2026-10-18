@@ -25,6 +25,10 @@ class PermissionDeniedError(DomainError):
     status, code, message = 403, "PERMISSION_DENIED", "권한이 없습니다."
 
 
+class ReauthRequiredError(DomainError):
+    status, code, message = 403, "REAUTH_REQUIRED", "서명하려면 5분 안에 암호를 다시 확인해야 합니다."
+
+
 class CsrfFailedError(DomainError):
     status, code, message = 403, "CSRF_FAILED", "보안 토큰이 유효하지 않습니다. 화면을 새로 고치세요."
 

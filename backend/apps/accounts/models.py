@@ -36,3 +36,13 @@ class User(AbstractBaseUser):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("사용자는 삭제하지 않고 비활성화한다.")
+
+
+class AuthenticationEvent(models.Model):
+    """서명 직전 재인증 근거. 암호·토큰 본문은 저장하지 않는다."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=10)  # REAUTH
+    session_key = models.CharField(max_length=64)
+    occurred_at = models.DateTimeField(auto_now_add=True)

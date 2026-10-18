@@ -227,10 +227,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: SubmitInput, ReviewDecisionInput. 출력: submit_note(actor: ActorContext, note_id: UUID, data: SubmitInput, meta: CommandMeta) -> VersionRef; decide_review(actor: ActorContext, review_id: UUID, data: ReviewDecisionInput, meta: CommandMeta) -> MutationResult.
 - **시험 파일:** `backend/tests/integration/test_submission.py; backend/tests/concurrency/test_review_races.py; frontend/tests/e2e/review.spec.ts`
 
-- [ ] 시험: 제출 필수 검사·NONE/UNSET 구분; 미검사 첨부 차단; 정확한 버전·해시·행위자 확인; 중복 승인 거부; 반려 원문 유지; 정정 중 이전 확정본 유지; 서명 대리 생성 없음; 외부 TSA 호출 없음.
-- [ ] 구현: 불변 제출 스냅샷·의사표시·재인증·검토함·기본 알림·승인/반려·정정 버전 흐름을 구현한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_submission.py tests/concurrency/test_review_races.py -q`
-- [ ] 커밋: `feat: add version-bound submission and review`
+- [x] 시험: 제출 필수 검사·NONE/UNSET 구분; 미검사 첨부 차단; 정확한 버전·해시·행위자 확인; 중복 승인 거부; 반려 원문 유지; 정정 중 이전 확정본 유지; 서명 대리 생성 없음; 외부 TSA 호출 없음.
+- [x] 구현: 불변 제출 스냅샷·의사표시·재인증·검토함·기본 알림·승인/반려·정정 버전 흐름을 구현한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_submission.py tests/concurrency/test_review_races.py -q`
+- [x] 커밋: `feat: add version-bound submission and review`
+
+> **T09 작업 기록 (2026-10-19, SQLite):** RED — 제출·검토 모듈 미존재로 21건 실패(PG 전용 2건 건너뜀) 확인. GREEN — SQLite 137 passed·5 skipped, PostgreSQL 16.2 142 passed(병렬 이중 승인 1회만 적용, 병렬 제출 개정본 1개), `npm run test:e2e` 15 passed(제출 → 지정 검토자 승인 → 알림 → 정정 시작, 2회 연속). 구현: 재인증 이벤트(같은 사용자·같은 세션·5분 이내, D-09; 암호 미저장)와 `POST /auth/reauthenticate`. 제출은 노트·초안 행 잠금 아래 버전 확인(409 `DRAFT_VERSION_CONFLICT`) → 필수 검사(제목·결과 요약 공백 불가, 실험·배합 UNSET 불가, 첨부 CLEAN, 정정 사유) → 불변 전체 스냅샷(당시 코드·표시명·템플릿 버전·첨부 버전·sha256·작성자/실제 제출자/인계 여부)과 해시 → 작성자 확인 서명(`AUTHOR_SUBMIT`, 당시 표시명·문구 버전·재인증 이벤트) → 지정 검토 요청 → 알림을 한 트랜잭션에서 만든다. 검토 결정은 검토자가 연 개정본 ID·요청 버전이 맞고 OPEN일 때 1회만(조건부 UPDATE), 승인은 재인증·`REVIEW_APPROVE` 서명, 반려는 사유 필수, 자기 검토(작성자·담당자·제출자) 금지. 반려 후 다시 작성·확정본 정정은 같은 노트 ID의 다음 개정번호이며 정정 중에도 기존 확정본 포인터를 유지한다. 노트 첨부는 원본 버전 고정 참조이고 원본 내려받기 권한은 원본 쪽에서 계속 검사한다(원본 보존 ≠ 공개). 검토함·알림은 목록 반환 전에 권한을 다시 검사해 접근할 수 없는 노트의 제목·번호를 숨긴다. T03 이연분: 열린 검토가 있는 프로젝트 보관 차단, 종료 프로젝트의 기존 검토 처리 허용. 외부 TSA·인증서 필드 없음. PostgreSQL 시험이 SQLite에서 안 보이던 결함(`FOR UPDATE`와 외부 조인)을 잡아 수정했다. 설계 제안 갱신: 프로젝트 생성자 프리셋에 `notes.amend` 추가. 남은 것: 여러 노트 일괄 제출(현재 카드별 제출), 첨부 추가 화면(API만), 반려 사유의 카드 내 표시.
 
 ### T10. 댓글·변경 비교·감사 화면
 

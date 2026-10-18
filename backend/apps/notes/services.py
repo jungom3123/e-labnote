@@ -97,6 +97,12 @@ def _formulation_view(fv):
     return {"id": str(fv.id), "code": fv.formulation.code, "version_no": fv.version_no, "registration_status": fv.registration_status}
 
 
+def _revision_no(revision_id):
+    from apps.notes.models import NoteRevision
+
+    return NoteRevision.objects.filter(id=revision_id).values_list("revision_no", flat=True).first() if revision_id else None
+
+
 def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
     return {
         "note_id": str(note.id), "display_number": note.display_number, "project_id": str(note.project_id),
@@ -114,7 +120,21 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "formulation_none_reason": d.formulation_none_reason,
         "amendment_reason": d.amendment_reason,
         "author_user_id": str(note.author_user_id), "responsible_user_id": str(note.responsible_user_id),
+        "base_revision_id": str(d.base_revision_id) if d.base_revision_id else None,
+        "latest_finalized_revision_id": str(note.latest_finalized_revision_id) if note.latest_finalized_revision_id else None,
+        "latest_submitted_revision_no": _revision_no(note.latest_submitted_revision_id),
+        "latest_finalized_revision_no": _revision_no(note.latest_finalized_revision_id),
+        "attachments": list_attachments(note),
     }
+
+
+def list_attachments(note: Note) -> list:
+    return [
+        {"id": str(a.id), "asset_version_id": str(a.asset_version_id), "asset_id": str(a.asset_version.asset_id),
+         "filename": a.asset_version.original_filename, "sha256": a.asset_version.sha256,
+         "byte_size": a.asset_version.byte_size, "caption": a.caption, "scan_state": a.asset_version.scan.state}
+        for a in note.attachments.select_related("asset_version__scan").order_by("added_at")
+    ]
 
 
 def _view(note: Note, d: NoteWorkingCopy) -> NoteDraftView:
@@ -424,3 +444,10 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
         locked.responsible_user = to_user
         locked.save(update_fields=["responsible_user"])
         append_event(actor, "note.responsibility_transferred", ResourceRef("note", note.id), meta, after_ref=f"to:{to_user.id}")
+
+
+# 제출·검토 흐름 (submission.py) — 기존 호출부가 notes.services 하나만 보도록 다시 내보낸다
+from apps.notes.submission import (  # noqa: E402,F401
+    add_attachment, can_view_revision, get_revision, list_reviewers, list_revisions, remove_attachment,
+    resume_returned, start_amendment, submit_note,
+)
