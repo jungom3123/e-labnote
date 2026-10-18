@@ -171,10 +171,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: TemplateVersionInput. 출력: create_template_version(actor: ActorContext, template_id: UUID, data: TemplateVersionInput, meta: CommandMeta) -> VersionRef.
 - **시험 파일:** `backend/tests/integration/test_templates.py`
 
-- [ ] 시험: 새 템플릿 버전 생성이 기존 선택 내용을 바꾸지 않음; 사용 중지 후 신규 선택 차단; 사용된 버전 완전 삭제 거부.
-- [ ] 구현: 구조화 필드·기본 본문과 버전 생성·사용 중지·기본 템플릿 조회를 구현한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_templates.py -q`
-- [ ] 커밋: `feat: add immutable template versions`
+- [x] 시험: 새 템플릿 버전 생성이 기존 선택 내용을 바꾸지 않음; 사용 중지 후 신규 선택 차단; 사용된 버전 완전 삭제 거부.
+- [x] 구현: 구조화 필드·기본 본문과 버전 생성·사용 중지·기본 템플릿 조회를 구현한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_templates.py -q`
+- [x] 커밋: `feat: add immutable template versions`
+
+> **T05 작업 기록 (2026-10-19, SQLite):** RED — `apps.templates` 미존재로 7건 실패 확인. GREEN — `pytest tests -q` 65 passed, `npm run test:e2e` 8 passed(템플릿 화면 시험 추가, 편집기 닫힘 경쟁 버그 수정). 설계 제안: 템플릿은 자료 묶음에 속하며 생성·개정·사용 중지·기본 지정은 `templates.manage`, 조회·새 노트 선택은 `catalog.read`. 버전은 불변이고 템플릿·버전 삭제 API는 없다. 사용 중지된 템플릿은 새 노트 선택과 새 버전 생성을 막는다. 묶음마다 기본 템플릿은 하나(DB 부분 유일 제약). 입력 항목 형식은 text/number/date/select로 제한한다. 새 노트는 `version_for_new_note`가 돌려주는 사본을 복사하며, 실제 노트 연결은 T07에서 한다. 공통 입력 검증 헬퍼를 `apps/core/validation.py`로 옮겼다.
 
 ### T06. 원본 보관·검사·기본 추출
 
