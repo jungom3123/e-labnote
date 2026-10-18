@@ -33,11 +33,11 @@ export function DailyWorkspace({ userId }: { userId: string }) {
   }
 
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 900 }}>
+    <main className="page">
       <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
         <h1 style={{ margin: 0 }}>하루 작성</h1>
         <label>업무일 <input type="date" value={date} onChange={(e) => changeDate(e.target.value)} /></label>
-        <button onClick={day.add}>노트 추가</button>
+        <button className="primary" onClick={day.add}>노트 추가</button>
         <button onClick={saveAll}>전체 저장</button>
         {summary && <span role="status" aria-label="일괄 결과">{summary}</span>}
       </div>

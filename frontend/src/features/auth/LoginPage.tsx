@@ -33,7 +33,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
       </label>
       <label><input type="checkbox" name="review_only" /> 검토 전용으로 로그인(모바일·공용 기기)</label>
       {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>로그인</button>
+      <button type="submit" className="primary" disabled={busy}>로그인</button>
     </form>
   );
 }

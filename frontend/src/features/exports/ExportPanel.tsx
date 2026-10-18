@@ -39,12 +39,12 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
   }
 
   return (
-    <section aria-label="내보내기" style={{ border: "1px solid #ddd", padding: 8, display: "grid", gap: 6 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>내보내기</h2>
+    <section aria-label="내보내기" className="panel">
+      <h2>내보내기</h2>
       <div style={{ display: "flex", gap: 12 }}>
         <label><input type="checkbox" checked={attachments} onChange={(e) => setAttachments(e.target.checked)} /> 원본 첨부 포함</label>
         <label><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> 이력 포함</label>
-        <button onClick={start}>내보내기 만들기</button>
+        <button className="primary" onClick={start}>내보내기 만들기</button>
       </div>
       {job && (
         <p role="status" style={{ margin: 0 }}>

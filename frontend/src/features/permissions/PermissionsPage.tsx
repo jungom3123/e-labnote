@@ -86,7 +86,7 @@ export function PermissionsPage() {
   const scopeReady = scopeType === "SYSTEM" || /^[0-9a-f-]{36}$/i.test(scopeId.trim());
 
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 720 }}>
+    <main className="page">
       <h1>사용자·권한 관리</h1>
       <label>
         대상 사용자
@@ -153,7 +153,7 @@ export function PermissionsPage() {
 
           <button onClick={runPreview}>적용 결과 미리보기</button>
           {preview && (
-            <section aria-label="적용 결과" style={{ border: "1px solid #ccc", padding: 8 }}>
+            <section aria-label="적용 결과" className="panel quiet">
               <strong>추가 {preview.added.length}건 · 제거 {preview.removed.length}건</strong>
               <ul>
                 {preview.added.map((g) => <li key={keyOf(g)}>+ {describe(g)}</li>)}
@@ -165,7 +165,7 @@ export function PermissionsPage() {
             변경 사유
             <input value={reason} onChange={(e) => setReason(e.target.value)} style={{ display: "block", width: "100%" }} />
           </label>
-          <button onClick={save} disabled={!reason.trim()}>저장</button>
+          <button className="primary" onClick={save} disabled={!reason.trim()}>저장</button>
         </>
       )}
       {message && <p role="status">{message}</p>}

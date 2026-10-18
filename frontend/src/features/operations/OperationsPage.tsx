@@ -8,7 +8,6 @@ type Job = { id: string; kind: string; status: string; attempts: number; max_att
 
 // 색만으로 구분하지 않도록 기호와 문구를 함께 쓴다
 const LABEL: Record<Status, string> = { OK: "✔ 정상", WARN: "▲ 경고", FAILED: "✖ 장애", UNCHECKED: "? 미점검" };
-const COLOR: Record<Status, string> = { OK: "#e6f4ea", WARN: "#fff4e5", FAILED: "#fdecea", UNCHECKED: "#f1f3f4" };
 
 /** 운영 대시보드: 미점검을 정상으로 표시하지 않고, 백업 성공과 복구 시험 성공을 구분한다. 복구 버튼은 없다(승인된 절차로 수행). */
 export function OperationsPage() {
@@ -29,17 +28,17 @@ export function OperationsPage() {
     reload();
   }, []);
 
-  if (!dash) return <main style={{ padding: 16 }}>{error && <p role="alert">{error}</p>}</main>;
+  if (!dash) return <main className="page">{error && <p role="alert">{error}</p>}</main>;
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12 }}>
+    <main className="page">
       <h1>운영 대시보드</h1>
       <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version}{dash.maintenance && " · 점검 중"}</p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>
+      <div className="status-grid">
         {dash.cards.map((c) => (
-          <section key={c.key} aria-label={c.title} style={{ background: COLOR[c.status], borderRadius: 8, padding: 10 }}>
-            <h2 style={{ margin: 0, fontSize: 15 }}>{c.title}</h2>
+          <section key={c.key} aria-label={c.title} className={`status-card ${c.status}`}>
+            <h2 style={{ fontSize: 15, lineHeight: "22.5px" }}>{c.title}</h2>
             <strong>{LABEL[c.status]}</strong>
-            <p style={{ margin: "4px 0" }}>{c.message}</p>
+            <p>{c.message}</p>
             <small>점검 {new Date(c.checked_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</small>
           </section>
         ))}

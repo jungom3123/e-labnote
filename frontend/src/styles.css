@@ -1,0 +1,192 @@
+/*
+ * 디자인 토큰: 프로젝트 루트 DESIGN.MD(Toss TDS 참고) 값만 사용한다.
+ * 문서 값이 WCAG를 못 넘는 곳은 같은 팔레트의 더 진한 단계로 바꿨다(괄호 안은 흰 배경 대비).
+ *  - 주요 버튼 배경: primary #3182f6(3.71:1) 대신 blue700 #1b64da(5.41:1)
+ *  - 보조 글자: muted #8b95a1(3.04:1) 대신 body #4e5968(7.11:1), 흰 배경 캡션만 grey600(4.62:1)
+ *  - 포커스 링: 문서의 연한 파랑 링은 흰 배경 3:1 미달 → blue700 2px 외곽선
+ * 그림자·모션 토큰은 문서에 없어 쓰지 않는다(면·경계 색으로만 층 구분).
+ */
+:root {
+  --color-primary-strong: #1b64da; /* blue700 = weak-foreground */
+  --color-primary-stronger: #1957c2; /* blue800, 주요 버튼 hover */
+  --color-weak-bg: #e8f3ff; /* weak-background = blue50 */
+  --color-weak-fg: #1b64da; /* weak-foreground */
+  --color-blue100: #c9e2ff;
+  --color-canvas: #ffffff;
+  --color-fg: #191f28; /* foreground = grey900 */
+  --color-body: #4e5968; /* body = grey700 */
+  --color-caption: #6b7684; /* grey600, 흰 배경에서만 */
+  --color-surface: #f2f4f6; /* surface = grey100 */
+  --color-grey50: #f9fafb;
+  --color-border: #e5e8eb; /* border = grey200, 장식용 구분선 */
+  --color-control-border: #8b95a1; /* grey500, 입력 경계 3:1 */
+  --color-grey800: #333d4b;
+  --color-red50: #ffeeee;
+  --color-red800: #bc1b2a;
+  --color-red900: #a51926;
+  --color-green50: #f0faf6;
+  --color-green900: #027648;
+  --color-orange50: #fff3e0;
+  --color-orange500: #fe9800;
+  --color-yellow50: #fff9e7;
+
+  --space-xs: 4px;
+  --space-sm: 6px;
+  --space-md: 8px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px; /* 문서 크롬의 작은 면 — 입력·패널에 확장 사용 */
+  --radius-button-small: 8px;
+  --radius-button-medium: 10px;
+
+  /* Toss Product Sans는 배포 권리가 확인되지 않아 설치하지 않는다. 있으면 쓰고, 없으면 문서의 안전 기본값으로 대체. */
+  --font-sans: "Toss Product Sans", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 16px; /* body 16/24 */
+  line-height: 24px;
+}
+
+/* 제목: h1=문서 h3 역할(24/36/600), h2=t4(20/29), h3=t5(17/25.5) */
+h1 { font-size: 24px; line-height: 36px; font-weight: 600; margin: 0; }
+h2 { font-size: 20px; line-height: 29px; font-weight: 600; margin: 0; }
+h3 { font-size: 17px; line-height: 25.5px; font-weight: 600; margin: 0; }
+p { margin: 0; }
+small, .caption { font-size: 13px; line-height: 19.5px; color: var(--color-caption); }
+
+a { color: var(--color-primary-strong); text-underline-offset: 2px; }
+
+label { color: var(--color-body); font-size: 14px; line-height: 21px; }
+/* 입력·선택칸 라벨은 위에 쌓는다(체크박스 라벨은 옆에 그대로) */
+label:has(> input:not([type="checkbox"]), > select, > textarea) { display: inline-grid; gap: var(--space-xs); align-content: start; }
+
+input, select, textarea {
+  font: inherit;
+  font-size: 16px;
+  color: var(--color-fg);
+  background: var(--color-canvas);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  min-height: 38px;
+  max-width: 100%;
+}
+textarea { line-height: 24px; }
+input::placeholder, textarea::placeholder { color: var(--color-caption); }
+input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; accent-color: var(--color-primary-strong); vertical-align: middle; }
+input:disabled, select:disabled, textarea:disabled { background: var(--color-surface); color: var(--color-body); }
+
+/* 버튼: TDS 크기 체계 중 웹에 맞는 medium(38px/10px)·small(32px/8px). 기본은 weak 변형 */
+button {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22.5px;
+  min-height: 38px;
+  padding: 0 var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-button-medium);
+  background: var(--color-weak-bg);
+  color: var(--color-weak-fg);
+  cursor: pointer;
+  max-width: 100%;
+}
+button:active:not(:disabled) { transform: scale(0.96); } /* TDS pressed: 크기 피드백 */
+button:disabled { background: var(--color-surface); color: var(--color-body); cursor: not-allowed; }
+button.primary { background: var(--color-primary-strong); color: #ffffff; }
+button.primary:hover:not(:disabled) { background: var(--color-primary-stronger); }
+button.danger { background: var(--color-red50); color: var(--color-red800); }
+button.small { min-height: 32px; font-size: 14px; padding: 0 var(--space-md); border-radius: var(--radius-button-small); }
+button.text { background: transparent; padding: 0 var(--space-xs); min-height: 32px; }
+button[aria-pressed="true"] { background: var(--color-blue100); color: var(--color-fg); }
+
+:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; }
+
+table { display: block; overflow-x: auto; max-width: 100%; border-collapse: collapse; font-size: 14px; line-height: 21px; }
+th, td { text-align: left; padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-border); vertical-align: top; }
+th { color: var(--color-body); font-weight: 600; }
+
+ul, ol { margin: 0; padding-left: 20px; }
+li + li { margin-top: var(--space-xs); }
+img { max-width: 100%; }
+code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space-xs); border-radius: var(--radius-sm); }
+
+/* ---- 레이아웃 ---- */
+.app-header {
+  display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); align-items: center;
+  padding: var(--space-md) var(--space-xl); border-bottom: 1px solid var(--color-border); background: var(--color-canvas);
+  position: sticky; top: 0; z-index: 1;
+}
+.app-header a { color: var(--color-body); text-decoration: none; font-size: 15px; font-weight: 600; padding: var(--space-sm) var(--space-xs); border-radius: var(--radius-sm); }
+.app-header a:hover { color: var(--color-fg); }
+.app-header a[aria-current="page"] { color: var(--color-primary-strong); }
+.app-header .user { margin-left: auto; color: var(--color-body); font-size: 14px; }
+
+.page { padding: var(--space-xl); display: grid; gap: var(--space-lg); max-width: 1080px; }
+.page.narrow { max-width: 900px; }
+.page-head { display: flex; gap: var(--space-md) var(--space-lg); align-items: end; flex-wrap: wrap; }
+
+.panel { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--color-canvas); }
+.panel.quiet { background: var(--color-grey50); }
+.row { display: flex; gap: var(--space-md); align-items: end; flex-wrap: wrap; }
+.stack { display: grid; gap: var(--space-md); }
+.field { display: grid; gap: var(--space-xs); }
+.wide { display: block; width: 100%; }
+
+/* 알림 띠: 글자는 진한 텍스트 토큰, 의미 색은 배경과 왼쪽 경계(비텍스트)로만 */
+.notice { padding: var(--space-md) var(--space-lg); border-radius: var(--radius-md); border-left: 4px solid transparent; font-size: 14px; line-height: 21px; color: var(--color-fg); }
+.notice.info { background: var(--color-weak-bg); border-left-color: var(--color-primary-strong); }
+.notice.warn { background: var(--color-yellow50); border-left-color: var(--color-orange500); }
+.notice.danger { background: var(--color-red50); border-left-color: var(--color-red800); }
+
+/* 배지(상태 표시, 동작 아님): weak 변형 */
+.badge { display: inline-block; font-size: 13px; line-height: 19.5px; font-weight: 600; padding: 2px var(--space-md); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-grey800); white-space: nowrap; }
+.badge.ok { background: var(--color-green50); color: var(--color-green900); }
+.badge.info { background: var(--color-weak-bg); color: var(--color-weak-fg); }
+.badge.warn { background: var(--color-orange50); color: var(--color-fg); }
+.badge.danger { background: var(--color-red50); color: var(--color-red900); }
+
+/* 오류 문구: 위험 색(red800, 흰 배경 5.62:1) + 문구 자체로 상태를 말한다 */
+.error, [role="alert"] { color: var(--color-red800); font-size: 14px; line-height: 21px; font-weight: 600; }
+
+/* 노트 카드 */
+.note-card { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--color-canvas); }
+.note-card.locked { background: var(--color-grey50); }
+.note-card header { display: flex; gap: var(--space-md); align-items: baseline; flex-wrap: wrap; }
+.note-card header .number { font-weight: 700; font-size: 17px; }
+.note-card header .project { color: var(--color-body); font-size: 14px; }
+.note-card header .badge { margin-left: auto; }
+.note-card footer { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+
+.dialog { border: 2px solid var(--color-primary-strong); border-radius: var(--radius-md); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--color-canvas); }
+
+/* 운영 상태 카드 */
+.status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-md); }
+.status-card { border-radius: var(--radius-md); padding: var(--space-lg); display: grid; gap: var(--space-xs); color: var(--color-fg); border-left: 4px solid transparent; }
+.status-card.OK { background: var(--color-green50); border-left-color: var(--color-green900); }
+.status-card.WARN { background: var(--color-orange50); border-left-color: var(--color-orange500); }
+.status-card.FAILED { background: var(--color-red50); border-left-color: var(--color-red800); }
+.status-card.UNCHECKED { background: var(--color-surface); border-left-color: var(--color-control-border); }
+.status-card small { color: var(--color-body); }
+
+.snippet { font-size: 14px; line-height: 21px; color: var(--color-body); }
+
+@media (max-width: 640px) {
+  .app-header { padding: var(--space-md) var(--space-lg); }
+  .page { padding: var(--space-lg); }
+  .row > label, .row > select, .row > input { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled) { transform: none; }
+}

@@ -48,8 +48,8 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
   }
 
   return (
-    <section aria-label="원본 파일" style={{ border: "1px solid #ddd", padding: 8, display: "grid", gap: 6 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>원본 파일</h2>
+    <section aria-label="원본 파일" className="panel">
+      <h2>원본 파일</h2>
       <label>
         파일 올리기 (PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하)
         <input type="file" onChange={upload} disabled={busy} accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" />

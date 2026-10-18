@@ -47,8 +47,8 @@ function AddForm({ label, fields, onSubmit }: { label: string; fields: [string, 
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} style={{ border: "1px solid #ddd", padding: 8, display: "grid", gap: 6 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
+    <section aria-label={title} className="panel">
+      <h2>{title}</h2>
       {children}
     </section>
   );
@@ -72,7 +72,7 @@ export function CatalogPage() {
   const post = (path: string, data: object, reload: () => void) => api.post(path, data, newRequestKey()).then(reload);
 
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 960 }}>
+    <main className="page">
       <h1>자료실</h1>
       <p>원료·로트·배합·문서의 출처 관계만 관리합니다. 재고 수량·보관 위치는 다루지 않습니다.</p>
 

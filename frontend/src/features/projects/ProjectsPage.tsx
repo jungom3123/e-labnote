@@ -53,7 +53,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
   const groups: { id: string | null; name: string }[] = [...folders, { id: null, name: "미분류" }];
 
   return (
-    <main style={{ padding: 16, display: "grid", gridTemplateColumns: "minmax(240px, 1fr) 2fr", gap: 16 }}>
+    <main className="page">
       <div>
         <h1>프로젝트</h1>
         <nav aria-label="프로젝트 폴더">
@@ -89,7 +89,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
                   {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
               </label>
-              <button type="submit">프로젝트 생성</button>
+              <button type="submit" className="primary">프로젝트 생성</button>
             </form>
           </>
         )}

@@ -53,7 +53,7 @@ export function SearchPage() {
   }
 
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 900 }}>
+    <main className="page">
       <h1>검색</h1>
       <form onSubmit={run} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <label>검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
@@ -65,7 +65,7 @@ export function SearchPage() {
           </select>
         </label>
         <label><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> 과거 버전 포함</label>
-        <button type="submit">검색</button>
+        <button type="submit" className="primary">검색</button>
       </form>
       {error && <p role="alert">{error}</p>}
       {result && (
@@ -76,7 +76,7 @@ export function SearchPage() {
               <li key={i.id}>
                 {i.note_id ? <a href={`#/notes/${i.note_id}`}>{i.display_number}{i.revision_no ? ` v${i.revision_no}` : ""} · {i.title}</a> : <span>원본: {i.title}</span>}
                 {" "}[{STATE[i.state] ?? i.state}{!i.is_latest && " · 과거 버전"} · {MATCH[i.match]}]{i.work_date && ` · ${i.work_date}`}
-                <div style={{ fontSize: 13, color: "#555" }}>{i.snippet}</div>
+                <div className="snippet">{i.snippet}</div>
               </li>
             ))}
           </ol>

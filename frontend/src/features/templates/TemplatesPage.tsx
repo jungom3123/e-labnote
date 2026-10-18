@@ -38,7 +38,7 @@ export function TemplatesPage() {
   }
 
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 820 }}>
+    <main className="page">
       <h1>템플릿 관리</h1>
       <p>템플릿을 고치면 새 버전이 만들어지며, 이미 작성한 노트는 바뀌지 않습니다. 사용된 템플릿은 삭제하지 않고 사용 중지합니다.</p>
       <label>
@@ -62,7 +62,7 @@ export function TemplatesPage() {
                     {!t.is_default && t.latest_version_no && (
                       <button onClick={() => run(() => api.post(`/templates/${t.id}/default`, {}, newRequestKey()))}>기본으로 지정</button>
                     )}
-                    <button onClick={() => run(() => api.post(`/templates/${t.id}/retire`, { reason: "사용 중지" }, newRequestKey()))}>사용 중지</button>
+                    <button className="danger" onClick={() => run(() => api.post(`/templates/${t.id}/retire`, { reason: "사용 중지" }, newRequestKey()))}>사용 중지</button>
                   </>
                 )}
                 {editing === t.id && (
@@ -77,7 +77,7 @@ export function TemplatesPage() {
           </ul>
           <div>
             <label>새 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <button disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { collection_id: collId, name }, newRequestKey())).then(() => setName(""))}>
+            <button className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { collection_id: collId, name }, newRequestKey())).then(() => setName(""))}>
               템플릿 만들기
             </button>
           </div>
@@ -100,7 +100,7 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: object) => void; onCa
   }
 
   return (
-    <section aria-label="새 버전 편집" style={{ border: "1px solid #ccc", padding: 8, display: "grid", gap: 6 }}>
+    <section aria-label="새 버전 편집" className="panel quiet">
       <label>
         기본 본문
         <textarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={4} style={{ display: "block", width: "100%" }} />
@@ -116,7 +116,7 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: object) => void; onCa
       ))}
       <div>
         <button onClick={() => setFields([...fields, { label: "", type: "text" }])}>입력 항목 추가</button>
-        <button onClick={save}>버전 저장</button>
+        <button className="primary" onClick={save}>버전 저장</button>
         <button onClick={onCancel}>취소</button>
       </div>
     </section>

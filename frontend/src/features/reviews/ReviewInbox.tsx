@@ -46,7 +46,7 @@ export function ReviewInbox() {
 
   const snap = detail?.revision.snapshot;
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 900 }}>
+    <main className="page">
       <h1>검토함</h1>
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       {items.length === 0 && <p>지정된 검토 요청이 없습니다.</p>}
@@ -58,7 +58,7 @@ export function ReviewInbox() {
         ))}
       </ul>
       {detail && snap && (
-        <section aria-label="검토 대상" style={{ border: "1px solid #ccc", borderRadius: 8, padding: 12, display: "grid", gap: 6 }}>
+        <section aria-label="검토 대상" className="panel">
           <h2 style={{ margin: 0 }}>{snap.display_number} v{detail.revision.revision_no} · {snap.title}</h2>
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · 작성 {snap.author.display_name} · 제출 {snap.submitted_by.display_name}{snap.handed_over ? " (인계 후 제출)" : ""}</p>
           {snap.amendment_reason && <p style={{ margin: 0 }}>정정 사유: {snap.amendment_reason}</p>}
@@ -76,9 +76,9 @@ export function ReviewInbox() {
           <p style={{ margin: 0 }}>{detail.statement}</p>
           <label>암호 재확인 <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
-            <button onClick={() => submit("APPROVE")} disabled={!password}>승인</button>
+            <button className="primary" onClick={() => submit("APPROVE")} disabled={!password}>승인</button>
             <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-            <button onClick={() => submit("RETURN")} disabled={!reason.trim()}>반려</button>
+            <button className="danger" onClick={() => submit("RETURN")} disabled={!reason.trim()}>반려</button>
           </div>
           {error && <p role="alert">{error}</p>}
         </section>

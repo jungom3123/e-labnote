@@ -23,7 +23,7 @@ export function AuditPage() {
   }, [scope]);
 
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12 }}>
+    <main className="page">
       <h1>감사기록</h1>
       <label>감사 범위
         <select value={scope} onChange={(e) => setScope(e.target.value)}>

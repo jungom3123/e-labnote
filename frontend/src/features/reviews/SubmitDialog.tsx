@@ -40,7 +40,7 @@ export function SubmitDialog({ draft, onDone, onCancel }: { draft: Draft; onDone
   }
 
   return (
-    <div role="dialog" aria-label="제출 확인" aria-modal="true" style={{ border: "2px solid #444", borderRadius: 8, padding: 12, display: "grid", gap: 8 }}>
+    <div role="dialog" aria-label="제출 확인" aria-modal="true" className="dialog">
       <strong>{draft.display_number} · 작업 버전 {draft.draft_version}</strong>
       <p style={{ margin: 0 }}>{STATEMENT}</p>
       <p style={{ margin: 0, fontSize: 13 }}>
@@ -58,7 +58,7 @@ export function SubmitDialog({ draft, onDone, onCancel }: { draft: Draft; onDone
         <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={submit} disabled={busy || !reviewerId || !password}>확인하고 제출</button>
+        <button className="primary" onClick={submit} disabled={busy || !reviewerId || !password}>확인하고 제출</button>
         <button onClick={onCancel} disabled={busy}>취소</button>
       </div>
       {error && <p role="alert">{error}</p>}

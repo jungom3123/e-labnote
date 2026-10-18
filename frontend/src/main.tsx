@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import "./styles.css";
 import { api } from "./api/client";
 import { LoginPage } from "./features/auth/LoginPage";
 import { loadMe, logout, Me } from "./features/auth/session";
@@ -28,6 +29,18 @@ function useHash() {
   return hash;
 }
 
+/** 현재 화면 메뉴에 aria-current="page"를 붙인다(시각 강조와 보조기기 안내를 함께). */
+function markCurrent(hash: string) {
+  return (el: HTMLElement | null) => {
+    if (!el) return;
+    const here = hash === "" ? "#/" : hash.startsWith("#/notes/") ? "" : hash;
+    el.querySelectorAll("a").forEach((a) => {
+      if (a.getAttribute("href") === here) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+  };
+}
+
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [caps, setCaps] = useState<Caps | null>(null);
@@ -47,7 +60,7 @@ function App() {
   const home = hash === "" || hash === "#/";
   return (
     <>
-      <header style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
+      <header className="app-header" ref={markCurrent(hash)}>
         {!reviewOnly && <a href="#/">하루 작성</a>}
         <a href="#/search">검색</a>
         <a href="#/reviews">검토함</a>
@@ -62,11 +75,11 @@ function App() {
             {can("operations.view") && <a href="#/operations">운영</a>}
           </>
         )}
-        <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
+        <span className="user">{me.display_name}님</span>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
       </header>
       {reviewOnly && (
-        <p role="status" aria-label="세션 모드" style={{ margin: 0, padding: "6px 12px", background: "#e8f3ff" }}>
+        <p role="status" aria-label="세션 모드" className="notice info" style={{ borderRadius: 0 }}>
           검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.
         </p>
       )}

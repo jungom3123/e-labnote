@@ -24,6 +24,10 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   clean: "저장됨", dirty: "미저장 변경 있음", saving: "저장 중", saved: "서버 저장 완료",
   failed: "저장 실패", conflict: "수정 충돌", auth: "다시 로그인 필요",
 };
+// 색만으로 구분하지 않는다: 배지 글자가 상태를 말하고 색은 보조
+const STATUS_BADGE: Record<SaveStatus, string> = {
+  clean: "", dirty: "warn", saving: "info", saved: "ok", failed: "danger", conflict: "danger", auth: "danger",
+};
 const RESULT_STATUS: [string, string][] = [["", "선택 안 함"], ["IN_PROGRESS", "진행 중"], ["WAITING", "결과 대기"], ["DONE", "완료"], ["STOPPED", "중단"]];
 const NONE_REASON: [string, string][] = [["NON_EXPERIMENT", "실험 아님"], ["ONE_OFF", "일회성 업무"], ["OTHER", "기타"]];
 
@@ -209,7 +213,7 @@ export function NoteCard(props: {
 
   if (!draft || !form) {
     return (
-      <article aria-label="새 노트" style={cardStyle}>
+      <article aria-label="새 노트" className="note-card">
         <p>프로젝트를 선택하면 초안이 만들어집니다.</p>
         <label>
           프로젝트
@@ -236,28 +240,28 @@ export function NoteCard(props: {
   return (
     <article
       aria-label={`${draft.display_number} ${draft.project_code}`}
-      style={cardStyle}
+      className="note-card"
       onBlur={(e) => {
         // 카드 밖으로 포커스가 나가면 즉시 저장 시도
         if (status === "dirty" && !e.currentTarget.contains(e.relatedTarget as Node)) void queue.current?.flush();
       }}
     >
-      <header style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-        <strong>{draft.display_number}</strong>
-        <span>{draft.project_code} · {draft.project_name}</span>
-        <span role="status" style={{ marginLeft: "auto" }}>{STATUS_TEXT[status]}</span>
+      <header>
+        <strong className="number">{draft.display_number}</strong>
+        <span className="project">{draft.project_code} · {draft.project_name}</span>
+        <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
       </header>
       {draft.latest_finalized_revision_no && (
-        <p style={{ margin: 0, background: "#e8f3ff", padding: 6 }}>정정 작성 중 · 기존 v{draft.latest_finalized_revision_no} 확정</p>
+        <p className="notice info">정정 작성 중 · 기존 v{draft.latest_finalized_revision_no} 확정</p>
       )}
       {recovery && (
-        <div role="region" aria-label="복구 안내" style={{ background: "#fff8e1", padding: 8 }}>
+        <div role="region" aria-label="복구 안내" className="notice warn">
           서버에 저장되지 않은 입력이 이 탭에 남아 있습니다(백업 아님).{" "}
           <button onClick={applyRecovery}>복구</button> <button onClick={dropRecovery}>버리기</button>
         </div>
       )}
       {status === "conflict" && (
-        <div role="region" aria-label="충돌 안내" style={{ background: "#fdecea", padding: 8 }}>
+        <div role="region" aria-label="충돌 안내" className="notice danger">
           다른 곳에서 먼저 저장했습니다. 내 입력은 지우지 않았습니다.{" "}
           <button onClick={reloadFromServer}>서버 최신본 열기(내 입력은 복구 안내로 보관)</button>
         </div>
@@ -314,11 +318,11 @@ export function NoteCard(props: {
       </div>
       <label>결과 요약 <textarea value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
       <label>본문 <textarea value={form.body} rows={4} onChange={(e) => edit({ body: e.target.value })} {...ime} style={wide} /></label>
-      <footer style={{ display: "flex", gap: 8 }}>
+      <footer>
         <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
         <button onClick={props.onHide}>닫기</button>
-        <button onClick={() => setDiscarding(true)}>폐기</button>
-        <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} style={{ marginLeft: "auto" }}>제출</button>
+        <button className="danger" onClick={() => setDiscarding(true)}>폐기</button>
+        <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary" style={{ marginLeft: "auto" }}>제출</button>
       </footer>
       {submitting && (
         <SubmitDialog draft={draft} onCancel={() => setSubmitting(false)}
@@ -327,7 +331,7 @@ export function NoteCard(props: {
       {discarding && (
         <div>
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</button>
+          <button className="danger" disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</button>
           <button onClick={() => setDiscarding(false)}>취소</button>
         </div>
       )}
@@ -356,11 +360,11 @@ function LockedCard({ draft, onReopen, onHide }: { draft: Draft; onReopen: (d: D
   }
 
   return (
-    <article aria-label={`${draft.display_number} ${draft.project_code}`} style={{ ...cardStyle, background: "#fafafa" }}>
-      <header style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-        <strong>{draft.display_number}</strong>
-        <span>{draft.project_code} · {draft.project_name}</span>
-        <span role="status" style={{ marginLeft: "auto" }}>{label}</span>
+    <article aria-label={`${draft.display_number} ${draft.project_code}`} className="note-card locked">
+      <header>
+        <strong className="number">{draft.display_number}</strong>
+        <span className="project">{draft.project_code} · {draft.project_name}</span>
+        <span role="status" className={`badge ${draft.workflow_state === "FINALIZED" ? "ok" : draft.workflow_state === "RETURNED" ? "warn" : "info"}`}>{label}</span>
       </header>
       <p style={{ margin: 0 }}><strong>{draft.title}</strong> — {draft.result_summary}</p>
       {draft.workflow_state === "RETURNED" && <button onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</button>}
@@ -381,5 +385,4 @@ function LockedCard({ draft, onReopen, onHide }: { draft: Draft; onReopen: (d: D
   );
 }
 
-const cardStyle = { border: "1px solid #ccc", borderRadius: 8, padding: 12, display: "grid", gap: 8 } as const;
 const wide = { display: "block", width: "100%" } as const;

@@ -14,7 +14,7 @@ export function NotificationsPage() {
   }, []);
 
   return (
-    <main style={{ padding: 16, maxWidth: 800 }}>
+    <main className="page">
       <h1>알림</h1>
       <ul aria-label="알림 목록">
         {items.map((n) => (

@@ -46,7 +46,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
 
   const snap = selected?.snapshot;
   return (
-    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 960 }}>
+    <main className="page">
       <h1>{snap?.display_number ?? ""} 기록</h1>
       {error && <p role="alert">{error}</p>}
       <ul aria-label="개정본 목록">
@@ -60,7 +60,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
         ))}
       </ul>
       {selected && snap && (
-        <section aria-label="선택한 개정본" style={{ border: "1px solid #ccc", borderRadius: 8, padding: 12, display: "grid", gap: 4 }}>
+        <section aria-label="선택한 개정본" className="panel">
           <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}</h2>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
@@ -99,7 +99,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
         </div>
       )}
       {diff && (
-        <section aria-label="변경 비교" style={{ border: "1px solid #ccc", borderRadius: 8, padding: 12 }}>
+        <section aria-label="변경 비교" className="panel">
           {diff.fields.length === 0 && diff.body.length === 0 && <p>바뀐 내용이 없습니다.</p>}
           <table>
             <tbody>
@@ -153,11 +153,11 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
             {c.withdrawn ? <em>철회된 의견</em> : <>{c.text}{c.edited && " (수정됨)"}</>}
             {c.author_id === userId && !c.withdrawn && (
               <>
-                {" "}<button onClick={() => { setEditing(c.id); setEditText(c.text ?? ""); }}>수정</button>
-                <button onClick={() => run(() => api.post(`/comments/${c.id}/withdraw`, {}, newRequestKey()))}>철회</button>
+                {" "}<button className="small" onClick={() => { setEditing(c.id); setEditText(c.text ?? ""); }}>수정</button>
+                <button className="small danger" onClick={() => run(() => api.post(`/comments/${c.id}/withdraw`, {}, newRequestKey()))}>철회</button>
               </>
             )}
-            <button onClick={async () => setHistoryOf({ id: c.id, rows: await api.get(`/comments/${c.id}/revisions`) })}>이력</button>
+            <button className="small text" onClick={async () => setHistoryOf({ id: c.id, rows: await api.get(`/comments/${c.id}/revisions`) })}>이력</button>
             {editing === c.id && (
               <div>
                 <label>의견 수정 <input value={editText} onChange={(e) => setEditText(e.target.value)} /></label>
@@ -179,7 +179,7 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
           {revisions.map((r) => <option key={r.id} value={r.id}>v{r.revision_no}</option>)}
         </select>
       </label>
-      <button disabled={!text.trim()} onClick={() => run(() => api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey())).then(() => setText(""))}>
+      <button className="primary" disabled={!text.trim()} onClick={() => run(() => api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey())).then(() => setText(""))}>
         의견 남기기
       </button>
       {error && <p role="alert">{error}</p>}
