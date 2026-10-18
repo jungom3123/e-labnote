@@ -11,6 +11,7 @@ from apps.core.idempotency import payload_hash, run_once
 from apps.core.validation import get_or_404
 from apps.notes.contracts import STATEMENTS, SubmitInput
 from apps.notes.models import DraftAttachment, Note, NoteRevision, NoteWorkingCopy
+from apps.search.indexing import index_draft, index_revision
 from apps.notes.services import (
     DraftVersionConflict, _can, _project_ref, _readable_draft, _require_editable, _view, list_attachments, snapshot_of,
 )
@@ -151,6 +152,8 @@ def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMe
             workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id) != 1:
             raise DraftVersionConflict()
         notify(reviewer.id, "REVIEW_REQUESTED", rev.id)
+        index_revision(rev)
+        index_draft(locked)
         append_event(actor, "note.submitted", ResourceRef("note", locked.id), meta, after_ref=f"revision:{rev.id}")
         return rev.id, no
 
@@ -177,6 +180,7 @@ def _reopen(actor, note_id, from_state, base_revision_id, meta, action, reason="
             updated_at=timezone.now(),
         )
         Note.objects.filter(id=locked.id).update(workflow_state="DRAFT")
+        index_draft(locked)
         append_event(actor, action, ResourceRef("note", locked.id), meta, before_ref=f"revision:{base}")
         return locked.id, d.row_version + 1
 

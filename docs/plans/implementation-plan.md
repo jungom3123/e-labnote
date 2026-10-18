@@ -255,10 +255,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: SearchQuery. 출력: search_records(actor: ActorContext, query: SearchQuery) -> Page; rebuild_search_document(owner: ResourceRef) -> None.
 - **시험 파일:** `backend/tests/security/test_search_visibility.py; backend/tests/performance/test_search.py`
 
-- [ ] 시험: 실험·배합·로트 정확 일치 우선; 비공개 자료가 결과·개수·자동완성에 없음; 미권한 원본 추출 내용 차단; 짧은 한국어 검색·부분 번호 성능; 색인 복구 후 동일 대상 조회.
-- [ ] 구현: 현재 권한으로 검색·개수·커서를 계산하고 원본과 노트의 색인 범위를 분리한다. 벡터 DB는 만들지 않는다.
-- [ ] 검증: `cd backend && pytest tests/security/test_search_visibility.py tests/performance/test_search.py -q`
-- [ ] 커밋: `feat: add permission-aware exact and text search`
+- [x] 시험: 실험·배합·로트 정확 일치 우선; 비공개 자료가 결과·개수·자동완성에 없음; 미권한 원본 추출 내용 차단; 짧은 한국어 검색·부분 번호 성능; 색인 복구 후 동일 대상 조회.
+- [x] 구현: 현재 권한으로 검색·개수·커서를 계산하고 원본과 노트의 색인 범위를 분리한다. 벡터 DB는 만들지 않는다.
+- [x] 검증: `cd backend && pytest tests/security/test_search_visibility.py tests/performance/test_search.py -q`
+- [x] 커밋: `feat: add permission-aware exact and text search`
+
+> **T11 작업 기록 (2026-10-19, SQLite):** RED — 검색 앱 미존재로 9건 실패·1건 오류 확인. GREEN — SQLite 156 passed·5 skipped, PostgreSQL 161 passed, `npm run test:e2e` 17 passed. 성능 측정(NFR-005 제안 목표 대비, 합성 색인 문서 1만 건, 로컬 개발 PC·단일 프로세스·동시 사용자 없음): SQLite p95 번호 정확 19 ms·부분 번호 20 ms·짧은 한국어 21 ms, PostgreSQL 16.2 p95 각각 194·187·184 ms — 목표(번호 1초, 본문 2초) 이내. 동시 사용자 부하·실제 노트 1만 건·운영 서버 측정은 T15에 남긴다. 구현: 색인 문서(제출 개정본·작업 초안·원본 추출본)를 업무 트랜잭션 안에서 동기 갱신하고 `rebuild_search_index` 명령으로 원본에서 재생성. 결과·전체 개수·자동완성 모두 같은 현재 권한 필터(제출본 `notes.read`, 초안은 본인·담당자 SELF 또는 ANY, 원본 추출본은 원본 묶음 `assets.read` — 노트 권한과 분리)를 거치며 회수는 다음 요청부터 반영된다. 정렬은 번호 정확 일치(노트번호·실험·배합·시료·사용 로트, 앞뒤 공백 경계로 0012≠12) → 번호 일부 → 제목 → 본문. 과거 개정본은 선택 시에만 포함. 프로젝트·작성자·상태·업무일 필터. 내장 PostgreSQL에 `pg_trgm`이 없어 `ILIKE` 순차 검색을 쓴다(운영 PostgreSQL에서 trigram 색인 검토). 알려진 한계: SQLite의 `LIKE`는 ASCII 대소문자를 구분하지 않아 개발 DB에서만 `F-01`/`f-01` 정확 일치가 겹친다(PostgreSQL은 구분). 자료(시료·로트) 변경은 해당 노트를 다시 저장하거나 재색인하기 전까지 번호 색인에 반영되지 않는다.
 
 ### T12. 내부 링크·권한 기반 내보내기
 

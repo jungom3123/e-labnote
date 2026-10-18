@@ -35,6 +35,8 @@ def decimal_text(value, field) -> tuple:
 def date_or_none(value, field):
     if value in (None, ""):
         return None
+    if isinstance(value, dt.date):
+        return value
     try:
         return dt.date.fromisoformat(str(value))
     except ValueError:

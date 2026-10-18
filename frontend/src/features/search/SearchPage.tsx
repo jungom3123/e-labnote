@@ -1,0 +1,87 @@
+import { FormEvent, useEffect, useState } from "react";
+import { api, ApiError } from "../../api/client";
+import { listProjects, Project } from "../projects/api";
+
+type Item = {
+  kind: "NOTE" | "DRAFT" | "ASSET";
+  id: string;
+  note_id: string | null;
+  display_number: string;
+  revision_no: number | null;
+  is_latest: boolean;
+  state: string;
+  title: string;
+  snippet: string;
+  work_date: string | null;
+  match: string;
+};
+type Result = { items: Item[]; total: number; next_cursor: string | null };
+
+const STATE: Record<string, string> = { DRAFT: "작성 중", SUBMITTED: "검토 대기", RETURNED: "반려", FINALIZED: "확정", CLEAN: "원본" };
+const MATCH: Record<string, string> = { CODE: "번호 일치", PARTIAL_CODE: "번호 일부", TITLE: "제목", TEXT: "본문" };
+
+/** 통합 검색: 번호 정확 일치 우선. 권한 없는 기록은 결과·개수·자동완성에 나오지 않는다. */
+export function SearchPage() {
+  const [q, setQ] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [history, setHistory] = useState(false);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [suggestions, setSuggestions] = useState<{ label: string }[]>([]);
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    listProjects().then(setProjects, () => setProjects([]));
+  }, []);
+  useEffect(() => {
+    if (q.trim().length < 2) return setSuggestions([]);
+    const t = setTimeout(() => api.get<{ label: string }[]>(`/search/suggest?q=${encodeURIComponent(q)}`).then(setSuggestions, () => setSuggestions([])), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  async function run(e?: FormEvent) {
+    e?.preventDefault();
+    setError("");
+    const params = new URLSearchParams({ q });
+    if (projectId) params.set("project_id", projectId);
+    if (history) params.set("include_history", "1");
+    try {
+      setResult(await api.get<Result>(`/search?${params}`));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : String(err));
+    }
+  }
+
+  return (
+    <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 900 }}>
+      <h1>검색</h1>
+      <form onSubmit={run} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <label>검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
+        <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>
+        <label>프로젝트
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">전체</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+          </select>
+        </label>
+        <label><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> 과거 버전 포함</label>
+        <button type="submit">검색</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {result && (
+        <section aria-label="검색 결과">
+          <p role="status">총 {result.total}건</p>
+          <ol>
+            {result.items.map((i) => (
+              <li key={i.id}>
+                {i.note_id ? <a href={`#/notes/${i.note_id}`}>{i.display_number}{i.revision_no ? ` v${i.revision_no}` : ""} · {i.title}</a> : <span>원본: {i.title}</span>}
+                {" "}[{STATE[i.state] ?? i.state}{!i.is_latest && " · 과거 버전"} · {MATCH[i.match]}]{i.work_date && ` · ${i.work_date}`}
+                <div style={{ fontSize: 13, color: "#555" }}>{i.snippet}</div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </main>
+  );
+}

@@ -11,6 +11,7 @@ from apps.notes.contracts import STATEMENTS
 from apps.notes.models import Note
 from apps.reviews.contracts import ReviewDecisionInput
 from apps.reviews.models import InternalAttestation, ReviewDecision, ReviewRequest
+from apps.search.indexing import index_revision
 
 
 def _can_review(actor: ActorContext, review: ReviewRequest) -> bool:
@@ -93,6 +94,7 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
         if moved != 1:
             raise StateConflictError("노트 상태가 바뀌었습니다.")
         notify(note.responsible_user_id, f"REVIEW_{new_status}", rev.id)
+        index_revision(rev)
         action = "review.approved" if data.decision == "APPROVE" else "review.returned"
         append_event(actor, action, ResourceRef("note_revision", rev.id), CommandMeta(meta.request_id, meta.idempotency_key, reason or None))
         return locked.id, locked.row_version + 1

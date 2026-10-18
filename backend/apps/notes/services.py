@@ -20,6 +20,8 @@ from apps.core.validation import date_or_none, get_or_404
 from apps.notes.contracts import DraftCreateInput, DraftSaveResult, etag_of
 from apps.notes.models import Note, NoteCounter, NoteWorkingCopy, ResponsibilityTransfer
 from apps.projects.models import Project
+from apps.search.indexing import index_draft
+from apps.search.models import SearchDocument
 
 SEOUL = ZoneInfo("Asia/Seoul")
 NONE_REASONS = {"NON_EXPERIMENT", "ONE_OFF", "OTHER"}
@@ -174,6 +176,7 @@ def create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) 
             note=note, work_date=work_date, body_json=body, template_version_id=template_version_id, updated_by_id=actor.user_id,
         )
         append_event(actor, "note.created", ResourceRef("note", note.id), meta)
+        index_draft(note)
         return note.id, 0
 
     payload = {"project": str(project.id), "date": work_date.isoformat(), "template": str(template_version_id)}
@@ -373,6 +376,7 @@ def _commit_version(actor, note, d: NoteWorkingCopy, expected: int, meta: Comman
     )
     action = "note.checkpoint_restored" if restored_from else "note.draft_saved"
     append_event(actor, action, ResourceRef("note", note.id), meta, after_ref=f"draft:{d.row_version}")
+    index_draft(note)
 
 
 class DraftVersionConflict(DomainError):
@@ -428,6 +432,7 @@ def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
         locked.lifecycle_state = "VOID"
         locked.save(update_fields=["lifecycle_state"])
         append_event(actor, "note.voided", ResourceRef("note", note.id), meta)
+        index_draft(locked)
 
 
 def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: CommandMeta) -> None:
@@ -449,6 +454,7 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
         locked.responsible_user = to_user
         locked.save(update_fields=["responsible_user"])
         append_event(actor, "note.responsibility_transferred", ResourceRef("note", note.id), meta, after_ref=f"to:{to_user.id}")
+        SearchDocument.objects.filter(note_id=note.id).update(responsible_id=to_user.id)
 
 
 # 제출·검토 흐름 (submission.py) — 기존 호출부가 notes.services 하나만 보도록 다시 내보낸다

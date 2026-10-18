@@ -163,4 +163,8 @@ def extract_version(version_id) -> None:
         return
     key = f"derived/{v.id}/{EXTRACTOR_ID}-{EXTRACTOR_VERSION}.txt"
     storage.write_derived(key, text.encode("utf-8"))
-    _save_artifact(v, "SUCCEEDED", key=key)
+    with transaction.atomic():
+        _save_artifact(v, "SUCCEEDED", key=key)
+        from apps.search.indexing import index_asset
+
+        index_asset(v, text)

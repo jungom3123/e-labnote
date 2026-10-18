@@ -13,6 +13,7 @@ import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { ReviewInbox } from "./features/reviews/ReviewInbox";
 import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
+import { SearchPage } from "./features/search/SearchPage";
 
 type Caps = { grants: { action: string }[] };
 
@@ -45,6 +46,7 @@ function App() {
     <>
       <header style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
         <a href="#/">하루 작성</a>
+        <a href="#/search">검색</a>
         <a href="#/reviews">검토함</a>
         <a href="#/notifications">알림</a>
         <a href="#/projects">프로젝트</a>
@@ -60,6 +62,7 @@ function App() {
       {hash === "#/reviews" && <ReviewInbox />}
       {hash === "#/notifications" && <NotificationsPage />}
       {hash === "#/audit" && <AuditPage />}
+      {hash === "#/search" && <SearchPage />}
       {hash.startsWith("#/notes/") && <NoteHistoryPage key={hash} noteId={hash.slice("#/notes/".length)} userId={me.id} />}
       {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
       {hash === "#/catalog" && <CatalogPage />}
