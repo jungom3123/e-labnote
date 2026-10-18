@@ -120,7 +120,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 검증: `cd backend && pytest tests/security/test_auth.py -q`
 - [x] 커밋: `feat: add secure identity and core contracts`
 
-> **T01 작업 기록 (2026-10-19, SQLite·Windows 로컬):** RED — `accounts.User` 미설치로 전체 실패 확인. GREEN — `pytest tests/security/test_auth.py -q` 15 passed, `npm run test:e2e` 2 passed, `manage.py check --deploy`는 환경값(SECRET_KEY·ALLOWED_HOSTS)과 HSTS 하위도메인·preload 경고만 남음(O-01·O-02 결정 후 설정). 미실행: PostgreSQL 위 시험(Docker 없음). 범위 조정: ResponsibilityTransfer는 인계 대상(노트)이 생기는 T07, UserSession·AuthenticationEvent는 재인증·세션 모드가 필요한 T09·T14에서 만든다. 관리자 판정은 T02 전 임시로 `User.is_system_admin`을 쓴다. 재설정 요청은 O-09 결정 전이라 토큰을 만들지 않고 감사기록만 남기며, 초기 계정 발급 토큰은 발급한 관리자 응답으로만 전달한다. 로그인 실패 제한(5회/15분)은 프로세스 로컬 캐시다. 커밋: 이 기록을 포함한 `main` 브랜치 커밋(`git log --grep "secure identity"`), 푸시 안 함.
+> **T01 작업 기록 (2026-10-19, SQLite·Windows 로컬):** RED — `accounts.User` 미설치로 전체 실패 확인. GREEN — `pytest tests/security/test_auth.py -q` 15 passed, `npm run test:e2e` 2 passed, `manage.py check --deploy`는 환경값(SECRET_KEY·ALLOWED_HOSTS)과 HSTS 하위도메인·preload 경고만 남음(O-01·O-02 결정 후 설정). 미실행: PostgreSQL 위 시험(Docker 없음). 범위 조정: ResponsibilityTransfer는 인계 대상(노트)이 생기는 T07, UserSession·AuthenticationEvent는 재인증·세션 모드가 필요한 T09·T14에서 만든다. 관리자 판정은 T02 전 임시로 `User.is_system_admin`을 쓴다. 재설정 요청은 O-09 결정 전이라 토큰을 만들지 않고 감사기록만 남기며, 초기 계정 발급 토큰은 발급한 관리자 응답으로만 전달한다. 로그인 실패 제한(5회/15분)은 프로세스 로컬 캐시다. 커밋: 이 기록을 포함한 `main` 브랜치 커밋(`git log --grep "secure identity"`, 29f1e01), `origin`(jungom3123/e-labnote)에 푸시.
 
 ### T02. 인원별 권한·정책 미리보기
 
