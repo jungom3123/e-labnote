@@ -14,6 +14,7 @@ import { ReviewInbox } from "./features/reviews/ReviewInbox";
 import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
+import { OperationsPage } from "./features/operations/OperationsPage";
 
 type Caps = { grants: { action: string }[] };
 
@@ -54,6 +55,7 @@ function App() {
         <a href="#/templates">템플릿</a>
         {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
         {can("audit.read") && <a href="#/audit">감사기록</a>}
+        {can("operations.view") && <a href="#/operations">운영</a>}
         <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
       </header>
@@ -63,6 +65,7 @@ function App() {
       {hash === "#/notifications" && <NotificationsPage />}
       {hash === "#/audit" && <AuditPage />}
       {hash === "#/search" && <SearchPage />}
+      {hash === "#/operations" && <OperationsPage />}
       {hash.startsWith("#/notes/") && (() => {
         const [noteId, , revisionId] = hash.slice("#/notes/".length).split("/");
         return <NoteHistoryPage key={hash} noteId={noteId} revisionId={revisionId} userId={me.id} />;

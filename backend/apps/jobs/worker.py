@@ -80,6 +80,11 @@ def run_one(now=None) -> bool:
 
 
 def run_until_idle(now=None, limit: int = 1000) -> int:
+    from apps.operations.models import MaintenanceState, WorkerHeartbeat
+
+    WorkerHeartbeat.beat()
+    if MaintenanceState.is_active():
+        return 0  # 점검(백업) 중에는 새 작업을 처리하지 않는다
     done = 0
     while done < limit and run_one(now):
         done += 1

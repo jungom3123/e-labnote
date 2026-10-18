@@ -283,10 +283,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: 검증된 운영 설정·BackupSet. 출력: collect_operations(actor: ActorContext) -> JSONValue; record_restore_drill(backup_set_id: str, evidence: JSONValue) -> UUID.
 - **시험 파일:** `backend/tests/integration/test_operations.py; ops/restore/test_restore.sh`
 
-- [ ] 시험: 미점검은 정상으로 표시되지 않음; 백업 실패와 복구 시험 실패 구분; 새 환경에서 DB·원본·키 복구 후 권한·지문 확인; 누락 원본을 가진 백업은 성공 처리하지 않음.
-- [ ] 구현: 일관된 백업 세트·분리 권한·용량·작업 실패 관측·수동 복구 절차와 실제 복구 시험 기록을 구현한다.
-- [ ] 검증: `(cd backend && pytest tests/integration/test_operations.py -q) && bash ops/restore/test_restore.sh`
-- [ ] 커밋: `feat: add operational health and verified recovery`
+- [x] 시험: 미점검은 정상으로 표시되지 않음; 백업 실패와 복구 시험 실패 구분; 새 환경에서 DB·원본·키 복구 후 권한·지문 확인; 누락 원본을 가진 백업은 성공 처리하지 않음.
+- [x] 구현: 일관된 백업 세트·분리 권한·용량·작업 실패 관측·수동 복구 절차와 실제 복구 시험 기록을 구현한다.
+- [x] 검증: `(cd backend && pytest tests/integration/test_operations.py -q) && bash ops/restore/test_restore.sh`
+- [x] 커밋: `feat: add operational health and verified recovery`
+
+> **T13 작업 기록 (2026-10-19, SQLite):** RED — 운영 앱 미존재로 11건 실패 확인. GREEN — `pytest tests/integration/test_operations.py -q` 11 passed(전체 SQLite 178 passed·5 skipped), `bash ops/restore/test_restore.sh` 통과(합성 데이터 → 백업 SUCCESS → 다른 DB·원본 디렉터리·비밀키의 새 환경 복원 → 건수·개정본 지문·서명-해시 연결·원본 해시·대표 노트 열람·검색 재색인 6개 점검 PASS → 변조 세트 복원 거부 → 증빙 기록), `npm run test:e2e` 19 passed. 구현: 점검 모드(변경 API 503 `MAINTENANCE`, worker 정지), 일관된 백업 세트(한 트랜잭션 DB 직렬화 + 같은 기준의 원본 명세·sha256 검증, 비밀값은 이름만, 누락 시 INCOMPLETE·유효 복구 지점 아님), 격리 환경 복원(빈 DB에서만, 세트 검증 실패 시 중단), 복구 검증 증빙과 `RestoreDrill` 기록, 운영 대시보드(DB·원본 저장소 쓰기 점검·작업 처리 하트비트/대기/실패·저장소별 용량·백업 유효 스냅샷과 RPO 24시간 제안 기준·복구 시험·보안 건수·서버 시간) — 미점검(`UNCHECKED`)은 정상으로 표시하지 않고 백업 성공과 복구 시험 성공을 분리, 실패 작업 재시도. 절차서 `ops/runbooks/backup-restore.md`. 설계 제안: DB 덤프는 DB 무관 Django 직렬화(운영 대용량에서 pg_dump 전환 검토), 검색 색인·작업 큐·세션은 세트에서 제외. 미검증: PostgreSQL 운영 DB 기준 복구 시험, 시간 동기화 점검 수단, 백업 위치·암호화·보존(O-07·O-08).
 
 ### T14. 모바일 조회·검토 모드
 
