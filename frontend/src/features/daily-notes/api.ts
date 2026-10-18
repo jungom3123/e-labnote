@@ -1,0 +1,38 @@
+import { api, newRequestKey } from "../../api/client";
+
+export type NumberState = "UNSET" | "LINKED" | "NONE";
+export type Draft = {
+  note_id: string;
+  display_number: string;
+  project_id: string;
+  project_code: string;
+  project_name: string;
+  workflow_state: string;
+  draft_version: number;
+  title: string;
+  work_date: string;
+  result_summary: string;
+  result_status: string;
+  body_json: { blocks?: { type: string; text: string }[] };
+  primary_experiment_state: NumberState;
+  primary_experiment: { id: string; code: string; title: string } | null;
+  experiment_none_reason: string | null;
+  primary_formulation_state: NumberState;
+  primary_formulation: { id: string; code: string; version_no: number } | null;
+  formulation_none_reason: string | null;
+};
+export type DraftResponse = { note_id: string; draft_version: number; etag: string; draft: Draft; warnings?: string[] };
+
+export const etagOf = (d: Draft) => `"draft-${d.note_id}-${d.draft_version}"`;
+
+export const listDay = (date: string) => api.get<{ items: Draft[] }>(`/notes?work_date=${date}`).then((r) => r.items);
+export const createNote = (projectId: string, workDate: string, key: string) =>
+  api.post<DraftResponse>("/notes", { project_id: projectId, work_date: workDate }, key);
+export const saveDraft = (d: Draft, changes: object, key: string) =>
+  api.patch<DraftResponse>(`/notes/${d.note_id}/draft`, changes, key, { "If-Match": etagOf(d) });
+export const discardNote = (noteId: string, reason: string) =>
+  api.post(`/notes/${noteId}/lifecycle`, { action: "VOID", reason }, newRequestKey());
+
+export function todaySeoul(): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+}

@@ -1,0 +1,97 @@
+"""노트 (데이터 모델 §6). 노트 ID·화면 번호는 서버가 발급하고 영구 유지한다."""
+import uuid
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+
+class NoteCounter(models.Model):
+    """프로젝트별 화면 번호 발급기. 행 잠금으로 동시 발급 충돌을 막는다."""
+
+    project = models.OneToOneField("projects.Project", on_delete=models.PROTECT, primary_key=True, related_name="+")
+    last_seq = models.IntegerField(default=0)
+
+
+class Note(models.Model):
+    WORKFLOW = ["DRAFT", "SUBMITTED", "RETURNED", "FINALIZED"]
+    LIFECYCLE = ["ACTIVE", "ARCHIVED", "VOID"]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey("projects.Project", on_delete=models.PROTECT, related_name="notes")  # 생성 후 변경 없음
+    seq = models.IntegerField()
+    display_number = models.CharField(max_length=80)
+    author_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")  # 최초 작성자
+    responsible_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")  # 현재 담당자
+    workflow_state = models.CharField(max_length=10, default="DRAFT")
+    lifecycle_state = models.CharField(max_length=10, default="ACTIVE")
+    latest_submitted_revision_id = models.UUIDField(null=True)
+    latest_finalized_revision_id = models.UUIDField(null=True)
+    copied_from = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["project", "seq"], name="uniq_note_seq"),
+            models.CheckConstraint(condition=Q(workflow_state__in=["DRAFT", "SUBMITTED", "RETURNED", "FINALIZED"]), name="note_workflow"),
+            models.CheckConstraint(condition=Q(lifecycle_state__in=["ACTIVE", "ARCHIVED", "VOID"]), name="note_lifecycle"),
+        ]
+
+
+def _number_state(prefix, ref, reason):
+    """UNSET: 참조·사유 없음 / LINKED: 참조만 / NONE: 사유만."""
+    return (
+        Q(**{f"{prefix}_state": "UNSET", f"{ref}__isnull": True, f"{reason}__isnull": True})
+        | Q(**{f"{prefix}_state": "LINKED", f"{ref}__isnull": False, f"{reason}__isnull": True})
+        | Q(**{f"{prefix}_state": "NONE", f"{ref}__isnull": True, f"{reason}__isnull": False})
+    )
+
+
+class NoteWorkingCopy(models.Model):
+    """노트당 하나의 작업 초안. 초안에서는 빈 제목·UNSET을 허용하고 제출 때 검사한다."""
+
+    note = models.OneToOneField(Note, on_delete=models.PROTECT, primary_key=True, related_name="draft")
+    base_revision_id = models.UUIDField(null=True)
+    row_version = models.IntegerField(default=0)
+    title = models.CharField(max_length=300, blank=True)
+    work_date = models.DateField()
+    purpose = models.TextField(blank=True)
+    result_summary = models.TextField(blank=True)
+    result_status = models.CharField(max_length=12, blank=True)
+    interpretation = models.TextField(blank=True)
+    formulation_description = models.TextField(blank=True)
+    body_json = models.JSONField(default=dict)
+    body_schema_version = models.IntegerField(default=1)
+    template_version = models.ForeignKey("templates.TemplateVersion", null=True, on_delete=models.PROTECT, related_name="+")
+    primary_experiment_state = models.CharField(max_length=6, default="UNSET")
+    primary_experiment = models.ForeignKey("catalog.Experiment", null=True, on_delete=models.PROTECT, related_name="draft_refs")
+    experiment_none_reason = models.CharField(max_length=20, null=True)
+    primary_formulation_state = models.CharField(max_length=6, default="UNSET")
+    primary_formulation_version = models.ForeignKey("catalog.FormulationVersion", null=True, on_delete=models.PROTECT, related_name="+")
+    formulation_none_reason = models.CharField(max_length=20, null=True)
+    amendment_reason = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=_number_state("primary_experiment", "primary_experiment", "experiment_none_reason"), name="draft_experiment_state"
+            ),
+            models.CheckConstraint(
+                condition=_number_state("primary_formulation", "primary_formulation_version", "formulation_none_reason"),
+                name="draft_formulation_state",
+            ),
+        ]
+
+
+class ResponsibilityTransfer(models.Model):
+    """작성자 ID는 바꾸지 않고 현재 담당자만 인계한다."""
+
+    object_type = models.CharField(max_length=20)
+    object_id = models.UUIDField()
+    from_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    to_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    reason = models.TextField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    at = models.DateTimeField(auto_now_add=True)

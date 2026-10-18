@@ -199,10 +199,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: DraftCreateInput. 출력: create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) -> NoteDraftView; load_daily_notes(actor: ActorContext, work_date: date) -> Page.
 - **시험 파일:** `backend/tests/integration/test_note_creation.py; frontend/tests/e2e/daily-notes.spec.ts`
 
-- [ ] 시험: 프로젝트만으로 초안 생성; 동일 생성키 재시도는 같은 ID; 같은 실험에 여러 노트 허용; 카드별 다른 프로젝트·내용 유지; 카드 닫기와 폐기 분리; 날짜 필터가 실제 날짜를 변경하지 않음.
-- [ ] 구현: ID·화면 번호 발급, 명시적 번호 상태, 구조화 메타데이터와 본문, 카드 추가·조회·독립 저장 UX를 구현한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_note_creation.py -q`
-- [ ] 커밋: `feat: add independent daily note drafts`
+- [x] 시험: 프로젝트만으로 초안 생성; 동일 생성키 재시도는 같은 ID; 같은 실험에 여러 노트 허용; 카드별 다른 프로젝트·내용 유지; 카드 닫기와 폐기 분리; 날짜 필터가 실제 날짜를 변경하지 않음.
+- [x] 구현: ID·화면 번호 발급, 명시적 번호 상태, 구조화 메타데이터와 본문, 카드 추가·조회·독립 저장 UX를 구현한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_note_creation.py -q`
+- [x] 커밋: `feat: add independent daily note drafts`
+
+> **T07 작업 기록 (2026-10-19, SQLite):** RED — `apps.notes` 미존재로 16건 실패 확인. GREEN — `pytest tests -q` 110 passed, `npm run test:e2e` 10 passed(하루 작성: 두 프로젝트 카드 독립 저장, 한 카드 저장만 실패시킨 부분 실패, 닫기·새로고침 복귀, 날짜 이동, 사유 있는 폐기). 구현: 노트 ID(UUID)·화면 번호 `{프로젝트 코드}-{프로젝트별 4자리 순번}`(카운터 행 잠금, UNIQUE(project, seq)), 프로젝트만으로 초안 생성(같은 생성 요청키 재시도는 같은 노트), 템플릿 기본 본문 복사, 실험·배합 번호 상태 UNSET/LINKED/NONE를 서비스와 DB CHECK 제약으로 강제(실험은 같은 프로젝트만, 배합은 자료 묶음 열람 권한 필요), `PATCH /notes/{id}/draft`는 If-Match 필수(없으면 400, 불일치 412)·Idempotency-Key·허용 필드만(프로젝트 변경 불가), 미래 업무일 경고, 업무일과 서버 시각 분리. 설계 제안: 초안 소유자는 현재 담당자이며 열람은 작성자·담당자 본인(SELF) 또는 ANY 권한. 한 번도 제출하지 않은 본인 초안 폐기는 `notes.edit`, 그 밖은 `notes.archive`. 담당 인계(T01 이연분, AT-051)는 `projects.manage`로 하며 최초 작성자를 유지한다. 계획의 `creation.py` 분리 대신 다른 앱과 같은 `services.py` 한 파일로 두었다. 이후 작업으로 남김: 자동저장·저장 대기열·한국어 조합·늦은 응답·로컬 복구·날짜 이동 시 미저장 안내(T08), 배합 연결 선택 UI(자료실 선택 필요).
 
 ### T08. 자동저장·체크포인트·동시 수정
 

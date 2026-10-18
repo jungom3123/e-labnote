@@ -1,0 +1,355 @@
+"""노트 초안 생성·조회·저장·폐기·인계 (FR-005~007). 한 노트의 변경은 원자적으로 처리한다."""
+import datetime as dt
+import json
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from django.db import transaction
+from django.db.models import Q
+
+from apps.audit.services import append_event
+from apps.authorization.services import allowed_scope, authorize
+from apps.catalog.models import Experiment, FormulationVersion
+from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, Page, ResourceRef
+from apps.core.errors import (
+    DomainError, NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError,
+)
+from apps.core.idempotency import run_once
+from apps.core.validation import date_or_none, get_or_404
+from apps.notes.contracts import DraftCreateInput, DraftSaveResult, etag_of
+from apps.notes.models import Note, NoteCounter, NoteWorkingCopy, ResponsibilityTransfer
+from apps.projects.models import Project
+
+SEOUL = ZoneInfo("Asia/Seoul")
+NONE_REASONS = {"NON_EXPERIMENT", "ONE_OFF", "OTHER"}
+RESULT_STATUSES = {"", "IN_PROGRESS", "WAITING", "DONE", "STOPPED"}
+TEXT_FIELDS = {"title": 300, "purpose": 20000, "result_summary": 20000, "interpretation": 20000,
+               "formulation_description": 20000}
+EDITABLE = set(TEXT_FIELDS) | {
+    "work_date", "result_status", "body_json",
+    "primary_experiment_state", "primary_experiment_id", "experiment_none_reason",
+    "primary_formulation_state", "primary_formulation_version_id", "formulation_none_reason",
+}
+MAX_BODY_BYTES = 1_000_000
+DEFAULT_BODY = {"blocks": []}
+
+
+class VersionPreconditionRequired(DomainError):
+    status, code, message = 400, "VERSION_PRECONDITION_REQUIRED", "저장 기준 버전(If-Match)이 필요합니다."
+
+
+class DraftEtagMismatch(DomainError):
+    status, code, message = 412, "DRAFT_ETAG_MISMATCH", "다른 곳에서 먼저 저장되었습니다. 최신 내용을 불러온 뒤 다시 저장하세요."
+
+    def __init__(self, current_version: int):
+        super().__init__(fields={"current_version": str(current_version)})
+        self.current_version = current_version
+
+
+def today_seoul() -> dt.date:
+    return dt.datetime.now(SEOUL).date()
+
+
+def _project_ref(note_or_pid) -> ResourceRef:
+    pid = note_or_pid.project_id if isinstance(note_or_pid, Note) else note_or_pid
+    return ResourceRef("project", pid)
+
+
+# ---- 권한 ----
+
+def _can(actor, action, note: Note, owner_ids) -> bool:
+    for owner in owner_ids:
+        try:
+            authorize(actor, action, _project_ref(note), owner_id=owner)
+            return True
+        except PermissionDeniedError:
+            continue
+    return False
+
+
+def _readable_draft(actor, note_id) -> Note:
+    """초안은 본인·인계 담당자(SELF) 또는 다른 사람 초안 열람(ANY) 권한이 있어야 보인다. 없으면 존재도 숨긴다."""
+    note = Note.objects.filter(id=note_id).select_related("project").first()
+    if note is None or not _can(actor, "notes.draft.read", note, (note.responsible_user_id, note.author_user_id)):
+        raise NotFoundError()
+    return note
+
+
+def _require_editable(actor, note: Note) -> None:
+    if not _can(actor, "notes.edit", note, (note.responsible_user_id,)):
+        raise PermissionDeniedError()
+    if note.lifecycle_state != "ACTIVE" or note.workflow_state != "DRAFT":
+        raise StateConflictError("작성 중인 초안만 수정할 수 있습니다.")
+    if note.project.status != "ACTIVE":
+        raise StateConflictError("진행 중인 프로젝트에서만 수정할 수 있습니다.")
+
+
+# ---- 표현 ----
+
+def _experiment_view(e):
+    return {"id": str(e.id), "code": e.code, "title": e.title} if e else None
+
+
+def _formulation_view(fv):
+    if not fv:
+        return None
+    return {"id": str(fv.id), "code": fv.formulation.code, "version_no": fv.version_no, "registration_status": fv.registration_status}
+
+
+def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
+    return {
+        "note_id": str(note.id), "display_number": note.display_number, "project_id": str(note.project_id),
+        "project_code": note.project.code, "project_name": note.project.name,
+        "workflow_state": note.workflow_state, "lifecycle_state": note.lifecycle_state,
+        "draft_version": d.row_version, "title": d.title, "work_date": d.work_date.isoformat(),
+        "purpose": d.purpose, "result_summary": d.result_summary, "result_status": d.result_status,
+        "interpretation": d.interpretation, "formulation_description": d.formulation_description,
+        "body_json": d.body_json, "body_schema_version": d.body_schema_version,
+        "template_version_id": str(d.template_version_id) if d.template_version_id else None,
+        "primary_experiment_state": d.primary_experiment_state, "primary_experiment": _experiment_view(d.primary_experiment),
+        "experiment_none_reason": d.experiment_none_reason,
+        "primary_formulation_state": d.primary_formulation_state,
+        "primary_formulation": _formulation_view(d.primary_formulation_version),
+        "formulation_none_reason": d.formulation_none_reason,
+        "amendment_reason": d.amendment_reason,
+        "author_user_id": str(note.author_user_id), "responsible_user_id": str(note.responsible_user_id),
+    }
+
+
+def _view(note: Note, d: NoteWorkingCopy) -> NoteDraftView:
+    return NoteDraftView(note.id, d.row_version, etag_of(note.id, d.row_version), _draft_dict(note, d))
+
+
+# ---- 생성 ----
+
+def create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) -> NoteDraftView:
+    """프로젝트만 선택하면 초안이 생긴다. 같은 생성 요청키 재시도는 같은 노트를 돌려준다."""
+    project = get_or_404(Project, data.project_id, "project_id")
+    authorize(actor, "notes.create", _project_ref(project.id))
+    if project.status != "ACTIVE":
+        raise StateConflictError("진행 중인 프로젝트에서만 노트를 만들 수 있습니다.")
+    body, template_version_id = DEFAULT_BODY, None
+    if data.template_version_id:
+        from apps.templates.services import version_for_new_note
+
+        tv = version_for_new_note(actor, data.template_version_id)
+        body, template_version_id = tv["initial_body"], tv["id"]
+    work_date = data.work_date or today_seoul()
+
+    def apply():
+        counter, _ = NoteCounter.objects.select_for_update().get_or_create(project=project)
+        counter.last_seq += 1
+        counter.save(update_fields=["last_seq"])
+        note = Note.objects.create(
+            project=project, seq=counter.last_seq, display_number=f"{project.code}-{counter.last_seq:04d}",
+            author_user_id=actor.user_id, responsible_user_id=actor.user_id,
+        )
+        NoteWorkingCopy.objects.create(
+            note=note, work_date=work_date, body_json=body, template_version_id=template_version_id, updated_by_id=actor.user_id,
+        )
+        append_event(actor, "note.created", ResourceRef("note", note.id), meta)
+        return note.id, 0
+
+    payload = {"project": str(project.id), "date": work_date.isoformat(), "template": str(template_version_id)}
+    r = run_once(actor, "notes.create", "-", meta, payload, apply)
+    note = Note.objects.select_related("project").get(id=r.resource_id)
+    return _view(note, note.draft)
+
+
+# ---- 조회 ----
+
+def get_draft(actor: ActorContext, note_id) -> dict:
+    note = _readable_draft(actor, note_id)
+    return _draft_dict(note, note.draft)
+
+
+def get_draft_view(actor: ActorContext, note_id) -> NoteDraftView:
+    note = _readable_draft(actor, note_id)
+    return _view(note, note.draft)
+
+
+def get_note(actor: ActorContext, note_id) -> dict:
+    note = _readable_draft(actor, note_id)
+    allowed = []
+    if _can(actor, "notes.edit", note, (note.responsible_user_id,)) and note.workflow_state == "DRAFT" and note.lifecycle_state == "ACTIVE":
+        allowed += ["edit", "discard"]
+    if _can(actor, "notes.submit", note, (note.responsible_user_id,)) and note.workflow_state == "DRAFT":
+        allowed.append("submit")
+    return {
+        "id": str(note.id), "display_number": note.display_number, "project_id": str(note.project_id),
+        "workflow_state": note.workflow_state, "lifecycle_state": note.lifecycle_state,
+        "latest_submitted_revision_id": str(note.latest_submitted_revision_id) if note.latest_submitted_revision_id else None,
+        "latest_finalized_revision_id": str(note.latest_finalized_revision_id) if note.latest_finalized_revision_id else None,
+        "author_user_id": str(note.author_user_id), "responsible_user_id": str(note.responsible_user_id),
+        "created_at": note.created_at.isoformat(), "allowed_actions": allowed,
+    }
+
+
+def load_daily_notes(actor: ActorContext, work_date: dt.date) -> Page:
+    """그 날짜의 열람 가능한 작업 초안 카드. 날짜 조회는 저장된 업무일을 바꾸지 않는다."""
+    scope = allowed_scope(actor, "notes.draft.read")
+    mine = Q(note__responsible_user_id=actor.user_id) | Q(note__author_user_id=actor.user_id)
+    visible = Q(note__project_id__in=scope.any_ids) | (Q(note__project_id__in=scope.self_ids) & mine)
+    drafts = (
+        NoteWorkingCopy.objects.filter(visible, work_date=work_date, note__lifecycle_state="ACTIVE")
+        .select_related("note__project", "primary_experiment", "primary_formulation_version__formulation")
+        .order_by("note__created_at")
+    )
+    return Page([_draft_dict(d.note, d) for d in drafts])
+
+
+# ---- 저장 ----
+
+def _text(changes, field, limit):
+    v = changes[field]
+    if not isinstance(v, str) or len(v) > limit:
+        raise ValidationFailedError(fields={field: f"{limit}자 이내 문자열이어야 합니다."})
+    return v
+
+
+def _apply_number_state(actor, note, d, changes, prefix, ref_field, reason_field, resolve):
+    keys = {f"{prefix}_state", ref_field, reason_field}
+    if not keys & set(changes):
+        return
+    state = changes.get(f"{prefix}_state")
+    if state not in ("UNSET", "LINKED", "NONE"):
+        raise ValidationFailedError(fields={f"{prefix}_state": "UNSET/LINKED/NONE 중 하나를 함께 보내야 합니다."})
+    ref, reason = None, None
+    if state == "LINKED":
+        if not changes.get(ref_field):
+            raise ValidationFailedError(fields={ref_field: "연결할 대상을 선택하세요."})
+        ref = resolve(changes[ref_field])
+    elif state == "NONE":
+        reason = changes.get(reason_field)
+        if reason not in NONE_REASONS or changes.get(ref_field):
+            raise ValidationFailedError(fields={reason_field: "없음 사유(NON_EXPERIMENT/ONE_OFF/OTHER)를 선택하세요."})
+    elif changes.get(ref_field) or changes.get(reason_field):
+        raise ValidationFailedError(fields={f"{prefix}_state": "미선택 상태에는 대상·사유를 넣지 않습니다."})
+    setattr(d, f"{prefix}_state", state)
+    setattr(d, ref_field.removesuffix("_id"), ref)
+    setattr(d, reason_field, reason)
+
+
+def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list:
+    unknown = set(changes) - EDITABLE
+    if unknown:
+        raise ValidationFailedError(fields={k: "수정할 수 없는 항목입니다." for k in sorted(unknown)})
+    warnings = []
+    for field, limit in TEXT_FIELDS.items():
+        if field in changes:
+            setattr(d, field, _text(changes, field, limit))
+    if "work_date" in changes:
+        wd = date_or_none(changes["work_date"], "work_date")
+        if wd is None:
+            raise ValidationFailedError(fields={"work_date": "업무일을 입력하세요."})
+        if wd > today_seoul():
+            warnings.append("FUTURE_WORK_DATE")
+        d.work_date = wd
+    if "result_status" in changes:
+        if changes["result_status"] not in RESULT_STATUSES:
+            raise ValidationFailedError(fields={"result_status": "결과 상태를 확인하세요."})
+        d.result_status = changes["result_status"]
+    if "body_json" in changes:
+        body = changes["body_json"]
+        if not isinstance(body, dict) or len(json.dumps(body, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
+            raise ValidationFailedError(fields={"body_json": "본문 형식·크기를 확인하세요."})
+        d.body_json = body
+
+    def experiment(value):
+        try:
+            e = Experiment.objects.filter(id=UUID(str(value))).first()
+        except ValueError:
+            e = None
+        if e is None or e.project_id != note.project_id:
+            raise ValidationFailedError(fields={"primary_experiment_id": "같은 프로젝트의 실험만 연결할 수 있습니다."})
+        return e
+
+    def formulation(value):
+        fv = get_or_404(FormulationVersion, value, "primary_formulation_version_id")
+        # 배합 코드를 프로젝트 노트에 표시하므로 그 자료 묶음의 열람 권한이 필요하다
+        authorize(actor, "catalog.read", ResourceRef("collection", fv.formulation.collection_id))
+        return fv
+
+    _apply_number_state(actor, note, d, changes, "primary_experiment", "primary_experiment_id", "experiment_none_reason", experiment)
+    _apply_number_state(actor, note, d, changes, "primary_formulation", "primary_formulation_version_id",
+                        "formulation_none_reason", formulation)
+    return warnings
+
+
+def parse_if_match(note_id, if_match):
+    if not if_match:
+        raise VersionPreconditionRequired()
+    prefix = f'"draft-{note_id}-'
+    value = if_match.strip()
+    if not (value.startswith(prefix) and value.endswith('"')):
+        raise DraftEtagMismatch(-1)
+    try:
+        return int(value[len(prefix):-1])
+    except ValueError:
+        raise DraftEtagMismatch(-1)
+
+
+def save_draft(actor: ActorContext, note_id, changes: dict, if_match, meta: CommandMeta) -> DraftSaveResult:
+    """If-Match 버전이 현재 초안과 같을 때만 저장한다(조용한 덮어쓰기 없음)."""
+    if not isinstance(changes, dict):
+        raise ValidationFailedError(fields={"body": "객체여야 합니다."})
+    note = _readable_draft(actor, note_id)
+    expected = parse_if_match(note.id, if_match)
+    _require_editable(actor, note)
+    warnings = []
+
+    def apply():
+        d = NoteWorkingCopy.objects.select_for_update().get(note=note)
+        if d.row_version != expected:
+            raise DraftEtagMismatch(d.row_version)
+        warnings.extend(_apply_changes(actor, note, d, changes))
+        d.row_version += 1
+        d.updated_by_id = actor.user_id
+        d.save()
+        append_event(actor, "note.draft_saved", ResourceRef("note", note.id), meta, after_ref=f"draft:{d.row_version}")
+        return note.id, d.row_version
+
+    r = run_once(actor, "notes.save_draft", str(note.id), meta, {"if": expected, "c": changes}, apply)
+    fresh = Note.objects.select_related("project").get(id=note.id)
+    v = _view(fresh, fresh.draft)
+    return DraftSaveResult(v.note_id, r.version, etag_of(note.id, r.version), v.content, r.replayed, tuple(warnings))
+
+
+# ---- 폐기·인계 ----
+
+def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
+    """초안 폐기 표시(VOID). 기록은 지우지 않는다. 한 번도 제출하지 않은 본인 초안은 수정 권한으로, 그 밖은 notes.archive로."""
+    if not (meta.reason or "").strip():
+        raise ValidationFailedError(fields={"reason": "폐기 사유를 입력하세요."})
+    note = _readable_draft(actor, note_id)
+    own_unsubmitted = note.latest_submitted_revision_id is None and _can(actor, "notes.edit", note, (note.responsible_user_id,))
+    if not own_unsubmitted:
+        authorize(actor, "notes.archive", _project_ref(note))
+    with transaction.atomic():
+        locked = Note.objects.select_for_update().get(id=note.id)
+        if locked.lifecycle_state != "ACTIVE" or locked.workflow_state != "DRAFT":
+            raise StateConflictError("작성 중인 초안만 폐기할 수 있습니다.")
+        locked.lifecycle_state = "VOID"
+        locked.save(update_fields=["lifecycle_state"])
+        append_event(actor, "note.voided", ResourceRef("note", note.id), meta)
+
+
+def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: CommandMeta) -> None:
+    from apps.accounts.models import User
+
+    if not (meta.reason or "").strip():
+        raise ValidationFailedError(fields={"reason": "인계 사유를 입력하세요."})
+    note = get_or_404(Note, note_id, "note_id")
+    authorize(actor, "projects.manage", _project_ref(note))
+    to_user = User.objects.filter(id=to_user_id, is_active=True).first()
+    if to_user is None:
+        raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있습니다."})
+    with transaction.atomic():
+        locked = Note.objects.select_for_update().get(id=note.id)
+        ResponsibilityTransfer.objects.create(
+            object_type="note", object_id=note.id, from_user_id=locked.responsible_user_id, to_user=to_user,
+            reason=meta.reason, actor_id=actor.user_id,
+        )
+        locked.responsible_user = to_user
+        locked.save(update_fields=["responsible_user"])
+        append_event(actor, "note.responsibility_transferred", ResourceRef("note", note.id), meta, after_ref=f"to:{to_user.id}")

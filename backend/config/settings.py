@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "apps.templates",
     "apps.jobs",
     "apps.assets",
+    "apps.notes",
 ]
 
 MIDDLEWARE = [

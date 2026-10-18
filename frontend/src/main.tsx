@@ -7,6 +7,7 @@ import { PermissionsPage } from "./features/permissions/PermissionsPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { CatalogPage } from "./features/catalog/CatalogPage";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
+import { DailyWorkspace } from "./features/daily-notes/DailyWorkspace";
 
 type Caps = { grants: { action: string }[] };
 
@@ -38,7 +39,7 @@ function App() {
   return (
     <>
       <header style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
-        <a href="#/">홈</a>
+        <a href="#/">하루 작성</a>
         <a href="#/projects">프로젝트</a>
         <a href="#/catalog">자료실</a>
         <a href="#/templates">템플릿</a>
@@ -46,6 +47,7 @@ function App() {
         <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
         <button onClick={() => logout().finally(() => setMe(null))}>로그아웃</button>
       </header>
+      {(hash === "" || hash === "#/") && <DailyWorkspace />}
       {hash === "#/permissions" && <PermissionsPage />}
       {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
       {hash === "#/catalog" && <CatalogPage />}

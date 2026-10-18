@@ -1,0 +1,91 @@
+from uuid import UUID
+
+from django.urls import path
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from apps.core.auth import actor_of, command_meta
+from apps.core.errors import DomainError
+from apps.core.http import body, ok, query
+from apps.core.validation import date_or_none
+from apps.notes import services as s
+from apps.notes.contracts import DraftCreateInput
+
+
+def _draft_response(view, status=200, extra=None):
+    res = ok({"note_id": str(view.note_id), "draft_version": view.draft_version, "etag": view.etag,
+              "draft": view.content, **(extra or {})}, status=status)
+    res["ETag"] = view.etag
+    res["Cache-Control"] = "private, no-store"
+    return res
+
+
+def _uuid(value, field):
+    try:
+        return UUID(str(value))
+    except ValueError:
+        raise DomainError(fields={field: "ID 형식이 올바르지 않습니다."})
+
+
+@api_view(["GET", "POST"])
+def notes(request):
+    actor = actor_of(request)
+    if request.method == "GET":
+        work_date = date_or_none(query(request, "work_date"), "work_date")
+        page = s.load_daily_notes(actor, work_date)
+        return ok({"items": page.items, "next_cursor": page.next_cursor})
+    d = body(request)
+    data = DraftCreateInput(
+        project_id=_uuid(d.get("project_id"), "project_id"),
+        work_date=date_or_none(d.get("work_date"), "work_date"),
+        template_version_id=_uuid(d["template_version_id"], "template_version_id") if d.get("template_version_id") else None,
+    )
+    view = s.create_note(actor, data, command_meta(request))
+    return _draft_response(view, status=201, extra={"display_number": view.content["display_number"]})
+
+
+@api_view(["GET"])
+def note(request, nid):
+    return ok(s.get_note(actor_of(request), nid))
+
+
+@api_view(["GET", "PATCH"])
+def draft(request, nid):
+    actor = actor_of(request)
+    if request.method == "GET":
+        return _draft_response(s.get_draft_view(actor, nid))
+    result = s.save_draft(actor, nid, body(request), request.headers.get("If-Match"), command_meta(request))
+    return _draft_response(result, extra={"replayed": result.replayed, "warnings": list(result.warnings)})
+
+
+@api_view(["POST"])
+def lifecycle(request, nid):
+    d = body(request)
+    if d.get("action") != "VOID":
+        raise DomainError(fields={"action": "현재 지원하는 동작은 초안 폐기(VOID)입니다."})
+    s.discard_draft(actor_of(request), nid, command_meta(request, reason=str(d.get("reason") or "")))
+    return Response(status=204)
+
+
+@api_view(["POST"])
+def responsibility_transfers(request, uid):
+    d = body(request)
+    if d.get("object_type") != "note":
+        raise DomainError(fields={"object_type": "note만 지원합니다."})
+    note_id = _uuid(d.get("object_id"), "object_id")
+    from apps.notes.models import Note
+
+    if not Note.objects.filter(id=note_id, responsible_user_id=uid).exists():
+        raise DomainError(fields={"object_id": "현재 담당자가 아닌 사용자에게서 인계할 수 없습니다."})
+    s.transfer_responsibility(actor_of(request), note_id, _uuid(d.get("to_user_id"), "to_user_id"),
+                              command_meta(request, reason=str(d.get("reason") or "")))
+    return Response(status=204)
+
+
+urlpatterns = [
+    path("notes", notes),
+    path("notes/<uuid:nid>", note),
+    path("notes/<uuid:nid>/draft", draft),
+    path("notes/<uuid:nid>/lifecycle", lifecycle),
+    path("users/<uuid:uid>/responsibility-transfers", responsibility_transfers),
+]
