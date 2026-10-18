@@ -58,6 +58,8 @@ else:
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": os.environ.get("SQLITE_PATH", BASE_DIR / "dev.sqlite3"),
+            # 여러 프로세스(웹·worker)가 동시에 쓸 때 교착 대신 잠금을 기다린다
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
         }
     }
 

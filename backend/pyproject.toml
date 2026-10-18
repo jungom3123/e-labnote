@@ -10,7 +10,7 @@ dependencies = [
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.2,<3.3"]
-test = ["pytest>=8", "pytest-django>=4.9"]
+test = ["pytest>=8", "pytest-django>=4.9", "pgserver>=0.1.4", "psycopg[binary]>=3.2,<3.3"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings_test"

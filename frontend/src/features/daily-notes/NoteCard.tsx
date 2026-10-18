@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, ApiError } from "../../api/client";
 import { Project } from "../projects/api";
-import { createNote, discardNote, Draft, NumberState, saveDraft } from "./api";
+import { createNote, discardNote, Draft, DraftResponse, NumberState, saveDraft } from "./api";
 import { Card } from "./cardStore";
+import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
+import { SaveQueue, SaveStatus } from "./saveQueue";
 
 type Experiment = { id: string; code: string; title: string };
-type Form = {
+export type Form = {
   title: string;
   result_status: string;
   result_summary: string;
@@ -16,7 +18,6 @@ type Form = {
   formState: NumberState;
   formReason: string;
 };
-export type SaveStatus = "clean" | "dirty" | "saving" | "saved" | "failed" | "conflict" | "auth";
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   clean: "저장됨", dirty: "미저장 변경 있음", saving: "저장 중", saved: "서버 저장 완료",
@@ -34,7 +35,7 @@ export function formOf(d: Draft): Form {
     expState: d.primary_experiment_state,
     expId: d.primary_experiment?.id ?? "",
     expReason: d.experiment_none_reason ?? "NON_EXPERIMENT",
-    formState: d.primary_formulation_state === "LINKED" ? "LINKED" : d.primary_formulation_state,
+    formState: d.primary_formulation_state,
     formReason: d.formulation_none_reason ?? "NON_EXPERIMENT",
   };
 }
@@ -49,7 +50,7 @@ export function changesOf(f: Form, d: Draft) {
     primary_experiment_id: f.expState === "LINKED" ? f.expId : null,
     experiment_none_reason: f.expState === "NONE" ? f.expReason : null,
   };
-  // 배합 연결 화면은 자료실 선택 UI가 필요해 이후 작업에서 추가한다. 연결된 값은 그대로 둔다.
+  // 배합 연결 선택 화면은 이후 작업. 이미 연결된 값은 그대로 둔다.
   if (!(f.formState === "LINKED" && d.primary_formulation_state === "LINKED")) {
     Object.assign(changes, {
       primary_formulation_state: f.formState,
@@ -60,28 +61,67 @@ export function changesOf(f: Form, d: Draft) {
   return changes;
 }
 
+const same = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b);
+
 export function NoteCard(props: {
   card: Card;
+  userId: string;
   workDate: string;
   projects: Project[];
   onCreated: (d: Draft) => void;
   onHide: () => void;
   onVoided: () => void;
+  onStatus: (s: SaveStatus) => void;
   register: (save: (() => Promise<boolean>) | null) => void;
 }) {
-  const { card, workDate, projects } = props;
+  const { card, workDate, projects, userId } = props;
   const [draft, setDraft] = useState<Draft | null>(card.draft);
   const [form, setForm] = useState<Form | null>(card.draft ? formOf(card.draft) : null);
-  const [status, setStatus] = useState<SaveStatus>("clean");
+  const [status, setStatusState] = useState<SaveStatus>("clean");
   const [error, setError] = useState("");
   const [experiments, setExperiments] = useState<Experiment[]>([]);
   const [discarding, setDiscarding] = useState(false);
   const [reason, setReason] = useState("");
-  const saveKey = useRef<string | null>(null);
-  const formRef = useRef(form);
-  formRef.current = form;
+  const [recovery, setRecovery] = useState<Form | null>(null);
   const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const formRef = useRef(form);
+  const queue = useRef<SaveQueue<Form, DraftResponse> | null>(null);
+
+  function setStatus(s: SaveStatus, err?: string) {
+    setStatusState(s);
+    setError(err ?? "");
+    props.onStatus(s);
+    const d = draftRef.current;
+    if (s === "saved" && d) clearRecovery(userId, d.note_id);
+  }
+
+  function attach(d: Draft) {
+    draftRef.current = d;
+    setDraft(d);
+    queue.current?.dispose();
+    queue.current = new SaveQueue<Form, DraftResponse>({
+      getForm: () => formRef.current!,
+      send: (f, key) => saveDraft(draftRef.current!, changesOf(f, draftRef.current!), key),
+      onSaved: (res) => {
+        draftRef.current = res.draft; // 다음 저장은 새 ETag로
+        setDraft(res.draft);
+      },
+      onStatus: setStatus,
+    });
+    props.register(() => queue.current!.flush());
+  }
+
+  useEffect(() => {
+    if (card.draft) {
+      attach(card.draft);
+      const rec = loadRecovery<Form>(userId, card.draft.note_id);
+      if (rec && !same(rec.form, formOf(card.draft))) setRecovery(rec.form);
+    }
+    return () => {
+      queue.current?.dispose();
+      props.register(null);
+    };
+  }, []);
 
   useEffect(() => {
     if (draft) api.get<Experiment[]>(`/experiments?project_id=${draft.project_id}`).then(setExperiments, () => setExperiments([]));
@@ -91,55 +131,52 @@ export function NoteCard(props: {
     setError("");
     try {
       const res = await createNote(projectId, workDate, card.createKey);
-      setDraft(res.draft);
-      setForm(formOf(res.draft));
+      formRef.current = formOf(res.draft);
+      setForm(formRef.current);
+      attach(res.draft);
       props.onCreated(res.draft);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     }
   }
 
-  async function save(): Promise<boolean> {
-    const d = draftRef.current;
-    const f = formRef.current;
-    if (!d || !f) return true;
-    setStatus("saving");
-    setError("");
-    const sent = f;
-    saveKey.current ??= newRequestKey(); // 응답 유실 재시도는 같은 키
-    try {
-      const res = await saveDraft(d, changesOf(sent, d), saveKey.current);
-      saveKey.current = null;
-      setDraft(res.draft);
-      // 저장하는 동안 새 입력이 있었으면 완료로 덮지 않는다
-      setStatus(formRef.current === sent ? "saved" : "dirty");
-      return true;
-    } catch (e) {
-      const err = e as ApiError;
-      if (err.code === "DRAFT_ETAG_MISMATCH") setStatus("conflict");
-      else if (err.code === "AUTHENTICATION_REQUIRED") setStatus("auth");
-      else setStatus("failed");
-      if (err.status && err.status < 500) saveKey.current = null;
-      setError(err.message);
-      return false;
-    }
+  function edit(patch: Partial<Form>) {
+    const next = { ...formRef.current!, ...patch };
+    formRef.current = next; // 저장 대기열이 최신 입력을 즉시 보도록
+    setForm(next);
+    if (draftRef.current) saveRecovery(userId, draftRef.current.note_id, next, draftRef.current.draft_version);
+    queue.current?.touch();
   }
 
-  useEffect(() => {
-    if (!draft) return;
-    props.register(save);
-    return () => props.register(null);
-  }, [draft?.note_id]);
+  async function reloadFromServer() {
+    const d = draftRef.current!;
+    const res = await api.get<DraftResponse>(`/notes/${d.note_id}/draft`);
+    // 내 입력은 탭 복구 내용으로 남겨 두고 서버 최신본으로 다시 연다
+    saveRecovery(userId, d.note_id, formRef.current!, d.draft_version);
+    setRecovery(formRef.current);
+    draftRef.current = res.draft;
+    setDraft(res.draft);
+    formRef.current = formOf(res.draft);
+    setForm(formRef.current);
+    queue.current?.resume();
+    setStatus("clean");
+  }
 
-  function edit(patch: Partial<Form>) {
-    setForm((f) => (f ? { ...f, ...patch } : f));
-    setStatus("dirty");
+  function applyRecovery() {
+    if (recovery) edit(recovery);
+    setRecovery(null);
+  }
+
+  function dropRecovery() {
+    if (draftRef.current) clearRecovery(userId, draftRef.current.note_id);
+    setRecovery(null);
   }
 
   async function confirmDiscard() {
     if (!draft) return;
     try {
       await discardNote(draft.note_id, reason);
+      clearRecovery(userId, draft.note_id);
       props.onVoided();
     } catch (e) {
       setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
@@ -163,14 +200,38 @@ export function NoteCard(props: {
     );
   }
 
+  const ime = {
+    onCompositionStart: () => queue.current?.setComposing(true),
+    onCompositionEnd: () => queue.current?.setComposing(false),
+  };
+
   return (
-    <article aria-label={`${draft.display_number} ${draft.project_code}`} style={cardStyle}>
+    <article
+      aria-label={`${draft.display_number} ${draft.project_code}`}
+      style={cardStyle}
+      onBlur={(e) => {
+        // 카드 밖으로 포커스가 나가면 즉시 저장 시도
+        if (status === "dirty" && !e.currentTarget.contains(e.relatedTarget as Node)) void queue.current?.flush();
+      }}
+    >
       <header style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
         <strong>{draft.display_number}</strong>
         <span>{draft.project_code} · {draft.project_name}</span>
         <span role="status" style={{ marginLeft: "auto" }}>{STATUS_TEXT[status]}</span>
       </header>
-      <label>제목 <input value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} style={wide} /></label>
+      {recovery && (
+        <div role="region" aria-label="복구 안내" style={{ background: "#fff8e1", padding: 8 }}>
+          서버에 저장되지 않은 입력이 이 탭에 남아 있습니다(백업 아님).{" "}
+          <button onClick={applyRecovery}>복구</button> <button onClick={dropRecovery}>버리기</button>
+        </div>
+      )}
+      {status === "conflict" && (
+        <div role="region" aria-label="충돌 안내" style={{ background: "#fdecea", padding: 8 }}>
+          다른 곳에서 먼저 저장했습니다. 내 입력은 지우지 않았습니다.{" "}
+          <button onClick={reloadFromServer}>서버 최신본 열기(내 입력은 복구 안내로 보관)</button>
+        </div>
+      )}
+      <label>제목 <input value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <label>
           실험번호
@@ -213,8 +274,6 @@ export function NoteCard(props: {
             </select>
           </label>
         )}
-      </div>
-      <div style={{ display: "flex", gap: 8 }}>
         <label>
           결과 상태
           <select value={form.result_status} onChange={(e) => edit({ result_status: e.target.value })}>
@@ -222,10 +281,10 @@ export function NoteCard(props: {
           </select>
         </label>
       </div>
-      <label>결과 요약 <textarea value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} style={wide} /></label>
-      <label>본문 <textarea value={form.body} rows={4} onChange={(e) => edit({ body: e.target.value })} style={wide} /></label>
+      <label>결과 요약 <textarea value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
+      <label>본문 <textarea value={form.body} rows={4} onChange={(e) => edit({ body: e.target.value })} {...ime} style={wide} /></label>
       <footer style={{ display: "flex", gap: 8 }}>
-        <button onClick={save} disabled={status === "saving"}>저장</button>
+        <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
         <button onClick={props.onHide}>닫기</button>
         <button onClick={() => setDiscarding(true)}>폐기</button>
       </footer>

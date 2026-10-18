@@ -15,7 +15,15 @@ export function useDayCards(date: string) {
     let alive = true;
     setError("");
     listDay(date).then(
-      (drafts) => alive && setCards(drafts.map((d) => ({ localId: d.note_id, createKey: "", draft: d }))),
+      (drafts) => {
+        if (!alive) return;
+        const ids = new Set(drafts.map((d) => d.note_id));
+        // 목록이 늦게 도착해도 방금 추가한(또는 막 생성 중인) 카드를 지우지 않는다
+        setCards((prev) => [
+          ...drafts.map((d) => ({ localId: d.note_id, createKey: "", draft: d })),
+          ...prev.filter((c) => c.createKey && (!c.draft || (!ids.has(c.draft.note_id) && c.draft.work_date === date))),
+        ]);
+      },
       (e) => alive && setError(e.message),
     );
     setHidden(new Set());

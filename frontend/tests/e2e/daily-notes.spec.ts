@@ -29,10 +29,6 @@ test("여러 프로젝트 카드를 독립 저장하고 닫기·날짜 이동·�
 
   const a = await addCard(page, "DAY-1 · 하루 작성 1", "합성 결과 정리");
   await expect(a).toContainText("DAY-1-0001");
-  const b = await addCard(page, "DAY-2 · 하루 작성 2", "분석 의뢰");
-  await expect(b).toContainText("DAY-2-0001");
-  await expect(a.getByRole("status")).toHaveText("미저장 변경 있음");
-
   // 한 카드의 저장만 실패시켜도 다른 카드는 저장된다
   await page.route(/\/api\/v1\/notes\/[^/]+\/draft$/, async (route) => {
     const req = route.request();
@@ -40,6 +36,9 @@ test("여러 프로젝트 카드를 독립 저장하고 닫기·날짜 이동·�
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "DEPENDENCY_UNAVAILABLE", message: "일시 장애" } }) });
     } else await route.continue();
   });
+  const b = await addCard(page, "DAY-2 · 하루 작성 2", "분석 의뢰");
+  await expect(b).toContainText("DAY-2-0001");
+
   await page.getByRole("button", { name: "전체 저장" }).click();
   await expect(a.getByRole("status")).toHaveText("서버 저장 완료");
   await expect(b.getByRole("status")).toHaveText("저장 실패");

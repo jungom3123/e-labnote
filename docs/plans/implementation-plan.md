@@ -213,10 +213,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: DraftPatchInput, expected_version. 출력: save_draft(actor: ActorContext, note_id: UUID, data: DraftPatchInput, expected_version: int, meta: CommandMeta) -> NoteDraftView; restore_checkpoint(actor: ActorContext, note_id: UUID, checkpoint_id: UUID, expected_version: int, meta: CommandMeta) -> NoteDraftView.
 - **시험 파일:** `backend/tests/concurrency/test_draft_conflicts.py; frontend/tests/e2e/autosave.spec.ts`
 
-- [ ] 시험: 동시 PATCH 한 건만 성공, 다른 요청 412; 응답 유실 재시도 중복 없음; 늦은 응답이 최신 입력을 지우지 않음; 한국어 조합·커서 보존; 한 카드 실패가 다른 저장을 취소하지 않음.
-- [ ] 구현: 원자적 버전 검사·전체 체크포인트·카드별 저장 대기열·정책에 따른 로컬 임시 복구를 구현한다.
-- [ ] 검증: `cd backend && pytest tests/concurrency/test_draft_conflicts.py -q`
-- [ ] 커밋: `feat: protect drafts from lost updates`
+- [x] 시험: 동시 PATCH 한 건만 성공, 다른 요청 412; 응답 유실 재시도 중복 없음; 늦은 응답이 최신 입력을 지우지 않음; 한국어 조합·커서 보존; 한 카드 실패가 다른 저장을 취소하지 않음.
+- [x] 구현: 원자적 버전 검사·전체 체크포인트·카드별 저장 대기열·정책에 따른 로컬 임시 복구를 구현한다.
+- [x] 검증: `cd backend && pytest tests/concurrency/test_draft_conflicts.py -q`
+- [x] 커밋: `feat: protect drafts from lost updates`
+
+> **T08 작업 기록 (2026-10-19, SQLite):** RED — 체크포인트 미구현으로 SQLite 4건·PostgreSQL 6건 실패 확인. GREEN — `pytest tests -q` SQLite 116 passed·3 skipped, `ELN_TEST_PG=1 pytest tests -q` PostgreSQL 16.2 119 passed, `npm run test:e2e` 14 passed(2회 연속). **실제 PostgreSQL 시험 환경 추가:** Docker 없이 `pgserver`(PyPI, PostgreSQL 16.2 내장 바이너리)로 로컬 서버를 띄우는 `ELN_TEST_PG=1` 모드를 `config/settings_test.py`에 두었다(Windows 배포본에 없는 시간대 DB는 `tzdata` 파일로 채움). 병렬 시험(8개 동시 PATCH 중 1건만 성공·나머지 412, 같은 요청키 4건 동시 재시도는 1회 적용·3회 재생, 8개 동시 노트 생성의 번호 충돌 없음)은 이 모드에서만 실행한다. 운영 제안은 PostgreSQL 18이므로 버전 차이 검증은 T15에 남긴다. 구현: 실제 변경마다 전체 스냅샷 체크포인트(불변), 무변경 저장은 버전·체크포인트를 늘리지 않음, DB와 무관한 비교 후 갱신(`row_version` 조건 UPDATE), 같은 요청키의 동시 요청이 버전 충돌로 끝나도 먼저 처리된 결과를 재생(`run_once`), 체크포인트 목록·복원(복원도 새 버전·이력, 409 `DRAFT_VERSION_CONFLICT`, 참조·권한 재검사). 프론트: 카드별 저장 대기열(요청 1개씩, 입력 멈춤 2초 자동저장, 포커스 이탈 즉시 저장, 한글 조합 중 보류, 늦은 응답이 새 입력을 완료로 덮지 않음, 같은 내용 재시도는 같은 요청키), 충돌 시 내 입력 보존·서버 최신본 열기, 날짜 이동 전 미저장 안내. 로컬 복구는 O-11 결정 전 기본안으로 탭 메모리(sessionStorage)만 쓰고 사용자·노트별 격리, 저장 성공·로그아웃 시 삭제, ‘백업 아님’ 표시 — 관리 PC 영구 저장은 O-11 결정 후. 수정한 결함: 날짜 변경 직후 추가한 카드가 늦게 온 목록에 덮이던 경쟁, 다중 프로세스 SQLite 쓰기 교착(`transaction_mode: IMMEDIATE`).
 
 ### T09. 제출·검토·내부 확인·정정
 

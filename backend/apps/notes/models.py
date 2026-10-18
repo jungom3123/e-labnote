@@ -95,3 +95,28 @@ class ResponsibilityTransfer(models.Model):
     reason = models.TextField()
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     at = models.DateTimeField(auto_now_add=True)
+
+
+class DraftCheckpoint(models.Model):
+    """서버가 저장을 확인한 실제 변경마다의 전체 작업 스냅샷. 공식 개정번호가 아니다. 임의 정리하지 않는다."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    note = models.ForeignKey(Note, on_delete=models.PROTECT, related_name="checkpoints")
+    working_copy_version = models.IntegerField()
+    snapshot_json = models.JSONField()
+    snapshot_hash = models.CharField(max_length=64)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    saved_at = models.DateTimeField(auto_now_add=True)
+    request_key = models.CharField(max_length=200, blank=True)
+    restored_from = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["note", "working_copy_version"], name="uniq_checkpoint_version")]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise PermissionError("체크포인트는 수정할 수 없다.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("체크포인트는 삭제하지 않는다.")

@@ -4,7 +4,7 @@ import json
 from django.db import IntegrityError, transaction
 
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult
-from apps.core.errors import IdempotencyMismatchError
+from apps.core.errors import DomainError, IdempotencyMismatchError
 from apps.core.models import IdempotencyRecord
 
 
@@ -35,7 +35,10 @@ def run_once(actor: ActorContext, action: str, target_key: str, meta: CommandMet
             IdempotencyRecord.objects.create(
                 **key, payload_hash=digest, outcome_id=resource_id, outcome_version=version
             )
-    except IntegrityError:
-        # 동시에 같은 키가 먼저 기록됨 → fn 결과는 롤백되고 기존 결과를 돌려준다.
-        return replay(IdempotencyRecord.objects.get(**key))
+    except (IntegrityError, DomainError):
+        # 같은 키의 동시 요청이 먼저 처리됐다면(그 결과로 버전 충돌 등이 났더라도) 그 결과를 돌려준다.
+        rec = IdempotencyRecord.objects.filter(**key).first()
+        if rec is None:
+            raise
+        return replay(rec)
     return MutationResult(resource_id, version, replayed=False)

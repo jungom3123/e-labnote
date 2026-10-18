@@ -8,6 +8,7 @@ import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { CatalogPage } from "./features/catalog/CatalogPage";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
 import { DailyWorkspace } from "./features/daily-notes/DailyWorkspace";
+import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
 
 type Caps = { grants: { action: string }[] };
 
@@ -45,9 +46,9 @@ function App() {
         <a href="#/templates">템플릿</a>
         {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
         <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
-        <button onClick={() => logout().finally(() => setMe(null))}>로그아웃</button>
+        <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
       </header>
-      {(hash === "" || hash === "#/") && <DailyWorkspace />}
+      {(hash === "" || hash === "#/") && <DailyWorkspace userId={me.id} />}
       {hash === "#/permissions" && <PermissionsPage />}
       {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
       {hash === "#/catalog" && <CatalogPage />}

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.audit.services import append_event
 from apps.authorization.services import allowed_scope, authorize
@@ -302,17 +303,87 @@ def save_draft(actor: ActorContext, note_id, changes: dict, if_match, meta: Comm
         d = NoteWorkingCopy.objects.select_for_update().get(note=note)
         if d.row_version != expected:
             raise DraftEtagMismatch(d.row_version)
+        before = snapshot_of(d)
         warnings.extend(_apply_changes(actor, note, d, changes))
-        d.row_version += 1
-        d.updated_by_id = actor.user_id
-        d.save()
-        append_event(actor, "note.draft_saved", ResourceRef("note", note.id), meta, after_ref=f"draft:{d.row_version}")
+        if snapshot_of(d) == before:
+            return note.id, d.row_version  # 바뀐 것이 없으면 버전·체크포인트를 늘리지 않는다
+        _commit_version(actor, note, d, expected, meta)
         return note.id, d.row_version
 
     r = run_once(actor, "notes.save_draft", str(note.id), meta, {"if": expected, "c": changes}, apply)
     fresh = Note.objects.select_related("project").get(id=note.id)
     v = _view(fresh, fresh.draft)
     return DraftSaveResult(v.note_id, r.version, etag_of(note.id, r.version), v.content, r.replayed, tuple(warnings))
+
+
+def snapshot_of(d: NoteWorkingCopy) -> dict:
+    """체크포인트·복원용 전체 작업 스냅샷. 키는 save_draft의 허용 필드와 같다."""
+    return {
+        **{f: getattr(d, f) for f in TEXT_FIELDS}, "work_date": d.work_date.isoformat(), "result_status": d.result_status,
+        "body_json": d.body_json,
+        "primary_experiment_state": d.primary_experiment_state,
+        "primary_experiment_id": str(d.primary_experiment_id) if d.primary_experiment_id else None,
+        "experiment_none_reason": d.experiment_none_reason,
+        "primary_formulation_state": d.primary_formulation_state,
+        "primary_formulation_version_id": str(d.primary_formulation_version_id) if d.primary_formulation_version_id else None,
+        "formulation_none_reason": d.formulation_none_reason,
+    }
+
+
+def _commit_version(actor, note, d: NoteWorkingCopy, expected: int, meta: CommandMeta, restored_from=None) -> None:
+    """비교 후 갱신(row_version이 그대로일 때만). 초안·체크포인트·감사기록을 같은 트랜잭션에 쓴다."""
+    from apps.core.idempotency import payload_hash
+    from apps.notes.models import DraftCheckpoint
+
+    d.row_version = expected + 1
+    d.updated_by_id = actor.user_id
+    fields = {f.attname: getattr(d, f.attname) for f in NoteWorkingCopy._meta.concrete_fields if not f.primary_key}
+    fields.pop("updated_at")
+    if NoteWorkingCopy.objects.filter(pk=d.pk, row_version=expected).update(**fields, updated_at=timezone.now()) != 1:
+        raise DraftEtagMismatch(NoteWorkingCopy.objects.get(pk=d.pk).row_version)
+    snap = snapshot_of(d)
+    DraftCheckpoint.objects.create(
+        note=note, working_copy_version=d.row_version, snapshot_json=snap, snapshot_hash=payload_hash(snap),
+        actor_id=actor.user_id, request_key=meta.idempotency_key, restored_from=restored_from,
+    )
+    action = "note.checkpoint_restored" if restored_from else "note.draft_saved"
+    append_event(actor, action, ResourceRef("note", note.id), meta, after_ref=f"draft:{d.row_version}")
+
+
+class DraftVersionConflict(DomainError):
+    status, code, message = 409, "DRAFT_VERSION_CONFLICT", "초안이 그 사이 바뀌었습니다. 최신 내용을 확인하세요."
+
+
+def list_checkpoints(actor: ActorContext, note_id) -> list:
+    note = _readable_draft(actor, note_id)
+    return [
+        {"id": str(c.id), "version": c.working_copy_version, "saved_at": c.saved_at.isoformat(), "actor_id": str(c.actor_id),
+         "restored_from": str(c.restored_from_id) if c.restored_from_id else None, "title": c.snapshot_json.get("title", "")}
+        for c in note.checkpoints.order_by("-working_copy_version")
+    ]
+
+
+def restore_checkpoint(actor: ActorContext, note_id, checkpoint_id, expected_version: int, meta: CommandMeta) -> NoteDraftView:
+    """과거 체크포인트 내용을 새 작업 초안 버전으로 만든다. 현재 내용은 그 이전 체크포인트로 남는다."""
+    from apps.notes.models import DraftCheckpoint
+
+    note = _readable_draft(actor, note_id)
+    _require_editable(actor, note)
+    cp = DraftCheckpoint.objects.filter(id=checkpoint_id, note=note).first()
+    if cp is None:
+        raise NotFoundError()
+
+    def apply():
+        d = NoteWorkingCopy.objects.select_for_update().get(note=note)
+        if d.row_version != expected_version:
+            raise DraftVersionConflict(fields={"current_version": str(d.row_version)})
+        _apply_changes(actor, note, d, dict(cp.snapshot_json))  # 참조·권한을 현재 정책으로 다시 검사
+        _commit_version(actor, note, d, expected_version, meta, restored_from=cp)
+        return note.id, d.row_version
+
+    run_once(actor, "notes.restore_checkpoint", str(note.id), meta, {"cp": str(cp.id), "v": expected_version}, apply)
+    fresh = Note.objects.select_related("project").get(id=note.id)
+    return _view(fresh, fresh.draft)
 
 
 # ---- 폐기·인계 ----
