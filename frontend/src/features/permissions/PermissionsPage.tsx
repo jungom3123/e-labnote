@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import { listProjects, Project } from "../projects/api";
 
 type ScopeType = "SYSTEM" | "PROJECT" | "COLLECTION";
 type Grant = { action: string; scope_type: ScopeType; scope_id: string | null; ownership: "ANY" | "SELF" };
@@ -23,9 +24,11 @@ export function PermissionsPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saveKey, setSaveKey] = useState(newRequestKey);
+  const [projects, setProjects] = useState<Project[]>([]);
 
   useEffect(() => {
     api.get<UserRow[]>("/users").then(setUsers, (e) => setError(e.message));
+    listProjects().then(setProjects, () => setProjects([]));
   }, []);
 
   async function load(id: string) {
@@ -108,9 +111,18 @@ export function PermissionsPage() {
                 ))}
               </select>
             </label>
-            {scopeType !== "SYSTEM" && (
+            {scopeType === "PROJECT" && (
               <label>
-                {scopeType === "PROJECT" ? "프로젝트 ID" : "자료실 ID"}
+                프로젝트
+                <select aria-label="프로젝트" value={scopeId} onChange={(e) => setScopeId(e.target.value)} style={{ display: "block" }}>
+                  <option value="">선택</option>
+                  {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+                </select>
+              </label>
+            )}
+            {scopeType === "COLLECTION" && (
+              <label>
+                자료실 ID
                 <input value={scopeId} onChange={(e) => setScopeId(e.target.value)} style={{ display: "block", width: 320 }} />
               </label>
             )}

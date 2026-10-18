@@ -244,3 +244,46 @@ def replace_grants(
 
     payload = {"grants": sorted(map(str, _normalize(grants))), "expected": expected_epoch, "reason": meta.reason}
     return run_once(actor, "permissions.replace", str(target_user_id), meta, payload, apply)
+
+
+# ---- 프로젝트 수명주기 연동 ----
+
+PROJECT_CREATOR_PRESET = [
+    ("projects.manage", "ANY"), ("projects.members.manage", "ANY"), ("permissions.manage", "ANY"),
+    ("notes.read", "ANY"), ("notes.create", "ANY"), ("notes.draft.read", "SELF"),
+    ("notes.edit", "SELF"), ("notes.submit", "SELF"), ("comments.write", "ANY"),
+]
+
+
+def _bump_epoch(user_ids) -> None:
+    from django.db.models import F
+
+    from apps.accounts.models import User
+
+    User.objects.filter(id__in=list(user_ids)).update(authz_epoch=F("authz_epoch") + 1)
+
+
+def grant_project_creator(actor: ActorContext, project_id: UUID, meta: CommandMeta) -> None:
+    """역할 프리셋을 실제 체크박스 grant로 복사한다(숨은 상속 없음)."""
+    for action, own in PROJECT_CREATOR_PRESET:
+        PermissionGrant.objects.get_or_create(
+            user_id=actor.user_id, action=action, scope_type="PROJECT", scope_id=project_id, ownership=own
+        )
+    _bump_epoch([actor.user_id])
+    append_event(actor, "permission.changed", ResourceRef("user", actor.user_id), meta, after_ref=f"project-creator:{project_id}")
+
+
+def revoke_scope(scope_type: str, scope_id: UUID) -> None:
+    """빈 프로젝트 삭제 시 해당 범위 grant 제거."""
+    grants = PermissionGrant.objects.filter(scope_type=scope_type, scope_id=scope_id)
+    users = set(grants.values_list("user_id", flat=True))
+    grants.delete()
+    _bump_epoch(users)
+
+
+def visible_project_ids(actor: ActorContext):
+    """프로젝트 목록 범위. (전체 여부, ID 집합). 시스템 권한 관리·감사 담당은 메타데이터 전체 목록을 본다."""
+    held = _active_grants(actor.user_id)
+    if ("permissions.manage", "SYSTEM", None, "ANY") in held or ("audit.read", "SYSTEM", None, "ANY") in held:
+        return True, set()
+    return False, {UUID(k[2]) for k in held if k[1] == "PROJECT"}

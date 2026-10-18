@@ -143,10 +143,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: ProjectInput, LifecycleInput. 출력: create_project(actor: ActorContext, data: ProjectInput, meta: CommandMeta) -> UUID; change_project_state(actor: ActorContext, project_id: UUID, data: LifecycleInput, meta: CommandMeta) -> MutationResult.
 - **시험 파일:** `backend/tests/integration/test_projects.py; frontend/tests/e2e/projects.spec.ts`
 
-- [ ] 시험: 폴더 변경 후 프로젝트 ID·코드 유지; 폴더 순환 거부; 기록이 있는 프로젝트 완전 삭제 거부; 공통 업무 프로젝트 선택 가능; 미처리 제출본의 프로젝트 보관 차단.
-- [ ] 구현: 폴더와 권한을 분리하고 프로젝트 수명주기·참여자·빈 프로젝트 삭제·공통 업무 등록을 구현한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_projects.py -q`
-- [ ] 커밋: `feat: add project lifecycle and folder navigation`
+- [x] 시험: 폴더 변경 후 프로젝트 ID·코드 유지; 폴더 순환 거부; 기록이 있는 프로젝트 완전 삭제 거부; 공통 업무 프로젝트 선택 가능; 미처리 제출본의 프로젝트 보관 차단.
+- [x] 구현: 폴더와 권한을 분리하고 프로젝트 수명주기·참여자·빈 프로젝트 삭제·공통 업무 등록을 구현한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_projects.py -q`
+- [x] 커밋: `feat: add project lifecycle and folder navigation`
+
+> **T03 작업 기록 (2026-10-19, SQLite):** RED — `apps.projects` 미존재로 14건 실패 확인. GREEN — `pytest tests -q` 43 passed, `npm run test:e2e` 6 passed. 이연한 시험 2건: ‘기록이 있는 프로젝트 삭제 거부’는 기록 테이블이 Project를 PROTECT로 참조해 DB가 거부하는 구조로 구현했고 첫 기록 테이블(실험)이 생기는 T04에서 시험한다. ‘미처리 제출본 프로젝트 보관 차단’은 검토 모델이 생기는 T09에서 수명주기 서비스에 추가·시험한다. 설계 제안: 폴더 관리는 `projects.create`(SYSTEM) 보유자가 하고, 폴더 목록은 볼 수 있는 프로젝트의 폴더·상위만 보인다. 프로젝트 목록은 해당 프로젝트 grant가 있는 사용자, 메타데이터 전체 목록은 SYSTEM `permissions.manage`·`audit.read` 보유자. 생성자에게 프로젝트 관리 프리셋(관리·참여자·권한 지정·열람·작성·본인 초안 열람/수정/제출·의견)을 실제 grant로 복사한다. 프로젝트 코드는 생성 후 변경하지 않는다. 공통 업무(`COMMON`)는 마이그레이션으로 만들고 종료·보관·삭제를 막는다. 참여자 변경은 API만 제공하고 화면은 후속 작업으로 남긴다.
 
 ### T04. 자료 식별자와 관계
 

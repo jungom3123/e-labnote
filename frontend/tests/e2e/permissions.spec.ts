@@ -2,14 +2,13 @@ import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { loginAs } from "./helpers";
 
-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 
 test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await page.getByRole("link", { name: "권한 관리" }).click();
   await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await page.getByLabel("범위").selectOption("PROJECT");
-  await page.getByLabel("프로젝트 ID").fill(PROJECT_ID);
+  await page.getByLabel("프로젝트", { exact: true }).selectOption({ label: "COMMON · 공통 업무" });
   await page.getByRole("checkbox", { name: "노트 열람" }).check();
   await page.getByRole("checkbox", { name: "작업 초안 수정" }).check();
   await page.getByLabel("작업 초안 수정 범위").selectOption("SELF");
@@ -28,7 +27,7 @@ test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다",
   await page.getByRole("link", { name: "권한 관리" }).click();
   await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await page.getByLabel("범위").selectOption("PROJECT");
-  await page.getByLabel("프로젝트 ID").fill(PROJECT_ID);
+  await page.getByLabel("프로젝트", { exact: true }).selectOption({ label: "COMMON · 공통 업무" });
   await expect(page.getByRole("checkbox", { name: "노트 열람" })).toBeChecked();
 });
 
