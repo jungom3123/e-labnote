@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.comments",
     "apps.search",
+    "apps.exports",
 ]
 
 MIDDLEWARE = [

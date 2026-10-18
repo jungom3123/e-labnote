@@ -222,7 +222,33 @@ def can_view_revision(actor: ActorContext, rev: NoteRevision) -> bool:
     return bool(review and review.reviewer_id == actor.user_id and _can(actor, "notes.review", note, (None,)))
 
 
-def _revision_view(rev: NoteRevision, full=True) -> dict:
+RESTRICTED_NAME = "접근 제한 원본"
+
+
+def redact_snapshot(actor: ActorContext, snapshot: dict) -> dict:
+    """원본 묶음 열람 권한이 없는 첨부의 파일명을 가린다(원본 보존 ≠ 공개). 지문·캡션은 노트 기록의 일부로 둔다."""
+    from apps.assets.models import AssetVersion
+
+    out = dict(snapshot)
+    atts = []
+    for a in snapshot.get("attachments", []):
+        av = AssetVersion.objects.filter(id=a["asset_version_id"]).select_related("asset").first()
+        readable = av is not None and _can_collection(actor, "assets.read", av.asset.collection_id)
+        # 볼 수 있는 첨부는 원래 값 그대로 둔다(스냅샷 지문과 일치)
+        atts.append(a if readable else {**a, "filename": RESTRICTED_NAME, "restricted": True})
+    out["attachments"] = atts
+    return out
+
+
+def _can_collection(actor, action, collection_id) -> bool:
+    try:
+        authorize(actor, action, ResourceRef("collection", collection_id))
+        return True
+    except PermissionDeniedError:
+        return False
+
+
+def _revision_view(rev: NoteRevision, full=True, actor=None) -> dict:
     review = getattr(rev, "review", None)
     out = {
         "id": str(rev.id), "revision_no": rev.revision_no, "snapshot_hash": rev.snapshot_hash,
@@ -235,7 +261,7 @@ def _revision_view(rev: NoteRevision, full=True) -> dict:
         ],
     }
     if full:
-        out["snapshot"] = rev.snapshot_json
+        out["snapshot"] = redact_snapshot(actor, rev.snapshot_json) if actor else rev.snapshot_json
     return out
 
 
@@ -251,7 +277,7 @@ def get_revision(actor: ActorContext, note_id, revision_id) -> dict:
     rev = NoteRevision.objects.filter(id=revision_id, note_id=note_id).select_related("note").first()
     if rev is None or not can_view_revision(actor, rev):
         raise NotFoundError()
-    return _revision_view(rev)
+    return _revision_view(rev, actor=actor)
 
 
 def list_reviewers(actor: ActorContext, project_id) -> list:

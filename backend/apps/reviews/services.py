@@ -47,7 +47,7 @@ def get_review(actor: ActorContext, review_id) -> dict:
     if r is None or not _can_review(actor, r):
         raise NotFoundError()
     return {"id": str(r.id), "status": r.status, "row_version": r.row_version, "statement": STATEMENTS["review-v1"],
-            "statement_version": "review-v1", "revision": _revision_view(r.note_revision)}
+            "statement_version": "review-v1", "revision": _revision_view(r.note_revision, actor=actor)}
 
 
 def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, meta: CommandMeta) -> MutationResult:

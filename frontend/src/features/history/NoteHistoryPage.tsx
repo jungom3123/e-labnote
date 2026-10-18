@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import { ExportPanel } from "../exports/ExportPanel";
 import { Revision } from "../reviews/api";
 
 type Diff = {
@@ -17,7 +18,7 @@ const REVIEW: Record<string, string> = { OPEN: "검토 대기", APPROVED: "승�
 const KIND: Record<string, string> = { AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" };
 
 /** 노트 열람·이력: 특정 개정본(불변 스냅샷), 내부 확인 서명, 두 버전 비교, 후속 의견(본문과 분리). */
-export function NoteHistoryPage({ noteId, userId }: { noteId: string; userId: string }) {
+export function NoteHistoryPage({ noteId, userId, revisionId }: { noteId: string; userId: string; revisionId?: string }) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [selected, setSelected] = useState<Revision | null>(null);
   const [from, setFrom] = useState("");
@@ -28,9 +29,11 @@ export function NoteHistoryPage({ noteId, userId }: { noteId: string; userId: st
   useEffect(() => {
     api.get<Revision[]>(`/notes/${noteId}/revisions`).then(async (revs) => {
       setRevisions(revs);
-      if (revs.length) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${revs[revs.length - 1].id}`));
+      // 특정 버전 링크면 그 버전을, 아니면 최신 개정본을 연다
+      const target = revisionId ?? revs[revs.length - 1]?.id;
+      if (target) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${target}`));
     }, () => setError("이 기록을 볼 수 없습니다."));
-  }, [noteId]);
+  }, [noteId, revisionId]);
 
   async function compare() {
     setError("");
@@ -59,6 +62,11 @@ export function NoteHistoryPage({ noteId, userId }: { noteId: string; userId: st
       {selected && snap && (
         <section aria-label="선택한 개정본" style={{ border: "1px solid #ccc", borderRadius: 8, padding: 12, display: "grid", gap: 4 }}>
           <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}</h2>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
+            <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
+            <span style={{ fontSize: 12 }}>링크를 받아도 권한이 생기지 않습니다.</span>
+          </div>
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project.code} · 작성 {snap.author.display_name}</p>
           <p style={{ margin: 0 }}>결과: {snap.result_summary}</p>
           {(snap.body_json.blocks ?? []).map((b, i) => <p key={i} style={{ margin: 0 }}>{b.text}</p>)}
@@ -105,6 +113,7 @@ export function NoteHistoryPage({ noteId, userId }: { noteId: string; userId: st
           {diff.attachments.removed.map((a) => <p key={a.sha256} style={{ margin: 0 }}>- 첨부 제거: {a.filename}</p>)}
         </section>
       )}
+      {revisions.length > 0 && <ExportPanel scopeType="NOTE" scopeId={noteId} />}
       <Comments noteId={noteId} userId={userId} revisions={revisions} />
     </main>
   );

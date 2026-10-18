@@ -1,24 +1,6 @@
-import { expect, Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs } from "./helpers";
-
-async function submitVia(page: Page, noteId: string, version: number, reviewerId: string, password: string) {
-  const auth = (await apiCall(page, "POST", "/auth/reauthenticate", { password })).json.data.auth_event_id;
-  const res = await apiCall(page, "POST", `/notes/${noteId}/submissions`, {
-    expected_draft_version: version, reviewer_id: reviewerId, auth_event_id: auth, statement_version: "submit-v1",
-  });
-  expect(res.status).toBe(201);
-}
-
-async function decideVia(page: Page, decision: "APPROVE" | "RETURN", password: string) {
-  const inbox = (await apiCall(page, "GET", "/reviews")).json.data;
-  const item = inbox.find((i: { display_number: string }) => i.display_number.startsWith("HIS-1"));
-  const auth = decision === "APPROVE" ? (await apiCall(page, "POST", "/auth/reauthenticate", { password })).json.data.auth_event_id : null;
-  const res = await apiCall(page, "POST", `/reviews/${item.id}/decisions`, {
-    expected_review_version: item.row_version, target_revision_id: item.revision_id, decision, reason: decision === "RETURN" ? "근거 보완" : "", auth_event_id: auth,
-  });
-  expect(res.status).toBe(200);
-}
+import { apiCall, decideVia, loginAs, submitVia } from "./helpers";
 
 test("개정본·서명·변경 비교·의견 이력과 감사 조회", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -43,11 +25,11 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
     primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
   })).json.data;
   await submitVia(writer, noteId, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, "RETURN", E2E_MEMBER.password);
+  await decideVia(member, "HIS-1", "RETURN", E2E_MEMBER.password);
   const resumed = (await apiCall(writer, "POST", `/notes/${noteId}/resume-returned`, {})).json.data;
   saved = (await apiCall(writer, "PATCH", `/notes/${noteId}/draft`, { __ifMatch: resumed.etag, result_summary: "1250 cP" })).json.data;
   await submitVia(writer, noteId, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, "APPROVE", E2E_MEMBER.password);
+  await decideVia(member, "HIS-1", "APPROVE", E2E_MEMBER.password);
 
   // 작성자: 이력 화면
   await writer.goto(`/#/notes/${noteId}`);

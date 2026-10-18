@@ -24,7 +24,13 @@ def _extract(payload):
     extract_version(payload["version_id"])
 
 
-HANDLERS = {"asset.scan": _scan, "asset.extract": _extract}
+def _export(payload):
+    from apps.exports.packager import build_export
+
+    build_export(payload["export_id"])
+
+
+HANDLERS = {"asset.scan": _scan, "asset.extract": _extract, "export.build": _export}
 
 
 def claim_next(now=None):

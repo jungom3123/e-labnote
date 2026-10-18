@@ -63,7 +63,10 @@ function App() {
       {hash === "#/notifications" && <NotificationsPage />}
       {hash === "#/audit" && <AuditPage />}
       {hash === "#/search" && <SearchPage />}
-      {hash.startsWith("#/notes/") && <NoteHistoryPage key={hash} noteId={hash.slice("#/notes/".length)} userId={me.id} />}
+      {hash.startsWith("#/notes/") && (() => {
+        const [noteId, , revisionId] = hash.slice("#/notes/".length).split("/");
+        return <NoteHistoryPage key={hash} noteId={noteId} revisionId={revisionId} userId={me.id} />;
+      })()}
       {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
       {hash === "#/catalog" && <CatalogPage />}
       {hash === "#/templates" && <TemplatesPage />}

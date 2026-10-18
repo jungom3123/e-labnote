@@ -269,10 +269,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: ExportInput. 출력: create_export(actor: ActorContext, data: ExportInput, meta: CommandMeta) -> JobRef; download_export(actor: ActorContext, export_id: UUID) -> StorageStream.
 - **시험 파일:** `backend/tests/security/test_exports.py; backend/tests/integration/test_export_integrity.py`
 
-- [ ] 시험: 특정 버전 링크가 바뀌지 않음; 원본 권한 없으면 패키지에 원본·민감한 출처명 미포함; 제한 명세 표시; 생성 후 권한 회수 시 다운로드 차단; 패키지 해시와 고정 버전 일치.
-- [ ] 구현: HTML/Markdown·JSON·허용 원본·서명·이력·manifest 패키지를 만들고 일반/보존용 내보내기를 구분한다.
-- [ ] 검증: `cd backend && pytest tests/security/test_exports.py tests/integration/test_export_integrity.py -q`
-- [ ] 커밋: `feat: add controlled record export`
+- [x] 시험: 특정 버전 링크가 바뀌지 않음; 원본 권한 없으면 패키지에 원본·민감한 출처명 미포함; 제한 명세 표시; 생성 후 권한 회수 시 다운로드 차단; 패키지 해시와 고정 버전 일치.
+- [x] 구현: HTML/Markdown·JSON·허용 원본·서명·이력·manifest 패키지를 만들고 일반/보존용 내보내기를 구분한다.
+- [x] 검증: `cd backend && pytest tests/security/test_exports.py tests/integration/test_export_integrity.py -q`
+- [x] 커밋: `feat: add controlled record export`
+
+> **T12 작업 기록 (2026-10-19, SQLite):** RED — 내보내기 앱 미존재로 9건 실패 확인. GREEN — SQLite 167 passed·5 skipped, PostgreSQL 172 passed, `npm run test:e2e` 18 passed(특정 버전 링크, 권한 회수 후 같은 링크 접근 불가, 노트 내보내기 생성·내려받기). 구현: 현재 노트 링크(`#/notes/{id}`)와 특정 버전 링크(`#/notes/{id}/revisions/{rid}`)를 구분하고 링크는 권한을 부여하지 않는다(서버가 매번 검사, 불가 시 제목 없이 안내). 내보내기는 요청 때 개정본 ID를 고정(이력 포함이면 전체, 아니면 확정본 또는 최신 제출본)하고 작업 큐에서 생성: 생성 시 현재 권한 재검사(회수 시 `PERMISSION_REVOKED`로 실패), ZIP에 `manifest.json`(대상·지문·포함 원본·제외 항목·완전본 여부), 개정본별 JSON(스냅샷·서명)과 읽기용 Markdown, 허용된 원본(바이트 sha256 일치)을 담는다. 일반 내보내기는 원본 내려받기 권한이 없으면 원본 바이트를 빼고 파일명을 ‘접근 제한 원본’으로 가리며 ‘제한된 내보내기’로 표시(완전본이라 하지 않음). 보존용 전체 내보내기는 `exports.archive_all`(SYSTEM) 별도 권한. 내려받기는 요청자 본인·만료 전·현재 권한 재확인 후 서버 경유(attachment, no-store), 감사기록 `export.created`/`export.downloaded`. 개정본·검토 화면도 원본 열람 권한이 없으면 첨부 파일명을 가린다(볼 수 있으면 스냅샷 그대로라 지문 일치). 설계 제안: 패키지 보관 7일, 초안은 내보내지 않음, 프로젝트 생성자 기본 권한에 `exports.create`는 넣지 않음(별도 부여). 남은 것: 프로젝트 단위 내보내기 화면(API·서비스는 있음), 만료 패키지 정리 작업.
 
 ### T13. 운영 대시보드·백업·복구
 
