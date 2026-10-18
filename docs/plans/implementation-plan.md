@@ -1,0 +1,369 @@
+# 구현 계획
+
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-10-18 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+
+아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
+
+**목표:** 내부 실험실의 기록·자료 연결·검토·보존·복구가 가능한 MVP를 만들고, 승인된 후속 기능을 별도 검증 후 추가한다.
+
+**아키텍처:** 프론트엔드와 단일 API 백엔드, 관계형 DB, 비공개 파일 저장소, 같은 코드베이스의 작업 프로세스. 한 노트의 변경은 원자적으로, 여러 노트 작업은 독립적으로 처리한다.
+
+**기술 구성:** React·TypeScript, Django 5.2 LTS 계열·DRF, PostgreSQL, 비공개 저장소, pytest·Playwright. 정확한 패치·편집기·운영 스토리지는 구현 전 검증·승인한다(O-13).
+
+## 1. 전역 제약
+
+노트 ID는 자동 발급·유지하고 복제만 새 ID를 사용한다. 한 노트는 한 프로젝트에 속한다. 초안은 프로젝트만으로 생성 가능하고 필수 검사는 제출 때 수행한다. 제출본·원본·서명 이력을 덮어쓰지 않는다. 권한은 서버에서 매 요청 검사한다. MVP에는 외부 공유·외부 시점인증·재고·보관 위치가 없다. P1 기능을 P0 출시 조건에 임의 포함하지 않는다.
+
+노트 저장·원본·출처·권한 요구를 편의 기능보다 우선한다. 실제 연구 데이터·암호·토큰은 Git 저장소와 일반 운영 로그에 넣지 않는다. P0 기능을 줄여야 한다면 백업·권한·충돌 방지·원본 보존을 생략하는 대신 편의 범위를 줄인다.
+
+## 2. 검토 집중 항목
+
+| 경계 입력·상황 | 기대 동작 | 담당 작업 |
+|---|---|---|
+| 저장 응답 유실 직후 같은 요청 재시도 | 중복 노트·체크포인트·표 생성 없음 | T07·T08·T16 |
+| 권한 회수와 검색·내보내기·불러오기 실행이 교차 | 현재 권한 검사, 이미 전송된 바이트와 향후 접근 구분 | T02·T11·T12·T16 |
+| 한 화면 여러 카드에서 한국어 입력·날짜 전환·부분 실패 | 카드별 내용·커서·저장 상태 유지 | T07·T08 |
+| 검토자가 이전 버전을 연 뒤 새 절차 진행 | 실제 본 버전만 승인 가능 | T09 |
+| 숨김 열·앞자리 0·수식 캐시 없음·혼합 프로젝트 원본 | 추정·전체 공개 금지, 원본·선택 사본·경고 보존 | T06·T16·T17 |
+
+## 3. 제안 저장소 구조
+
+```text
+eln/
+  docs/                         # 이 문서 묶음, 설계 변경·검증 근거
+  backend/
+    pyproject.toml
+    manage.py
+    config/                     # 환경별 설정·URL·보안 설정
+    apps/
+      core/                     # ActorContext, 결과 DTO, 오류·요청키
+      accounts/                 # 인증·세션·인계
+      authorization/            # grant·정책·쿼리 범위
+      projects/                 # 폴더·프로젝트
+      catalog/                  # 실험·원료·로트·배합·시료·측정
+      templates/                # 템플릿 버전
+      assets/                   # 원본·검사·추출
+      notes/                    # 초안·체크포인트·제출 스냅샷
+      reviews/                  # 검토·내부 확인 서명
+      comments/                 # 댓글·이력
+      notifications/            # 검토 알림
+      audit/                    # 추가 전용 이벤트
+      search/                   # 권한 필터 검색
+      exports/                  # 데이터·원본 내보내기
+      operations/               # 상태·백업·복구 관측
+      jobs/                     # 작업 큐·worker
+      imports/                  # P1 선택 데이터 삽입
+      analytics/                # P1 결과 집계
+    tests/
+      integration/
+      security/
+      concurrency/
+      performance/
+  frontend/
+    src/
+      api/                      # 타입·요청·오류 처리
+      features/                 # 기능별 UI·상태·시험
+      shared/                   # 기본 UI·날짜·접근성
+    tests/e2e/
+  ops/
+    compose.dev.yml
+    backup/
+    restore/
+    runbooks/
+  .github/workflows/ci.yml       # GitHub 사용 시. 다른 CI면 동일 검증 제공
+```
+
+각 기능 폴더에서 `models.py`, `contracts.py`, `services.py`, `api.py`, `tests/`처럼 책임을 나누고 파일이 커지면 같은 기능 내부 패키지로 분리한다. 실제 저장소가 나중에 제공되면 기존 구조를 먼저 확인한 뒤 변경 경로를 조정한다.
+
+## 4. 공통 인터페이스 규칙
+
+Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다. API 계층은 이를 JSON으로 변환한다. 아래 타입은 T01에서 `backend/apps/core/contracts.py`에 계약을 만들고 관련 기능 작업에서 구현한다. UUID는 표준 UUID 타입이며 JSONValue는 JSON 직렬화 가능한 값이다.
+
+| 타입 | 최소 필드 |
+|---|---|
+| ActorContext | user_id: UUID, session_id: str, mode: WORKSPACE/REVIEW_ONLY, authz_epoch: int, auth_event_id: UUID 또는 None |
+| CommandMeta | request_id: str, idempotency_key: str, reason: str 또는 None |
+| ResourceRef | resource_type: str, resource_id: UUID |
+| VersionRef | id: UUID, version: int |
+| NoteDraftView | note_id: UUID, draft_version: int, etag: str, content: JSONValue |
+| MutationResult | resource_id: UUID, version: int, replayed: bool |
+| JobRef | job_id: UUID, status: str |
+| Page | items: list[JSONValue], next_cursor: str 또는 None |
+
+구체 입력 DTO는 해당 모듈 `contracts.py`에 정의하며 필드는 [API 문서](../design/api-and-permissions.md)를 따른다. 다른 모듈은 모델을 직접 고치는 대신 공개 서비스 함수를 호출한다.
+
+## 5. 모든 작업의 실행 방식
+
+작업 하나(T번호)를 한 단위로 진행한다. 시작 전에 해당 작업의 FR/NFR을 [PRD](../product/prd.md#6-기능-요구사항)에서, 관련 AT를 [추적표](traceability.md)에서 확인한다. 선행 작업이 끝나지 않았으면 시작하지 않는다.
+
+각 작업의 체크리스트는 다음 사이클을 줄여 적은 것이다.
+
+1. **시험** — 나열한 시나리오의 실패하는 시험을 먼저 작성한다.
+2. **RED 확인** — 검증 명령을 실행해 실패 원인이 미구현 동작인지 확인하고 기록한다. (모듈 누락 등 예상된 실패 포함)
+3. **구현** — 시험을 통과하는 최소 구현.
+4. **검증** — 검증 명령의 시험이 모두 PASS이고, 작업에 UI 시험 파일이 있으면 그것도 통과해야 합격이다. UI 시험은 frontend 디렉터리에서 `npm run test:e2e -- tests/e2e/<파일명>.spec.ts`로 따로 실행한다(T01에서 Playwright에 연결). 보안·데이터 모델 변경은 관련 권한·복구 시험도 재실행한다.
+5. **커밋** — 변경을 검토하고 해당 작업 파일만 stage해 적힌 메시지로 커밋한다. 승인된 저장소·브랜치에만 푸시하고, 실제 명령·커밋 SHA·결과를 작업 기록에 남긴다.
+
+검증 명령은 구현된 저장소 최상위에서 실행하며 개발 환경·의존성·DB가 먼저 준비돼 있어야 한다. T13의 복구 시험 명령은 승인된 격리 환경에서만 실행한다. 체크박스는 실제로 수행한 뒤에만 체크한다.
+
+## 6. P0 MVP 작업
+
+### T01. 계정·공통 계약·개발 기반
+
+- **요구사항:** FR-001, NFR-002, NFR-008 · **선행:** 없음
+- **경로:** `backend/pyproject.toml, frontend/package.json, frontend/playwright.config.ts, backend/config/, backend/apps/core/contracts.py, backend/apps/core/idempotency.py, backend/apps/accounts/{models,services,api}.py, backend/apps/audit/services.py; frontend/src/features/auth/; ops/compose.dev.yml`
+- **인터페이스:** 입력: LoginInput. 출력: authenticate_user(login: LoginInput) -> ActorContext, deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> MutationResult; append_event(actor: ActorContext, action: str, target: ResourceRef, meta: CommandMeta) -> UUID.
+- **시험 파일:** `backend/tests/security/test_auth.py; frontend/tests/e2e/login.spec.ts`
+
+- [x] 시험: 잘못된 암호·재설정 토큰 재사용은 거부; 비활성화 직후 기존 세션 사용 거부; 로그인에도 CSRF 검사; 사용자 비활성화 뒤 과거 작성자 참조 유지.
+- [x] 구현: 환경 설정·의존성 잠금·단위/UI 시험 실행 설정, 암호·세션·일회용 초기 설정, 공통 오류, 최소 추가 전용 감사 서비스, 테스트 DB·합성 fixture를 구현한다. 담당 인계는 최초 작성자와 현재 담당자를 분리해 보존한다.
+- [x] 검증: `cd backend && pytest tests/security/test_auth.py -q`
+- [x] 커밋: `feat: add secure identity and core contracts`
+
+> **T01 작업 기록 (2026-10-19, SQLite·Windows 로컬):** RED — `accounts.User` 미설치로 전체 실패 확인. GREEN — `pytest tests/security/test_auth.py -q` 15 passed, `npm run test:e2e` 2 passed, `manage.py check --deploy`는 환경값(SECRET_KEY·ALLOWED_HOSTS)과 HSTS 하위도메인·preload 경고만 남음(O-01·O-02 결정 후 설정). 미실행: PostgreSQL 위 시험(Docker 없음). 범위 조정: ResponsibilityTransfer는 인계 대상(노트)이 생기는 T07, UserSession·AuthenticationEvent는 재인증·세션 모드가 필요한 T09·T14에서 만든다. 관리자 판정은 T02 전 임시로 `User.is_system_admin`을 쓴다. 재설정 요청은 O-09 결정 전이라 토큰을 만들지 않고 감사기록만 남기며, 초기 계정 발급 토큰은 발급한 관리자 응답으로만 전달한다. 로그인 실패 제한(5회/15분)은 프로세스 로컬 캐시다. 커밋: 이 기록을 포함한 `main` 브랜치 커밋(`git log --grep "secure identity"`), 푸시 안 함.
+
+### T02. 인원별 권한·정책 미리보기
+
+- **요구사항:** FR-003, NFR-001 · **선행:** T01
+- **경로:** `backend/apps/authorization/{models,contracts,policy,services,api}.py; frontend/src/features/permissions/`
+- **인터페이스:** 입력: ActorContext, ResourceRef. 출력: authorize(actor: ActorContext, action: str, target: ResourceRef) -> None; scope_queryset(actor: ActorContext, action: str, queryset) -> QuerySet; replace_grants(actor: ActorContext, target_user_id: UUID, grants: list, expected_epoch: int, meta: CommandMeta) -> MutationResult.
+- **시험 파일:** `backend/tests/security/test_permissions.py; frontend/tests/e2e/permissions.spec.ts`
+
+- [ ] 시험: 프로젝트 A 권한으로 B 접근 불가; 본인/타인 범위 분리; 관리자가 위임 범위 밖 권한을 부여하지 못함; 권한 변경 버전 충돌; 회수 후 다음 요청 거부.
+- [ ] 구현: 체크박스와 적용 결과 미리보기, 정책 버전, 서버 기본 거부를 구현하고 이후 API에서 공통 정책을 사용한다.
+- [ ] 검증: `cd backend && pytest tests/security/test_permissions.py -q`
+- [ ] 커밋: `feat: add scoped per-user permissions`
+
+### T03. 프로젝트·폴더·공통 업무
+
+- **요구사항:** FR-002 · **선행:** T02
+- **경로:** `backend/apps/projects/{models,contracts,services,api}.py; frontend/src/features/projects/`
+- **인터페이스:** 입력: ProjectInput, LifecycleInput. 출력: create_project(actor: ActorContext, data: ProjectInput, meta: CommandMeta) -> UUID; change_project_state(actor: ActorContext, project_id: UUID, data: LifecycleInput, meta: CommandMeta) -> MutationResult.
+- **시험 파일:** `backend/tests/integration/test_projects.py; frontend/tests/e2e/projects.spec.ts`
+
+- [ ] 시험: 폴더 변경 후 프로젝트 ID·코드 유지; 폴더 순환 거부; 기록이 있는 프로젝트 완전 삭제 거부; 공통 업무 프로젝트 선택 가능; 미처리 제출본의 프로젝트 보관 차단.
+- [ ] 구현: 폴더와 권한을 분리하고 프로젝트 수명주기·참여자·빈 프로젝트 삭제·공통 업무 등록을 구현한다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_projects.py -q`
+- [ ] 커밋: `feat: add project lifecycle and folder navigation`
+
+### T04. 자료 식별자와 관계
+
+- **요구사항:** FR-009 · **선행:** T03
+- **경로:** `backend/apps/catalog/{models,contracts,services,api}.py; frontend/src/features/catalog/`
+- **인터페이스:** 입력: ReferenceInput, FormulationVersionInput. 출력: register_reference(actor: ActorContext, data: ReferenceInput, meta: CommandMeta) -> UUID; create_formulation_version(actor: ActorContext, data: FormulationVersionInput, meta: CommandMeta) -> VersionRef.
+- **시험 파일:** `backend/tests/integration/test_catalog.py; backend/tests/security/test_catalog_scope.py`
+
+- [ ] 시험: 실험 등록은 같은 프로젝트 코드 중복 거부; 0012 코드 유지; 번호만 있는 배합과 정식 배합 구분; 원료·로트·COA 연결 유지; 재고·위치 필드/API 없음.
+- [ ] 구현: 개인/프로젝트/실험실 collection, 실험·배합 버전·원료·로트·문서·시료·측정의 기본 등록과 조회를 구현한다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_catalog.py tests/security/test_catalog_scope.py -q`
+- [ ] 커밋: `feat: add traceable experiment and source catalog`
+
+### T05. 템플릿 버전
+
+- **요구사항:** FR-004 · **선행:** T02
+- **경로:** `backend/apps/templates/{models,contracts,services,api}.py; frontend/src/features/templates/`
+- **인터페이스:** 입력: TemplateVersionInput. 출력: create_template_version(actor: ActorContext, template_id: UUID, data: TemplateVersionInput, meta: CommandMeta) -> VersionRef.
+- **시험 파일:** `backend/tests/integration/test_templates.py`
+
+- [ ] 시험: 새 템플릿 버전 생성이 기존 선택 내용을 바꾸지 않음; 사용 중지 후 신규 선택 차단; 사용된 버전 완전 삭제 거부.
+- [ ] 구현: 구조화 필드·기본 본문과 버전 생성·사용 중지·기본 템플릿 조회를 구현한다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_templates.py -q`
+- [ ] 커밋: `feat: add immutable template versions`
+
+### T06. 원본 보관·검사·기본 추출
+
+- **요구사항:** FR-010, NFR-002, NFR-007 · **선행:** T02, T04
+- **경로:** `backend/apps/assets/{models,contracts,services,storage,api}.py; backend/apps/jobs/{models,worker}.py; frontend/src/features/assets/`
+- **인터페이스:** 입력: UploadInput. 출력: begin_upload(actor: ActorContext, data: UploadInput, meta: CommandMeta) -> UUID; complete_upload(actor: ActorContext, upload_id: UUID, meta: CommandMeta) -> JobRef; fetch_asset(actor: ActorContext, version_id: UUID, purpose: str) -> StorageStream.
+- **시험 파일:** `backend/tests/security/test_uploads.py; backend/tests/integration/test_asset_jobs.py`
+
+- [ ] 시험: 가짜 형식·과대 압축·경로 이탈·검사 실패 안전 처리; 미검사 파일 차단; 추출 실패 후 CLEAN 원본 보존; 원본 버전 불변; worker 중단 재시도 출력 중복 없음.
+- [ ] 구현: 격리 업로드·검사·불변 원본·안전 미리보기·지원 문서의 기본 텍스트 추출·DB 작업 큐를 구현한다. 표 자동 삽입은 하지 않는다.
+- [ ] 검증: `cd backend && pytest tests/security/test_uploads.py tests/integration/test_asset_jobs.py -q`
+- [ ] 커밋: `feat: add private immutable assets and processing jobs`
+
+### T07. 노트 ID·초안·하루 카드 화면
+
+- **요구사항:** FR-005, FR-006, FR-007 · **선행:** T03, T04, T05, T06
+- **경로:** `backend/apps/notes/{models,contracts,creation,api}.py; frontend/src/features/daily-notes/{DailyWorkspace,NoteCard,cardStore}.tsx`
+- **인터페이스:** 입력: DraftCreateInput. 출력: create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) -> NoteDraftView; load_daily_notes(actor: ActorContext, work_date: date) -> Page.
+- **시험 파일:** `backend/tests/integration/test_note_creation.py; frontend/tests/e2e/daily-notes.spec.ts`
+
+- [ ] 시험: 프로젝트만으로 초안 생성; 동일 생성키 재시도는 같은 ID; 같은 실험에 여러 노트 허용; 카드별 다른 프로젝트·내용 유지; 카드 닫기와 폐기 분리; 날짜 필터가 실제 날짜를 변경하지 않음.
+- [ ] 구현: ID·화면 번호 발급, 명시적 번호 상태, 구조화 메타데이터와 본문, 카드 추가·조회·독립 저장 UX를 구현한다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_note_creation.py -q`
+- [ ] 커밋: `feat: add independent daily note drafts`
+
+### T08. 자동저장·체크포인트·동시 수정
+
+- **요구사항:** FR-008, NFR-004, NFR-006 · **선행:** T07
+- **경로:** `backend/apps/notes/{drafts,checkpoints}.py; frontend/src/features/daily-notes/{saveQueue,recoveryStore}.ts`
+- **인터페이스:** 입력: DraftPatchInput, expected_version. 출력: save_draft(actor: ActorContext, note_id: UUID, data: DraftPatchInput, expected_version: int, meta: CommandMeta) -> NoteDraftView; restore_checkpoint(actor: ActorContext, note_id: UUID, checkpoint_id: UUID, expected_version: int, meta: CommandMeta) -> NoteDraftView.
+- **시험 파일:** `backend/tests/concurrency/test_draft_conflicts.py; frontend/tests/e2e/autosave.spec.ts`
+
+- [ ] 시험: 동시 PATCH 한 건만 성공, 다른 요청 412; 응답 유실 재시도 중복 없음; 늦은 응답이 최신 입력을 지우지 않음; 한국어 조합·커서 보존; 한 카드 실패가 다른 저장을 취소하지 않음.
+- [ ] 구현: 원자적 버전 검사·전체 체크포인트·카드별 저장 대기열·정책에 따른 로컬 임시 복구를 구현한다.
+- [ ] 검증: `cd backend && pytest tests/concurrency/test_draft_conflicts.py -q`
+- [ ] 커밋: `feat: protect drafts from lost updates`
+
+### T09. 제출·검토·내부 확인·정정
+
+- **요구사항:** FR-011, FR-020, NFR-003 · **선행:** T08
+- **경로:** `backend/apps/notes/{submission,snapshots,amendments}.py; backend/apps/reviews/{models,contracts,services,api}.py; backend/apps/notifications/services.py; frontend/src/features/reviews/`
+- **인터페이스:** 입력: SubmitInput, ReviewDecisionInput. 출력: submit_note(actor: ActorContext, note_id: UUID, data: SubmitInput, meta: CommandMeta) -> VersionRef; decide_review(actor: ActorContext, review_id: UUID, data: ReviewDecisionInput, meta: CommandMeta) -> MutationResult.
+- **시험 파일:** `backend/tests/integration/test_submission.py; backend/tests/concurrency/test_review_races.py; frontend/tests/e2e/review.spec.ts`
+
+- [ ] 시험: 제출 필수 검사·NONE/UNSET 구분; 미검사 첨부 차단; 정확한 버전·해시·행위자 확인; 중복 승인 거부; 반려 원문 유지; 정정 중 이전 확정본 유지; 서명 대리 생성 없음; 외부 TSA 호출 없음.
+- [ ] 구현: 불변 제출 스냅샷·의사표시·재인증·검토함·기본 알림·승인/반려·정정 버전 흐름을 구현한다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_submission.py tests/concurrency/test_review_races.py -q`
+- [ ] 커밋: `feat: add version-bound submission and review`
+
+### T10. 댓글·변경 비교·감사 화면
+
+- **요구사항:** FR-012, FR-013 · **선행:** T09
+- **경로:** `backend/apps/comments/{models,services,api}.py; backend/apps/notes/diff.py; backend/apps/audit/api.py; frontend/src/features/history/`
+- **인터페이스:** 입력: CommentInput. 출력: add_comment(actor: ActorContext, note_id: UUID, data: CommentInput, meta: CommandMeta) -> UUID; compare_revisions(actor: ActorContext, left_id: UUID, right_id: UUID) -> JSONValue.
+- **시험 파일:** `backend/tests/integration/test_history.py; frontend/tests/e2e/history.spec.ts`
+
+- [ ] 시험: 댓글 수정·철회 후 원문 보존; 확정 본문과 후속 의견 구분; 다른 프로젝트의 버전 diff 거부; 감사 조회 범위 분리; 변경 전후 첨부 버전 표시.
+- [ ] 구현: 본문·표·첨부 차이와 댓글 이력, 운영 로그와 구분되는 업무 감사 조회를 구현한다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_history.py -q`
+- [ ] 커밋: `feat: add revision comparison and audit history`
+
+### T11. 정확 검색·본문·첨부 색인
+
+- **요구사항:** FR-014, NFR-005 · **선행:** T06, T09
+- **경로:** `backend/apps/search/{models,indexing,services,api}.py; frontend/src/features/search/`
+- **인터페이스:** 입력: SearchQuery. 출력: search_records(actor: ActorContext, query: SearchQuery) -> Page; rebuild_search_document(owner: ResourceRef) -> None.
+- **시험 파일:** `backend/tests/security/test_search_visibility.py; backend/tests/performance/test_search.py`
+
+- [ ] 시험: 실험·배합·로트 정확 일치 우선; 비공개 자료가 결과·개수·자동완성에 없음; 미권한 원본 추출 내용 차단; 짧은 한국어 검색·부분 번호 성능; 색인 복구 후 동일 대상 조회.
+- [ ] 구현: 현재 권한으로 검색·개수·커서를 계산하고 원본과 노트의 색인 범위를 분리한다. 벡터 DB는 만들지 않는다.
+- [ ] 검증: `cd backend && pytest tests/security/test_search_visibility.py tests/performance/test_search.py -q`
+- [ ] 커밋: `feat: add permission-aware exact and text search`
+
+### T12. 내부 링크·권한 기반 내보내기
+
+- **요구사항:** FR-015, FR-016 · **선행:** T10, T11
+- **경로:** `backend/apps/exports/{models,contracts,services,packager,api}.py; frontend/src/features/exports/`
+- **인터페이스:** 입력: ExportInput. 출력: create_export(actor: ActorContext, data: ExportInput, meta: CommandMeta) -> JobRef; download_export(actor: ActorContext, export_id: UUID) -> StorageStream.
+- **시험 파일:** `backend/tests/security/test_exports.py; backend/tests/integration/test_export_integrity.py`
+
+- [ ] 시험: 특정 버전 링크가 바뀌지 않음; 원본 권한 없으면 패키지에 원본·민감한 출처명 미포함; 제한 명세 표시; 생성 후 권한 회수 시 다운로드 차단; 패키지 해시와 고정 버전 일치.
+- [ ] 구현: HTML/Markdown·JSON·허용 원본·서명·이력·manifest 패키지를 만들고 일반/보존용 내보내기를 구분한다.
+- [ ] 검증: `cd backend && pytest tests/security/test_exports.py tests/integration/test_export_integrity.py -q`
+- [ ] 커밋: `feat: add controlled record export`
+
+### T13. 운영 대시보드·백업·복구
+
+- **요구사항:** FR-018, FR-019, NFR-007, NFR-008 · **선행:** T12
+- **경로:** `backend/apps/operations/{models,services,api}.py; frontend/src/features/operations/; ops/backup/; ops/restore/; ops/runbooks/`
+- **인터페이스:** 입력: 검증된 운영 설정·BackupSet. 출력: collect_operations(actor: ActorContext) -> JSONValue; record_restore_drill(backup_set_id: str, evidence: JSONValue) -> UUID.
+- **시험 파일:** `backend/tests/integration/test_operations.py; ops/restore/test_restore.sh`
+
+- [ ] 시험: 미점검은 정상으로 표시되지 않음; 백업 실패와 복구 시험 실패 구분; 새 환경에서 DB·원본·키 복구 후 권한·지문 확인; 누락 원본을 가진 백업은 성공 처리하지 않음.
+- [ ] 구현: 일관된 백업 세트·분리 권한·용량·작업 실패 관측·수동 복구 절차와 실제 복구 시험 기록을 구현한다.
+- [ ] 검증: `(cd backend && pytest tests/integration/test_operations.py -q) && bash ops/restore/test_restore.sh`
+- [ ] 커밋: `feat: add operational health and verified recovery`
+
+### T14. 모바일 조회·검토 모드
+
+- **요구사항:** FR-017 · **선행:** T09, T10, T12
+- **경로:** `backend/apps/accounts/session_modes.py; backend/apps/authorization/mode_policy.py; frontend/src/features/mobile/`
+- **인터페이스:** 입력: ActorContext.mode, action. 출력: enforce_session_mode(actor: ActorContext, action: str) -> None.
+- **시험 파일:** `backend/tests/security/test_mobile_mode.py; frontend/tests/e2e/mobile-review.spec.ts`
+
+- [ ] 시험: REVIEW_ONLY에서 PATCH·생성·복제·보관·관리·내보내기 직접 API 요청도 거부; 허용된 승인·반려·의견은 정상; 모바일에서 검토 버전·표 스크롤 확인.
+- [ ] 구현: 모바일 탐색·읽기·검토·의견 화면과 서버 세션 한도를 구현한다. 물리적 기기 강제 통제가 필요한지 출시 결정 기록을 남긴다.
+- [ ] 검증: `cd backend && pytest tests/security/test_mobile_mode.py -q`
+- [ ] 커밋: `feat: add restricted mobile review mode`
+
+### T15. MVP 통합 인수·CI·출시 준비
+
+- **요구사항:** 모든 P0 FR, NFR-001~008 · **선행:** T01~T14
+- **경로:** `.github/workflows/ci.yml; frontend/package.json; backend/pyproject.toml; docs/release-evidence/; ops/runbooks/release.md`
+- **인터페이스:** 입력: [시험 및 운영 문서]의 P0 시험·실제 환경 승인. 출력: 커밋 SHA에 연결된 시험 결과·복구 근거·출시 판단 기록.
+- **시험 파일:** `backend/tests/ 전체; frontend/tests/e2e/ 전체; 보안·성능·복구 증빙`
+
+- [ ] 시험: P0 시나리오 전부 통과; 권한 누출·원본 손실·조용한 덮어쓰기 없음; 미정 운영 항목 승인; 외부 공유·TSA·재고·위치가 비활성/미구현 상태.
+- [ ] 구현: CI에 형 검사·단위·DB 통합·UI·비밀정보 검사를 연결하고 검토 환경에서 대표 사용자 업무·복구를 확인한다.
+- [ ] 검증: `(cd backend && pytest -q) && (cd frontend && npm run typecheck && npm run test:unit && npm run test:e2e)`
+- [ ] 커밋: `chore: prepare verified MVP release`
+
+## 7. P1 채택 후속 기능
+
+### T16. 배합 불러오기 마법사
+
+- **요구사항:** FR-021 · **선행:** T15
+- **경로:** `backend/apps/imports/{models,contracts,selection,services,api}.py; frontend/src/features/import-wizard/`
+- **인터페이스:** 입력: ImportStartInput, ImportSelectionInput, ImportCommitInput. 출력: begin_import(actor: ActorContext, data: ImportStartInput) -> UUID; commit_import(actor: ActorContext, session_id: UUID, data: ImportCommitInput, meta: CommandMeta) -> NoteDraftView.
+- **시험 파일:** `backend/tests/integration/test_imports.py; backend/tests/security/test_import_visibility.py; frontend/tests/e2e/import-wizard.spec.ts`
+
+- [ ] 시험: 행·열 교집합과 전체 개수 일치; 앞자리 0·빈 값·단위 보존; 숨김 열 제외; 수식 캐시 없음 경고; 원본 권한 회수 시 commit 거부; 선택하지 않은 데이터 미공개; 재시도 표 중복 없음.
+- [ ] 구현: 고정 원본 버전·선택 스냅샷·공개 이벤트·대상 초안 버전 검사를 포함한 마법사를 구현한다. 최초 원본과 노트 내 수정본을 분리한다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_imports.py tests/security/test_import_visibility.py -q`
+- [ ] 커밋: `feat: add provenance-preserving table import`
+
+### T17. 추출 결과 확인·선택 삽입
+
+- **요구사항:** FR-022 · **선행:** T16
+- **경로:** `backend/apps/assets/extractors/; backend/apps/imports/extraction_insert.py; frontend/src/features/extraction-preview/`
+- **인터페이스:** 입력: ExtractionInsertInput. 출력: insert_extraction(actor: ActorContext, note_id: UUID, data: ExtractionInsertInput, meta: CommandMeta) -> NoteDraftView.
+- **시험 파일:** `backend/tests/integration/test_extraction_insert.py; frontend/tests/e2e/extraction-preview.spec.ts`
+
+- [ ] 시험: 원본 페이지·시트·셀 위치 보존; 추출 실패 후 원본 유지; 확인하지 않은 값 자동 확정 없음; 지원하지 않는 형식에 성공 표시 없음; 원본 읽기·공개 권한 검사.
+- [ ] 구현: 승인된 파일 형식에 한해 추출 결과와 원문을 비교하고 선택한 부분만 노트에 삽입한다. 스캔 OCR·모든 표 완벽 복원은 포함하지 않는다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_extraction_insert.py -q`
+- [ ] 커밋: `feat: add reviewed extraction insertion`
+
+### T18. 새 실험 복제·동일 실험 후속 기록
+
+- **요구사항:** FR-023, FR-005 · **선행:** T15
+- **경로:** `backend/apps/notes/copies.py; frontend/src/features/note-copy/`
+- **인터페이스:** 입력: CopyNoteInput. 출력: copy_note(actor: ActorContext, source_note_id: UUID, data: CopyNoteInput, meta: CommandMeta) -> NoteDraftView.
+- **시험 파일:** `backend/tests/integration/test_note_copy.py; frontend/tests/e2e/note-copy.spec.ts`
+
+- [ ] 시험: 복제는 새 노트 ID; 후속 기록은 같은 실험 참조 허용; 새 실험 번호는 재확인; 결과·서명·검토 상태 미승계; 파일·배합 공개 범위 검사.
+- [ ] 구현: 템플릿·목적·방법 등 재사용 항목 선택과 원본 노트 연결을 제공하되 새로운 실제 측정으로 자동 간주하지 않는다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_note_copy.py -q`
+- [ ] 커밋: `feat: add safe note copy and follow-up flows`
+
+### T19. 간단한 그래프·집계
+
+- **요구사항:** FR-024 · **선행:** T16
+- **경로:** `backend/apps/analytics/{contracts,services,api}.py; frontend/src/features/analytics/`
+- **인터페이스:** 입력: MeasurementQuery. 출력: aggregate_measurements(actor: ActorContext, query: MeasurementQuery) -> JSONValue.
+- **시험 파일:** `backend/tests/integration/test_analytics.py; frontend/tests/e2e/analytics.spec.ts`
+
+- [ ] 시험: 동일 결과의 여러 노트 참조는 한 번 집계; 값이 같지만 실제 다른 측정은 구별; 단위·방법·조건 불일치 경고; 미측정을 0으로 집계하지 않음; 권한 있는 결과만 사용.
+- [ ] 구현: 원본 결과 ID 기준 표·간단한 선/점/막대 그래프를 제공한다. 자유 본문에서 AI로 측정값을 추정하지 않는다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_analytics.py -q`
+- [ ] 커밋: `feat: add traceable measurement summaries`
+
+### T20. 알림 사용성 개선
+
+- **요구사항:** FR-020 후속 개선 · **선행:** T15
+- **경로:** `backend/apps/notifications/{services,preferences}.py; frontend/src/features/notifications/`
+- **인터페이스:** 입력: NotificationPreferenceInput. 출력: mark_notification_read(actor: ActorContext, notification_id: UUID) -> MutationResult.
+- **시험 파일:** `backend/tests/integration/test_notifications.py; frontend/tests/e2e/notifications.spec.ts`
+
+- [ ] 시험: 이미 처리된 검토와 중복 알림 구분; 접근권한이 사라진 노트의 제목 노출 없음; 읽음 상태 사용자별 분리.
+- [ ] 구현: 기본 검토함 이후 읽음·묶음·중복 방지 사용성을 개선한다. 이메일·메신저 연결은 자동 포함하지 않는다.
+- [ ] 검증: `cd backend && pytest tests/integration/test_notifications.py -q`
+- [ ] 커밋: `feat: refine in-app review notifications`
+
+## 8. 개발 순서와 병렬화 경계
+
+T01→T02→T03→T04를 기본 기반으로 삼고, T05는 권한 계약 이후 독립 작업 가능하다. T06 원본 보관과 T07~T09 노트 흐름은 파일·권한 계약을 먼저 고정한다. 검색·내보내기는 불변 버전 모델이 나온 뒤 만든다. T13 복구는 MVP 출시 전에 반드시 완료한다.
+
+P1 작업은 MVP 검토 후 각 기능의 UI·API·DB·시험을 한 묶음으로 구현한다. 권한·출처·버전 모델을 바꾸는 작업은 다른 기능과 무검토 병렬 수정하지 않는다. P1 전체를 묶어 한 번에 운영 배포하지 않는다.
+
+## 9. 실행 전 결정과 산출물
+
+코드 작성 전에는 기술 스택·편집기, 개인 시트 형식의 P1 지원안, 검토 정책의 기본값을 검토한다. 운영 전에는 서버·접속 범위·계정 발급 전달 수단·백업 위치·보존기간·복구 목표·모바일 보장 범위를 승인한다. 상세 항목은 [결정 기록](../decisions/decision-log.md#3-결정-필요-항목과-임시-기준)에 있다.
+
+각 기능의 완료 산출물은 소스·마이그레이션·API 계약·단위/통합/UI 시험·필요한 운영 절차·문서 변경·커밋 SHA이다. 커밋·푸시는 배포와 다르며 운영 적용은 검토 환경 확인 후 별도 수행한다. DB 변경에는 이전 데이터 변환과 복구 방법이 필요하다.
+
+## 10. 개발 계획 검토 기준
+
+모든 FR에 작업과 시험이 연결되어 있는지, P0/P1 구분이 PRD와 같은지, 함수·경로·상태·오류명이 API와 같은지 확인한다. 실제 기능 시험 결과가 없는 단계에서는 ‘동작 완료’, ‘보안 검증 완료’, ‘배포 준비 완료’로 표시하지 않는다.

@@ -1,0 +1,119 @@
+from django.contrib.auth import logout as django_logout
+from django.urls import path
+from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+
+from apps.accounts import services
+from apps.core.auth import CsrfSessionAuthentication, actor_of, command_meta
+from apps.core.contracts import CommandMeta, LoginInput
+from apps.core.errors import DomainError, request_id_of
+
+
+def ok(data=None, status=200):
+    return Response({"data": data, "meta": {}}, status=status)
+
+
+def anonymous_meta(request) -> CommandMeta:
+    return CommandMeta(request_id=request_id_of(request), idempotency_key="")
+
+
+def require_csrf(request):
+    """로그인 전 요청에도 CSRF를 검사한다(DRF는 비로그인 요청을 건너뜀)."""
+    CsrfSessionAuthentication().enforce_csrf(request)
+
+
+def text(request, name):
+    value = request.data.get(name, "") if isinstance(request.data, dict) else ""
+    if not isinstance(value, str):
+        raise DomainError(fields={name: "문자열이어야 합니다."})
+    return value
+
+
+def me_payload(request):
+    user = request._request.user  # 로그인 직후에도 갱신된 Django 세션 사용자
+    return {
+        "id": str(user.id),
+        "login_name": user.login_name,
+        "display_name": user.display_name,
+        "mode": request.session.get("mode", "WORKSPACE"),
+        "session_expires_at": request.session.get_expiry_date().isoformat(),
+    }
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+@ensure_csrf_cookie
+def csrf(request):
+    return Response(status=204)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+def login(request):
+    require_csrf(request)
+    login_input = LoginInput(text(request, "login_name"), text(request, "password"), request.META.get("REMOTE_ADDR", ""))
+    services.authenticate_user(request._request, login_input, anonymous_meta(request))
+    return ok(me_payload(request))
+
+
+@api_view(["POST"])
+def logout(request):
+    django_logout(request._request)
+    return Response(status=204)
+
+
+@api_view(["GET"])
+def me(request):
+    return ok(me_payload(request))
+
+
+@api_view(["POST"])
+def users(request):
+    meta = command_meta(request)
+    result, setup = services.create_user(actor_of(request), text(request, "login_name"), text(request, "display_name"), meta)
+    return ok({"id": str(result.resource_id), "replayed": result.replayed, "setup": setup}, status=201)
+
+
+@api_view(["POST"])
+def deactivate(request, user_id):
+    meta = command_meta(request, reason=text(request, "reason").strip() or None)
+    if not meta.reason:
+        raise DomainError(fields={"reason": "사유를 입력하세요."})
+    r = services.deactivate_user(actor_of(request), user_id, meta)
+    return ok({"resource_id": str(r.resource_id), "version": r.version, "replayed": r.replayed})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+def password_reset_request(request):
+    require_csrf(request)
+    services.request_password_reset(text(request, "login_name"), anonymous_meta(request))
+    return Response(status=202)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+def password_reset_complete(request):
+    require_csrf(request)
+    services.complete_password_reset(
+        text(request, "uid"), text(request, "token"), text(request, "new_password"), anonymous_meta(request)
+    )
+    return Response(status=204)
+
+
+urlpatterns = [
+    path("auth/csrf", csrf),
+    path("auth/login", login),
+    path("auth/logout", logout),
+    path("auth/password-reset/request", password_reset_request),
+    path("auth/password-reset/complete", password_reset_complete),
+    path("me", me),
+    path("users", users),
+    path("users/<uuid:user_id>/deactivate", deactivate),
+]

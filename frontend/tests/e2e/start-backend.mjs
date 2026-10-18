@@ -1,0 +1,29 @@
+// Playwright webServer: 빈 e2e DB를 만들고 합성 계정을 넣은 뒤 Django 개발 서버를 띄운다.
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const backend = resolve(dirname(fileURLToPath(import.meta.url)), "../../../backend");
+const venvPy = join(backend, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+const python = process.env.PYTHON ?? (existsSync(venvPy) ? venvPy : "python");
+const db = join(backend, "e2e.sqlite3");
+rmSync(db, { force: true });
+
+const { E2E_USER } = await import("./e2e-user.ts").catch(() => import("./e2e-user.js"));
+const env = {
+  ...process.env,
+  DJANGO_DEBUG: "1",
+  PYTHONUNBUFFERED: "1",
+  DJANGO_SECRET_KEY: randomBytes(32).toString("hex"),
+  SQLITE_PATH: db,
+  DJANGO_SUPERUSER_PASSWORD: E2E_USER.password,
+};
+const run = (args) => {
+  const r = spawnSync(python, ["manage.py", ...args], { cwd: backend, env, stdio: "inherit" });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+};
+run(["migrate", "--noinput"]);
+run(["createsuperuser", "--noinput", "--login_name", E2E_USER.login, "--display_name", E2E_USER.display]);
+spawn(python, ["manage.py", "runserver", "127.0.0.1:8000", "--noreload"], { cwd: backend, env, stdio: "inherit" });

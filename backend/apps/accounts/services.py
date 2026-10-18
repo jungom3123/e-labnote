@@ -1,0 +1,118 @@
+from uuid import UUID
+
+from django.conf import settings
+from django.contrib.auth import authenticate, login
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+
+from apps.accounts.models import User
+from apps.audit.services import append_event
+from apps.core.auth import actor_of
+from apps.core.contracts import ActorContext, CommandMeta, LoginInput, MutationResult, ResourceRef
+from apps.core.errors import (
+    AuthenticationFailedError, DomainError, InvalidTokenError, NotFoundError,
+    PermissionDeniedError, RateLimitedError, ValidationFailedError,
+)
+from apps.core.idempotency import run_once
+
+
+def _user_ref(user_id) -> ResourceRef:
+    return ResourceRef("user", user_id)
+
+
+def _require_user_admin(actor: ActorContext) -> None:
+    # ponytail: T02 authorize(actor, "users.manage", SYSTEM)로 교체
+    if not User.objects.filter(id=actor.user_id, is_active=True, is_system_admin=True).exists():
+        raise PermissionDeniedError()
+
+
+def authenticate_user(request, login_input: LoginInput, meta: CommandMeta) -> ActorContext:
+    """세션을 만들고 ActorContext를 돌려준다. 실패 응답은 계정 존재 여부와 무관하게 같다."""
+    limit, window = settings.LOGIN_RATE_LIMIT
+    fail_key = f"login-fail:{login_input.login_name.lower()}:{login_input.client_ip}"
+    # ponytail: 프로세스 로컬 캐시 카운터. 다중 프로세스 운영 시 공유 캐시(DB/Redis)로 교체.
+    if cache.get(fail_key, 0) >= limit:
+        raise RateLimitedError()
+    user = authenticate(request, login_name=login_input.login_name, password=login_input.password)
+    if user is None:
+        cache.set(fail_key, cache.get(fail_key, 0) + 1, window)
+        raise AuthenticationFailedError()
+    cache.delete(fail_key)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    request.session["mode"] = "WORKSPACE"  # REVIEW_ONLY 진입 경로는 T14
+    actor = actor_of(request)
+    append_event(actor, "auth.login", _user_ref(user.id), meta)
+    return actor
+
+
+def issue_password_token(user: User) -> dict:
+    """초기 설정·재설정 공용 일회용 토큰. 암호가 바뀌면 자동 무효(HMAC에 암호 해시 포함)."""
+    return {"uid": urlsafe_base64_encode(force_bytes(user.pk)), "token": default_token_generator.make_token(user)}
+
+
+def create_user(actor: ActorContext, login_name: str, display_name: str, meta: CommandMeta):
+    """초기 계정 발급. 전달 수단은 O-09 결정 전이므로 토큰을 발급한 관리자에게만 돌려준다."""
+    _require_user_admin(actor)
+    login_name, display_name = login_name.strip(), display_name.strip()
+    if not login_name or not display_name:
+        raise ValidationFailedError(fields={"login_name": "로그인명과 표시명을 입력하세요."})
+
+    def apply():
+        if User.objects.filter(login_name__iexact=login_name).exists():
+            raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인명입니다."})
+        user = User.objects.create_user(login_name, display_name)
+        append_event(actor, "user.invited", _user_ref(user.id), meta)
+        return user.id, 0
+
+    result = run_once(actor, "users.create", login_name.lower(), meta, {"display_name": display_name}, apply)
+    user = User.objects.get(id=result.resource_id)
+    setup = issue_password_token(user) if user.is_active and not user.has_usable_password() else None
+    return result, setup
+
+
+def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> MutationResult:
+    _require_user_admin(actor)
+    if user_id == actor.user_id:
+        raise DomainError("본인 계정은 비활성화할 수 없습니다.")
+
+    def apply():
+        user = User.objects.select_for_update().filter(id=user_id).first()
+        if user is None:
+            raise NotFoundError()
+        if user.is_active:
+            user.is_active = False
+            user.authz_epoch += 1  # 다음 요청부터 기존 세션 거부(ModelBackend가 is_active 확인)
+            user.save(update_fields=["is_active", "authz_epoch"])
+            append_event(actor, "user.deactivated", _user_ref(user.id), meta)
+        return user.id, user.authz_epoch
+
+    return run_once(actor, "users.deactivate", str(user_id), meta, {"reason": meta.reason}, apply)
+
+
+def request_password_reset(login_name: str, meta: CommandMeta) -> None:
+    """응답은 항상 같다. 전달 수단(O-09) 결정 전이라 토큰을 만들지 않고 관리자 확인용 기록만 남긴다."""
+    user = User.objects.filter(login_name__iexact=login_name.strip(), is_active=True).first()
+    if user:
+        append_event(None, "auth.password_reset_requested", _user_ref(user.id), meta)
+
+
+def complete_password_reset(uid: str, token: str, new_password: str, meta: CommandMeta) -> None:
+    try:
+        user = User.objects.get(pk=force_str(urlsafe_base64_decode(uid)))
+    except (User.DoesNotExist, ValueError, TypeError, ValidationError):
+        raise InvalidTokenError()
+    if not user.is_active or not default_token_generator.check_token(user, token):
+        raise InvalidTokenError()
+    try:
+        validate_password(new_password, user)
+    except ValidationError as e:
+        raise ValidationFailedError(fields={"new_password": " ".join(e.messages)})
+    with transaction.atomic():
+        user.set_password(new_password)  # 세션 인증 해시가 바뀌어 기존 세션 모두 무효
+        user.save(update_fields=["password"])
+        append_event(None, "auth.password_set", _user_ref(user.id), meta)
