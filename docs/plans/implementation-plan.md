@@ -129,10 +129,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: ActorContext, ResourceRef. 출력: authorize(actor: ActorContext, action: str, target: ResourceRef) -> None; scope_queryset(actor: ActorContext, action: str, queryset) -> QuerySet; replace_grants(actor: ActorContext, target_user_id: UUID, grants: list, expected_epoch: int, meta: CommandMeta) -> MutationResult.
 - **시험 파일:** `backend/tests/security/test_permissions.py; frontend/tests/e2e/permissions.spec.ts`
 
-- [ ] 시험: 프로젝트 A 권한으로 B 접근 불가; 본인/타인 범위 분리; 관리자가 위임 범위 밖 권한을 부여하지 못함; 권한 변경 버전 충돌; 회수 후 다음 요청 거부.
-- [ ] 구현: 체크박스와 적용 결과 미리보기, 정책 버전, 서버 기본 거부를 구현하고 이후 API에서 공통 정책을 사용한다.
-- [ ] 검증: `cd backend && pytest tests/security/test_permissions.py -q`
-- [ ] 커밋: `feat: add scoped per-user permissions`
+- [x] 시험: 프로젝트 A 권한으로 B 접근 불가; 본인/타인 범위 분리; 관리자가 위임 범위 밖 권한을 부여하지 못함; 권한 변경 버전 충돌; 회수 후 다음 요청 거부.
+- [x] 구현: 체크박스와 적용 결과 미리보기, 정책 버전, 서버 기본 거부를 구현하고 이후 API에서 공통 정책을 사용한다.
+- [x] 검증: `cd backend && pytest tests/security/test_permissions.py -q`
+- [x] 커밋: `feat: add scoped per-user permissions`
+
+> **T02 작업 기록 (2026-10-19, SQLite):** RED — `apps.authorization` 미존재로 19건 실패 확인. GREEN — `pytest tests -q` 29 passed(T01 회귀 포함), `npm run test:e2e` 4 passed. 설계 제안으로 정한 위임 규칙: `permissions.manage`(SYSTEM)는 전체, `permissions.manage`(PROJECT P)는 P에서 본인이 가진 기능만 부여·회수하며 관리자 권한은 만들 수 없다. 전체 교체는 요청자의 관리 범위 안 grant에만 적용하고 범위 밖 grant는 보존한다. 마지막 활성 시스템 관리자(`users.manage`+`permissions.manage` SYSTEM)의 관리 권한 제거는 409로 막는다. T01 임시 필드 `is_system_admin`은 제거하고 `createsuperuser`가 SYSTEM grant를 부여한다. P1 `notes.import`는 T16 전까지 카탈로그에 넣지 않는다. 권한 화면의 프로젝트 범위는 T03 전이라 ID 입력으로 두고, T03에서 프로젝트 선택으로 바꾼다.
 
 ### T03. 프로젝트·폴더·공통 업무
 

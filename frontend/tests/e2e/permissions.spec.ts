@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+import { E2E_MEMBER, E2E_USER } from "./e2e-user";
+import { loginAs } from "./helpers";
+
+const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
+
+test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.getByRole("link", { name: "권한 관리" }).click();
+  await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
+  await page.getByLabel("범위").selectOption("PROJECT");
+  await page.getByLabel("프로젝트 ID").fill(PROJECT_ID);
+  await page.getByRole("checkbox", { name: "노트 열람" }).check();
+  await page.getByRole("checkbox", { name: "작업 초안 수정" }).check();
+  await page.getByLabel("작업 초안 수정 범위").selectOption("SELF");
+
+  await page.getByRole("button", { name: "적용 결과 미리보기" }).click();
+  const preview = page.getByRole("region", { name: "적용 결과" });
+  await expect(preview).toContainText("추가 2건");
+  await expect(preview).toContainText("작업 초안 수정 · 본인");
+
+  await page.getByLabel("변경 사유").fill("프로젝트 합류");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByRole("status")).toHaveText("저장했습니다.");
+
+  // 다시 불러와도 서버에 저장된 체크 상태가 보인다
+  await page.reload();
+  await page.getByRole("link", { name: "권한 관리" }).click();
+  await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
+  await page.getByLabel("범위").selectOption("PROJECT");
+  await page.getByLabel("프로젝트 ID").fill(PROJECT_ID);
+  await expect(page.getByRole("checkbox", { name: "노트 열람" })).toBeChecked();
+});
+
+test("권한이 없는 사용자는 권한 관리 메뉴가 없고 API도 거부된다", async ({ page }) => {
+  await loginAs(page, E2E_MEMBER);
+  await expect(page.getByRole("link", { name: "권한 관리" })).toHaveCount(0);
+  const status = await page.evaluate(async () => (await fetch("/api/v1/users")).status);
+  expect(status).toBe(403);
+});

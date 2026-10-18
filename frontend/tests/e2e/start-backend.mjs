@@ -11,7 +11,7 @@ const python = process.env.PYTHON ?? (existsSync(venvPy) ? venvPy : "python");
 const db = join(backend, "e2e.sqlite3");
 rmSync(db, { force: true });
 
-const { E2E_USER } = await import("./e2e-user.ts").catch(() => import("./e2e-user.js"));
+const { E2E_USER, E2E_MEMBER } = await import("./e2e-user.ts").catch(() => import("./e2e-user.js"));
 const env = {
   ...process.env,
   DJANGO_DEBUG: "1",
@@ -26,4 +26,5 @@ const run = (args) => {
 };
 run(["migrate", "--noinput"]);
 run(["createsuperuser", "--noinput", "--login_name", E2E_USER.login, "--display_name", E2E_USER.display]);
+run(["shell", "-c", `from apps.accounts.models import User; User.objects.create_user(${JSON.stringify(E2E_MEMBER.login)}, ${JSON.stringify(E2E_MEMBER.display)}, ${JSON.stringify(E2E_MEMBER.password)})`]);
 spawn(python, ["manage.py", "runserver", "127.0.0.1:8000", "--noreload"], { cwd: backend, env, stdio: "inherit" });

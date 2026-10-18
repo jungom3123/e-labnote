@@ -12,7 +12,11 @@ class UserManager(BaseUserManager):
         return user
 
     def create_superuser(self, login_name, display_name, password=None, **extra):
-        return self.create_user(login_name, display_name, password, is_system_admin=True, **extra)
+        from apps.authorization.services import grant_bootstrap_admin
+
+        user = self.create_user(login_name, display_name, password, **extra)
+        grant_bootstrap_admin(user)
+        return user
 
 
 class User(AbstractBaseUser):
@@ -22,8 +26,6 @@ class User(AbstractBaseUser):
     login_name = models.CharField(max_length=150, unique=True)
     display_name = models.CharField(max_length=150)
     is_active = models.BooleanField(default=True)
-    # ponytail: T02 이전 임시 관리자 표시. T02에서 users.manage grant로 판정을 옮기고 부트스트랩 용도로만 남긴다.
-    is_system_admin = models.BooleanField(default=False)
     authz_epoch = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 

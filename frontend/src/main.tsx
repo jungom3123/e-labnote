@@ -1,21 +1,47 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { api } from "./api/client";
 import { LoginPage } from "./features/auth/LoginPage";
 import { loadMe, logout, Me } from "./features/auth/session";
+import { PermissionsPage } from "./features/permissions/PermissionsPage";
+
+type Caps = { grants: { action: string }[] };
+
+function useHash() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const on = () => setHash(location.hash);
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  return hash;
+}
 
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [caps, setCaps] = useState<Caps | null>(null);
+  const hash = useHash();
   useEffect(() => {
     loadMe().then(setMe, () => setMe(null));
   }, []);
+  useEffect(() => {
+    if (me) api.get<Caps>("/me/capabilities").then(setCaps, () => setCaps(null));
+  }, [me]);
 
   if (me === undefined) return null;
   if (me === null) return <LoginPage onLogin={setMe} />;
+  // 메뉴 표시는 편의일 뿐, 실제 권한은 서버가 매 요청 검사한다.
+  const can = (a: string) => !!caps?.grants.some((g) => g.action === a);
   return (
-    <header style={{ display: "flex", gap: 12, alignItems: "center", padding: 12 }}>
-      <span>{me.display_name}님</span>
-      <button onClick={() => logout().finally(() => setMe(null))}>로그아웃</button>
-    </header>
+    <>
+      <header style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
+        <a href="#/">홈</a>
+        {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
+        <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
+        <button onClick={() => logout().finally(() => setMe(null))}>로그아웃</button>
+      </header>
+      {hash === "#/permissions" ? <PermissionsPage /> : null}
+    </>
   );
 }
 

@@ -37,6 +37,10 @@ class IdempotencyMismatchError(DomainError):
     status, code, message = 409, "IDEMPOTENCY_MISMATCH", "같은 요청키에 다른 내용이 전송되었습니다."
 
 
+class StateConflictError(DomainError):
+    status, code, message = 409, "STATE_CONFLICT", "다른 변경이 먼저 저장되었습니다. 새로 불러온 뒤 다시 시도하세요."
+
+
 class InvalidTokenError(DomainError):
     status, code, message = 400, "INVALID_TOKEN", "링크가 만료되었거나 이미 사용되었습니다."
 

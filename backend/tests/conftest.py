@@ -19,15 +19,27 @@ class Api:
         return self.client.get(path)
 
     def post(self, path, body=None, *, csrf=True, key=None):
+        return self.send("post", path, body, csrf=csrf, key=key)
+
+    def put(self, path, body=None, *, csrf=True, key=None):
+        return self.send("put", path, body, csrf=csrf, key=key)
+
+    def patch(self, path, body=None, *, csrf=True, key=None, headers=None):
+        return self.send("patch", path, body, csrf=csrf, key=key, headers=headers)
+
+    def delete(self, path, *, csrf=True, key=None):
+        return self.send("delete", path, None, csrf=csrf, key=key)
+
+    def send(self, method, path, body=None, *, csrf=True, key=None, headers=None):
         if csrf and self.csrf is None:
             self.client.get("/api/v1/auth/csrf")
             self.csrf = self.client.cookies["csrftoken"].value
-        headers = {}
+        headers = dict(headers or {})
         if csrf:
             headers["HTTP_X_CSRFTOKEN"] = self.csrf
         if key:
             headers["HTTP_IDEMPOTENCY_KEY"] = key
-        return self.client.post(
+        return getattr(self.client, method)(
             path, json.dumps(body or {}), content_type="application/json", **headers
         )
 
@@ -48,13 +60,13 @@ def make_user(db):
     from apps.accounts.models import User
 
     def make(login_name=None, *, admin=False, password=TEST_PASSWORD):
-        u = User(
-            login_name=login_name or f"user-{uuid.uuid4().hex[:8]}",
-            display_name="합성 사용자",
-            is_system_admin=admin,
-        )
+        u = User(login_name=login_name or f"user-{uuid.uuid4().hex[:8]}", display_name="합성 사용자")
         u.set_password(password)
         u.save()
+        if admin:
+            from apps.authorization.services import grant_bootstrap_admin
+
+            grant_bootstrap_admin(u)
         return u
 
     return make
@@ -65,3 +77,16 @@ def _clear_cache():
     from django.core.cache import cache
 
     cache.clear()
+
+
+def actor_for(user):
+    from apps.core.contracts import ActorContext, SessionMode
+
+    user.refresh_from_db()
+    return ActorContext(user_id=user.id, session_id="test", mode=SessionMode.WORKSPACE, authz_epoch=user.authz_epoch)
+
+
+def meta(key=None, reason="시험"):
+    from apps.core.contracts import CommandMeta
+
+    return CommandMeta(request_id="test", idempotency_key=key or uuid.uuid4().hex, reason=reason)

@@ -9,12 +9,12 @@ function csrfToken(): string {
   return document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))?.slice("csrftoken=".length) ?? "";
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
   if (method !== "GET" && !csrfToken()) await fetch("/api/v1/auth/csrf", { credentials: "same-origin" });
   const res = await fetch(`/api/v1${path}`, {
     method,
     credentials: "same-origin",
-    headers: method === "GET" ? {} : { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+    headers: method === "GET" ? extra : { "Content-Type": "application/json", "X-CSRFToken": csrfToken(), ...extra },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 204 || res.status === 202) return undefined as T;
@@ -26,7 +26,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return json.data as T;
 }
 
+// 변경 명령은 요청키를 붙인다. 응답 유실 후 재시도는 같은 키를 다시 쓴다.
+export const newRequestKey = () => crypto.randomUUID();
+
+const keyed = (key?: string): Record<string, string> => (key ? { "Idempotency-Key": key } : {});
+
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
+  post: <T>(path: string, body?: unknown, key?: string) => request<T>("POST", path, body ?? {}, keyed(key)),
+  put: <T>(path: string, body: unknown, key: string) => request<T>("PUT", path, body, keyed(key)),
+  patch: <T>(path: string, body: unknown, key: string, extra: Record<string, string> = {}) =>
+    request<T>("PATCH", path, body, { ...keyed(key), ...extra }),
+  del: <T>(path: string, key: string) => request<T>("DELETE", path, undefined, keyed(key)),
 };

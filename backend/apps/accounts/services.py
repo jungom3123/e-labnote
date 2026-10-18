@@ -26,9 +26,22 @@ def _user_ref(user_id) -> ResourceRef:
 
 
 def _require_user_admin(actor: ActorContext) -> None:
-    # ponytail: T02 authorize(actor, "users.manage", SYSTEM)로 교체
-    if not User.objects.filter(id=actor.user_id, is_active=True, is_system_admin=True).exists():
+    from apps.authorization.policy import SYSTEM
+    from apps.authorization.services import authorize
+
+    authorize(actor, "users.manage", SYSTEM)
+
+
+def list_users(actor: ActorContext) -> list:
+    """사용자·권한 관리 화면용. 사용자 관리자 또는 (프로젝트) 권한 관리자만."""
+    from apps.authorization.services import _active_grants
+
+    if not any(k[0] in ("users.manage", "permissions.manage") for k in _active_grants(actor.user_id)):
         raise PermissionDeniedError()
+    return [
+        {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "is_active": u.is_active}
+        for u in User.objects.order_by("login_name")
+    ]
 
 
 def authenticate_user(request, login_input: LoginInput, meta: CommandMeta) -> ActorContext:

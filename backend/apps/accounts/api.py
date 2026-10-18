@@ -71,8 +71,10 @@ def me(request):
     return ok(me_payload(request))
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 def users(request):
+    if request.method == "GET":
+        return ok(services.list_users(actor_of(request)))
     meta = command_meta(request)
     result, setup = services.create_user(actor_of(request), text(request, "login_name"), text(request, "display_name"), meta)
     return ok({"id": str(result.resource_id), "replayed": result.replayed, "setup": setup}, status=201)
