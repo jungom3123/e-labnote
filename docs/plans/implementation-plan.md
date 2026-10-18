@@ -241,10 +241,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: CommentInput. 출력: add_comment(actor: ActorContext, note_id: UUID, data: CommentInput, meta: CommandMeta) -> UUID; compare_revisions(actor: ActorContext, left_id: UUID, right_id: UUID) -> JSONValue.
 - **시험 파일:** `backend/tests/integration/test_history.py; frontend/tests/e2e/history.spec.ts`
 
-- [ ] 시험: 댓글 수정·철회 후 원문 보존; 확정 본문과 후속 의견 구분; 다른 프로젝트의 버전 diff 거부; 감사 조회 범위 분리; 변경 전후 첨부 버전 표시.
-- [ ] 구현: 본문·표·첨부 차이와 댓글 이력, 운영 로그와 구분되는 업무 감사 조회를 구현한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_history.py -q`
-- [ ] 커밋: `feat: add revision comparison and audit history`
+- [x] 시험: 댓글 수정·철회 후 원문 보존; 확정 본문과 후속 의견 구분; 다른 프로젝트의 버전 diff 거부; 감사 조회 범위 분리; 변경 전후 첨부 버전 표시.
+- [x] 구현: 본문·표·첨부 차이와 댓글 이력, 운영 로그와 구분되는 업무 감사 조회를 구현한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_history.py -q`
+- [x] 커밋: `feat: add revision comparison and audit history`
+
+> **T10 작업 기록 (2026-10-19, SQLite):** RED — 댓글·비교·감사 조회 미구현으로 9건 실패 확인. GREEN — SQLite 146 passed·5 skipped, PostgreSQL 151 passed, `npm run test:e2e` 16 passed(이력 화면: v1 반려·v2 승인 목록, 내부 확인 서명 표시, v1↔v2 비교, 의견 작성·수정·철회·이력, 프로젝트 범위 감사 조회). 구현: 의견은 `comments.write` + 노트 열람 가능할 때만, 특정 개정본 대상/노트 전체 구분, 수정은 새 `CommentRevision`(불변)·조건부 버전 갱신(409), 철회는 표시만 하고 원문 이력 유지, 확정 스냅샷·해시와 완전히 분리. 비교는 같은 노트의 두 개정본 스냅샷에서 필드·참조 표시값·본문 줄 단위·첨부 버전 추가/제거를 계산하고, 다른 노트·열람 불가 버전은 거부(존재 숨김). 감사 조회 `GET /audit-events`는 읽기 전용(생성·수정·삭제 API 없음)이며 SYSTEM `audit.read`는 전체, PROJECT `audit.read`는 그 프로젝트의 노트·개정본·의견·실험·시료·자료 묶음 이벤트만 보고 본문은 포함하지 않는다. 설계 제안: 프로젝트 감사 범위는 자원 ID 목록으로 계산한다(규모가 커지면 이벤트에 project_id 열 추가). 철회된 의견의 원문 이력은 노트 열람자에게 공개한다(원문 보존 원칙) — 공개 범위를 줄일지는 결정 필요.
 
 ### T11. 정확 검색·본문·첨부 색인
 

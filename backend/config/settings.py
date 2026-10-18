@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "apps.notes",
     "apps.reviews",
     "apps.notifications",
+    "apps.comments",
 ]
 
 MIDDLEWARE = [

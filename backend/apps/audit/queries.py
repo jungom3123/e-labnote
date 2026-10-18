@@ -1,0 +1,61 @@
+"""업무 감사 조회 (FR-013). 운영 로그와 별개이며 본문을 복제하지 않는다. 조회는 읽기 전용."""
+import datetime as dt
+from uuid import UUID
+
+from apps.audit.models import AuditEvent
+from apps.authorization.policy import SYSTEM
+from apps.authorization.services import authorize
+from apps.core.contracts import ActorContext, ResourceRef
+from apps.core.errors import ValidationFailedError
+
+PAGE = 100
+
+
+def _project_resource_ids(project_id: UUID) -> set:
+    """프로젝트에 속한 자원 ID. ponytail: 프로젝트 단위 IN 목록 — 기록이 매우 많아지면 이벤트에 project_id 열을 추가한다."""
+    from apps.catalog.models import Collection, Experiment, Sample
+    from apps.comments.models import Comment
+    from apps.notes.models import Note, NoteRevision
+
+    note_ids = set(Note.objects.filter(project_id=project_id).values_list("id", flat=True))
+    return (
+        {project_id}
+        | note_ids
+        | set(NoteRevision.objects.filter(note_id__in=note_ids).values_list("id", flat=True))
+        | set(Comment.objects.filter(note_id__in=note_ids).values_list("id", flat=True))
+        | set(Experiment.objects.filter(project_id=project_id).values_list("id", flat=True))
+        | set(Sample.objects.filter(experiment__project_id=project_id).values_list("id", flat=True))
+        | set(Collection.objects.filter(project_id=project_id).values_list("id", flat=True))
+    )
+
+
+def list_events(actor: ActorContext, filters: dict) -> list:
+    """SYSTEM audit.read는 전체, PROJECT audit.read는 그 프로젝트 자원의 이벤트만."""
+    from apps.accounts.models import User
+
+    qs = AuditEvent.objects.all()
+    if filters.get("project_id"):
+        try:
+            pid = UUID(str(filters["project_id"]))
+        except ValueError:
+            raise ValidationFailedError(fields={"project_id": "ID 형식이 올바르지 않습니다."})
+        authorize(actor, "audit.read", ResourceRef("project", pid))
+        qs = qs.filter(resource_id__in=_project_resource_ids(pid))
+    else:
+        authorize(actor, "audit.read", SYSTEM)
+    if filters.get("action"):
+        qs = qs.filter(action=filters["action"])
+    if filters.get("before"):
+        try:
+            qs = qs.filter(at__lt=dt.datetime.fromisoformat(filters["before"]))
+        except ValueError:
+            raise ValidationFailedError(fields={"before": "ISO 8601 시각이어야 합니다."})
+    events = list(qs.order_by("-at")[:PAGE])
+    names = dict(User.objects.filter(id__in={e.actor_id for e in events if e.actor_id}).values_list("id", "display_name"))
+    return [
+        {"id": str(e.id), "at": e.at.isoformat(), "actor_id": str(e.actor_id) if e.actor_id else None,
+         "actor_name": names.get(e.actor_id), "action": e.action, "resource_type": e.resource_type,
+         "resource_id": str(e.resource_id), "reason": e.reason, "before_ref": e.before_ref, "after_ref": e.after_ref,
+         "request_id": e.request_id}
+        for e in events
+    ]

@@ -142,6 +142,20 @@ def attachment(request, nid, aid):
     return Response(status=204)
 
 
+@api_view(["GET"])
+def diff(request, nid):
+    from apps.notes.diff import compare_revisions
+
+    try:
+        left, right = UUID(request.query_params.get("from", "")), UUID(request.query_params.get("to", ""))
+    except ValueError:
+        raise DomainError(fields={"from": "비교할 두 버전을 선택하세요."})
+    result = compare_revisions(actor_of(request), left, right)
+    if result["note_id"] != str(nid):
+        raise DomainError(fields={"from": "이 노트의 버전이 아닙니다."})
+    return ok(result)
+
+
 urlpatterns = [
     path("notes", notes),
     path("notes/<uuid:nid>", note),
@@ -151,6 +165,7 @@ urlpatterns = [
     path("notes/<uuid:nid>/lifecycle", lifecycle),
     path("notes/<uuid:nid>/submissions", submissions),
     path("notes/<uuid:nid>/revisions", revisions),
+    path("notes/<uuid:nid>/diff", diff),
     path("notes/<uuid:nid>/revisions/<uuid:rid>", revision),
     path("notes/<uuid:nid>/amendments", amendments),
     path("notes/<uuid:nid>/resume-returned", resume_returned),

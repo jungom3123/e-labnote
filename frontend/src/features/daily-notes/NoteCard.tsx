@@ -372,7 +372,10 @@ function LockedCard({ draft, onReopen, onHide }: { draft: Draft; onReopen: (d: D
           </button>
         </div>
       )}
-      <button onClick={onHide} style={{ justifySelf: "start" }}>닫기</button>
+      <div style={{ display: "flex", gap: 8 }}>
+        <a href={`#/notes/${draft.note_id}`}>기록 보기</a>
+        <button onClick={onHide}>닫기</button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </article>
   );

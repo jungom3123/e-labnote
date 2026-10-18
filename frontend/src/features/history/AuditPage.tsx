@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+import { api, ApiError } from "../../api/client";
+import { listProjects, Project } from "../projects/api";
+
+type Event = { id: string; at: string; actor_name: string | null; action: string; resource_type: string; resource_id: string; reason: string };
+
+/** 업무 감사 조회(읽기 전용). 시스템 전체는 SYSTEM 권한, 프로젝트는 그 프로젝트 권한으로 본다. */
+export function AuditPage() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [scope, setScope] = useState("");
+  const [events, setEvents] = useState<Event[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    listProjects().then(setProjects, () => setProjects([]));
+  }, []);
+  useEffect(() => {
+    setError("");
+    api.get<{ items: Event[] }>(`/audit-events${scope ? `?project_id=${scope}` : ""}`).then(
+      (r) => setEvents(r.items),
+      (e) => { setEvents([]); setError(e instanceof ApiError ? e.message : String(e)); },
+    );
+  }, [scope]);
+
+  return (
+    <main style={{ padding: 16, display: "grid", gap: 12 }}>
+      <h1>감사기록</h1>
+      <label>감사 범위
+        <select value={scope} onChange={(e) => setScope(e.target.value)}>
+          <option value="">시스템 전체</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+        </select>
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <table aria-label="감사 이벤트">
+        <thead><tr><th>시각(KST)</th><th>행위자</th><th>동작</th><th>대상</th><th>사유</th></tr></thead>
+        <tbody>
+          {events.map((e) => (
+            <tr key={e.id}>
+              <td>{new Date(e.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
+              <td>{e.actor_name ?? "(로그인 전)"}</td>
+              <td>{e.action}</td>
+              <td>{e.resource_type}:{e.resource_id.slice(0, 8)}</td>
+              <td>{e.reason}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </main>
+  );
+}

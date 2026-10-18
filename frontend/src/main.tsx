@@ -11,6 +11,8 @@ import { DailyWorkspace } from "./features/daily-notes/DailyWorkspace";
 import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { ReviewInbox } from "./features/reviews/ReviewInbox";
+import { AuditPage } from "./features/history/AuditPage";
+import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 
 type Caps = { grants: { action: string }[] };
 
@@ -49,6 +51,7 @@ function App() {
         <a href="#/catalog">자료실</a>
         <a href="#/templates">템플릿</a>
         {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
+        {can("audit.read") && <a href="#/audit">감사기록</a>}
         <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
       </header>
@@ -56,6 +59,8 @@ function App() {
       {hash === "#/permissions" && <PermissionsPage />}
       {hash === "#/reviews" && <ReviewInbox />}
       {hash === "#/notifications" && <NotificationsPage />}
+      {hash === "#/audit" && <AuditPage />}
+      {hash.startsWith("#/notes/") && <NoteHistoryPage key={hash} noteId={hash.slice("#/notes/".length)} userId={me.id} />}
       {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
       {hash === "#/catalog" && <CatalogPage />}
       {hash === "#/templates" && <TemplatesPage />}

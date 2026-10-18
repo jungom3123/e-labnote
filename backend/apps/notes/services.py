@@ -76,6 +76,11 @@ def _readable_draft(actor, note_id) -> Note:
     return note
 
 
+def can_view_note(actor, note: Note) -> bool:
+    """제출본 열람(notes.read) 또는 초안 열람(본인·담당자 SELF/ANY)."""
+    return _can(actor, "notes.read", note, (None,)) or _can(actor, "notes.draft.read", note, (note.responsible_user_id, note.author_user_id))
+
+
 def _require_editable(actor, note: Note) -> None:
     if not _can(actor, "notes.edit", note, (note.responsible_user_id,)):
         raise PermissionDeniedError()

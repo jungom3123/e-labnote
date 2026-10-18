@@ -1,25 +1,8 @@
-import { expect, Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { loginAs } from "./helpers";
+import { apiCall, loginAs } from "./helpers";
 
 const DAY = "2026-08-01";
-
-/** 화면 밖 준비 작업은 같은 세션·CSRF로 API를 호출한다. */
-async function apiCall(page: Page, method: string, path: string, body?: object) {
-  return page.evaluate(
-    async ({ method, path, body }) => {
-      await fetch("/api/v1/auth/csrf");
-      const csrf = document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))!.split("=")[1];
-      const res = await fetch(`/api/v1${path}`, {
-        method,
-        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf, "Idempotency-Key": crypto.randomUUID() },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: res.status, json: await res.json().catch(() => null) };
-    },
-    { method, path, body },
-  );
-}
 
 test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 ID로 이어진다", async ({ browser }) => {
   const writerPage = await (await browser.newContext()).newPage();
