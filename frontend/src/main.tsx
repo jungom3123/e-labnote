@@ -5,6 +5,7 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { loadMe, logout, Me } from "./features/auth/session";
 import { PermissionsPage } from "./features/permissions/PermissionsPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
+import { CatalogPage } from "./features/catalog/CatalogPage";
 
 type Caps = { grants: { action: string }[] };
 
@@ -38,12 +39,14 @@ function App() {
       <header style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, borderBottom: "1px solid #ddd" }}>
         <a href="#/">홈</a>
         <a href="#/projects">프로젝트</a>
+        <a href="#/catalog">자료실</a>
         {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
         <span style={{ marginLeft: "auto" }}>{me.display_name}님</span>
         <button onClick={() => logout().finally(() => setMe(null))}>로그아웃</button>
       </header>
       {hash === "#/permissions" && <PermissionsPage />}
       {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
+      {hash === "#/catalog" && <CatalogPage />}
     </>
   );
 }

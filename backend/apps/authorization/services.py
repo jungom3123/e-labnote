@@ -263,14 +263,24 @@ def _bump_epoch(user_ids) -> None:
     User.objects.filter(id__in=list(user_ids)).update(authz_epoch=F("authz_epoch") + 1)
 
 
-def grant_project_creator(actor: ActorContext, project_id: UUID, meta: CommandMeta) -> None:
+COLLECTION_CREATOR_PRESET = [
+    ("catalog.read", "ANY"), ("catalog.manage", "ANY"), ("templates.manage", "ANY"),
+    ("assets.upload", "ANY"), ("assets.read", "ANY"), ("assets.download", "ANY"),
+]
+
+
+def grant_preset(actor: ActorContext, scope_type: str, scope_id: UUID, preset: list, meta: CommandMeta) -> None:
     """역할 프리셋을 실제 체크박스 grant로 복사한다(숨은 상속 없음)."""
-    for action, own in PROJECT_CREATOR_PRESET:
+    for action, own in preset:
         PermissionGrant.objects.get_or_create(
-            user_id=actor.user_id, action=action, scope_type="PROJECT", scope_id=project_id, ownership=own
+            user_id=actor.user_id, action=action, scope_type=scope_type, scope_id=scope_id, ownership=own
         )
     _bump_epoch([actor.user_id])
-    append_event(actor, "permission.changed", ResourceRef("user", actor.user_id), meta, after_ref=f"project-creator:{project_id}")
+    append_event(actor, "permission.changed", ResourceRef("user", actor.user_id), meta, after_ref=f"creator:{scope_type}:{scope_id}")
+
+
+def grant_project_creator(actor: ActorContext, project_id: UUID, meta: CommandMeta) -> None:
+    grant_preset(actor, "PROJECT", project_id, PROJECT_CREATOR_PRESET, meta)
 
 
 def revoke_scope(scope_type: str, scope_id: UUID) -> None:

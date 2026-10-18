@@ -157,10 +157,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: ReferenceInput, FormulationVersionInput. 출력: register_reference(actor: ActorContext, data: ReferenceInput, meta: CommandMeta) -> UUID; create_formulation_version(actor: ActorContext, data: FormulationVersionInput, meta: CommandMeta) -> VersionRef.
 - **시험 파일:** `backend/tests/integration/test_catalog.py; backend/tests/security/test_catalog_scope.py`
 
-- [ ] 시험: 실험 등록은 같은 프로젝트 코드 중복 거부; 0012 코드 유지; 번호만 있는 배합과 정식 배합 구분; 원료·로트·COA 연결 유지; 재고·위치 필드/API 없음.
-- [ ] 구현: 개인/프로젝트/실험실 collection, 실험·배합 버전·원료·로트·문서·시료·측정의 기본 등록과 조회를 구현한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_catalog.py tests/security/test_catalog_scope.py -q`
-- [ ] 커밋: `feat: add traceable experiment and source catalog`
+- [x] 시험: 실험 등록은 같은 프로젝트 코드 중복 거부; 0012 코드 유지; 번호만 있는 배합과 정식 배합 구분; 원료·로트·COA 연결 유지; 재고·위치 필드/API 없음.
+- [x] 구현: 개인/프로젝트/실험실 collection, 실험·배합 버전·원료·로트·문서·시료·측정의 기본 등록과 조회를 구현한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_catalog.py tests/security/test_catalog_scope.py -q`
+- [x] 커밋: `feat: add traceable experiment and source catalog`
+
+> **T04 작업 기록 (2026-10-19, SQLite):** RED — `apps.catalog` 미존재로 15건 실패/오류 확인. GREEN — `pytest tests -q` 58 passed, `npm run test:e2e` 7 passed(자료실 스모크 추가). T03에서 이연한 ‘기록 있는 프로젝트 삭제 거부’를 실험 등록으로 시험했다. 설계 제안: 실험·수행·시료·측정은 프로젝트 권한(열람 `notes.read`, 등록 `notes.create`, 진행 중 프로젝트만)을 따른다. 자료 묶음 생성자에게 자료 열람·관리·템플릿·원본 업로드/열람/다운로드 grant를 복사하고, LAB 묶음은 SYSTEM `permissions.manage` 보유자만 만든다. 배합 버전·구성·문서 개정본은 불변(`ImmutableModel`), 측정값은 `MEASURED`일 때만 값을 갖도록 DB 제약으로 막는다. 숫자는 입력 원문 문자열을 함께 저장해 정밀도·앞자리 0을 보존한다. 로트 추적은 열람 권한 없는 프로젝트의 수행 기록을 제외한다. 문서 개정본의 원본 파일 연결(`asset_version_id`)은 T06에서 채운다.
 
 ### T05. 템플릿 버전
 

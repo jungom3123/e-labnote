@@ -6,27 +6,9 @@ from rest_framework.response import Response
 
 from apps.core.auth import actor_of, command_meta
 from apps.core.errors import DomainError
+from apps.core.http import body, mutation, ok, version
 from apps.projects import services
 from apps.projects.contracts import LifecycleInput, ProjectInput
-
-
-def ok(data=None, status=200):
-    return Response({"data": data, "meta": {}}, status=status)
-
-
-def body(request) -> dict:
-    return request.data if isinstance(request.data, dict) else {}
-
-
-def version(data, name):
-    v = data.get(name)
-    if not isinstance(v, int) or isinstance(v, bool):
-        raise DomainError(f"{name}가 필요합니다.")
-    return v
-
-
-def mutation(r):
-    return ok({"resource_id": str(r.resource_id), "version": r.version, "replayed": r.replayed})
 
 
 def optional_uuid(value, field):

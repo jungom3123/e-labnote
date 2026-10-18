@@ -3,8 +3,10 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from apps.core.models import ImmutableModel
 
-class AuditEvent(models.Model):
+
+class AuditEvent(ImmutableModel):
     """추가 전용 업무 감사기록. 본문·암호·토큰은 넣지 않는다."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -17,12 +19,3 @@ class AuditEvent(models.Model):
     at = models.DateTimeField(auto_now_add=True)
     request_id = models.CharField(max_length=100)
     reason = models.TextField(blank=True)
-
-    # ponytail: 앱 수준 차단만. QuerySet.update/raw SQL은 막지 못함 → PostgreSQL 도입 시 트리거·권한 회수로 보강.
-    def save(self, *args, **kwargs):
-        if not self._state.adding:
-            raise PermissionError("감사기록은 수정할 수 없다.")
-        super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        raise PermissionError("감사기록은 삭제할 수 없다.")
