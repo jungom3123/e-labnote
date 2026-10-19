@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# 구버전 데이터 호환 시험 (AT-055). OLD_REF(기본: MVP 시험 증빙 커밋) 코드로 만든 DB·백업 세트를
+# 현재 코드로 (A) 그대로 마이그레이션하고 (B) 마이그레이션 실패 시 복구 경로인 '격리 새 환경 복원'을 한다.
+# 두 경로 모두 개정본·서명·검토 결정 지문이 같고 현재 코드로 열람·비교·검색·내보내기·복사가 되어야 한다.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OLD_REF="${OLD_REF:-0ed92b5498c63af94c2412cb9265854ba85065b6}"  # MVP 시험 증빙 커밋
+if [ -n "${PYTHON:-}" ]; then PY="$PYTHON"
+elif [ -x "$ROOT/backend/.venv/Scripts/python.exe" ]; then PY="$ROOT/backend/.venv/Scripts/python.exe"
+else PY="$ROOT/backend/.venv/bin/python"; fi
+WORK="$(mktemp -d)"
+OLD="$WORK/old-code"
+cleanup() { git -C "$ROOT" worktree remove --force "$OLD" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+trap cleanup EXIT
+export DJANGO_DEBUG=1 PYTHONIOENCODING=utf-8 DJANGO_SECRET_KEY="upgrade-drill-not-a-real-secret"
+HERE="$ROOT/ops/restore"
+
+old() { (cd "$OLD/backend" && "$PY" manage.py "$@"); }
+new() { (cd "$ROOT/backend" && "$PY" manage.py "$@"); }
+
+echo "== 1. 구버전($OLD_REF) 코드로 합성 데이터·백업 세트 생성"
+git -C "$ROOT" worktree add --detach "$OLD" "$OLD_REF" >/dev/null
+export SQLITE_PATH="$WORK/old.sqlite3" ASSET_ROOT="$WORK/old-assets"
+old migrate --noinput -v 0
+old seed_synthetic
+old backup_create --target "$WORK/backup"
+FINGERPRINT_OUT="$WORK/before.json" old shell -c "$(cat "$HERE/fingerprint.py")"
+
+echo "== 2A. 같은 DB를 현재 코드로 마이그레이션"
+cp "$WORK/old.sqlite3" "$WORK/upgraded.sqlite3"; cp -r "$WORK/old-assets" "$WORK/upgraded-assets"
+export SQLITE_PATH="$WORK/upgraded.sqlite3" ASSET_ROOT="$WORK/upgraded-assets"
+new migrate --noinput -v 0
+FINGERPRINT_OUT="$WORK/upgraded.json" new shell -c "$(cat "$HERE/fingerprint.py")"
+cmp "$WORK/before.json" "$WORK/upgraded.json" || { echo "FAIL: 마이그레이션 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
+new shell -c "$(cat "$HERE/read_check.py")"
+
+echo "== 2B. 복구 경로: 구버전 백업 세트를 현재 코드의 격리 새 환경에 복원"
+export SQLITE_PATH="$WORK/restored.sqlite3" ASSET_ROOT="$WORK/restored-assets"
+new migrate --noinput -v 0
+new backup_restore --source "$WORK/backup"
+new restore_verify --source "$WORK/backup" --evidence "$WORK/evidence.json"
+FINGERPRINT_OUT="$WORK/restored.json" new shell -c "$(cat "$HERE/fingerprint.py")"
+cmp "$WORK/before.json" "$WORK/restored.json" || { echo "FAIL: 복원 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
+new shell -c "$(cat "$HERE/read_check.py")"
+echo "구버전 데이터 호환 시험 통과"

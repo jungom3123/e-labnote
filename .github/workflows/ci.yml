@@ -66,6 +66,13 @@ jobs:
         env:
           PYTHON: python
         run: bash ops/restore/test_restore.sh
+      - name: 구버전 데이터 호환 시험 (MVP 커밋 데이터 → 현재 코드)
+        if: matrix.db == 'sqlite'
+        env:
+          PYTHON: python
+        run: |
+          git fetch --no-tags --depth 1 origin 0ed92b5498c63af94c2412cb9265854ba85065b6
+          bash ops/restore/test_upgrade.sh
 
   frontend:
     runs-on: ubuntu-latest
