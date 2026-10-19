@@ -4,6 +4,8 @@
 
 RPO 24시간·RTO 8시간은 **제안 목표**이며 아직 운영에서 달성한 값이 아니다(O-08).
 
+**제품 설치(`eln start`)에서는** 서버가 매일 자동 백업과 격리 복구 시험을 하고, 수동 백업·복원은 `eln backup`·`eln restore`로 한다. 고객용 절차는 [설치·운영 안내서](../../docs/product-package/install-and-operations.md) 7장이다. 아래 절차는 개발·시험 환경용 원래 방식이다.
+
 ## 1. 백업 세트 만들기
 
 ```bash

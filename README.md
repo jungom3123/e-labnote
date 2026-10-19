@@ -1,10 +1,20 @@
 # 케미존 전자연구노트 · 제품·개발 문서
 
-> 상태: 요구사항·설계 검토본 v0.1 · 갱신: 2026-10-18 · 제품 코드는 아직 구현·시험·배포하지 않았다
+> 상태: 제품 1.0.0 시험 브랜치(출시 승인 전) · 갱신: 2026-10-20 · 관련 문서: [설치·운영 안내서](docs/product-package/install-and-operations.md), [사용 안내서](docs/product-package/user-guide.md), [판매 출시 점검표](docs/product-package/release-checklist.md)
 
 소규모 실험실에서 쓰는 내부 전자연구노트의 제품 범위와 개발 기준을 정의한다. 실험번호·배합 자료가 연구노트의 결과와 연결되지 않는 문제를 줄이고, 기록의 과거 상태와 출처를 확인할 수 있게 하는 것이 목적이다.
 
 Claude Code 등 AI 에이전트로 작업할 때의 규칙은 [CLAUDE.md](CLAUDE.md)에 있다.
+
+## 제품 빠른 시작 (Windows)
+
+```bat
+setup.cmd
+eln init --data "D:\ELN-data"
+eln start --data "D:\ELN-data"
+```
+
+브라우저로 `http://127.0.0.1:8080/`에 접속한다. LAN 공개(HTTPS)·자동 시작·백업·복원·업그레이드는 [설치·운영 안내서](docs/product-package/install-and-operations.md)를 따른다. 제3자 구성요소는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있다.
 
 ## 문서 구성
 
@@ -64,4 +74,4 @@ docs/
 
 ## 개발 착수 조건
 
-기술 스택과 운영 환경을 승인한 뒤 구현에 들어간다. 이 문서 작성 과정에서 저장소 생성, 커밋, 푸시, 외부 서비스 연결, 실제 연구 데이터 업로드는 하지 않았다. 기본값·성능 수치는 측정 결과가 아닌 제안 목표다.
+P0·P1은 구현했고(시험 증빙: [MVP](docs/release-evidence/2026-10-19-mvp-local.md), [제품 패키지](docs/release-evidence/2026-10-20-product-package.md)), 운영 결정과 판매 계약 항목은 [판매 출시 점검표](docs/product-package/release-checklist.md)에 남아 있다. 성능 수치는 측정 환경을 함께 적은 값만 측정 결과로 쓴다.

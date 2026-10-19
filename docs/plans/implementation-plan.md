@@ -432,6 +432,31 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 > **출시 차단 보강 (2026-10-20):** 증빙의 ‘부분’ 항목 중 코드로 메울 수 있는 것을 보강했다. AT-051 — `GET /projects/{id}/handover`(`list_handover`, 관리 권한·초안 내용 없음)와 프로젝트 상세 ‘담당 인계’ 화면. AT-055 — `ops/restore/test_upgrade.sh`(MVP 커밋 데이터의 마이그레이션·복원 호환, CI 포함). AT-056 — T23으로 이미 충족, 증빙만 갱신. 운영 환경이 필요한 AT-045·053은 남는다.
 
+## 7-1. 제품 패키지 (시험 브랜치 `test/sellable-product`, 설계 제안)
+
+### T25. 설치·실행기·자동 백업·LAN HTTPS
+
+- **요구사항:** NFR-009, NFR-002, NFR-008 · **선행:** T15
+- **경로:** `backend/eln/{config,postgres,runtime,backups,tls,__main__}.py; backend/apps/core/web.py; setup.cmd; eln.cmd; ops/product/`
+- **시험 파일:** `backend/tests/product/test_launcher.py; ops/product/smoke.py`
+
+- [x] 시험: 설정 생성·검증(LAN은 인증서/프록시/명시 허용만), 설정→Django 연결(비슈퍼유저·프록시 헤더 불신), 화면 제공(CSP·캐시·경로 탈출 404), 상태 확인, 백업 보존 정리, 새 폴더 복원 거부 조건, 인증서 발급, 첫 관리자.
+- [x] 구현: D-25~D-30.
+- [x] 검증: `pytest tests/product -q`, `python ops/product/smoke.py`(실제 PostgreSQL로 init→start→로그인→노트→백업·복구 시험→stop→restore→start)
+
+> **T25 작업 기록 (2026-10-20):** 단위 시험은 구현 뒤 작성해 RED 단계가 없었다(설계를 실제 PostgreSQL로 먼저 확인). 실측으로 찾은 결함: pg_ctl 출력 파이프를 잡으면 postgres가 파이프를 물려받아 명령이 끝나지 않음 → 출력은 버리고 로그 파일로; Python 3.10 기본 pip이 한글 주석 requirements를 cp949로 읽다 실패 → 영문 주석. 깨끗한 복사본(git archive)에서 setup.cmd → smoke 통과.
+
+### T26. 계정 관리 화면
+
+- **요구사항:** FR-001, NFR-009(D-31) · **선행:** T01
+- **경로:** `backend/apps/accounts/{services,api}.py; frontend/src/features/accounts/`
+- **시험 파일:** `backend/tests/security/test_auth.py; frontend/tests/e2e/accounts.spec.ts`
+
+- [x] 시험: 관리자만 재설정 링크 발급, 비활성 사용자 거부, 토큰 감사기록 미기록, 재설정 요청 표시와 해소, 본인 암호 변경(현재 암호 확인·규칙·다른 세션 끊김).
+- [x] 구현: `POST /users/{id}/password-link`, `POST /me/password`, 사용자 목록에 `password_set`·`reset_requested_at`. 화면: 사용자, 암호 설정(#/setup, 토큰을 주소창에서 지움), 내 계정, 로그인 화면 ‘암호를 잊었어요’, 관리자용 ‘설치 후 할 일’.
+
+> **T26 작업 기록 (2026-10-20):** RED — `test_auth.py` 새 시험 3건 실패 확인. GREEN — 18 passed, e2e `accounts.spec.ts` 통과.
+
 ## 8. 개발 순서와 병렬화 경계
 
 T01→T02→T03→T04를 기본 기반으로 삼고, T05는 권한 계약 이후 독립 작업 가능하다. T06 원본 보관과 T07~T09 노트 흐름은 파일·권한 계약을 먼저 고정한다. 검색·내보내기는 불변 버전 모델이 나온 뒤 만든다. T13 복구는 MVP 출시 전에 반드시 완료한다.

@@ -11,6 +11,8 @@
 
 ## 2. 배포
 
+제품 설치는 [설치·운영 안내서](../../docs/product-package/install-and-operations.md)의 `setup.cmd` → `eln init` → `eln start`를 따른다. 비밀값은 데이터 폴더의 `eln.json`에서 만들어지고, DB 변경은 시작 때 덤프 후 자동 적용된다. 아래는 별도 서버(Linux·외부 PostgreSQL) 구성용이다.
+
 1. 비밀값(`DJANGO_SECRET_KEY`, DB 암호)은 운영 비밀 저장소에서 주입한다. 저장소·로그에 넣지 않는다.
 2. `DJANGO_DEBUG`는 설정하지 않는다. `DJANGO_ALLOWED_HOSTS`를 지정하고 HTTPS 프록시 뒤에서 실행한다.
 3. `python manage.py migrate` → 웹 프로세스 → `python manage.py run_worker`(별도 프로세스) 순으로 띄운다.
