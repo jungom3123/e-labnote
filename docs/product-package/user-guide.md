@@ -1,6 +1,6 @@
 # 사용 안내서
 
-> 상태: 설계 제안(제품 1.0.0 기준) · 갱신: 2026-10-20 · 관련 문서: [설치·운영 안내서](install-and-operations.md), [기능 명세](../product/functional-spec.md)
+> 상태: 확정(제품 1.0.0) · 갱신: 2026-10-20 · 관련 문서: [설치·운영 안내서](install-and-operations.md), [기능 명세](../product/functional-spec.md)
 
 연구원·검토자·관리자가 브라우저에서 쓰는 방법이다. 화면 이름은 위쪽 메뉴 이름과 같다.
 

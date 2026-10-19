@@ -23,6 +23,9 @@
 | HTTPS | `eln tls` 후 start, 사설 CA로 검증한 HTTPS 요청 | 인증서 검증 통과, HSTS `max-age=3600`, CSRF 쿠키 Secure, 평문 HTTP 연결 거부 |
 | 업그레이드 | 알림 앱 마지막 DB 변경을 되돌린 뒤 start | `pre-upgrade-…-to-1.0.0.dump` 생성 후 변경 적용, `migrate --check` 통과 |
 | 화면 제공 | 실행 서버에 HTTP 요청 | index CSP·`no-cache`, assets `text/javascript`, `..%2f` 경로 404 |
+| 배포 묶음 | `ops/product/build_release.py` → `ChemizoneELN-1.0.0-win64.zip`(39 MiB, Python 3.10 내장). 공백 포함 경로에 풀고 묶음 안 Python만으로 `smoke.py` | 통과(78초). `eln.cmd --version`·오류 안내 확인 |
+| HTTP 부하 | `ops/product/load.py`: 실제 서버에 연구원 계정 N명(계정 발급→링크로 암호→Author 권한), 동시 시작 후 초안 저장(If-Match)·번호 검색 반복 | 10명×30회: 저장 p50 180·p95 230·최대 676 ms, 검색 p95 119 ms, 오류 0/600. 30명×20회: 저장 p95 618 ms, 검색 p95 402 ms, 오류 0/1,200 |
+| 복구 시간 | 합성 노트 2,000건(본문·결과 포함, 첨부 없음) 데이터 폴더 | `eln backup`(복구 시험 포함) 25초, 백업 세트 11 MB, `eln restore` 새 폴더 복원·검증 40초(6개 점검 PASS) |
 | 대상 데이터 폴더 | `C:\Users\pwns3\Desktop\vibe coding\enote-db-test`에 `eln init` → `eln.cmd start`(공백 포함 경로) → 관리자 로그인 → `eln backup` | 운영 화면 DB·원본 저장소·작업 처리·용량·백업·복구 시험 **정상**. 보안·운영 **경고**(외부 악성코드 검사기 미연결), 서버 시간 **미점검**(동기화 확인 수단 없음) |
 
 ## 3. 자동 시험
@@ -32,7 +35,7 @@
 | 백엔드 `pytest -q` | 304 passed·6 skipped(SQLite). 제품 실행기 17건(`tests/product`), 계정 관리 3건 추가 |
 | 프론트 형 검사·lint | 오류 0 |
 | 프론트 단위 | 6 passed |
-| UI(e2e) | 34 passed(계정 관리 시나리오 포함) |
+| UI(e2e) | 35 passed(계정 관리, 늦은 응답 중 커서 보존 포함) |
 | CI | 6장 참고(확인 전) |
 
 ## 4. 실측으로 찾아 고친 결함
@@ -45,10 +48,10 @@
 
 ## 5. 남은 한계
 
-- 판매 계약·지원 정책·배포 형태·원격 지원(O-18~O-21)과 MVP 운영 결정은 코드로 정할 수 없다([판매 출시 점검표](../product-package/release-checklist.md)).
+- 판매 계약·지원 정책·배포 형태·원격 지원과 운영 결정은 위임 결정 A-34~A-38로 정했다([판매 출시 점검표](../product-package/release-checklist.md)). 코드 서명 인증서는 사지 않았다(SHA-256 확인으로 대체).
 - 서버 시간 동기화 확인과 외부 악성코드 검사기는 연결하지 않았다(운영 화면에 그대로 표시).
 - Windows 서비스 등록은 작업 스케줄러 안내만 있고 자동 등록하지 않는다(시스템 설정 변경).
-- 대용량(수만 건·수십 GB) 백업·복구 시간은 측정하지 않았다. 복구 시험은 백업마다 하므로 자료가 매우 커지면 주기 조정이 필요할 수 있다.
+- 2,000건·첨부 없음까지 측정했다. 첨부가 수십 GB가 되면 백업·복구 시험 시간이 파일 복사 시간만큼 늘어난다(디스크 속도 비례). 복구 시험은 백업마다 하므로 그 규모에서는 주기 조정을 검토한다.
 - Linux 수명주기 시험은 CI에 넣었고 결과는 6장에 적는다.
 
 ## 6. CI 결과

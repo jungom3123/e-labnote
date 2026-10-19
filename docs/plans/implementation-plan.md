@@ -444,7 +444,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 구현: D-25~D-30.
 - [x] 검증: `pytest tests/product -q`, `python ops/product/smoke.py`(실제 PostgreSQL로 init→start→로그인→노트→백업·복구 시험→stop→restore→start)
 
-> **T25 작업 기록 (2026-10-20):** 단위 시험은 구현 뒤 작성해 RED 단계가 없었다(설계를 실제 PostgreSQL로 먼저 확인). 실측으로 찾은 결함: pg_ctl 출력 파이프를 잡으면 postgres가 파이프를 물려받아 명령이 끝나지 않음 → 출력은 버리고 로그 파일로; Python 3.10 기본 pip이 한글 주석 requirements를 cp949로 읽다 실패 → 영문 주석. 깨끗한 복사본(git archive)에서 setup.cmd → smoke 통과.
+> **T25 작업 기록 (2026-10-20):** 단위 시험은 구현 뒤 작성해 RED 단계가 없었다(설계를 실제 PostgreSQL로 먼저 확인). 실측으로 찾은 결함: pg_ctl 출력 파이프를 잡으면 postgres가 파이프를 물려받아 명령이 끝나지 않음 → 출력은 버리고 로그 파일로; Python 3.10 기본 pip이 한글 주석 requirements를 cp949로 읽다 실패 → 영문 주석. 깨끗한 복사본(git archive)에서 setup.cmd → smoke 통과. 이어서 Python 내장 배포 묶음(`ops/product/build_release.py`, AT-087), HTTP 부하 측정(`ops/product/load.py`), 노트 2,000건 백업·복원 시간 측정을 더했다. Windows에서 같은 포트에 두 번째 서버가 조용히 뜨는 결함을 찾아 시작 전 포트 확인을 넣었다.
 
 ### T26. 계정 관리 화면
 

@@ -1,6 +1,6 @@
 # 설치·운영 안내서
 
-> 상태: 설계 제안(제품 1.0.0 기준, 출시 승인 전) · 갱신: 2026-10-20 · 관련 문서: [사용 안내서](user-guide.md), [출시 점검표](release-checklist.md), [제3자 구성요소 고지](../../THIRD_PARTY_NOTICES.md), [백업·복구 절차서](../../ops/runbooks/backup-restore.md)
+> 상태: 확정(위임 결정 A-34~A-38, 제품 1.0.0) · 갱신: 2026-10-20 · 관련 문서: [사용 안내서](user-guide.md), [출시 점검표](release-checklist.md), [제3자 구성요소 고지](../../THIRD_PARTY_NOTICES.md), [백업·복구 절차서](../../ops/runbooks/backup-restore.md)
 
 케미존 전자연구노트(ELN) 서버를 연구실 PC 한 대에 설치하고 운영하는 방법이다. 연구원은 웹 브라우저로 접속하므로 연구원 PC에는 프로그램을 설치하지 않는다.
 
@@ -33,15 +33,20 @@
 | 항목 | 기준 |
 |---|---|
 | 서버 OS | Windows 10/11 64비트(검증), Linux x86-64(CI 검증) |
-| Python | 3.10 이상(설치 시에만 필요) |
+| Python | 필요 없음(배포 묶음에 포함). 소스 폴더 설치 때만 3.10 이상 |
 | 사양(제안 목표) | 4코어·8 GB 메모리·SSD. 동시 10명 저장 p95 269 ms는 CI 측정값이며 운영 환경 측정은 아님 |
 | 디스크 | 데이터 폴더 = 첨부 총량 + DB. 백업은 그 2배 이상을 **다른 디스크**에 |
 | 브라우저 | 최신 Chrome·Edge(연구원 PC) |
 
 ## 3. 설치
 
-1. 배포 폴더(예: `C:\ChemizoneELN`)를 복사한다. 폴더 안에 `setup.cmd`, `eln.cmd`, `backend`, `frontend\dist`가 있어야 한다.
-2. `setup.cmd`를 실행한다. 이 폴더 안에 가상 환경을 만들고 서버 구성요소를 설치한다. 시스템 설정은 바꾸지 않는다.
+1. 받은 `ChemizoneELN-버전-win64.zip`의 SHA-256 값이 함께 받은 `.sha256` 파일과 같은지 확인한다.
+
+```bat
+certutil -hashfile ChemizoneELN-1.0.0-win64.zip SHA256
+```
+
+2. 압축을 원하는 위치(예: `C:\ChemizoneELN`)에 푼다. Python 등 다른 프로그램을 설치할 필요가 없다. (소스 폴더로 받은 경우에는 `setup.cmd`를 먼저 실행한다. Python 3.10 이상이 필요하다.)
 3. 데이터 폴더를 만든다. 첫 관리자 계정도 함께 만든다.
 
 ```bat
@@ -134,7 +139,7 @@ eln start --data "D:\ELN-data-restored"
 ## 8. 업그레이드
 
 1. `eln backup`으로 최신 백업을 만든다.
-2. `eln stop` 후 프로그램 폴더를 새 버전으로 바꾸고 `setup.cmd`를 다시 실행한다. 데이터 폴더는 그대로 둔다.
+2. `eln stop` 후 프로그램 폴더를 새 버전의 압축 해제본으로 바꾼다. 데이터 폴더는 그대로 둔다.
 3. `eln start`. DB 구조 변경이 있으면 서버가 먼저 `backups\pre-upgrade-…-to-버전.dump`로 DB 전체를 덤프한 뒤 적용한다.
 
 되돌릴 때는 옛 프로그램 폴더로 바꾸고 7장의 방법으로 업그레이드 전 백업 세트를 새 폴더에 복원한다. 덤프 파일은 DB 단독 비상 복구용이며(`pg_restore`) 기술 지원과 함께 쓴다.
