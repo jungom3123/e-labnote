@@ -10,7 +10,7 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
   await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, ...["notes.review", "notes.read", "comments.write", "notes.create"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
+    grants: [...g.grants, ...["notes.review", "notes.read", "comments.write"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
     expected_authz_epoch: g.authz_epoch, reason: "모바일 검토",
   });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-04-01" })).json.data;

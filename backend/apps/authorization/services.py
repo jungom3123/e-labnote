@@ -6,7 +6,9 @@ from uuid import UUID
 from apps.audit.services import append_event
 from apps.authorization.mode_policy import enforce_session_mode
 from apps.authorization.models import PermissionGrant
-from apps.authorization.policy import BOOTSTRAP_ADMIN, CATALOG, POLICY_VERSION, SYSTEM
+from apps.authorization.policy import (
+    BOOTSTRAP_ADMIN, CATALOG, DEFAULT_USER, POLICY_VERSION, ROLE_PRESETS, SELF_ONLY, SYSTEM, WRITE_ACTIONS,
+)
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
 from apps.core.errors import (
     NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError,
@@ -92,14 +94,39 @@ def capabilities(actor: ActorContext) -> dict:
 
 def catalog() -> list:
     return [
-        {"action": a, "label": label, "scope_types": sorted(scopes), "ownership": owns}
+        {"action": a, "label": label, "scope_types": sorted(scopes), "ownership": owns, "self_only": a in SELF_ONLY}
         for a, (scopes, owns, label) in CATALOG.items()
     ]
+
+
+def grant_default_user(user) -> None:
+    for action, scope_type in DEFAULT_USER:
+        PermissionGrant.objects.get_or_create(user=user, action=action, scope_type=scope_type, scope_id=None, ownership="ANY")
 
 
 def grant_bootstrap_admin(user) -> None:
     for action in BOOTSTRAP_ADMIN:
         PermissionGrant.objects.get_or_create(user=user, action=action, scope_type="SYSTEM", scope_id=None, ownership="ANY")
+    grant_default_user(user)
+
+
+def role_presets() -> list:
+    return [
+        {"role": r, "label": spec["label"], "grants": [{"action": a, "ownership": o} for a, o in spec["grants"]]}
+        for r, spec in ROLE_PRESETS.items()
+    ]
+
+
+def _assert_roles_separate(grants: set) -> None:
+    """같은 프로젝트에서 작성 계열과 검토를 함께 가질 수 없다(A-28)."""
+    reviewing = {k[2] for k in grants if k[0] == "notes.review"}
+    writing = {k[2] for k in grants if k[0] in WRITE_ACTIONS}
+    if reviewing & writing:
+        raise ValidationFailedError(fields={"grants": "같은 프로젝트에서 실험자(작성)와 책임자(검토) 권한을 함께 줄 수 없습니다."})
+
+
+def holds(user_id, action: str, project_id) -> bool:
+    return _covers(_active_grants(user_id), action, "PROJECT", str(project_id))
 
 
 # ---- 권한 변경 ----
@@ -122,6 +149,9 @@ def _normalize(grants) -> set:
             continue
         if own not in ("ANY", "SELF") or (own == "SELF" and not owns):
             errors[str(i)] = "본인/다른 사람 범위를 쓸 수 없는 기능입니다."
+            continue
+        if action in SELF_ONLY and own != "SELF":
+            errors[str(i)] = "다른 사람의 초안 열람은 부여할 수 없습니다(본인만)."
             continue
         if st == "SYSTEM":
             sid = None
@@ -171,6 +201,7 @@ def _plan(actor: ActorContext, target_user_id: UUID, grants) -> tuple:
     if any(not _can_delegate(manager, k) for k in to_add | to_remove):
         raise PermissionDeniedError("위임받은 범위 밖의 권한은 바꿀 수 없습니다.")
     effective = (current - to_remove) | to_add
+    _assert_roles_separate(effective)
     return manager, current, to_add, to_remove, effective
 
 
@@ -251,10 +282,10 @@ def replace_grants(
 
 # ---- 프로젝트 수명주기 연동 ----
 
+# 생성자는 그 프로젝트의 관리자이자 실험자다. 책임자(검토)는 시스템 관리자가 따로 지정한다(A-28).
 PROJECT_CREATOR_PRESET = [
     ("projects.manage", "ANY"), ("projects.members.manage", "ANY"), ("permissions.manage", "ANY"),
-    ("notes.read", "ANY"), ("notes.create", "ANY"), ("notes.draft.read", "SELF"),
-    ("notes.edit", "SELF"), ("notes.submit", "SELF"), ("notes.amend", "ANY"), ("comments.write", "ANY"),
+    *ROLE_PRESETS["EXPERIMENTER"]["grants"],
 ]
 
 
@@ -297,6 +328,6 @@ def revoke_scope(scope_type: str, scope_id: UUID) -> None:
 def visible_project_ids(actor: ActorContext):
     """프로젝트 목록 범위. (전체 여부, ID 집합). 시스템 권한 관리·감사 담당은 메타데이터 전체 목록을 본다."""
     held = _active_grants(actor.user_id)
-    if ("permissions.manage", "SYSTEM", None, "ANY") in held or ("audit.read", "SYSTEM", None, "ANY") in held:
+    if any((a, "SYSTEM", None, "ANY") in held for a in ("permissions.manage", "audit.read", "notes.read")):
         return True, set()
     return False, {UUID(k[2]) for k in held if k[1] == "PROJECT"}

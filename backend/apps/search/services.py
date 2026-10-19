@@ -14,13 +14,13 @@ MAX_LIMIT = 100
 
 def visible_documents(actor: ActorContext):
     me = actor.user_id
-    notes = allowed_scope(actor, "notes.read").any_ids
+    read = allowed_scope(actor, "notes.read")
     drafts = allowed_scope(actor, "notes.draft.read")
     assets = allowed_scope(actor, "assets.read").any_ids
     mine = Q(author_id=me) | Q(responsible_id=me)
     own_scope = Q(project_id__in=drafts.self_ids | drafts.any_ids) & mine
     return SearchDocument.objects.filter(
-        Q(kind="NOTE", project_id__in=notes)
+        (Q(kind="NOTE") if read.system else Q(kind="NOTE", project_id__in=read.any_ids))
         | Q(kind="NOTE") & own_scope
         | Q(kind="DRAFT", project_id__in=drafts.any_ids)
         | Q(kind="DRAFT") & own_scope

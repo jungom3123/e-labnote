@@ -3,7 +3,7 @@ from uuid import UUID
 
 from apps.core.contracts import ResourceRef
 
-POLICY_VERSION = "2026-10-19.1"
+POLICY_VERSION = "2026-10-19.2"
 SYSTEM = ResourceRef("system", UUID(int=0))
 
 S, P, C = "SYSTEM", "PROJECT", "COLLECTION"
@@ -20,7 +20,7 @@ CATALOG = {
     "templates.manage": ({C}, False, "템플릿 관리"),
     "catalog.read": ({C}, False, "자료 열람"),
     "catalog.manage": ({C}, False, "자료 등록·개정"),
-    "notes.read": ({P}, False, "노트 열람"),
+    "notes.read": ({S, P}, False, "제출 노트 열람"),
     "notes.draft.read": ({P}, True, "초안 열람"),
     "notes.create": ({P}, False, "노트 작성"),
     "notes.edit": ({P}, True, "작업 초안 수정"),
@@ -39,3 +39,22 @@ CATALOG = {
 
 # 최초 관리자(createsuperuser) 기본 체크. exports.archive_all은 별도 명시 부여.
 BOOTSTRAP_ADMIN = ["users.manage", "permissions.manage", "operations.view", "audit.read", "projects.create"]
+
+# 로그인 사용자 기본 묶음(A-20): 모든 프로젝트의 제출 노트 열람. 관리자가 인원별로 회수할 수 있다.
+DEFAULT_USER = [("notes.read", "SYSTEM")]
+
+# 남의 초안 열람(ANY)은 부여하지 않는다(A-29). 담당 인계는 responsible_user로 처리한다(A-30).
+SELF_ONLY = {"notes.draft.read"}
+
+# 실험자 작성 계열과 책임자 검토는 같은 프로젝트에서 한 사람에게 함께 주지 않는다(A-28, D-24).
+WRITE_ACTIONS = {"notes.create", "notes.edit", "notes.submit", "notes.amend"}
+
+ROLE_PRESETS = {
+    "EXPERIMENTER": {"label": "실험자", "grants": [
+        ("notes.read", "ANY"), ("notes.create", "ANY"), ("notes.draft.read", "SELF"), ("notes.edit", "SELF"),
+        ("notes.submit", "SELF"), ("notes.amend", "ANY"), ("comments.write", "ANY"),
+    ]},
+    "REVIEWER": {"label": "책임자", "grants": [
+        ("notes.read", "ANY"), ("notes.review", "ANY"), ("comments.write", "ANY"),
+    ]},
+}

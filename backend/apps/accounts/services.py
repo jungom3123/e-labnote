@@ -119,7 +119,10 @@ def create_user(actor: ActorContext, login_name: str, display_name: str, meta: C
     def apply():
         if User.objects.filter(login_name__iexact=login_name).exists():
             raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인명입니다."})
+        from apps.authorization.services import grant_default_user
+
         user = User.objects.create_user(login_name, display_name)
+        grant_default_user(user)
         append_event(actor, "user.invited", _user_ref(user.id), meta)
         return user.id, 0
 

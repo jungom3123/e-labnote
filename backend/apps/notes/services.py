@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services import append_event
-from apps.authorization.services import allowed_scope, authorize
+from apps.authorization.services import allowed_scope, authorize, holds
 from apps.catalog.models import Experiment, FormulationVersion
 from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, Page, ResourceRef
 from apps.core.errors import (
@@ -445,6 +445,8 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
     to_user = User.objects.filter(id=to_user_id, is_active=True).first()
     if to_user is None:
         raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있습니다."})
+    if holds(to_user.id, "notes.review", note.project_id):
+        raise ValidationFailedError(fields={"to_user_id": "책임자(검토자)에게는 초안을 인계할 수 없습니다. 실험자를 선택하세요."})
     with transaction.atomic():
         locked = Note.objects.select_for_update().get(id=note.id)
         ResponsibilityTransfer.objects.create(

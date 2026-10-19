@@ -37,3 +37,17 @@ test("권한이 없는 사용자는 권한 관리 메뉴가 없고 API도 거부
   const status = await page.evaluate(async () => (await fetch("/api/v1/users")).status);
   expect(status).toBe(403);
 });
+
+test("실험자 묶음과 검토 권한을 같은 프로젝트에 함께 주면 서버가 거부한다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.getByRole("link", { name: "권한 관리" }).click();
+  await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
+  await page.getByLabel("범위").selectOption("PROJECT");
+  await page.getByLabel("프로젝트", { exact: true }).selectOption({ label: "COMMON · 공통 업무" });
+  await page.getByRole("button", { name: "실험자 묶음 적용" }).click();
+  await expect(page.getByRole("checkbox", { name: "노트 작성" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /초안 열람/ })).toBeChecked();
+  await page.getByRole("checkbox", { name: "검토·승인·반려" }).check();
+  await page.getByRole("button", { name: "적용 결과 미리보기" }).click();
+  await expect(page.getByRole("alert")).toContainText("함께 줄 수 없습니다");
+});
