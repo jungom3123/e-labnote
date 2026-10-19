@@ -359,10 +359,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: CopyNoteInput. 출력: copy_note(actor: ActorContext, source_note_id: UUID, data: CopyNoteInput, meta: CommandMeta) -> NoteDraftView.
 - **시험 파일:** `backend/tests/integration/test_note_copy.py; frontend/tests/e2e/note-copy.spec.ts`
 
-- [ ] 시험: 복제는 새 노트 ID; 후속 기록은 같은 실험 참조 허용; 새 실험 번호는 재확인; 결과·서명·검토 상태 미승계; 파일·배합 공개 범위 검사.
-- [ ] 구현: 템플릿·목적·방법 등 재사용 항목 선택과 원본 노트 연결을 제공하되 새로운 실제 측정으로 자동 간주하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_note_copy.py -q`
-- [ ] 커밋: `feat: add safe note copy and follow-up flows`
+- [x] 시험: 복제는 새 노트 ID; 후속 기록은 같은 실험 참조 허용; 새 실험 번호는 재확인; 결과·서명·검토 상태 미승계; 파일·배합 공개 범위 검사.
+- [x] 구현: 템플릿·목적·방법 등 재사용 항목 선택과 원본 노트 연결을 제공하되 새로운 실제 측정으로 자동 간주하지 않는다.
+- [x] 검증: `cd backend && pytest tests/integration/test_note_copy.py -q`
+- [x] 커밋: `feat: add safe note copy and follow-up flows`
+
+> **T18 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_note_copy.py` 8건 실패 확인. GREEN — 8 passed, 전체 `pytest -q` 257 passed·6 skipped, `npm run test:e2e` 28 passed. 구현: `apps/notes/copies.py` `copy_note`. 기준 내용은 원본의 최신 확정본(없으면 최신 제출본) 스냅샷, 제출본이 없으면 본인·인계받은 초안. 고를 수 있는 항목은 제목·목적·본문·배합 설명·배합 연결·첨부이고 결과 요약·결과 상태·해석·서명·검토 상태는 항목 자체가 없다. 새 실험 복제는 실험번호 `UNSET`, 같은 실험 후속은 원본 실험을 `LINKED`(원본에 실험이 없으면 422). 연결 검증은 초안 저장과 같은 `_apply_changes`를 쓰고, 첨부는 원본 묶음 열람 권한을 확인한다. 새 노트는 `create_note`로 새 ID·번호를 받고 `Note.copied_from`·`copy_mode`에 출처를 남긴다. 작성 권한(`notes.create`)이 없으면 거부, 같은 요청키는 1회. 화면: 노트 이력 화면의 ‘이 노트를 바탕으로 새 노트 만들기’.
 
 ### T19. 간단한 그래프·집계
 

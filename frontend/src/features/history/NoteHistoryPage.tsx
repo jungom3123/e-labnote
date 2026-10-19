@@ -2,6 +2,7 @@ import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { ExportPanel } from "../exports/ExportPanel";
+import { todaySeoul } from "../daily-notes/api";
 import { Revision } from "../reviews/api";
 
 type Diff = {
@@ -60,6 +61,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           </li>
         ))}
       </ul>
+      {!reviewOnly && revisions.length > 0 && <CopyPanel noteId={noteId} />}
       {selected && snap && (
         <section aria-label="선택한 개정본" className="panel">
           <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}</h2>
@@ -185,5 +187,48 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
       </button>
       {error && <p role="alert">{error}</p>}
     </section>
+  );
+}
+
+const COPY_ITEMS: [string, string][] = [["title", "제목"], ["purpose", "목적"], ["body", "본문"], ["formulation_description", "배합 설명"], ["formulation", "배합 연결"], ["attachments", "첨부"]];
+
+// FR-023: 최신 제출본을 바탕으로 새 노트(새 ID)를 만든다. 결과·서명·검토 상태는 옮기지 않는다.
+function CopyPanel({ noteId }: { noteId: string }) {
+  const [items, setItems] = useState<Set<string>>(new Set(["title", "purpose", "body"]));
+  const [workDate, setWorkDate] = useState(todaySeoul());
+  const [key, setKey] = useState(newRequestKey);
+  const [done, setDone] = useState("");
+  const [error, setError] = useState("");
+
+  async function copy(mode: "NEW_EXPERIMENT" | "FOLLOW_UP") {
+    setError(""); setDone("");
+    try {
+      const res = await api.post<{ draft: { display_number: string } }>(`/notes/${noteId}/copies`, { mode, items: [...items], work_date: workDate }, key);
+      setKey(newRequestKey());
+      setDone(`${res.draft.display_number} 초안을 만들었습니다(${workDate} 하루 작성에서 이어서 쓰세요).`);
+    } catch (e) {
+      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+    }
+  }
+
+  return (
+    <details className="panel">
+      <summary>이 노트를 바탕으로 새 노트 만들기</summary>
+      <fieldset>
+        <legend>가져올 항목(결과·서명·검토 상태는 가져오지 않음)</legend>
+        {COPY_ITEMS.map(([id, label]) => (
+          <label key={id} style={{ marginRight: 12 }}>
+            <input type="checkbox" checked={items.has(id)} onChange={(e) => { const n = new Set(items); if (e.target.checked) n.add(id); else n.delete(id); setItems(n); }} /> {label}
+          </label>
+        ))}
+      </fieldset>
+      <label>새 노트 업무일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></label>
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button onClick={() => copy("NEW_EXPERIMENT")}>새 실험으로 복제(실험번호 다시 선택)</button>
+        <button onClick={() => copy("FOLLOW_UP")}>같은 실험 후속 기록</button>
+      </div>
+      {done && <p role="status">{done}</p>}
+      {error && <p role="alert">{error}</p>}
+    </details>
   );
 }

@@ -22,8 +22,8 @@ def _all_routes():
 
 def test_out_of_scope_and_p1_features_have_no_api():
     routes = " ".join(_all_routes())
-    # 외부 공유·외부 시점인증·재고·보관 위치(범위 밖), 아직 구현하지 않은 P1(복제·집계)
-    for banned in ("share", "tsa", "timestamp", "inventory", "stock", "location", "copies", "analytics"):
+    # 외부 공유·외부 시점인증·재고·보관 위치(범위 밖), 아직 구현하지 않은 P1(집계)
+    for banned in ("share", "tsa", "timestamp", "inventory", "stock", "location", "analytics"):
         assert banned not in routes, banned
 
 

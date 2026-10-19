@@ -129,6 +129,7 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "amendment_reason": d.amendment_reason,
         "author_user_id": str(note.author_user_id), "responsible_user_id": str(note.responsible_user_id),
         "base_revision_id": str(d.base_revision_id) if d.base_revision_id else None,
+        "copied_from_note_id": str(note.copied_from_id) if note.copied_from_id else None, "copy_mode": note.copy_mode,
         "latest_finalized_revision_id": str(note.latest_finalized_revision_id) if note.latest_finalized_revision_id else None,
         "latest_submitted_revision_no": _revision_no(note.latest_submitted_revision_id),
         "latest_finalized_revision_no": _revision_no(note.latest_finalized_revision_id),
