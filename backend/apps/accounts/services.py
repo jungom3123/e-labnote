@@ -39,10 +39,27 @@ def list_users(actor: ActorContext) -> list:
 
     if not any(k[0] in ("users.manage", "permissions.manage") for k in _active_grants(actor.user_id)):
         raise PermissionDeniedError()
+    pending = _pending_reset_requests()
     return [
-        {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "is_active": u.is_active}
+        {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "is_active": u.is_active,
+         "password_set": u.has_usable_password(),
+         "reset_requested_at": pending[u.id].isoformat() if u.id in pending else None}
         for u in User.objects.order_by("login_name")
     ]
+
+
+def _pending_reset_requests() -> dict:
+    """로그인 화면에서 재설정을 요청했고 그 뒤로 암호가 바뀌지 않은 사용자 → 요청 시각."""
+    from django.db.models import Max
+
+    from apps.audit.models import AuditEvent
+
+    def latest(actions):
+        return dict(AuditEvent.objects.filter(action__in=actions, resource_type="user")
+                    .values_list("resource_id").annotate(last=Max("at")))
+
+    asked, changed = latest(["auth.password_reset_requested"]), latest(["auth.password_set", "auth.password_changed"])
+    return {uid: at for uid, at in asked.items() if uid not in changed or changed[uid] < at}
 
 
 def authenticate_user(request, login_input: LoginInput, meta: CommandMeta) -> ActorContext:
@@ -130,6 +147,36 @@ def create_user(actor: ActorContext, login_name: str, display_name: str, meta: C
     user = User.objects.get(id=result.resource_id)
     setup = issue_password_token(user) if user.is_active and not user.has_usable_password() else None
     return result, setup
+
+
+def issue_password_link(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> dict:
+    """관리자가 암호 설정·재설정 링크를 발급한다. 전달은 관리자가 직접 한다(O-09). 토큰은 기록하지 않는다."""
+    _require_user_admin(actor)
+    user = User.objects.filter(id=user_id).first()
+    if user is None:
+        raise NotFoundError()
+    if not user.is_active:
+        raise ValidationFailedError(fields={"user_id": "비활성 사용자에게는 링크를 발급할 수 없습니다."})
+    append_event(actor, "user.password_link_issued", _user_ref(user.id), meta)
+    return issue_password_token(user)
+
+
+def change_own_password(request, current_password: str, new_password: str, meta: CommandMeta) -> None:
+    """본인 암호 변경. 이 세션은 유지하고 다른 세션은 끊는다."""
+    from django.contrib.auth import update_session_auth_hash
+
+    user = request.user
+    if not user.check_password(current_password):
+        raise ValidationFailedError(fields={"current_password": "현재 암호가 맞지 않습니다."})
+    try:
+        validate_password(new_password, user)
+    except ValidationError as e:
+        raise ValidationFailedError(fields={"new_password": " ".join(e.messages)})
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        append_event(actor_of(request), "auth.password_changed", _user_ref(user.id), meta)
+    update_session_auth_hash(request, user)
 
 
 def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> MutationResult:

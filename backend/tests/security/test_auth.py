@@ -201,3 +201,60 @@ def test_audit_events_are_append_only(make_user):
         event.save()
     with pytest.raises(PermissionError):
         event.delete()
+
+
+# ---- 제품화: 관리자 재설정 링크·본인 암호 변경·사용자 목록 상태 ----
+
+def test_admin_issues_reset_link_and_list_shows_state(api, make_user):
+    from apps.audit.models import AuditEvent
+
+    make_user("admin", admin=True)
+    kim = make_user("kim")
+    admin = api()
+    admin.login("admin")
+    api().post("/api/v1/auth/password-reset/request", {"login_name": "kim"})
+    row = next(u for u in admin.get("/api/v1/users").json()["data"] if u["login_name"] == "kim")
+    assert row["password_set"] is True and row["reset_requested_at"]
+
+    res = admin.post(f"/api/v1/users/{kim.id}/password-link", {}, key="pl-1")
+    assert res.status_code == 201
+    link = res.json()["data"]
+    assert set(link) == {"uid", "token"}
+    assert AuditEvent.objects.filter(action="user.password_link_issued", resource_id=kim.id).exists()
+    assert "token" not in str(AuditEvent.objects.filter(resource_id=kim.id).values_list("after_ref", flat=True))
+    assert api().post("/api/v1/auth/password-reset/complete", {**link, "new_password": "synthetic-Reset-7777"}).status_code == 204
+    assert api().login("kim", "synthetic-Reset-7777").status_code == 200
+    row = next(u for u in admin.get("/api/v1/users").json()["data"] if u["login_name"] == "kim")
+    assert row["reset_requested_at"] is None  # 재설정 뒤에는 요청 표시가 사라진다
+
+
+def test_reset_link_needs_user_admin_and_active_user(api, make_user):
+    make_user("admin", admin=True)
+    kim, lee = make_user("kim"), make_user("lee")
+    a = api()
+    a.login("kim")
+    assert a.post(f"/api/v1/users/{lee.id}/password-link", {}, key="pl-2").status_code == 403
+    admin = api()
+    admin.login("admin")
+    admin.post(f"/api/v1/users/{lee.id}/deactivate", {"reason": "퇴사"}, key="pl-3")
+    assert admin.post(f"/api/v1/users/{lee.id}/password-link", {}, key="pl-4").status_code == 422
+
+
+def test_user_changes_own_password_with_current_password(api, make_user):
+    from apps.audit.models import AuditEvent
+    from tests.conftest import TEST_PASSWORD
+
+    kim = make_user("kim")
+    a = api()
+    a.login("kim")
+    other = api()
+    other.login("kim")
+    bad = a.post("/api/v1/me/password", {"current_password": "wrong", "new_password": "synthetic-Mine-4321"})
+    assert bad.status_code == 422 and "current_password" in bad.json()["error"]["fields"]
+    weak = a.post("/api/v1/me/password", {"current_password": TEST_PASSWORD, "new_password": "1234"})
+    assert weak.status_code == 422 and "new_password" in weak.json()["error"]["fields"]
+    assert a.post("/api/v1/me/password", {"current_password": TEST_PASSWORD, "new_password": "synthetic-Mine-4321"}).status_code == 204
+    assert a.get("/api/v1/me").status_code == 200  # 바꾼 세션은 유지
+    assert other.get("/api/v1/me").status_code == 403  # 다른 세션은 끊긴다
+    assert api().login("kim", "synthetic-Mine-4321").status_code == 200
+    assert AuditEvent.objects.filter(action="auth.password_changed", resource_id=kim.id).exists()

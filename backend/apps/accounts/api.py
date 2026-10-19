@@ -98,6 +98,18 @@ def deactivate(request, user_id):
 
 
 @api_view(["POST"])
+def password_link(request, user_id):
+    return ok(services.issue_password_link(actor_of(request), user_id, command_meta(request)), status=201)
+
+
+@api_view(["POST"])
+def my_password(request):
+    services.change_own_password(request._request, text(request, "current_password"), text(request, "new_password"),
+                                 anonymous_meta(request))
+    return Response(status=204)
+
+
+@api_view(["POST"])
 @permission_classes([AllowAny])
 @authentication_classes([])
 def password_reset_request(request):
@@ -127,4 +139,6 @@ urlpatterns = [
     path("me", me),
     path("users", users),
     path("users/<uuid:user_id>/deactivate", deactivate),
+    path("users/<uuid:user_id>/password-link", password_link),
+    path("me/password", my_password),
 ]

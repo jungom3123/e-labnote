@@ -18,6 +18,9 @@ import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
+import { UsersPage } from "./features/accounts/UsersPage";
+import { SetupChecklist } from "./features/accounts/SetupChecklist";
+import { AccountPage, SetupPasswordPage } from "./features/accounts/PasswordPages";
 
 type Caps = { grants: { action: string }[] };
 
@@ -61,6 +64,9 @@ function App() {
     if (me) api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
   }, [me, hash]);
 
+  // 암호 설정 링크는 로그인 여부와 상관없이 연다(관리자가 같은 브라우저로 시험해 볼 수도 있다)
+  if (hash.startsWith("#/setup")) return <SetupPasswordPage query={hash.slice(hash.indexOf("?") + 1)} />;
+
   if (me === undefined) return null;
 
   if (me === null) return <LoginPage onLogin={setMe} />;
@@ -86,12 +92,13 @@ function App() {
             <a href="#/analytics">집계</a>
             <a href="#/catalog">자료실</a>
             <a href="#/templates">템플릿</a>
+            {can("users.manage") && <a href="#/users">사용자</a>}
             {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
             {can("audit.read") && <a href="#/audit">감사기록</a>}
             {can("operations.view") && <a href="#/operations">운영</a>}
           </>
         )}
-        <span className="user">{me.display_name}님</span>
+        <a className="user" href="#/account" title="내 계정·암호 변경">{me.display_name}님</a>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
       </header>
       {reviewOnly && (
@@ -99,10 +106,12 @@ function App() {
           검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.
         </p>
       )}
+      {home && !reviewOnly && can("users.manage") && <SetupChecklist />}
       {home && (reviewOnly ? <ReviewInbox /> : <DailyWorkspace userId={me.id} />)}
       {hash === "#/reviews" && <ReviewInbox />}
       {hash === "#/notifications" && <NotificationsPage />}
       {hash === "#/search" && <SearchPage />}
+      {hash === "#/account" && <AccountPage name={me.display_name} login={me.login_name} />}
       {hash.startsWith("#/notes/") && (() => {
         const [noteId, , revisionId] = hash.slice("#/notes/".length).split("/");
 
@@ -110,6 +119,7 @@ function App() {
       })()}
       {!reviewOnly && (
         <>
+          {hash === "#/users" && <UsersPage />}
           {hash === "#/permissions" && <PermissionsPage />}
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}

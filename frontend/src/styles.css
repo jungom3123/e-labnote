@@ -201,3 +201,8 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .rich-body p, .note-body p { margin: 0; }
 .rich-body table td, .rich-body table th, .note-body td, .note-body th { border: 1px solid var(--color-border); min-width: 48px; }
 .rich-body .selectedCell { background: var(--color-weak-bg); }
+
+/* 로그인·암호 설정 화면 */
+.auth-box { display: grid; gap: var(--space-md); max-width: 340px; margin: 15vh auto; padding: 0 var(--space-lg); }
+.auth-box input { display: block; width: 100%; }
+.app-header a.user { margin-left: auto; font-weight: 400; font-size: 14px; }
