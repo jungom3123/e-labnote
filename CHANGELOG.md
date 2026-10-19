@@ -1,6 +1,12 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-10-19 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-10-20 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-10-20
+
+### 추가
+- **담당 인계 화면 (AT-051):** 프로젝트 상세에서 관리자가 작성 중 노트를 번호·작성자·담당자로 보고 다른 Author에게 사유와 함께 넘긴다. 초안 내용은 보이지 않는다.
+- **구버전 데이터 호환 시험 (AT-055):** `ops/restore/test_upgrade.sh`가 MVP 커밋 데이터를 현재 코드로 마이그레이션·복원해 스냅샷·서명·검토 결정이 그대로인지 확인한다. CI에 포함.
 
 ## 2026-10-19
 

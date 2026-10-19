@@ -2,7 +2,7 @@
 
 소규모 화학 실험실의 내부 전자연구노트. 연구원이 프로젝트별 실험·업무 결과를 기록하고, 검토자가 **특정 버전**을 승인하며, 기록의 과거 상태와 출처(노트 ↔ 실험 ↔ 배합 버전 ↔ 원료·로트 ↔ 시료·결과 ↔ 원본 파일)를 언제든 확인할 수 있게 하는 것이 목표다.
 
-**현재 단계: P0 MVP(T01~T15)와 P1(T16~T24) 구현 완료, 출시 승인 전. P1은 브랜치 `docs/record-p1-decisions`(PR #1, 초안)에 있고 아직 `main`에 합치지 않았다. P1 결정은 결정 기록 A-18~A-30.** 시험 증빙: [docs/release-evidence/2026-10-19-mvp-local.md](docs/release-evidence/2026-10-19-mvp-local.md). 승인된 저장소: `https://github.com/jungom3123/e-labnote` (비공개, 기본 브랜치 `main`). 이 폴더를 저장소 최상위로 쓴다(`docs/`·`backend/`·`frontend/`·`ops/`). 로컬 시험: `cd backend && .venv/Scripts/python -m pytest -q`, `cd frontend && npm run test:e2e`. 기본 시험 DB는 SQLite, `ELN_TEST_PG=1`이면 내장 PostgreSQL(pgserver)로 같은 시험과 병렬 시험을 돌린다.
+**현재 단계: P0 MVP(T01~T15)와 P1(T16~T24) 구현 완료, 출시 승인 전. P1은 브랜치 `docs/record-p1-decisions`(PR #1, 초안)에 있고 아직 `main`에 합치지 않았다. P1 결정은 결정 기록 A-18~A-30.** 시험 증빙: [docs/release-evidence/2026-10-19-mvp-local.md](docs/release-evidence/2026-10-19-mvp-local.md). 승인된 저장소: `https://github.com/jungom3123/e-labnote` (비공개, 기본 브랜치 `main`). 이 폴더를 저장소 최상위로 쓴다(`docs/`·`backend/`·`frontend/`·`ops/`). 로컬 시험: `cd backend && .venv/Scripts/python -m pytest -q`, `cd frontend && npm run test:e2e`, 구버전 데이터 호환 `bash ops/restore/test_upgrade.sh`. 코드로 메울 수 있는 출시 차단 항목은 2026-10-20 보강 완료(남은 것은 운영 결정·검토 환경 시험). 기본 시험 DB는 SQLite, `ELN_TEST_PG=1`이면 내장 PostgreSQL(pgserver)로 같은 시험과 병렬 시험을 돌린다.
 
 ## 문서 지도
 
