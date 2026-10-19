@@ -17,7 +17,7 @@ REVIEW_ONLY_WRITE_PATHS = re.compile(
     r"|reviews/[0-9a-f-]+/decisions"
     r"|notes/[0-9a-f-]+/comments"
     r"|comments/[0-9a-f-]+/(revisions|withdraw)"
-    r"|notifications/[0-9a-f-]+/read"
+    r"|notifications/([0-9a-f-]+/)?read"
     r")$"
 )
 MOBILE_UA = re.compile(r"iPhone|iPad|iPod|Android|Mobile", re.I)
