@@ -217,6 +217,7 @@ Content-Type: application/json
 | PUT | /formulation-table/rows/{formulation_id} | 행 저장 = 새 배합 버전(`expected_version_no`) |
 | GET | /notes/{id}/extractions/{asset_version_id} | 이 노트 첨부의 추출 조각(위치 포함)·상태. 원본 assets.read |
 | POST | /notes/{id}/extraction-inserts | 확인(`confirmed`)한 조각만 본문에 삽입(`expected_draft_version`, 요청키) |
+| POST | /notifications/read | 내 알림 여러 건(`ids`) 또는 전부 읽음. 응답 알림에는 `state`·`group` 포함 |
 | POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + 프로젝트 notes.create |
 | GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 권한 notes.read |
 | POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 원본 프로젝트 notes.read + 노트 수정 권한 |

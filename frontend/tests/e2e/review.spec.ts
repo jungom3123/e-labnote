@@ -66,7 +66,11 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const finalCard = writerPage.getByRole("article", { name: /REV-1-0001/ });
   await expect(finalCard).toContainText("확정 v1");
   await writerPage.getByRole("link", { name: /알림/ }).click();
-  await expect(writerPage.getByRole("list", { name: "알림 목록" })).toContainText("승인 · REV-1-0001 v1 · 점도 측정 결과");
+  const group = writerPage.getByRole("region", { name: "REV-1-0001 알림" });
+  await expect(group).toContainText("REV-1-0001 · 점도 측정 결과");
+  await expect(group).toContainText("승인 · v1");
+  await group.getByRole("button", { name: "이 묶음 읽음" }).click();
+  await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
   await writerPage.getByRole("link", { name: "하루 작성" }).click();
   await writerPage.getByLabel("업무일").fill(DAY);
   await finalCard.getByLabel("정정 사유").fill("단위 표기 정정");
