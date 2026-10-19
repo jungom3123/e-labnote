@@ -20,6 +20,7 @@ export function SubmitDialog({ draft, onDone, onCancel }: { draft: Draft; onDone
   async function submit() {
     setBusy(true);
     setError("");
+
     try {
       const authEventId = await reauthenticate(password);
       await submitNote(draft.note_id, {
@@ -30,9 +31,7 @@ export function SubmitDialog({ draft, onDone, onCancel }: { draft: Draft; onDone
       });
       onDone();
     } catch (e) {
-      const err = e as ApiError;
-      const fields = Object.values(err.fields ?? {}).filter((v) => typeof v === "string");
-      setError([err.message, ...fields].join(" "));
+      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
     } finally {
       setPassword("");
       setBusy(false);

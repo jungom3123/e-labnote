@@ -33,6 +33,8 @@ INSTALLED_APPS = [
     "apps.search",
     "apps.exports",
     "apps.operations",
+    "apps.imports",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [

@@ -19,11 +19,13 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-01" })).json.data;
   const noteId = created.note_id;
+
   let saved = (await apiCall(writer, "PATCH", `/notes/${noteId}/draft`, {
     __ifMatch: created.etag, title: "점도 측정", result_summary: "1200 cP",
     primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT",
     primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
   })).json.data;
+
   await submitVia(writer, noteId, saved.draft_version, m.id, E2E_USER.password);
   await decideVia(member, "HIS-1", "RETURN", E2E_MEMBER.password);
   const resumed = (await apiCall(writer, "POST", `/notes/${noteId}/resume-returned`, {})).json.data;

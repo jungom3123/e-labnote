@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.decorators import api_view
 
+from apps.catalog import numbering
 from apps.catalog import services as s
 from apps.core.auth import actor_of, command_meta
 from apps.core.http import body, created, mutation, ok, query, version
@@ -26,6 +27,11 @@ def experiment(request, eid):
         return ok(s.get_experiment(actor, eid))
     d = body(request)
     return mutation(s.update_experiment(actor, eid, d.get("title"), version(d, "expected_row_version"), command_meta(request)))
+
+
+@api_view(["POST"])
+def issue_formulation(request, pid):
+    return ok(numbering.issue_formulation(actor_of(request), pid, body(request), command_meta(request)), status=201)
 
 
 @api_view(["GET", "POST"])
@@ -64,6 +70,7 @@ urlpatterns = [
     path("material-lots/<uuid:lid>/trace", lot_trace),
     path("formulations", _list_or_create(s.list_formulations, "collection_id", s.register_formulation)),
     path("formulations/<uuid:fid>/versions", formulation_versions),
+    path("projects/<uuid:pid>/formulation-numbers", issue_formulation),
     path("source-documents", _list_or_create(s.list_documents, "collection_id", s.register_document)),
     path("source-documents/<uuid:did>/versions", document_versions),
     path("samples", _list_or_create(s.list_samples, "experiment_id", s.register_sample)),

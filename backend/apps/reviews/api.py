@@ -41,6 +41,26 @@ def notification_list(request):
 
 
 @api_view(["POST"])
+def notifications_read(request):
+    """{"ids": [...]}이면 그 알림만, ids가 없으면 내 알림 전부를 읽음으로."""
+    ids = request.data.get("ids") if isinstance(request.data, dict) else None
+    n = notifications.mark_read_many(actor_of(request), ids if isinstance(ids, list) else None)
+    return ok({"updated": n})
+
+
+@api_view(["GET", "PUT"])
+def notification_preferences(request):
+    if request.method == "GET":
+        return ok(notifications.get_preferences(actor_of(request)))
+    return ok(notifications.set_preferences(actor_of(request), body(request), command_meta(request)))
+
+
+@api_view(["GET"])
+def notification_summary(request):
+    return ok(notifications.unread_summary(actor_of(request)))
+
+
+@api_view(["POST"])
 def notification_read(request, nid):
     notifications.mark_read(actor_of(request), nid)
     return Response(status=204)
@@ -52,5 +72,8 @@ urlpatterns = [
     path("reviews/<uuid:rid>/decisions", decisions),
     path("projects/<uuid:pid>/reviewers", reviewers),
     path("notifications", notification_list),
+    path("notifications/read", notifications_read),
+    path("notifications/preferences", notification_preferences),
+    path("notifications/summary", notification_summary),
     path("notifications/<uuid:nid>/read", notification_read),
 ]

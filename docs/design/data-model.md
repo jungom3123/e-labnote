@@ -47,7 +47,7 @@ P1 ImportSnapshot ── 원본 버전·선택 범위·선택된 값
 | UserSession | id, user_id, mode, authenticated_at, reauthenticated_at, expires_at, revoked_at | mode=WORKSPACE/REVIEW_ONLY. 사용자와 세션 활성 여부를 요청마다 검사 |
 | AuthenticationEvent | id, user_id, kind, occurred_at, session_ref | 서명 재인증 근거. 암호·토큰 본문 저장 금지 |
 | Folder | id, name, parent_id, display_order | 순환 금지. 권한 상속 없음 |
-| Project | id, code, name, folder_id, status, created_by | code 유일. ACTIVE/CLOSED/ARCHIVED. 파일 저장 경로와 독립 |
+| Project | id, code, name, folder_id, status, created_by, formulation_format | code 유일. ACTIVE/CLOSED/ARCHIVED. 파일 저장 경로와 독립. formulation_format: HASH/F/PROJECT_EXP 또는 미정, 첫 배합번호 발급 뒤 변경 불가(T22) |
 | ProjectMembership | project_id, user_id, active | 한 사용자·프로젝트 조합 유일. 비활성 이력은 감사기록에 보존 |
 | PermissionGrant | id, user_id, action, scope_type, scope_id, ownership_scope | 명시적 허용만 저장. 체크 해제는 허용 제거. 상태 불변 규칙은 별도 강제 |
 | ResponsibilityTransfer | id, object_type, object_id, from_user_id, to_user_id, reason, at | 작성자 ID를 변경하지 않고 현재 담당자를 인계 |
@@ -69,9 +69,14 @@ PermissionGrant의 scope_type은 SYSTEM/PROJECT/COLLECTION으로 제한한다. �
 | Experiment | id, project_id, code, title, registration_status | 실험 고유 객체. UNIQUE(project_id, code). 여러 노트가 참조 가능 |
 | Material | id, collection_id, code, name, supplier_name, grade, aliases | 원료·제품 식별. 수량·위치 필드 없음 |
 | MaterialLot | id, material_id, supplier_lot_code, received_date, notes | 원료 로트 추적. 필요 시 내부 로트 코드 별도. 재고 거래 없음 |
-| Formulation | id, collection_id, code, name, active | 배합의 지속적인 ID. 코드 유일성은 collection 범위 |
+| Formulation | id, collection_id, code, code_key, seq, name, active | 배합의 지속적인 ID. 코드 유일성은 collection 범위. code_key(공백 제거)도 유일(D-18). seq는 표 순서. 프로젝트 배합표는 `Collection.is_formulation_table`(프로젝트당 1개) |
 | FormulationVersion | id, formulation_id, version_no, registration_status, frozen_metadata | 불변. REFERENCE_ONLY/STRUCTURED로 번호만 등록과 정식 내용 구분 |
 | FormulationComponent | id, formulation_version_id, material_id, row_order, amount_decimal, unit, display_text | 기준 배합 표. 원본과 실제 실행값을 혼동하지 않음 |
+| TablePaste (T16) | id, project_id, raw_text, raw_sha256, unit, number_column, skipped_rows, created_by, created_at | 불변. 기존 시트 붙여넣기 원문(고정 사본)과 건너뛴 행 |
+| NoteTableInsert (T16) | id, note_id, source_project_id, formulation_version_ids, column_ids, columns_snapshot, include_remark, draft_version_after | 불변. 배합표 행·열을 노트 표로 넣은 공개 이력 |
+| ExtractionInsert (T17) | id, note_id, asset_version_id, extractor_id, extractor_version, segment_ids, locators, draft_version_after | 불변. 확인 후 본문에 넣은 추출 조각과 원본 위치 |
+| Note.copy_mode (T18) | copied_from_id, copy_mode(NEW_EXPERIMENT/FOLLOW_UP) | 복제·후속 기록의 원본 노트 연결. 결과·서명·검토는 옮기지 않음 |
+| Collection 배합표 필드 (T16) | is_formulation_table, table_columns[{id,name,kind}], table_unit(%/g) | 프로젝트당 배합표 1개. 행 값은 FormulationVersion.frozen_metadata(cells·remark·unit·source) |
 | ExecutionRecord | id, experiment_id, formulation_version_id, executed_date, record_status | 실제 수행 기록. 기준 배합 버전 연결 |
 | ExecutionMaterial | execution_id, material_lot_id, actual_value, unit | 실제 기록 출처. 작성만으로 재고를 차감하지 않음 |
 | Sample | id, experiment_id, execution_id, code, description | 시료 식별·실험 연결. 보관 위치 없음 |

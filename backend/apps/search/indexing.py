@@ -10,7 +10,9 @@ REVIEW_STATE = {"OPEN": "SUBMITTED", "APPROVED": "FINALIZED", "RETURNED": "RETUR
 
 
 def _body_text(body_json) -> str:
-    return "\n".join(b.get("text", "") for b in (body_json or {}).get("blocks", []) if isinstance(b, dict))
+    from apps.notes.body import lines
+
+    return "\n".join(lines(body_json))
 
 
 def _experiment_codes(experiment_id) -> list:

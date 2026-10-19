@@ -17,6 +17,7 @@ async function setup(page: Page, code: string) {
   await page.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: `${code} · 자동저장 ${code}` });
   const card = page.getByRole("article", { name: new RegExp(`${code}-0001`) });
   await expect(card).toBeVisible();
+
   return card;
 }
 
@@ -29,10 +30,12 @@ test("입력을 멈추면 자동저장되고 늦은 응답이 새 입력을 완�
   await page.route(/\/draft$/, async (route) => {
     if (route.request().method() !== "PATCH") return route.continue();
     sent.push(route.request().postData() ?? "");
+
     if (first) {
       first = false;
       await new Promise((r) => setTimeout(r, 2500)); // 첫 저장 응답을 늦춘다
     }
+
     await route.continue();
   });
   await card.getByLabel("제목").fill("첫 입력");

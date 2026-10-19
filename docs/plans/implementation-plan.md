@@ -320,29 +320,37 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 ## 7. P1 채택 후속 기능
 
-### T16. 배합 불러오기 마법사
+### T16. 배합표 이관·입력 폼·불러오기 마법사
 
-- **요구사항:** FR-021 · **선행:** T15
-- **경로:** `backend/apps/imports/{models,contracts,selection,services,api}.py; frontend/src/features/import-wizard/`
-- **인터페이스:** 입력: ImportStartInput, ImportSelectionInput, ImportCommitInput. 출력: begin_import(actor: ActorContext, data: ImportStartInput) -> UUID; commit_import(actor: ActorContext, session_id: UUID, data: ImportCommitInput, meta: CommandMeta) -> NoteDraftView.
-- **시험 파일:** `backend/tests/integration/test_imports.py; backend/tests/security/test_import_visibility.py; frontend/tests/e2e/import-wizard.spec.ts`
+> **2026-10-19 범위 변경(A-18):** 원본은 XLSX/CSV 업로드가 아니라 프로젝트 배합표다. 기존 시트는 붙여넣기 이관(기능 명세 8.6), 새 배합은 입력 폼(8.7)으로 넣는다. 아래 시험에 AT-071·AT-072를 더한다. 원본 파일 대신 붙여넣은 원문 고정 사본이 출처다.
 
-- [ ] 시험: 행·열 교집합과 전체 개수 일치; 앞자리 0·빈 값·단위 보존; 숨김 열 제외; 수식 캐시 없음 경고; 원본 권한 회수 시 commit 거부; 선택하지 않은 데이터 미공개; 재시도 표 중복 없음.
-- [ ] 구현: 고정 원본 버전·선택 스냅샷·공개 이벤트·대상 초안 버전 검사를 포함한 마법사를 구현한다. 최초 원본과 노트 내 수정본을 분리한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_imports.py tests/security/test_import_visibility.py -q`
-- [ ] 커밋: `feat: add provenance-preserving table import`
+- **요구사항:** FR-021 · **선행:** T15, T22, T23
+- **경로:** `backend/apps/imports/{models,table,insert,api}.py; frontend/src/features/formulation-table/`
+- **인터페이스(구현):** `parse_table(text, fmt, project_code, number_column)`, `preview_paste`·`commit_paste`(붙여넣기), `get_table`·`add_column`·`set_unit`·`save_row`(입력 폼), `insert_table(actor, note_id, data, meta) -> NoteDraftView`(노트 삽입). 행 (+)는 T22 `issue_formulation`.
+- **시험 파일:** `backend/tests/integration/test_formulation_table.py; backend/tests/security/test_import_visibility.py; frontend/tests/e2e/import-wizard.spec.ts`
+
+- [x] 시험: 행·열 교집합과 전체 개수 일치; 앞자리 0·빈 값·단위 보존; 숨김 열 제외; 수식 캐시 없음 경고; 원본 권한 회수 시 commit 거부; 선택하지 않은 데이터 미공개; 재시도 표 중복 없음.
+- [x] 구현: 고정 원본 버전·선택 스냅샷·공개 이벤트·대상 초안 버전 검사를 포함한 마법사를 구현한다. 최초 원본과 노트 내 수정본을 분리한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_formulation_table.py tests/security/test_import_visibility.py -q`
+- [x] 커밋: `feat: add provenance-preserving table import`
+
+> **T16 작업 기록 (2026-10-19, SQLite):** RED — 두 시험 파일 11건 실패·8건 오류 확인. GREEN — 19 passed, 전체 `pytest -q` 241 passed·6 skipped, `npm run test:e2e` 26 passed. 구현: 붙여넣기는 탭 구분 텍스트를 읽고(첫 행 = 열 이름), 형식과 맞는 값이 가장 많은 열을 번호 열로 제안한다. 비어 있지 않은 값이 모두 `숫자`·`숫자 (메모)`인 열은 숫자 열(`-`·빈 칸만 있는 열 포함), 아니면 글자 열. 숫자 열의 `-`·빈 칸 = 0, 괄호 안 = 비고(`LFP: 건조 30분`), 표시 정밀도(`3.600`) 보존. 붙여넣기 안 중복·기존 번호는 오류 행이며 `skip_error_rows` 없이는 아무것도 등록하지 않는다. 원문은 `TablePaste`(불변)에, 행 값은 `FormulationVersion.frozen_metadata.cells`(불변)에 고정하고 숫자 값은 `FormulationComponent`로도 남긴다. 열 목록·단위는 `Collection.table_columns`·`table_unit`. 입력 폼 행 저장은 새 버전을 만들고 `expected_version_no`가 다르면 409. 노트 삽입은 배합표 순서로 행·열 교집합만 표로 만들어 본문 끝에 붙이고(숫자 열 머리에 단위), `NoteTableInsert`에 출처를 남긴다. 초안 버전이 다르면 409, 같은 요청키는 1회, 원본 프로젝트 열람·대상 노트 수정 권한을 모두 검사. **AT-059·AT-060(수식·숨김·병합 셀)은 파일 업로드를 전제로 한 시험이라 A-18로 적용 대상이 아니다.** 붙여넣기는 시트 프로그램이 복사해 준 표시값만 받는다.
 
 ### T17. 추출 결과 확인·선택 삽입
 
 - **요구사항:** FR-022 · **선행:** T16
-- **경로:** `backend/apps/assets/extractors/; backend/apps/imports/extraction_insert.py; frontend/src/features/extraction-preview/`
+- **경로:** `backend/apps/assets/processing.py`(위치 조각 `SEGMENTERS`); `backend/apps/imports/extraction_insert.py; frontend/src/features/extraction-preview/`
 - **인터페이스:** 입력: ExtractionInsertInput. 출력: insert_extraction(actor: ActorContext, note_id: UUID, data: ExtractionInsertInput, meta: CommandMeta) -> NoteDraftView.
 - **시험 파일:** `backend/tests/integration/test_extraction_insert.py; frontend/tests/e2e/extraction-preview.spec.ts`
 
-- [ ] 시험: 원본 페이지·시트·셀 위치 보존; 추출 실패 후 원본 유지; 확인하지 않은 값 자동 확정 없음; 지원하지 않는 형식에 성공 표시 없음; 원본 읽기·공개 권한 검사.
-- [ ] 구현: 승인된 파일 형식에 한해 추출 결과와 원문을 비교하고 선택한 부분만 노트에 삽입한다. 스캔 OCR·모든 표 완벽 복원은 포함하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_extraction_insert.py -q`
-- [ ] 커밋: `feat: add reviewed extraction insertion`
+- [x] 시험: 원본 페이지·시트·셀 위치 보존; 추출 실패 후 원본 유지; 확인하지 않은 값 자동 확정 없음; 지원하지 않는 형식에 성공 표시 없음; 원본 읽기·공개 권한 검사.
+- [x] 구현: 승인된 파일 형식에 한해 추출 결과와 원문을 비교하고 선택한 부분만 노트에 삽입한다. 스캔 OCR·모든 표 완벽 복원은 포함하지 않는다.
+- [x] 검증: `cd backend && pytest tests/integration/test_extraction_insert.py -q`
+- [x] 커밋: `feat: add reviewed extraction insertion`
+
+> **T17 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_extraction_insert.py` 실패 확인. GREEN — 8 passed, 전체 `pytest -q` 249 passed·6 skipped, `npm run test:e2e` 27 passed. 구현: 같은 원본 바이트·추출기 버전(`text-basic 1`)에서 위치가 붙은 조각을 다시 만든다 — TXT `n줄`, CSV `n행`(칸 목록, 표로 삽입), DOCX `문단 n`, PDF `n쪽 m줄`. XLSX·이미지는 ‘미지원’, 저장된 추출이 실패면 ‘실패’로 표시하고 조각·삽입이 없다(원본은 그대로). 대상은 이 노트에 첨부한 원본만이며 원본 열람 권한(`assets.read`)과 노트 수정 권한을 함께 검사한다. `confirmed: true` 없이는 넣지 않는다. 고른 조각은 원본 순서로 본문 끝에 넣고 마지막에 `출처: 파일명 vN · 위치들 (추출기 …)` 문단을 붙이며 `ExtractionInsert`(불변)에 기록한다. 초안 버전 확인(409)·요청키 1회. 출시 차단 시험의 ‘P1 미구현 경로’ 목록에서 구현된 불러오기·추출 삽입을 뺐다(범위 밖 차단은 유지).
+
+
 
 ### T18. 새 실험 복제·동일 실험 후속 기록
 
@@ -351,10 +359,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: CopyNoteInput. 출력: copy_note(actor: ActorContext, source_note_id: UUID, data: CopyNoteInput, meta: CommandMeta) -> NoteDraftView.
 - **시험 파일:** `backend/tests/integration/test_note_copy.py; frontend/tests/e2e/note-copy.spec.ts`
 
-- [ ] 시험: 복제는 새 노트 ID; 후속 기록은 같은 실험 참조 허용; 새 실험 번호는 재확인; 결과·서명·검토 상태 미승계; 파일·배합 공개 범위 검사.
-- [ ] 구현: 템플릿·목적·방법 등 재사용 항목 선택과 원본 노트 연결을 제공하되 새로운 실제 측정으로 자동 간주하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_note_copy.py -q`
-- [ ] 커밋: `feat: add safe note copy and follow-up flows`
+- [x] 시험: 복제는 새 노트 ID; 후속 기록은 같은 실험 참조 허용; 새 실험 번호는 재확인; 결과·서명·검토 상태 미승계; 파일·배합 공개 범위 검사.
+- [x] 구현: 템플릿·목적·방법 등 재사용 항목 선택과 원본 노트 연결을 제공하되 새로운 실제 측정으로 자동 간주하지 않는다.
+- [x] 검증: `cd backend && pytest tests/integration/test_note_copy.py -q`
+- [x] 커밋: `feat: add safe note copy and follow-up flows`
+
+> **T18 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_note_copy.py` 8건 실패 확인. GREEN — 8 passed, 전체 `pytest -q` 257 passed·6 skipped, `npm run test:e2e` 28 passed. 구현: `apps/notes/copies.py` `copy_note`. 기준 내용은 원본의 최신 확정본(없으면 최신 제출본) 스냅샷, 제출본이 없으면 본인·인계받은 초안. 고를 수 있는 항목은 제목·목적·본문·배합 설명·배합 연결·첨부이고 결과 요약·결과 상태·해석·서명·검토 상태는 항목 자체가 없다. 새 실험 복제는 실험번호 `UNSET`, 같은 실험 후속은 원본 실험을 `LINKED`(원본에 실험이 없으면 422). 연결 검증은 초안 저장과 같은 `_apply_changes`를 쓰고, 첨부는 원본 묶음 열람 권한을 확인한다. 새 노트는 `create_note`로 새 ID·번호를 받고 `Note.copied_from`·`copy_mode`에 출처를 남긴다. 작성 권한(`notes.create`)이 없으면 거부, 같은 요청키는 1회. 화면: 노트 이력 화면의 ‘이 노트를 바탕으로 새 노트 만들기’.
 
 ### T19. 간단한 그래프·집계
 
@@ -363,10 +373,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: MeasurementQuery. 출력: aggregate_measurements(actor: ActorContext, query: MeasurementQuery) -> JSONValue.
 - **시험 파일:** `backend/tests/integration/test_analytics.py; frontend/tests/e2e/analytics.spec.ts`
 
-- [ ] 시험: 동일 결과의 여러 노트 참조는 한 번 집계; 값이 같지만 실제 다른 측정은 구별; 단위·방법·조건 불일치 경고; 미측정을 0으로 집계하지 않음; 권한 있는 결과만 사용.
-- [ ] 구현: 원본 결과 ID 기준 표·간단한 선/점/막대 그래프를 제공한다. 자유 본문에서 AI로 측정값을 추정하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_analytics.py -q`
-- [ ] 커밋: `feat: add traceable measurement summaries`
+- [x] 시험: 동일 결과의 여러 노트 참조는 한 번 집계; 값이 같지만 실제 다른 측정은 구별; 단위·방법·조건 불일치 경고; 미측정을 0으로 집계하지 않음; 권한 있는 결과만 사용.
+- [x] 구현: 원본 결과 ID 기준 표·간단한 선/점/막대 그래프를 제공한다. 자유 본문에서 AI로 측정값을 추정하지 않는다.
+- [x] 검증: `cd backend && pytest tests/integration/test_analytics.py -q`
+- [x] 커밋: `feat: add traceable measurement summaries`
+
+> **T19 작업 기록 (2026-10-19, SQLite):** RED — 서비스 모듈을 빼고 실행해 5건 실패 확인(시험을 먼저 썼고 실패 실행은 구현 직후 되돌려 확인). GREEN — 5 passed, 전체 `pytest -q` 262 passed·6 skipped, `npm run test:e2e` 29 passed. 구현: `apps/analytics/services.py`. 집계 단위는 `MeasurementResult` 하나이며 현재 노트가 측정 결과를 직접 참조하는 모델은 없다. 같은 `origin_key`(같은 원본에서 온 결과)는 한 번만 센다. 값이 같아도 다른 결과는 따로 센다. `MEASURED`가 아닌 결과(미측정·한계 밖·무효)는 값으로 쓰지 않고 상태별 개수만 알린다. 단위별로 개수·최소·최대·평균을 따로 내고, 단위·방법·조건이 섞이면 `UNIT_MISMATCH`·`METHOD_MISMATCH`·`CONDITION_MISMATCH` 경고. 프로젝트 `notes.read`가 있어야 한다. 화면(SC-13): 프로젝트·측정 항목·단위·그래프 종류(점·선·막대) 선택, 그래프는 라이브러리 없이 SVG. 기본 단위는 결과가 가장 많은 단위. 출시 차단 시험의 P1 미구현 경로 목록은 이제 비었고 범위 밖 경로 차단만 남는다.
 
 ### T20. 알림 사용성 개선
 
@@ -375,10 +387,50 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: NotificationPreferenceInput. 출력: mark_notification_read(actor: ActorContext, notification_id: UUID) -> MutationResult.
 - **시험 파일:** `backend/tests/integration/test_notifications.py; frontend/tests/e2e/notifications.spec.ts`
 
-- [ ] 시험: 이미 처리된 검토와 중복 알림 구분; 접근권한이 사라진 노트의 제목 노출 없음; 읽음 상태 사용자별 분리.
-- [ ] 구현: 기본 검토함 이후 읽음·묶음·중복 방지 사용성을 개선한다. 이메일·메신저 연결은 자동 포함하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_notifications.py -q`
-- [ ] 커밋: `feat: refine in-app review notifications`
+- [x] 시험: 이미 처리된 검토와 중복 알림 구분; 접근권한이 사라진 노트의 제목 노출 없음; 읽음 상태 사용자별 분리.
+- [x] 구현: 기본 검토함 이후 읽음·묶음·중복 방지 사용성을 개선한다. 이메일·메신저 연결은 자동 포함하지 않는다.
+- [x] 검증: `cd backend && pytest tests/integration/test_notifications.py -q`
+- [x] 커밋: `feat: refine in-app review notifications`
+
+> **T20 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_notifications.py` 5건 실패 확인. GREEN — 5 passed, 전체 `pytest -q` 267 passed·6 skipped, `npm run test:e2e` 29 passed. 구현: 알림마다 `state`(검토 요청: 처리 필요·이미 처리됨·이전 버전, 결과 알림: 안내)와 `group`(노트 ID, 볼 수 없으면 `restricted`)을 붙인다. 권한이 사라진 노트는 제목·번호·상태(`UNKNOWN`)를 숨긴다. 같은 알림 한 번(기존 `dedup_key`), 읽음은 사용자별이며 `POST /notifications/read`(`ids` 없으면 전부)로 여러 건을 한 번에 처리하되 본인 알림만 바뀐다. 화면은 노트별 묶음·안 읽은 개수·‘이 묶음 읽음’·‘모두 읽음’. 이메일·메신저 연결은 없다. **후속(A-33):** 알림 설정을 추가했다 — `NotificationPreference`(사용자당 1행)에 끈 종류(승인·반려만)·처리된 요청 자동 읽음 표시·읽은 알림 숨김(7/30/90일)·노트별/시간순·메뉴 배지. `GET·PUT /notifications/preferences`, `GET /notifications/summary`. 시험 `tests/integration/test_notification_preferences.py`(8건, RED 8건 확인 후 GREEN), e2e `notifications.spec.ts`.
+
+### T21. 기본 조회 공개·Author/Approver 역할
+
+- **요구사항:** FR-003, FR-011, FR-017(A-20, A-28, A-29) · **선행:** T15
+- [x] 시험: 새 사용자는 기본으로 모든 프로젝트 제출본·과거 버전 조회 가능; 관리자가 회수하면 즉시 거부; 남의 초안은 관리자 부여로도 열람 불가(공식 인계받은 담당자만 예외, AT-051 회귀); 원본 다운로드는 기본 공개 아님; 같은 프로젝트에서 작성 계열과 검토 권한 동시 부여 거부; 모바일에서 조회 누구나·승인은 지정 검토자만.
+- [x] 구현: 기본 권한 묶음에 SYSTEM 범위 `notes.read` 추가, `notes.draft.read`의 ANY 범위 제거, Author·Approver 기본 묶음과 역할 충돌 검사 추가(D-24), 프로젝트 생성자 묶음 정리. 기본 거부 구조는 유지.
+- [x] 커밋: `feat: default note visibility for signed-in users`
+
+> **T21 작업 기록 (2026-10-19, SQLite):** RED — `tests/security/test_default_visibility.py` 6건 실패 확인. GREEN — `pytest -q` 200 passed·6 skipped, `npm run test:e2e` 23 passed. 구현: `notes.read`에 SYSTEM 범위 허용, 계정 발급·최초 관리자에게 기본 부여, 검색·로트 추적·프로젝트 목록이 SYSTEM 열람을 반영. `notes.draft.read`는 본인(SELF)만 부여 가능, 기존 ANY grant는 마이그레이션 0002에서 제거하고 기존 활성 사용자에게 기본 열람을 부여. 같은 프로젝트의 작성 계열+검토 동시 보유는 422. Approver에게 담당 인계 거부. 권한 화면에 ‘Author/Approver 묶음 적용’ 버튼. 프로젝트 생성자 묶음 = 관리 + Author. 기존 모바일 e2e는 검토자에게 작성 권한을 함께 주던 준비 단계를 역할 분리에 맞게 고쳤다.
+
+### T22. 프로젝트 배합번호 형식·자동 발급
+
+- **요구사항:** FR-026(A-22, A-26, A-27) · **선행:** T15
+- [x] 시험: 형식 1·2·3 번호 생성·인식; 공백만 다른 번호 동일 취급; 실험번호 미입력 시 실험일 `T yymmdd`; 기존 번호+1·형식 불일치 시 1·임의 값 뒤 +1·사용 중 값 건너뜀; 동시 발급 중복 없음; 첫 발급 후 형식 변경 거부.
+- [x] 구현: 프로젝트 설정에 형식 저장, 서버 원자적 다음 번호 발급(D-19, D-23).
+- [x] 커밋: `feat: per-project formulation number formats`
+
+> **T22 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_formulation_numbers.py` 12건 실패 확인. GREEN — 13 passed, 전체 `pytest -q` 213 passed·6 skipped, `npm run test:e2e` 24 passed. 구현: `Project.formulation_format`, 프로젝트 배합표 `Collection.is_formulation_table`(프로젝트당 1개), `Formulation.code_key`(공백 제거 유일)·`seq`(표 순서), `apps/catalog/numbering.py`(해석·표기·다음 일련번호·발급). 발급은 프로젝트 행 잠금 + 요청키로 1회 처리. 발급 권한은 프로젝트 `notes.create`(Author). 형식 1·2의 ‘이전 행’은 표 전체의 마지막 행, 형식 3은 같은 실험번호의 마지막 행. 직접 입력한 일련번호가 이미 쓰였으면 422. 프로젝트 생성·상세 화면에 형식 선택.
+
+### T23. 본문 편집기(제목·목록·첨자·표)
+
+- **요구사항:** FR-010(A-19), AT-056 표 부분 · **선행:** T15
+- [x] 시험: 제목·목록·아래/위첨자·표 저장·복원; 기존 문단 본문 변환 무손실; 버전 비교·검색·내보내기가 새 구조를 읽음; 한국어 조합 입력 중 저장 확정 없음.
+- [x] 구현: Tiptap 3.x MIT 패키지만 사용, 버전 고정(D-16). `body_schema_version` 올리고 변환 규칙 추가.
+- [x] 커밋: `feat: structured rich-text body editor`
+
+> **T23 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_note_body.py` 8건 실패 확인. GREEN — `pytest -q` 222 passed·6 skipped, `npm run test:e2e` 25 passed. 구현: 본문 스키마 v2 = Tiptap 문서 JSON. `apps/notes/body.py`가 허용 노드(문단·제목 1~3·목록·표·줄바꿈)와 표시(아래/위첨자)만 통과시키고, v1 문단 본문은 읽기·저장 때 v2로 바꾼다. 이미 제출된 v1 스냅샷은 그대로 두고 비교·검색·내보내기가 두 형식을 같은 텍스트 줄(제목 `##`, 목록 `- `, 표 `| a | b |`, 첨자 ₂·³)로 읽는다. 화면: `RichBody`(편집, `@tiptap/*` 3.32.0 고정, 굵게·기울임·링크 등 미사용) + `BodyView`(읽기 전용, HTML 문자열 주입 없음). 서식 버튼은 마우스로 눌러도 편집기 포커스를 유지한다. 부모 상태가 늦게 돌아와 입력 중 글자가 지워지던 문제를 ‘마지막으로 내보낸 값’ 비교로 막았다. 옛 탭 복구 기록의 문자열 본문도 변환한다.
+
+### T24. 노트 URL·이미지·텍스트 복사
+
+- **요구사항:** FR-025(A-21) · **선행:** T15, T23
+- [x] 시험: URL은 여러 노트 복사; 이미지·텍스트 요청에 노트 2개 이상이면 거부; 권한 없는 노트 내용 미포함; 복사마다 감사기록; 모바일은 URL만.
+- [x] 구현: 서버가 텍스트·이미지 내용을 권한 검사 후 생성, 브라우저 Clipboard API로 복사(D-20).
+- [x] 커밋: `feat: single-note copy and multi-note link copy`
+
+> **T24 작업 기록 (2026-10-19, SQLite):** RED — `tests/security/test_clipboard.py` 7건 실패 확인. GREEN — 7 passed, 전체 `pytest -q` 275 passed·6 skipped, `npm run test:e2e` 30 passed. 구현: `POST /notes/clipboard {note_ids, format: TEXT|IMAGE, revision_id?}`. `note_ids`가 정확히 1개가 아니면 422. 내용은 지정 개정본 또는 최신 확정·제출본(볼 수 없으면 본인·인계받은 초안)에서 서버가 만들고, 첨부는 파일 이름만 넣는다(볼 수 없는 원본 이름은 기존 가림 규칙). 복사할 때마다 `note.copied_out` 감사기록. 검토 전용(모바일) 세션은 서비스·미들웨어 모두에서 403(`MODE_RESTRICTED`). 이미지는 서버가 준 줄을 브라우저 캔버스로 PNG로 그려 `ClipboardItem`에 넣는다(추가 라이브러리 없음). 링크 복사는 서버 호출 없이 브라우저에서 여러 노트 URL을 줄바꿈으로 복사하며 모바일에서도 된다(링크는 권한을 주지 않음). 화면: 검색 결과 체크박스 + ‘선택한 노트 링크 복사’, 노트 이력 화면 ‘텍스트 복사’·‘이미지 복사’. **한계(D-20):** 화면 캡처·노트 하나씩 반복 복사는 막지 못하며 감사기록으로 추적만 한다. 같은 작업 중 T20의 일괄 읽음 경로가 모바일 허용 목록에 빠진 문제를 찾아 별도 커밋으로 고쳤다.
+
+> **출시 차단 보강 (2026-10-20):** 증빙의 ‘부분’ 항목 중 코드로 메울 수 있는 것을 보강했다. AT-051 — `GET /projects/{id}/handover`(`list_handover`, 관리 권한·초안 내용 없음)와 프로젝트 상세 ‘담당 인계’ 화면. AT-055 — `ops/restore/test_upgrade.sh`(MVP 커밋 데이터의 마이그레이션·복원 호환, CI 포함). AT-056 — T23으로 이미 충족, 증빙만 갱신. 운영 환경이 필요한 AT-045·053은 남는다.
 
 ## 8. 개발 순서와 병렬화 경계
 

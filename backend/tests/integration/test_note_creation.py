@@ -99,7 +99,7 @@ def test_template_body_is_copied_at_creation(admin, project):
     tpl.create_template_version(a, t, {"field_schema": [], "initial_body": {"blocks": []}}, meta())
     tpl.retire_template(a, t, meta())
     d = notes().get_draft(a, v.note_id)
-    assert d["body_json"] == {"blocks": [{"type": "paragraph", "text": "목적:"}]}
+    assert d["body_json"] == {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "목적:"}]}]}
     assert d["template_version_id"] == str(tv.id)
 
 
@@ -265,6 +265,44 @@ def test_responsibility_transfer_keeps_author(admin, project, make_user):
     assert ResponsibilityTransfer.objects.get(object_id=v.note_id).reason == "퇴사 인계"
     # 인계받은 담당자가 본인 권한으로 수정할 수 있다
     save(heir, v, {"title": "인계 후 작성"})
+
+
+def test_handover_list_shows_numbers_not_draft_content(api, admin, project, make_user):
+    """AT-051 인계 화면: 관리자는 초안 번호·작성자·담당자만 보고 Author에게만 넘길 수 있다(A-29, A-30)."""
+    from apps.accounts.services import deactivate_user
+    from apps.authorization.models import PermissionGrant
+    from apps.core.errors import PermissionDeniedError
+
+    def author(name):
+        u = make_user(name)
+        for action, own in (("notes.create", "ANY"), ("notes.edit", "SELF"), ("notes.draft.read", "SELF")):
+            PermissionGrant.objects.create(user=u, action=action, scope_type="PROJECT", scope_id=project, ownership=own)
+        return u
+
+    leaver, heir = author("leaver"), author("heir")
+    approver = make_user("approver")
+    PermissionGrant.objects.create(user=approver, action="notes.review", scope_type="PROJECT", scope_id=project)
+    v = create(leaver, project)
+    save(leaver, v, {"title": "비공개 초안 제목"})
+    deactivate_user(actor_for(admin), leaver.id, meta(reason="퇴사"))
+
+    view = notes().list_handover(actor_for(admin), project)
+    row = next(r for r in view["notes"] if r["note_id"] == str(v.note_id))
+    assert row["responsible"]["is_active"] is False and row["author"]["id"] == str(leaver.id)
+    assert "비공개 초안 제목" not in str(view)
+    ids = {c["id"] for c in view["candidates"]}
+    assert str(heir.id) in ids and str(approver.id) not in ids and str(leaver.id) not in ids
+    with pytest.raises(PermissionDeniedError):
+        notes().list_handover(actor_for(heir), project)
+
+    a = api()
+    a.login("admin")
+    assert a.get(f"/api/v1/projects/{project}/handover").json()["data"]["notes"][0]["display_number"] == row["display_number"]
+    res = a.post(f"/api/v1/users/{leaver.id}/responsibility-transfers",
+                 {"object_type": "note", "object_id": str(v.note_id), "to_user_id": str(heir.id), "reason": "퇴사 인계"}, key="h-1")
+    assert res.status_code == 204
+    after = notes().list_handover(actor_for(admin), project)
+    assert next(r for r in after["notes"] if r["note_id"] == str(v.note_id))["responsible"]["id"] == str(heir.id)
 
 
 def test_notes_api_roundtrip(api, admin, project):

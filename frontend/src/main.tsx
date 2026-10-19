@@ -7,6 +7,8 @@ import { loadMe, logout, Me } from "./features/auth/session";
 import { PermissionsPage } from "./features/permissions/PermissionsPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { CatalogPage } from "./features/catalog/CatalogPage";
+import { FormulationTablePage } from "./features/formulation-table/FormulationTablePage";
+import { AnalyticsPage } from "./features/analytics/AnalyticsPage";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
 import { DailyWorkspace } from "./features/daily-notes/DailyWorkspace";
 import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
@@ -24,8 +26,10 @@ function useHash() {
   useEffect(() => {
     const on = () => setHash(location.hash);
     addEventListener("hashchange", on);
+
     return () => removeEventListener("hashchange", on);
   }, []);
+
   return hash;
 }
 
@@ -44,6 +48,7 @@ function markCurrent(hash: string) {
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [caps, setCaps] = useState<Caps | null>(null);
+  const [badge, setBadge] = useState<{ unread: number; show_badge: boolean } | null>(null);
   const hash = useHash();
   useEffect(() => {
     loadMe().then(setMe, () => setMe(null));
@@ -51,23 +56,34 @@ function App() {
   useEffect(() => {
     if (me) api.get<Caps>("/me/capabilities").then(setCaps, () => setCaps(null));
   }, [me]);
+  useEffect(() => {
+    // 화면을 옮길 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
+    if (me) api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
+  }, [me, hash]);
 
   if (me === undefined) return null;
+
   if (me === null) return <LoginPage onLogin={setMe} />;
   // 메뉴 표시는 편의일 뿐, 실제 권한·세션 모드는 서버가 매 요청 검사한다.
   const can = (a: string) => !!caps?.grants.some((g) => g.action === a);
   const reviewOnly = me.mode === "REVIEW_ONLY";
   const home = hash === "" || hash === "#/";
+
   return (
     <>
       <header className="app-header" ref={markCurrent(hash)}>
         {!reviewOnly && <a href="#/">하루 작성</a>}
         <a href="#/search">검색</a>
         <a href="#/reviews">검토함</a>
-        <a href="#/notifications">알림</a>
+        <a href="#/notifications">
+          알림
+          {badge?.show_badge && badge.unread > 0 && <span className="badge info" aria-label={`안 읽은 알림 ${badge.unread}건`}> {badge.unread}</span>}
+        </a>
         {!reviewOnly && (
           <>
             <a href="#/projects">프로젝트</a>
+            <a href="#/formulations">배합표</a>
+            <a href="#/analytics">집계</a>
             <a href="#/catalog">자료실</a>
             <a href="#/templates">템플릿</a>
             {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
@@ -89,6 +105,7 @@ function App() {
       {hash === "#/search" && <SearchPage />}
       {hash.startsWith("#/notes/") && (() => {
         const [noteId, , revisionId] = hash.slice("#/notes/".length).split("/");
+
         return <NoteHistoryPage key={hash} noteId={noteId} revisionId={revisionId} userId={me.id} reviewOnly={reviewOnly} />;
       })()}
       {!reviewOnly && (
@@ -97,6 +114,8 @@ function App() {
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}
           {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
+          {hash === "#/formulations" && <FormulationTablePage />}
+          {hash === "#/analytics" && <AnalyticsPage />}
           {hash === "#/catalog" && <CatalogPage />}
           {hash === "#/templates" && <TemplatesPage />}
         </>

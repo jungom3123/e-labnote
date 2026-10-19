@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import type { LegacyBody } from "../body/doc";
 
 type Collection = { id: string; scope: string; name: string };
+
 type Template = { id: string; name: string; active: boolean; is_default: boolean; latest_version_no: number | null };
+
 type FieldRow = { label: string; type: "text" | "number" | "date" };
 
 const TYPE_LABEL: Record<FieldRow["type"], string> = { text: "글", number: "숫자", date: "날짜" };
@@ -24,9 +27,10 @@ export function TemplatesPage() {
     reload(collId).catch(() => setTemplates([]));
   }, [collId]);
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run<T>(fn: () => Promise<T>) {
     setError("");
     setBusy(true);
+
     try {
       await fn();
       await reload();
@@ -88,7 +92,9 @@ export function TemplatesPage() {
   );
 }
 
-function VersionEditor({ onSave, onCancel }: { onSave: (d: object) => void; onCancel: () => void }) {
+type VersionDraft = { initial_body: LegacyBody; field_schema: { key: string; label: string; type: FieldRow["type"] }[] };
+
+function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => void; onCancel: () => void }) {
   const [bodyText, setBodyText] = useState("");
   const [fields, setFields] = useState<FieldRow[]>([]);
 
@@ -109,7 +115,7 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: object) => void; onCa
         <div key={i}>
           <label>항목 {i + 1} 이름 <input value={f.label} onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} /></label>
           <select aria-label={`항목 ${i + 1} 형식`} value={f.type}
-            onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, type: e.target.value as FieldRow["type"] } : x)))}>
+            onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, /* SAFETY: 선택지는 TYPE_LABEL의 FieldRow["type"] 키로만 만든다. */ type: e.target.value as FieldRow["type"] } : x)))}>
             {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </div>

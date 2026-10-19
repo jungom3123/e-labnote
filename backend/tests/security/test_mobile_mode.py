@@ -110,3 +110,10 @@ def test_review_only_note_detail_lists_no_write_actions(world):
     a, _ = mobile_login("writer", mode="REVIEW_ONLY")
     res = a.get(f"/api/v1/notes/{v.note_id}")
     assert res.status_code == 200 and res.json()["data"]["allowed_actions"] == []
+
+
+def test_review_only_can_mark_notifications_read_in_bulk(world):
+    submit(world, complete_draft(world))
+    r, _ = mobile_login("reviewer", ua=IPHONE)
+    res = r.post("/api/v1/notifications/read", {})
+    assert res.status_code == 200 and res.json()["data"]["updated"] == 1

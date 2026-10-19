@@ -15,3 +15,15 @@ class Notification(models.Model):
     dedup_key = models.CharField(max_length=200, unique=True)
     read_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class NotificationPreference(models.Model):
+    """사용자별 알림 설정(A-33). 끈 종류도 지우지 않고 목록에서만 숨긴다."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.PROTECT, related_name="+")
+    muted_kinds = models.JSONField(default=list)
+    auto_read_processed = models.BooleanField(default=True)
+    hide_read_after_days = models.IntegerField(null=True)
+    grouping = models.CharField(max_length=10, default="NOTE")
+    show_unread_badge = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)

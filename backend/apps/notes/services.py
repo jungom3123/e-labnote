@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services import append_event
-from apps.authorization.services import allowed_scope, authorize
+from apps.authorization.services import allowed_scope, authorize, holds
 from apps.catalog.models import Experiment, FormulationVersion
 from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, Page, ResourceRef
 from apps.core.errors import (
@@ -17,6 +17,7 @@ from apps.core.errors import (
 )
 from apps.core.idempotency import run_once
 from apps.core.validation import date_or_none, get_or_404
+from apps.notes import body as body_doc
 from apps.notes.contracts import DraftCreateInput, DraftSaveResult, etag_of
 from apps.notes.models import Note, NoteCounter, NoteWorkingCopy, ResponsibilityTransfer
 from apps.projects.models import Project
@@ -118,7 +119,7 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "draft_version": d.row_version, "title": d.title, "work_date": d.work_date.isoformat(),
         "purpose": d.purpose, "result_summary": d.result_summary, "result_status": d.result_status,
         "interpretation": d.interpretation, "formulation_description": d.formulation_description,
-        "body_json": d.body_json, "body_schema_version": d.body_schema_version,
+        "body_json": body_doc.to_doc(d.body_json), "body_schema_version": body_doc.SCHEMA_VERSION,
         "template_version_id": str(d.template_version_id) if d.template_version_id else None,
         "primary_experiment_state": d.primary_experiment_state, "primary_experiment": _experiment_view(d.primary_experiment),
         "experiment_none_reason": d.experiment_none_reason,
@@ -128,6 +129,7 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "amendment_reason": d.amendment_reason,
         "author_user_id": str(note.author_user_id), "responsible_user_id": str(note.responsible_user_id),
         "base_revision_id": str(d.base_revision_id) if d.base_revision_id else None,
+        "copied_from_note_id": str(note.copied_from_id) if note.copied_from_id else None, "copy_mode": note.copy_mode,
         "latest_finalized_revision_id": str(note.latest_finalized_revision_id) if note.latest_finalized_revision_id else None,
         "latest_submitted_revision_no": _revision_no(note.latest_submitted_revision_id),
         "latest_finalized_revision_no": _revision_no(note.latest_finalized_revision_id),
@@ -173,7 +175,8 @@ def create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) 
             author_user_id=actor.user_id, responsible_user_id=actor.user_id,
         )
         NoteWorkingCopy.objects.create(
-            note=note, work_date=work_date, body_json=body, template_version_id=template_version_id, updated_by_id=actor.user_id,
+            note=note, work_date=work_date, body_json=body_doc.to_doc(body), body_schema_version=body_doc.SCHEMA_VERSION,
+            template_version_id=template_version_id, updated_by_id=actor.user_id,
         )
         append_event(actor, "note.created", ResourceRef("note", note.id), meta)
         index_draft(note)
@@ -282,7 +285,7 @@ def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list
         body = changes["body_json"]
         if not isinstance(body, dict) or len(json.dumps(body, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
             raise ValidationFailedError(fields={"body_json": "본문 형식·크기를 확인하세요."})
-        d.body_json = body
+        d.body_json, d.body_schema_version = body_doc.validate(body), body_doc.SCHEMA_VERSION
 
     def experiment(value):
         try:
@@ -435,6 +438,27 @@ def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
         index_draft(locked)
 
 
+def list_handover(actor: ActorContext, project_id) -> dict:
+    """담당 인계 화면(AT-051). 관리자에게 작성 중 노트의 번호·작성자·담당자만 보여준다 — 초안 내용은 없다(A-29)."""
+    from apps.accounts.models import User
+
+    authorize(actor, "projects.manage", ResourceRef("project", project_id))
+
+    def person(u):
+        return {"id": str(u.id), "display_name": u.display_name, "is_active": u.is_active}
+
+    qs = Note.objects.filter(project_id=project_id, lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"]) \
+        .select_related("author_user", "responsible_user").order_by("display_number")
+    # ponytail: 활성 사용자 전체를 훑는다 — 소규모 실험실 기준, 사용자가 수천 명이면 권한 테이블 조인으로 바꾼다
+    candidates = [u for u in User.objects.filter(is_active=True).order_by("display_name")
+                  if holds(u.id, "notes.create", project_id) and not holds(u.id, "notes.review", project_id)]
+    return {
+        "notes": [{"note_id": str(n.id), "display_number": n.display_number, "workflow_state": n.workflow_state,
+                   "author": person(n.author_user), "responsible": person(n.responsible_user)} for n in qs],
+        "candidates": [person(u) for u in candidates],
+    }
+
+
 def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: CommandMeta) -> None:
     from apps.accounts.models import User
 
@@ -445,6 +469,8 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
     to_user = User.objects.filter(id=to_user_id, is_active=True).first()
     if to_user is None:
         raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있습니다."})
+    if holds(to_user.id, "notes.review", note.project_id):
+        raise ValidationFailedError(fields={"to_user_id": "Approver에게는 초안을 인계할 수 없습니다. Author를 선택하세요."})
     with transaction.atomic():
         locked = Note.objects.select_for_update().get(id=note.id)
         ResponsibilityTransfer.objects.create(

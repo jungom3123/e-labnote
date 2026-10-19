@@ -135,7 +135,7 @@ def test_invalid_action_scope_combination(make_user):
     from apps.core.errors import DomainError
 
     admin, target = make_user(admin=True), make_user()
-    for bad in (g("users.manage"), g("notes.read", "SYSTEM", None), g("notes.read", ownership="SELF"), g("bogus")):
+    for bad in (g("users.manage"), g("notes.review", "SYSTEM", None), g("notes.read", ownership="SELF"), g("bogus")):
         with pytest.raises(DomainError) as e:
             replace_grants(actor_for(admin), target.id, [bad], actor_for(target).authz_epoch, meta())
         assert code_of(e) == "VALIDATION_FAILED"

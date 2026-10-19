@@ -168,3 +168,38 @@ def extract_version(version_id) -> None:
         from apps.search.indexing import index_asset
 
         index_asset(v, text)
+
+
+# ---- 위치가 붙은 추출 조각 (T17, FR-022) ----
+# 같은 원본 바이트·추출기 버전이면 같은 조각이 나온다. 스캔 OCR·표 완벽 복원은 하지 않는다.
+
+def _line_segments(text: str, prefix="l", label="{n}줄") -> list:
+    return [{"id": f"{prefix}{n}", "locator": label.format(n=n), "text": line.strip()}
+            for n, line in enumerate(text.splitlines(), start=1) if line.strip()]
+
+
+def _csv_segments(data: bytes) -> list:
+    import csv
+
+    rows = csv.reader(io.StringIO(_decode(data)))
+    return [{"id": f"r{n}", "locator": f"{n}행", "text": " | ".join(r), "cells": r}
+            for n, r in enumerate(rows, start=1) if any(c.strip() for c in r)]
+
+
+def _docx_segments(data: bytes) -> list:
+    return _line_segments(_docx_text(data), "p", "문단 {n}")
+
+
+def _pdf_segments(data: bytes) -> list:
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data), strict=True)
+    out = []
+    for page_no, page in enumerate(reader.pages, start=1):
+        out += [{**s, "id": f"p{page_no}-{s['id']}", "locator": f"{page_no}쪽 {s['locator']}"}
+                for s in _line_segments(page.extract_text() or "")]
+    return out
+
+
+SEGMENTERS = {"txt": ("TEXT", lambda d: _line_segments(_decode(d))), "csv": ("TABLE", _csv_segments),
+              "docx": ("TEXT", _docx_segments), "pdf": ("TEXT", _pdf_segments)}

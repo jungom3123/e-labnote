@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
-import { Folder, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
+import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
 
 const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
   ACTIVE: [{ to: "CLOSED", label: "종료" }, { to: "ARCHIVED", label: "보관" }],
@@ -19,12 +19,14 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
     setProjects(p);
     setFolders(f);
   }
+
   useEffect(() => {
     reload().catch((e) => setError(e.message));
   }, []);
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run<T>(fn: () => Promise<T>) {
     setError("");
+
     try {
       await fn();
       await reload();
@@ -44,8 +46,10 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
     e.preventDefault();
     const form = e.currentTarget;
     const d = new FormData(form);
+    const text = (name: string) => String(d.get(name) ?? ""); // 이 폼에는 파일 입력이 없다
+
     run(() =>
-      api.post("/projects", { code: d.get("code"), name: d.get("name"), folder_id: d.get("folder_id") || null }, newRequestKey()),
+      api.post("/projects", { code: text("code"), name: text("name"), folder_id: text("folder_id") || null, formulation_format: text("formulation_format") || null }, newRequestKey()),
     ).then(() => form.reset());
   }
 
@@ -59,7 +63,9 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
         <nav aria-label="프로젝트 폴더">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);
+
             if (g.id === null && items.length === 0) return null;
+
             return (
               <div role="group" aria-label={g.name} key={g.id ?? "none"}>
                 <strong>{g.name}</strong>
@@ -89,6 +95,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
                   {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
               </label>
+              <FormatSelect name="formulation_format" defaultValue="" />
               <button type="submit" className="primary">프로젝트 생성</button>
             </form>
           </>
@@ -100,9 +107,10 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
   );
 }
 
-function ProjectDetail({ project, folders, run }: { project: Project; folders: Folder[]; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+function ProjectDetail({ project, folders, run }: { project: Project; folders: Folder[]; run: <T>(fn: () => Promise<T>) => Promise<void> }) {
   const [folderId, setFolderId] = useState(project.folder_id ?? "");
   const [reason, setReason] = useState("");
+  const [format, setFormat] = useState(project.formulation_format ?? "");
 
   return (
     <section aria-label="프로젝트 상세" style={{ display: "grid", gap: 8, alignContent: "start" }}>
@@ -120,6 +128,15 @@ function ProjectDetail({ project, folders, run }: { project: Project; folders: F
           폴더 이동
         </button>
       </div>
+      <div>
+        <FormatSelect value={format} onChange={(e) => setFormat(e.target.value)} />
+        <button disabled={!format || format === project.formulation_format}
+          onClick={() => run(() => api.patch(`/projects/${project.id}`, { formulation_format: format, expected_row_version: project.row_version }, newRequestKey()))}>
+          형식 저장
+        </button>
+        <small style={{ display: "block" }}>첫 배합번호를 발급한 뒤에는 바꿀 수 없습니다.</small>
+      </div>
+      <Handover projectId={project.id} />
       {!project.is_common && (
         <div>
           <label>상태 변경 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -132,5 +149,74 @@ function ProjectDetail({ project, folders, run }: { project: Project; folders: F
         </div>
       )}
     </section>
+  );
+}
+
+type Person = { id: string; display_name: string; is_active: boolean };
+
+type HandoverView = { notes: { note_id: string; display_number: string; workflow_state: string; author: Person; responsible: Person }[]; candidates: Person[] };
+
+const who = (p: Person) => p.display_name + (p.is_active ? "" : " (비활성)");
+
+/** 담당 인계(AT-051): 관리 권한이 있을 때만 보인다. 초안 내용은 보이지 않고 번호·작성자·담당자만 나온다(A-29). */
+function Handover({ projectId }: { projectId: string }) {
+  const [view, setView] = useState<HandoverView | null>(null);
+  const [error, setError] = useState("");
+
+  const load = () => api.get<HandoverView>(`/projects/${projectId}/handover`).then(setView, () => setView(null));
+
+  useEffect(() => {
+    load();
+  }, [projectId]);
+
+  async function transfer(e: FormEvent<HTMLFormElement>, row: HandoverView["notes"][number]) {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    setError("");
+
+    try {
+      await api.post(`/users/${row.responsible.id}/responsibility-transfers`,
+        { object_type: "note", object_id: row.note_id, to_user_id: String(d.get("to_user_id")), reason: String(d.get("reason")) }, newRequestKey());
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : String(err));
+    }
+  }
+
+  if (!view) return null;
+
+  return (
+    <section aria-label="담당 인계">
+      <h3>담당 인계</h3>
+      <p><small>작성 중인 노트를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다.</small></p>
+      {view.notes.length === 0 && <p>작성 중인 노트가 없습니다.</p>}
+      {view.notes.map((n) => (
+        <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} style={{ display: "grid", gap: 4, marginBottom: 8 }}>
+          <span>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</span>
+          <label>
+            새 담당자
+            <select name="to_user_id" required defaultValue="">
+              <option value="" disabled>선택</option>
+              {view.candidates.filter((c) => c.id !== n.responsible.id).map((c) => <option key={c.id} value={c.id}>{c.display_name}</option>)}
+            </select>
+          </label>
+          <label>인계 사유 <input name="reason" required /></label>
+          <button type="submit">인계</button>
+        </form>
+      ))}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function FormatSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <label>
+      배합번호 형식
+      <select {...props} style={{ display: "block", maxWidth: "100%" }}>
+        <option value="">나중에 정함</option>
+        {/* SAFETY: FORMAT_LABEL은 Record<FormulationFormat, string>이라 키가 모두 FormulationFormat이다. */ (Object.keys(FORMAT_LABEL) as FormulationFormat[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+      </select>
+    </label>
   );
 }

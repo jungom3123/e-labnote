@@ -8,6 +8,7 @@ from apps.authorization.policy import SYSTEM
 from apps.authorization.services import (
     authorize, grant_project_creator, revoke_scope, visible_project_ids,
 )
+from apps.catalog.numbering import has_numbers, validate_format
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
@@ -29,6 +30,7 @@ def _view(p: Project) -> dict:
     return {
         "id": str(p.id), "code": p.code, "name": p.name, "status": p.status, "is_common": p.is_common,
         "folder_id": str(p.folder_id) if p.folder_id else None, "row_version": p.row_version,
+        "formulation_format": p.formulation_format,
     }
 
 
@@ -75,6 +77,7 @@ def create_project(actor: ActorContext, data: ProjectInput, meta: CommandMeta) -
     code, name = (data.code or "").strip(), (data.name or "").strip()
     if not code or not name or len(code) > 50 or len(name) > 200:
         raise ValidationFailedError(fields={"code": "프로젝트 코드와 이름을 입력하세요."})
+    fmt = validate_format(data.formulation_format) if data.formulation_format else None
 
     def apply():
         folder = _folder(data.folder_id)
@@ -82,20 +85,22 @@ def create_project(actor: ActorContext, data: ProjectInput, meta: CommandMeta) -
             raise ValidationFailedError(fields={"code": "이미 사용 중인 프로젝트 코드입니다."})
         try:
             with transaction.atomic():
-                p = Project.objects.create(code=code, name=name, folder=folder, created_by_id=actor.user_id)
+                p = Project.objects.create(
+                    code=code, name=name, folder=folder, created_by_id=actor.user_id, formulation_format=fmt
+                )
         except IntegrityError:
             raise ValidationFailedError(fields={"code": "이미 사용 중인 프로젝트 코드입니다."})
         append_event(actor, "project.created", _ref(p.id), meta)
         grant_project_creator(actor, p.id, meta)
         return p.id, p.row_version
 
-    payload = {"name": name, "folder_id": str(data.folder_id) if data.folder_id else None}
+    payload = {"name": name, "folder_id": str(data.folder_id) if data.folder_id else None, "fmt": fmt}
     return run_once(actor, "projects.create", code.lower(), meta, payload, apply).resource_id
 
 
 def update_project(actor: ActorContext, pid: UUID, changes: dict, expected_version: int, meta: CommandMeta) -> MutationResult:
     authorize(actor, "projects.manage", _ref(pid))
-    unknown = set(changes) - {"name", "folder_id"}
+    unknown = set(changes) - {"name", "folder_id", "formulation_format"}
     if unknown:
         raise ValidationFailedError(fields={k: "변경할 수 없는 항목입니다." for k in unknown})
 
@@ -108,6 +113,11 @@ def update_project(actor: ActorContext, pid: UUID, changes: dict, expected_versi
             p.name = name
         if "folder_id" in changes:
             p.folder = _folder(changes["folder_id"])  # 폴더 이동은 ID·코드·권한을 바꾸지 않는다
+        if "formulation_format" in changes:
+            fmt = validate_format(changes["formulation_format"])
+            if fmt != p.formulation_format and has_numbers(p):
+                raise StateConflictError("배합번호를 발급한 뒤에는 형식을 바꿀 수 없습니다.")
+            p.formulation_format = fmt
         p.row_version += 1
         p.save()
         append_event(actor, "project.updated", _ref(p.id), meta)

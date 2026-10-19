@@ -198,7 +198,7 @@ def trace_lot(actor: ActorContext, lot_id) -> dict:
     """로트 ↔ 문서(COA 등) ↔ 실험 수행. 열람 권한 없는 프로젝트의 수행 기록은 제외한다."""
     lot = _get(MaterialLot, lot_id, "lot_id")
     authorize(actor, "catalog.read", ResourceRef("collection", lot.material.collection_id))
-    readable = allowed_scope(actor, "notes.read").any_ids
+    read = allowed_scope(actor, "notes.read")
     docs = [
         {"document_version_id": str(link.document_version_id), "type": link.document_version.document.type,
          "revision_code": link.document_version.revision_code}
@@ -208,7 +208,7 @@ def trace_lot(actor: ActorContext, lot_id) -> dict:
         {"execution_id": str(em.execution_id), "experiment_code": em.execution.experiment.code,
          "executed_date": em.execution.executed_date.isoformat()}
         for em in lot.executions.select_related("execution__experiment")
-        if em.execution.experiment.project_id in readable
+        if read.system or em.execution.experiment.project_id in read.any_ids
     ]
     return {"id": str(lot.id), "material_code": lot.material.code, "supplier_lot_code": lot.supplier_lot_code,
             "documents": docs, "executions": executions}

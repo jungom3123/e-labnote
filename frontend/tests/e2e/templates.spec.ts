@@ -27,6 +27,7 @@ test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }
     await page.getByRole("button", { name: "버전 저장" }).click();
     await expect(list).toContainText(`합성 기록 · 버전 ${i + 1}`);
   }
+
   await expect(list).toContainText("합성 기록 · 버전 2");
 
   await list.getByRole("button", { name: "기본으로 지정" }).click();

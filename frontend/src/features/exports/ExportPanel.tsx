@@ -11,7 +11,7 @@ type ExportJob = {
   error_code: string;
 };
 
-const FAIL: Record<string, string> = { PERMISSION_REVOKED: "권한이 회수되어 만들지 못했습니다." };
+const FAIL = new Map(Object.entries({ PERMISSION_REVOKED: "권한이 회수되어 만들지 못했습니다." }));
 
 /** 노트·프로젝트 내보내기. 대상 버전은 요청 시점에 고정되고, 권한 없는 원본은 빠지며 제한 내용을 함께 보여준다. */
 export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJECT"; scopeId: string }) {
@@ -23,15 +23,18 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
   useEffect(() => {
     if (!job || job.status === "SUCCEEDED" || job.status === "FAILED") return;
     const t = setTimeout(async () => setJob(await api.get<ExportJob>(`/exports/${job.id}`)), 1000);
+
     return () => clearTimeout(t);
   }, [job]);
 
   async function start() {
     setError("");
+
     try {
       const { id } = await api.post<{ id: string }>("/exports", {
         scope_type: scopeType, scope_id: scopeId, include_attachments: attachments, include_history: history,
       }, newRequestKey());
+
       setJob(await api.get<ExportJob>(`/exports/${id}`));
     } catch (e) {
       setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields ?? {})].join(" ") : String(e));
@@ -48,7 +51,7 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
       </div>
       {job && (
         <p role="status" style={{ margin: 0 }}>
-          {job.status === "SUCCEEDED" ? `${job.label} · 준비됨` : job.status === "FAILED" ? FAIL[job.error_code] ?? "실패했습니다." : "만드는 중…"}
+          {job.status === "SUCCEEDED" ? `${job.label} · 준비됨` : job.status === "FAILED" ? FAIL.get(job.error_code) ?? "실패했습니다." : "만드는 중…"}
         </p>
       )}
       {job?.status === "SUCCEEDED" && (

@@ -21,6 +21,8 @@ export function saveRecovery<F>(userId: string, noteId: string, form: F, baseVer
 export function loadRecovery<F>(userId: string, noteId: string): Recovery<F> | null {
   try {
     const raw = sessionStorage.getItem(key(userId, noteId));
+
+    // SAFETY: 이 키는 같은 탭의 saveRecovery만 쓰므로 값은 Recovery<F> 모양이다.
     return raw ? (JSON.parse(raw) as Recovery<F>) : null;
   } catch {
     return null;

@@ -80,6 +80,11 @@ def lifecycle(request, nid):
     return Response(status=204)
 
 
+@api_view(["GET"])
+def handover(request, pid):
+    return ok(s.list_handover(actor_of(request), pid))
+
+
 @api_view(["POST"])
 def responsibility_transfers(request, uid):
     d = body(request)
@@ -142,6 +147,22 @@ def attachment(request, nid, aid):
     return Response(status=204)
 
 
+@api_view(["POST"])
+def clipboard(request):
+    from apps.notes.clipboard import clipboard_content
+
+    return ok(clipboard_content(actor_of(request), body(request), command_meta(request)))
+
+
+@api_view(["POST"])
+def copies(request, nid):
+    from apps.notes.copies import copy_note
+
+    view = copy_note(actor_of(request), nid, body(request), command_meta(request))
+    return Response({"data": {"note_id": str(view.note_id), "draft_version": view.draft_version, "etag": view.etag,
+                              "draft": view.content}, "meta": {}}, status=201)
+
+
 @api_view(["GET"])
 def diff(request, nid):
     from apps.notes.diff import compare_revisions
@@ -170,6 +191,9 @@ urlpatterns = [
     path("notes/<uuid:nid>/amendments", amendments),
     path("notes/<uuid:nid>/resume-returned", resume_returned),
     path("notes/<uuid:nid>/attachments", attachments),
+    path("notes/<uuid:nid>/copies", copies),
+    path("notes/clipboard", clipboard),
     path("notes/<uuid:nid>/attachments/<uuid:aid>", attachment),
     path("users/<uuid:uid>/responsibility-transfers", responsibility_transfers),
+    path("projects/<uuid:pid>/handover", handover),
 ]

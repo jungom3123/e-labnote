@@ -27,14 +27,17 @@ export function useDayCards(date: string) {
       (e) => alive && setError(e.message),
     );
     setHidden(new Set());
+
     return () => {
       alive = false;
     };
   }, [date]);
 
   const add = () => setCards((c) => [...c, { localId: newRequestKey(), createKey: newRequestKey(), draft: null }]);
+
   const created = (localId: string, draft: Draft) =>
     setCards((c) => c.map((x) => (x.localId === localId ? { ...x, draft } : x)));
+
   /** 닫기: 화면에서만 숨긴다. 서버 초안은 그대로다. */
   const hide = (localId: string) => setHidden((h) => new Set(h).add(localId));
   /** 폐기 확정 후 목록에서 뺀다. */
@@ -49,6 +52,7 @@ export function useDayCards(date: string) {
   async function saveAll() {
     const results = await Promise.allSettled([...savers.current.values()].map((save) => save()));
     const ok = results.filter((r) => r.status === "fulfilled" && r.value).length;
+
     return { ok, failed: results.length - ok };
   }
 

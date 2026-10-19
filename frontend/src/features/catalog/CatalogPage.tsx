@@ -1,12 +1,16 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, ApiError, JsonBody, newRequestKey } from "../../api/client";
 import { AssetsPanel } from "../assets/AssetsPanel";
 import { listProjects, Project } from "../projects/api";
 
 type Collection = { id: string; scope: "PERSONAL" | "PROJECT" | "LAB"; name: string };
+
 type Material = { id: string; code: string; name: string; supplier_name: string };
+
 type Lot = { id: string; supplier_lot_code: string; received_date: string | null };
+
 type Formulation = { id: string; code: string; name: string; latest_version: number | null };
+
 type Experiment = { id: string; code: string; title: string };
 
 const SCOPE: Record<Collection["scope"], string> = { PERSONAL: "개인", PROJECT: "프로젝트", LAB: "실험실" };
@@ -18,22 +22,27 @@ function useLoad<T>(path: string | null): [T[], () => void] {
     if (path) api.get<T[]>(path).then(setItems, () => setItems([]));
     else setItems([]);
   }, [path, tick]);
+
   return [items, () => setTick((t) => t + 1)];
 }
 
-function AddForm({ label, fields, onSubmit }: { label: string; fields: [string, string][]; onSubmit: (d: Record<string, string>) => Promise<unknown> }) {
+function AddForm({ label, fields, onSubmit }: { label: string; fields: [string, string][]; onSubmit: (d: Record<string, string>) => Promise<void> }) {
   const [error, setError] = useState("");
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     setError("");
+
     try {
+      // SAFETY: 이 폼에는 text input만 있어 FormData 값이 모두 문자열이다.
       await onSubmit(Object.fromEntries(new FormData(form)) as Record<string, string>);
       form.reset();
     } catch (err) {
       setError(err instanceof ApiError ? Object.values(err.fields ?? {}).join(" ") || err.message : String(err));
     }
   }
+
   return (
     <form onSubmit={submit} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "end" }}>
       {fields.map(([name, text]) => (
@@ -69,7 +78,7 @@ export function CatalogPage() {
     listProjects().then(setProjects, () => setProjects([]));
   }, []);
 
-  const post = (path: string, data: object, reload: () => void) => api.post(path, data, newRequestKey()).then(reload);
+  const post = (path: string, data: JsonBody, reload: () => void) => api.post(path, data, newRequestKey()).then(reload);
 
   return (
     <main className="page">

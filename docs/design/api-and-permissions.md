@@ -1,6 +1,6 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.1(구현 전 계약) · 갱신: 2026-10-18 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md)
+> 상태: 설계 제안 v0.1(구현 전 계약) · 갱신: 2026-10-19 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md)
 
 아래 API는 아직 구현되지 않았다. OpenAPI는 구현 시 이 계약을 기준으로 생성·검증한다.
 
@@ -74,7 +74,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 
 관련 표시용 부수 권한은 묶어서 안내하되, 클릭 하나로 시스템 관리·연구내용 열람·원본 다운로드를 무조건 함께 부여하지 않는다. 권한 관리자는 자신에게 위임된 범위를 넘어 다른 관리자 권한을 만들 수 없다. 마지막 활성 시스템 관리자의 권한 제거는 대체 관리자 없이는 막는 안을 사용한다.
 
-초안 기본 공개 제안: 본인·인계 담당자만 열람하고 다른 사람 초안 열람은 별도 체크박스로 허용한다. 제출본은 프로젝트 notes.read 범위에 공개한다. 자기 검토는 기본 금지이며 최초 작성자 또는 실제 제출자의 자기 승인으로 처리되지 않게 한다.
+초안 공개(A-29 확정): 작성자만 열람한다. 다른 사람 초안 열람 체크박스는 두지 않는다(유일한 예외는 공식 담당 인계, A-30). 제출본은 로그인 사용자 전원에게 기본 공개하고(A-20) 관리자가 인원별로 줄일 수 있다. Author(작성 계열)와 Approver(`notes.review`) 권한은 같은 프로젝트에서 한 사람에게 함께 부여하지 않는다(D-24). 자기 검토는 기본 금지이며 최초 작성자 또는 실제 제출자의 자기 승인으로 처리되지 않게 한다.
 
 ## 3. 상태·모드 가드
 
@@ -107,6 +107,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | POST | /auth/password-reset/request | 계정 존재 여부를 드러내지 않는 재설정 요청 |
 | POST | /auth/password-reset/complete | 유효한 일회용 토큰과 새 암호 |
 | POST | /users/{id}/responsibility-transfers | 대상·새 담당자·사유. 최초 작성자는 유지 |
+| GET | /projects/{id}/handover | `projects.manage`. 작성 중(DRAFT·RETURNED) 노트의 번호·작성자·담당자와 인계 후보(Approver가 아닌 Author)만. 초안 내용은 없다(A-29) |
 | GET / POST | /folders | 권한 있는 프로젝트를 담는 표시용 폴더 목록/생성 |
 | PATCH / DELETE | /folders/{id} | 이름·상위 폴더 변경/내용을 이동한 뒤 폴더만 삭제 |
 | GET / POST | /projects | 허용 프로젝트 목록/생성 |
@@ -211,6 +212,20 @@ Content-Type: application/json
 | GET / POST | /materials, /material-lots | 원료·로트 참조 등록·조회. 수량·위치 필드 없음 |
 | GET / POST | /formulations | 배합 식별 정보 |
 | POST | /formulations/{id}/versions | 정식 또는 번호 참조용 고정 버전 |
+| GET | /projects/{id}/formulation-table | 배합표(열·단위·행 최신 버전). 권한 notes.read |
+| POST | /projects/{id}/formulation-table/paste-preview · /pastes | 붙여넣기 미리보기 · 원자적 등록(`skip_error_rows`). 권한 notes.create |
+| POST·PUT | /projects/{id}/formulation-table/rows · /columns · /unit | 행 (+)·열 (+)·단위 % / g. 권한 notes.create |
+| PUT | /formulation-table/rows/{formulation_id} | 행 저장 = 새 배합 버전(`expected_version_no`) |
+| GET | /notes/{id}/extractions/{asset_version_id} | 이 노트 첨부의 추출 조각(위치 포함)·상태. 원본 assets.read |
+| POST | /notes/{id}/extraction-inserts | 확인(`confirmed`)한 조각만 본문에 삽입(`expected_draft_version`, 요청키) |
+| POST | /notes/clipboard | 텍스트·이미지 복사 내용(`note_ids` 정확히 1개, `format` TEXT/IMAGE). 열람 권한·감사기록, 검토 전용 세션 거부 |
+| GET·PUT | /notifications/preferences | 사용자별 알림 설정(A-33). 검토 요청은 끌 수 없음(422) |
+| GET | /notifications/summary | 메뉴 배지용 안 읽은 수·표시 여부 |
+| POST | /notifications/read | 내 알림 여러 건(`ids`) 또는 전부 읽음. 응답 알림에는 `state`·`group` 포함 |
+| POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + 프로젝트 notes.create |
+| GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 권한 notes.read |
+| POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 원본 프로젝트 notes.read + 노트 수정 권한 |
+| POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(Author) |
 | GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록 |
 | GET / POST | /source-documents | SDS/MSDS/TDS/COA/원본 문서 메타데이터 |
 | POST | /source-documents/{id}/versions | 원본 AssetVersion을 연결한 개정본 |
@@ -235,6 +250,8 @@ Content-Type: application/json
 내부 링크는 프론트 경로 `/notes/{id}` 또는 `/notes/{id}/revisions/{revision_id}`를 복사한다. 공유 링크 발급 API나 외부 사용자 초대 API는 없다. 사용자 계정 발급은 승인된 내부 연구실 사용자만을 대상으로 한다.
 
 ## 7. P1 API
+
+> **2026-10-19 구현 반영:** 실제로 만든 P1 경로는 6장 표의 배합표·표 삽입·추출 삽입·복제·집계 행이다. 아래 표는 구현 전 설계 제안으로 남긴다. 불러오기 세션(`/imports/sessions`)·추출 작업 생성 경로는 만들지 않았다. A-18로 원본이 파일 업로드에서 프로젝트 배합표로 바뀌었기 때문이다.
 
 | Method | 경로 | 계약 |
 |---|---|---|

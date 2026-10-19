@@ -20,9 +20,13 @@ class Collection(models.Model):
     name = models.CharField(max_length=200)
     owner_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
     project = models.ForeignKey("projects.Project", null=True, on_delete=models.PROTECT, related_name="+")
+    is_formulation_table = models.BooleanField(default=False)  # 프로젝트 배합표(T16·T22)
+    table_columns = models.JSONField(default=list)  # 배합표 열 [{id, name, kind: NUMBER/TEXT}] (화면 구성, 값은 버전에 고정)
+    table_unit = models.CharField(max_length=4, blank=True)  # 숫자 열 단위 % / g (A-23)
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(fields=["project"], condition=Q(is_formulation_table=True), name="one_formulation_table"),
             models.CheckConstraint(
                 condition=Q(scope="PERSONAL", owner_user__isnull=False, project__isnull=True)
                 | Q(scope="PROJECT", project__isnull=False, owner_user__isnull=True)
@@ -70,15 +74,32 @@ class MaterialLot(models.Model):
         constraints = [models.UniqueConstraint(fields=["material", "supplier_lot_code"], name="uniq_lot_code")]
 
 
+def code_key(code: str) -> str:
+    """공백만 다른 번호는 같은 번호(D-18). 앞자리 0·대소문자는 보존한다."""
+    return "".join(str(code).split())
+
+
 class Formulation(models.Model):
     id = _id()
     collection = models.ForeignKey(Collection, on_delete=models.PROTECT, related_name="formulations")
     code = models.CharField(max_length=100)
+    code_key = models.CharField(max_length=100)
+    seq = models.IntegerField(default=0)  # 표에 들어온 순서. ‘이전 행’ 판정 기준(D-23)
     name = models.CharField(max_length=300)
     active = models.BooleanField(default=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["collection", "code"], name="uniq_formulation_code")]
+        constraints = [
+            models.UniqueConstraint(fields=["collection", "code"], name="uniq_formulation_code"),
+            models.UniqueConstraint(fields=["collection", "code_key"], name="uniq_formulation_code_key"),
+        ]
+
+    def save(self, *args, **kwargs):
+        self.code_key = code_key(self.code)
+        if not self.seq:
+            last = Formulation.objects.filter(collection_id=self.collection_id).aggregate(m=models.Max("seq"))["m"]
+            self.seq = (last or 0) + 1
+        super().save(*args, **kwargs)
 
 
 class FormulationVersion(ImmutableModel):

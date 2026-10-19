@@ -28,6 +28,7 @@ class Note(models.Model):
     latest_submitted_revision_id = models.UUIDField(null=True)
     latest_finalized_revision_id = models.UUIDField(null=True)
     copied_from = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="+")
+    copy_mode = models.CharField(max_length=20, null=True)  # NEW_EXPERIMENT / FOLLOW_UP (T18)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -11,6 +11,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
     const form = new FormData(e.currentTarget);
     setBusy(true);
     setError("");
+
     try {
       onLogin(await login(String(form.get("login_name")), String(form.get("password")), form.get("review_only") === "on"));
     } catch (err) {

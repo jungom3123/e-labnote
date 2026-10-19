@@ -1,0 +1,70 @@
+"""노트 텍스트·이미지 복사 내용 (FR-025, A-21, D-20).
+
+이미지·텍스트는 한 번에 노트 하나만, 서버가 권한을 검사해 만들고 복사할 때마다 감사기록을 남긴다.
+원본 첨부 파일 바이트·저장 위치는 넣지 않고 파일 이름만 적는다. 검토 전용(모바일) 세션은 URL 복사만 쓴다.
+브라우저 복사·화면 캡처를 완전히 막지는 못한다(대량 유출 억제 장치).
+"""
+from apps.audit.services import append_event
+from apps.authorization.mode_policy import enforce_session_mode
+from apps.core.contracts import ActorContext, CommandMeta, ResourceRef
+from apps.core.errors import NotFoundError, ValidationFailedError
+from apps.core.validation import get_or_404
+from apps.notes.body import lines as body_lines
+from apps.notes.models import Note, NoteRevision
+from apps.notes.services import _readable_draft, list_attachments, snapshot_of
+from apps.notes.submission import can_view_revision, redact_snapshot
+
+FORMATS = {"TEXT", "IMAGE"}
+
+
+def _ref(snap, kind) -> str:
+    state = snap.get(f"primary_{kind}_state")
+    ref = snap.get(f"primary_{kind}")
+    if state == "LINKED" and ref:
+        return ref.get("code", "") + (f" v{ref['version_no']}" if "version_no" in ref else "")
+    return "없음" if state == "NONE" else "미선택"
+
+
+def _content(actor, note: Note, revision_id):
+    if revision_id:
+        rev = NoteRevision.objects.filter(id=revision_id, note=note).select_related("note").first()
+        if rev is None:
+            raise ValidationFailedError(fields={"revision_id": "이 노트의 개정본이 아닙니다."})
+        if not can_view_revision(actor, rev):
+            raise NotFoundError()
+        return redact_snapshot(actor, rev.snapshot_json), rev
+    rev_id = note.latest_finalized_revision_id or note.latest_submitted_revision_id
+    rev = NoteRevision.objects.filter(id=rev_id).select_related("note").first() if rev_id else None
+    if rev and can_view_revision(actor, rev):
+        return redact_snapshot(actor, rev.snapshot_json), rev
+    d = _readable_draft(actor, note.id).draft  # 제출 전 초안은 작성자(인계받은 담당자)만
+    return {**snapshot_of(d), "attachments": list_attachments(note), "display_number": note.display_number}, None
+
+
+def clipboard_content(actor: ActorContext, data: dict, meta: CommandMeta) -> dict:
+    enforce_session_mode(actor, "notes.clipboard")  # 모바일은 URL 복사만
+    ids = data.get("note_ids")
+    fmt = data.get("format")
+    if fmt not in FORMATS:
+        raise ValidationFailedError(fields={"format": "TEXT 또는 IMAGE"})
+    if not isinstance(ids, list) or len(ids) != 1:
+        raise ValidationFailedError(fields={"note_ids": "이미지·텍스트 복사는 한 번에 노트 하나만 할 수 있습니다. 여러 노트는 링크로 복사하세요."})
+    note = get_or_404(Note, ids[0], "note_ids")
+    snap, rev = _content(actor, note, data.get("revision_id"))
+
+    title = f"{note.display_number}" + (f" v{rev.revision_no}" if rev else " (초안)") + f" · {snap.get('title', '')}"
+    out = [title, f"업무일: {snap.get('work_date', '')}", f"실험번호: {_ref(snap, 'experiment')} / 배합번호: {_ref(snap, 'formulation')}"]
+    for label, key in (("목적", "purpose"), ("결과", "result_summary"), ("해석", "interpretation")):
+        if snap.get(key):
+            out.append(f"{label}: {snap[key]}")
+    body = [line for line in body_lines(snap.get("body_json")) if line]
+    if body:
+        out += ["본문:", *body]
+    names = [a.get("filename", "") for a in snap.get("attachments", [])]
+    if names:
+        out.append("첨부(파일 이름만): " + ", ".join(names))
+    link = f"#/notes/{note.id}" + (f"/revisions/{rev.id}" if rev else "")
+    append_event(actor, "note.copied_out", ResourceRef("note", note.id), meta,
+                 after_ref=f"{fmt}:" + (f"revision:{rev.id}" if rev else "draft"))
+    return {"note_id": str(note.id), "format": fmt, "revision_no": rev.revision_no if rev else None,
+            "lines": out, "text": "\n".join(out), "link": link}

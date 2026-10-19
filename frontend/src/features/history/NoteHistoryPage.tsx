@@ -1,6 +1,9 @@
+import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import { copyNote } from "../clipboard/copy";
 import { ExportPanel } from "../exports/ExportPanel";
+import { todaySeoul } from "../daily-notes/api";
 import { Revision } from "../reviews/api";
 
 type Diff = {
@@ -8,14 +11,16 @@ type Diff = {
   body: { op: "added" | "removed"; text: string }[];
   attachments: { added: { filename: string; sha256: string }[]; removed: { filename: string; sha256: string }[] };
 };
+
 type CommentRow = { id: string; author_id: string; author_name: string; text: string | null; withdrawn: boolean; edited: boolean; version: number; target_revision_no: number | null };
 
-const FIELD: Record<string, string> = {
+const FIELD = new Map(Object.entries({
   title: "제목", work_date: "업무일", purpose: "목적", result_status: "결과 상태", result_summary: "결과 요약", interpretation: "해석",
   formulation_description: "배합 설명", amendment_reason: "정정 사유", primary_experiment: "실험번호", primary_formulation: "배합번호",
-};
-const REVIEW: Record<string, string> = { OPEN: "검토 대기", APPROVED: "승인", RETURNED: "반려" };
-const KIND: Record<string, string> = { AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" };
+}));
+
+const REVIEW = new Map(Object.entries({ OPEN: "검토 대기", APPROVED: "승인", RETURNED: "반려" }));
+const KIND = new Map(Object.entries({ AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" }));
 
 /** 노트 열람·이력: 특정 개정본(불변 스냅샷), 내부 확인 서명, 두 버전 비교, 후속 의견(본문과 분리). */
 export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false }: { noteId: string; userId: string; revisionId?: string; reviewOnly?: boolean }) {
@@ -25,18 +30,27 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
   const [to, setTo] = useState("");
   const [diff, setDiff] = useState<Diff | null>(null);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+
+  async function runCopy(fn: () => Promise<void>, done: string) {
+    setCopied(""); setError("");
+
+    try { await fn(); setCopied(done); } catch (e) { setError(e instanceof ApiError ? e.message : String(e)); }
+  }
 
   useEffect(() => {
     api.get<Revision[]>(`/notes/${noteId}/revisions`).then(async (revs) => {
       setRevisions(revs);
       // 특정 버전 링크면 그 버전을, 아니면 최신 개정본을 연다
       const target = revisionId ?? revs[revs.length - 1]?.id;
+
       if (target) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${target}`));
     }, () => setError("이 기록을 볼 수 없습니다."));
   }, [noteId, revisionId]);
 
   async function compare() {
     setError("");
+
     try {
       setDiff(await api.get<Diff>(`/notes/${noteId}/diff?from=${from}&to=${to}`));
     } catch (e) {
@@ -45,6 +59,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
   }
 
   const snap = selected?.snapshot;
+
   return (
     <main className="page">
       <h1>{snap?.display_number ?? ""} 기록</h1>
@@ -53,28 +68,36 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
         {revisions.map((r) => (
           <li key={r.id}>
             <button onClick={async () => setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`))} aria-pressed={selected?.id === r.id}>
-              v{r.revision_no} · {REVIEW[r.review_status ?? ""] ?? "-"}
+              v{r.revision_no} · {REVIEW.get(r.review_status ?? "") ?? "-"}
             </button>{" "}
             제출 {new Date(r.submitted_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}{r.amendment_reason && ` · 정정: ${r.amendment_reason}`}
           </li>
         ))}
       </ul>
+      {!reviewOnly && revisions.length > 0 && <CopyPanel noteId={noteId} />}
       {selected && snap && (
         <section aria-label="선택한 개정본" className="panel">
           <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}</h2>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
-            <span style={{ fontSize: 12 }}>링크를 받아도 권한이 생기지 않습니다.</span>
+            {!reviewOnly && (
+              <>
+                <button onClick={() => runCopy(() => copyNote(noteId, "TEXT", selected.id), "텍스트를 복사했습니다.")}>텍스트 복사</button>
+                <button onClick={() => runCopy(() => copyNote(noteId, "IMAGE", selected.id), "이미지를 복사했습니다.")}>이미지 복사</button>
+              </>
+            )}
+            <span style={{ fontSize: 12 }}>링크를 받아도 권한이 생기지 않습니다. 텍스트·이미지는 한 번에 노트 하나만 복사됩니다.</span>
           </div>
+          {copied && <p role="status">{copied}</p>}
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project.code} · 작성 {snap.author.display_name}</p>
           <p style={{ margin: 0 }}>결과: {snap.result_summary}</p>
-          {(snap.body_json.blocks ?? []).map((b, i) => <p key={i} style={{ margin: 0 }}>{b.text}</p>)}
+          <BodyView body={snap.body_json} />
           <h3 style={{ margin: "8px 0 0" }}>내부 확인 서명</h3>
           <ul>
             {selected.attestations.map((a) => (
               <li key={a.kind + a.occurred_at}>
-                {KIND[a.kind] ?? a.kind} · {a.actor_name} · {new Date(a.occurred_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (KST) · “{a.statement}” · 지문 {a.content_hash.slice(0, 12)}…
+                {KIND.get(a.kind) ?? a.kind} · {a.actor_name} · {new Date(a.occurred_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (KST) · “{a.statement}” · 지문 {a.content_hash.slice(0, 12)}…
               </li>
             ))}
           </ul>
@@ -104,7 +127,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           <table>
             <tbody>
               {diff.fields.map((f) => (
-                <tr key={f.field}><th scope="row">{FIELD[f.field] ?? f.field}</th><td>이전: {String(f.before ?? "")}</td><td>이후: {String(f.after ?? "")}</td></tr>
+                <tr key={f.field}><th scope="row">{FIELD.get(f.field) ?? f.field}</th><td>이전: {String(f.before ?? "")}</td><td>이후: {String(f.after ?? "")}</td></tr>
               ))}
             </tbody>
           </table>
@@ -133,8 +156,9 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
     reload();
   }, [noteId]);
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run<T>(fn: () => Promise<T>) {
     setError("");
+
     try {
       await fn();
       await reload();
@@ -184,5 +208,54 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
       </button>
       {error && <p role="alert">{error}</p>}
     </section>
+  );
+}
+
+const COPY_ITEMS: [string, string][] = [["title", "제목"], ["purpose", "목적"], ["body", "본문"], ["formulation_description", "배합 설명"], ["formulation", "배합 연결"], ["attachments", "첨부"]];
+
+// FR-023: 최신 제출본을 바탕으로 새 노트(새 ID)를 만든다. 결과·서명·검토 상태는 옮기지 않는다.
+function CopyPanel({ noteId }: { noteId: string }) {
+  const [items, setItems] = useState<Set<string>>(new Set(["title", "purpose", "body"]));
+  const [workDate, setWorkDate] = useState(todaySeoul());
+  const [key, setKey] = useState(newRequestKey);
+  const [done, setDone] = useState("");
+  const [error, setError] = useState("");
+
+  async function copy(mode: "NEW_EXPERIMENT" | "FOLLOW_UP") {
+    setError(""); setDone("");
+
+    try {
+      const res = await api.post<{ draft: { display_number: string } }>(`/notes/${noteId}/copies`, { mode, items: [...items], work_date: workDate }, key);
+      setKey(newRequestKey());
+      setDone(`${res.draft.display_number} 초안을 만들었습니다(${workDate} 하루 작성에서 이어서 쓰세요).`);
+    } catch (e) {
+      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+    }
+  }
+
+  return (
+    <details className="panel">
+      <summary>이 노트를 바탕으로 새 노트 만들기</summary>
+      <fieldset>
+        <legend>가져올 항목(결과·서명·검토 상태는 가져오지 않음)</legend>
+        {COPY_ITEMS.map(([id, label]) => (
+          <label key={id} style={{ marginRight: 12 }}>
+            <input type="checkbox" checked={items.has(id)} onChange={(e) => {
+              const n = new Set(items);
+
+              if (e.target.checked) n.add(id); else n.delete(id);
+              setItems(n);
+            }} /> {label}
+          </label>
+        ))}
+      </fieldset>
+      <label>새 노트 업무일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></label>
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button onClick={() => copy("NEW_EXPERIMENT")}>새 실험으로 복제(실험번호 다시 선택)</button>
+        <button onClick={() => copy("FOLLOW_UP")}>같은 실험 후속 기록</button>
+      </div>
+      {done && <p role="status">{done}</p>}
+      {error && <p role="alert">{error}</p>}
+    </details>
   );
 }
