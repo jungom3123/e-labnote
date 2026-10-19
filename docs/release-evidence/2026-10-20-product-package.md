@@ -26,7 +26,7 @@
 | 배포 묶음 | `ops/product/build_release.py` → `ChemizoneELN-1.0.0-win64.zip`(39 MiB, Python 3.10 내장). 공백 포함 경로에 풀고 묶음 안 Python만으로 `smoke.py` | 통과(78초). `eln.cmd --version`·오류 안내 확인 |
 | HTTP 부하 | `ops/product/load.py`: 실제 서버에 연구원 계정 N명(계정 발급→링크로 암호→Author 권한), 동시 시작 후 초안 저장(If-Match)·번호 검색 반복 | 10명×30회: 저장 p50 180·p95 230·최대 676 ms, 검색 p95 119 ms, 오류 0/600. 30명×20회: 저장 p95 618 ms, 검색 p95 402 ms, 오류 0/1,200 |
 | 복구 시간 | 합성 노트 2,000건(본문·결과 포함, 첨부 없음) 데이터 폴더 | `eln backup`(복구 시험 포함) 25초, 백업 세트 11 MB, `eln restore` 새 폴더 복원·검증 40초(6개 점검 PASS) |
-| 대상 데이터 폴더 | `C:\Users\pwns3\Desktop\vibe coding\enote-db-test`에 `eln init` → `eln.cmd start`(공백 포함 경로) → 관리자 로그인 → `eln backup` | 운영 화면 DB·원본 저장소·작업 처리·용량·백업·복구 시험 **정상**. 보안·운영 **경고**(외부 악성코드 검사기 미연결), 서버 시간 **미점검**(동기화 확인 수단 없음) |
+| 대상 데이터 폴더 | `C:\Users\pwns3\Desktop\vibe coding\enote-db-test`에 `eln init` → `eln.cmd start`(공백 포함 경로) → 관리자 로그인 → `eln backup` | 운영 화면 DB·원본 저장소·작업 처리·용량·백업·복구 시험 **정상**. 보안·운영 **경고**(외부 악성코드 검사기 미연결), 서버 시간 **미점검**(동기화 확인 수단 없음) → 7장에서 해소 |
 
 ## 3. 자동 시험
 
@@ -49,7 +49,7 @@
 ## 5. 남은 한계
 
 - 판매 계약·지원 정책·배포 형태·원격 지원과 운영 결정은 위임 결정 A-34~A-38로 정했다([판매 출시 점검표](../product-package/release-checklist.md)). 코드 서명 인증서는 사지 않았다(SHA-256 확인으로 대체).
-- 서버 시간 동기화 확인과 외부 악성코드 검사기는 연결하지 않았다(운영 화면에 그대로 표시).
+- ~~서버 시간 동기화 확인과 외부 악성코드 검사기는 연결하지 않았다.~~ → 7장에서 해소(D-32·D-33). 실제 악성 파일(EICAR)로 Defender가 격리하는지는 서버 PC 보안 경보를 피하려고 실행하지 않았다(종료 코드 2 처리는 자동 시험으로 확인).
 - Windows 서비스 등록은 작업 스케줄러 안내만 있고 자동 등록하지 않는다(시스템 설정 변경).
 - 2,000건·첨부 없음까지 측정했다. 첨부가 수십 GB가 되면 백업·복구 시험 시간이 파일 복사 시간만큼 늘어난다(디스크 속도 비례). 복구 시험은 백업마다 하므로 그 규모에서는 주기 조정을 검토한다.
 
@@ -64,3 +64,15 @@ GitHub Actions 실행 39286497500(커밋 `973fd64`, 2026-10-19T16:34Z~16:38Z): 5
 | backend (postgres) | PostgreSQL 18 서비스 컨테이너에서 310 passed |
 | frontend | 형 검사·lint·단위 6·UI 35 passed, **Linux 제품 수명주기 시험 통과** |
 | windows-bundle | Python 내장 배포 묶음 빌드 → 공백 포함 경로에 풀어 **묶음 안 Python만으로 수명주기 시험 통과**, 묶음 zip을 7일 보관 산출물로 업로드 |
+
+## 7. 남은 경고 해소 (2026-10-20, 같은 브랜치)
+
+| 시험 | 방법 | 결과 |
+|---|---|---|
+| Defender 자동 연결 | `ops/product/smoke.py` 새 데이터 폴더에서 `eln init` → 원본 업로드(HTTP) → 작업 처리기 검사 | `scan_engine` = `external:mpcmdrun.exe`, CLEAN. 전체 수명주기 통과(66초) |
+| 검사기 연결 명령 | `eln scanner --data enote-db-test`(자동 감지) | Defender 명령 저장. 시험 검사 실패 명령은 저장 거부(자동 시험) |
+| 서버 시간 | 이 PC에서 SNTP 측정 | `time.windows.com` 응답 없음(UDP), `pool.ntp.org`·`time.google.com`·`time.bora.net` 약 +0.14초 → 기본값 `pool.ntp.org` |
+| 대상 데이터 폴더 재확인 | `enote-db-test`에서 `eln start` → 운영 화면 수집 → `eln stop` | **8개 카드 모두 정상**(보안·운영: 외부 검사기, 서버 시간: 차이 +0.1초). 종료 후 DB까지 내려감 확인 |
+| 자동 시험 | `pytest -q` | 311 passed·6 skipped(검사 명령 `{file}` 자리·엔진별 종료 코드, SNTP 정상·경고·미동기화·응답 없음, 따옴표 경로, 검사 명령 시험 후 저장) |
+
+`enote-db-test`에 `초기-관리자-암호.txt`(평문)가 남아 있다. 제품이 만든 파일이 아니며(초기 설치 때 수동 작성), 첫 로그인 후 암호를 바꾸고 지워야 한다.

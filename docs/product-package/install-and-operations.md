@@ -110,7 +110,7 @@ schtasks /Create /TN "Chemizone ELN" /SC ONSTART /RU "서버계정" /RP * /TR "\
 | 실행 여부·상태 확인 응답 | `eln status --data …` |
 | 오류 원인 | `logs\server.log`, `logs\eln.log`, `logs\worker.log`, `logs\postgres.log` |
 
-운영 화면의 **경고**는 무시하지 않는다. 외부 악성코드 검사기가 연결되지 않았으면 ‘보안·운영’이 경고로 남는다(아래 9장).
+운영 화면의 **경고**는 무시하지 않는다. 외부 악성코드 검사기가 연결되지 않았으면 ‘보안·운영’이 경고로 남는다(아래 9장). ‘서버 시간’은 `time_server`(기본 `pool.ntp.org`)와의 차이가 2초를 넘으면 경고, 시간 서버에 닿지 않으면 미점검이다. 경고가 뜨면 Windows 설정 → 시간 및 언어 → **지금 동기화**를 누른다.
 
 ## 7. 백업과 복원
 
@@ -152,7 +152,8 @@ eln start --data "D:\ELN-data-restored"
 | 세션 | 8시간, 브라우저 종료 시 만료, HttpOnly·SameSite, HTTPS면 Secure·HSTS | 고정 |
 | 로그인 실패 | 15분에 5회 실패 시 잠시 거부 | 고정 |
 | 화면 보안 정책 | CSP(같은 출처 스크립트만), 프레임 금지, nosniff | 고정 |
-| 악성코드 검사 | 구조 검사만(경고 표시) | `eln.json`의 `asset_scan_command`, 예: `"C:\\Program Files\\ClamAV\\clamdscan.exe --no-summary"` |
+| 악성코드 검사 | `eln init`이 Microsoft Defender를 시험 검사해 동작하면 자동 연결. 없거나 꺼져 있으면 구조 검사만(경고 표시) | `eln scanner --data … [--command "검사 명령 {file}" \| --off]`. 명령은 깨끗한 시험 파일 검사를 통과해야 저장되며 서버를 다시 시작하면 적용 |
+| 서버 시간 점검 | `pool.ntp.org`와 SNTP 비교(UDP 123) | `eln.json`의 `time_server`. 내부 NTP 주소 또는 빈 값(점검 안 함) |
 | 첨부 최대 크기 | 50 MiB | 고정(O-12) |
 
 암호 분실: 사용자는 로그인 화면의 **암호를 잊었어요**로 요청하고, 관리자는 **사용자** 화면에서 재설정 링크를 발급해 본인에게 직접 전달한다. 관리자 본인이 암호를 잊었으면 서버 PC에서 다른 관리자 계정으로 링크를 발급하거나 다음을 실행한다.
