@@ -218,6 +218,7 @@ Content-Type: application/json
 | GET | /notes/{id}/extractions/{asset_version_id} | 이 노트 첨부의 추출 조각(위치 포함)·상태. 원본 assets.read |
 | POST | /notes/{id}/extraction-inserts | 확인(`confirmed`)한 조각만 본문에 삽입(`expected_draft_version`, 요청키) |
 | POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + 프로젝트 notes.create |
+| GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 권한 notes.read |
 | POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 원본 프로젝트 notes.read + 노트 수정 권한 |
 | POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(실험자) |
 | GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록 |
@@ -244,6 +245,8 @@ Content-Type: application/json
 내부 링크는 프론트 경로 `/notes/{id}` 또는 `/notes/{id}/revisions/{revision_id}`를 복사한다. 공유 링크 발급 API나 외부 사용자 초대 API는 없다. 사용자 계정 발급은 승인된 내부 연구실 사용자만을 대상으로 한다.
 
 ## 7. P1 API
+
+> **2026-10-19 구현 반영:** 실제로 만든 P1 경로는 6장 표의 배합표·표 삽입·추출 삽입·복제·집계 행이다. 아래 표는 구현 전 설계 제안으로 남긴다. 불러오기 세션(`/imports/sessions`)·추출 작업 생성 경로는 만들지 않았다. A-18로 원본이 파일 업로드에서 프로젝트 배합표로 바뀌었기 때문이다.
 
 | Method | 경로 | 계약 |
 |---|---|---|

@@ -373,10 +373,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **인터페이스:** 입력: MeasurementQuery. 출력: aggregate_measurements(actor: ActorContext, query: MeasurementQuery) -> JSONValue.
 - **시험 파일:** `backend/tests/integration/test_analytics.py; frontend/tests/e2e/analytics.spec.ts`
 
-- [ ] 시험: 동일 결과의 여러 노트 참조는 한 번 집계; 값이 같지만 실제 다른 측정은 구별; 단위·방법·조건 불일치 경고; 미측정을 0으로 집계하지 않음; 권한 있는 결과만 사용.
-- [ ] 구현: 원본 결과 ID 기준 표·간단한 선/점/막대 그래프를 제공한다. 자유 본문에서 AI로 측정값을 추정하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_analytics.py -q`
-- [ ] 커밋: `feat: add traceable measurement summaries`
+- [x] 시험: 동일 결과의 여러 노트 참조는 한 번 집계; 값이 같지만 실제 다른 측정은 구별; 단위·방법·조건 불일치 경고; 미측정을 0으로 집계하지 않음; 권한 있는 결과만 사용.
+- [x] 구현: 원본 결과 ID 기준 표·간단한 선/점/막대 그래프를 제공한다. 자유 본문에서 AI로 측정값을 추정하지 않는다.
+- [x] 검증: `cd backend && pytest tests/integration/test_analytics.py -q`
+- [x] 커밋: `feat: add traceable measurement summaries`
+
+> **T19 작업 기록 (2026-10-19, SQLite):** RED — 서비스 모듈을 빼고 실행해 5건 실패 확인(시험을 먼저 썼고 실패 실행은 구현 직후 되돌려 확인). GREEN — 5 passed, 전체 `pytest -q` 262 passed·6 skipped, `npm run test:e2e` 29 passed. 구현: `apps/analytics/services.py`. 집계 단위는 `MeasurementResult` 하나이며 현재 노트가 측정 결과를 직접 참조하는 모델은 없다. 같은 `origin_key`(같은 원본에서 온 결과)는 한 번만 센다. 값이 같아도 다른 결과는 따로 센다. `MEASURED`가 아닌 결과(미측정·한계 밖·무효)는 값으로 쓰지 않고 상태별 개수만 알린다. 단위별로 개수·최소·최대·평균을 따로 내고, 단위·방법·조건이 섞이면 `UNIT_MISMATCH`·`METHOD_MISMATCH`·`CONDITION_MISMATCH` 경고. 프로젝트 `notes.read`가 있어야 한다. 화면(SC-13): 프로젝트·측정 항목·단위·그래프 종류(점·선·막대) 선택, 그래프는 라이브러리 없이 SVG. 기본 단위는 결과가 가장 많은 단위. 출시 차단 시험의 P1 미구현 경로 목록은 이제 비었고 범위 밖 경로 차단만 남는다.
 
 ### T20. 알림 사용성 개선
 
