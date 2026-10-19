@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
-PASSWORD = "Smoke-admin-pass-2026"  # 합성 시험 계정 전용
+PASSWORD = "synthetic-Smoke-admin-2026"  # 합성 시험 계정 전용
 
 
 def eln(*args, check=True, **kw):
