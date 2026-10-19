@@ -121,3 +121,22 @@ test("서버에 못 보낸 입력은 새로고침 후 복구할 수 있고 로�
   await expect(page.getByRole("article", { name: /AUTO-4-0001/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "복구 안내" })).toHaveCount(0);
 });
+
+test("저장 응답이 늦게 와도 입력 중인 칸의 커서 위치가 그대로다 (AT-020)", async ({ page }) => {
+  const card = await setup(page, "AUTO-5");
+  await page.route(/\/draft$/, async (route) => {
+    if (route.request().method() === "PATCH") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  const title = card.getByLabel("제목");
+  await title.fill("가나다라마바사");
+  await expect(status(card)).toHaveText("저장 중", { timeout: 5000 });
+  // 저장이 진행 중일 때 가운데로 커서를 옮기고 응답이 도착할 때까지 기다린다
+  await title.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 3));
+  await expect(status(card)).toHaveText("서버 저장 완료", { timeout: 10000 });
+  expect(await title.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd, document.activeElement === el])).toEqual([3, 3, true]);
+  await page.keyboard.type("X");
+  await expect(title).toHaveValue("가나다X라마바사");
+  await expect(status(card)).toHaveText("서버 저장 완료", { timeout: 10000 });
+  expect(await title.evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(4);
+});

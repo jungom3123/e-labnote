@@ -54,7 +54,7 @@ export function DailyWorkspace({ userId }: { userId: string }) {
         {summary && <span role="status" aria-label="일괄 결과">{summary}</span>}
       </div>
       {noWritable && (
-        <p className="notice info">노트를 쓸 수 있는 프로젝트가 없습니다. 관리자에게 프로젝트의 Author 권한을 요청하세요. 관리자라면 <a href="#/projects">프로젝트</a>를 먼저 만드세요.</p>
+        <p className="notice info">노트를 쓸 수 있는 프로젝트가 없습니다. 관리자에게 프로젝트의 Author 권한을 요청하세요. 관리자라면 위쪽 ‘프로젝트’ 메뉴에서 프로젝트를 먼저 만드세요.</p>
       )}
       {day.error && <p role="alert">{day.error}</p>}
       {day.cards.map((card) => (
