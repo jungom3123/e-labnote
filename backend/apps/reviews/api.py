@@ -48,6 +48,18 @@ def notifications_read(request):
     return ok({"updated": n})
 
 
+@api_view(["GET", "PUT"])
+def notification_preferences(request):
+    if request.method == "GET":
+        return ok(notifications.get_preferences(actor_of(request)))
+    return ok(notifications.set_preferences(actor_of(request), body(request), command_meta(request)))
+
+
+@api_view(["GET"])
+def notification_summary(request):
+    return ok(notifications.unread_summary(actor_of(request)))
+
+
 @api_view(["POST"])
 def notification_read(request, nid):
     notifications.mark_read(actor_of(request), nid)
@@ -61,5 +73,7 @@ urlpatterns = [
     path("projects/<uuid:pid>/reviewers", reviewers),
     path("notifications", notification_list),
     path("notifications/read", notifications_read),
+    path("notifications/preferences", notification_preferences),
+    path("notifications/summary", notification_summary),
     path("notifications/<uuid:nid>/read", notification_read),
 ]

@@ -392,7 +392,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 검증: `cd backend && pytest tests/integration/test_notifications.py -q`
 - [x] 커밋: `feat: refine in-app review notifications`
 
-> **T20 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_notifications.py` 5건 실패 확인. GREEN — 5 passed, 전체 `pytest -q` 267 passed·6 skipped, `npm run test:e2e` 29 passed. 구현: 알림마다 `state`(검토 요청: 처리 필요·이미 처리됨·이전 버전, 결과 알림: 안내)와 `group`(노트 ID, 볼 수 없으면 `restricted`)을 붙인다. 권한이 사라진 노트는 제목·번호·상태(`UNKNOWN`)를 숨긴다. 같은 알림 한 번(기존 `dedup_key`), 읽음은 사용자별이며 `POST /notifications/read`(`ids` 없으면 전부)로 여러 건을 한 번에 처리하되 본인 알림만 바뀐다. 화면은 노트별 묶음·안 읽은 개수·‘이 묶음 읽음’·‘모두 읽음’. 계획 인터페이스의 알림 설정(`NotificationPreferenceInput`)은 시험 항목이 없어 만들지 않았다. 이메일·메신저 연결도 없다.
+> **T20 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_notifications.py` 5건 실패 확인. GREEN — 5 passed, 전체 `pytest -q` 267 passed·6 skipped, `npm run test:e2e` 29 passed. 구현: 알림마다 `state`(검토 요청: 처리 필요·이미 처리됨·이전 버전, 결과 알림: 안내)와 `group`(노트 ID, 볼 수 없으면 `restricted`)을 붙인다. 권한이 사라진 노트는 제목·번호·상태(`UNKNOWN`)를 숨긴다. 같은 알림 한 번(기존 `dedup_key`), 읽음은 사용자별이며 `POST /notifications/read`(`ids` 없으면 전부)로 여러 건을 한 번에 처리하되 본인 알림만 바뀐다. 화면은 노트별 묶음·안 읽은 개수·‘이 묶음 읽음’·‘모두 읽음’. 이메일·메신저 연결은 없다. **후속(A-33):** 알림 설정을 추가했다 — `NotificationPreference`(사용자당 1행)에 끈 종류(승인·반려만)·처리된 요청 자동 읽음 표시·읽은 알림 숨김(7/30/90일)·노트별/시간순·메뉴 배지. `GET·PUT /notifications/preferences`, `GET /notifications/summary`. 시험 `tests/integration/test_notification_preferences.py`(8건, RED 8건 확인 후 GREEN), e2e `notifications.spec.ts`.
 
 ### T21. 기본 조회 공개·Author/Approver 역할
 

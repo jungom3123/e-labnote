@@ -46,6 +46,7 @@ function markCurrent(hash: string) {
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [caps, setCaps] = useState<Caps | null>(null);
+  const [badge, setBadge] = useState<{ unread: number; show_badge: boolean } | null>(null);
   const hash = useHash();
   useEffect(() => {
     loadMe().then(setMe, () => setMe(null));
@@ -53,6 +54,10 @@ function App() {
   useEffect(() => {
     if (me) api.get<Caps>("/me/capabilities").then(setCaps, () => setCaps(null));
   }, [me]);
+  useEffect(() => {
+    // 화면을 옮길 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
+    if (me) api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
+  }, [me, hash]);
 
   if (me === undefined) return null;
   if (me === null) return <LoginPage onLogin={setMe} />;
@@ -66,7 +71,10 @@ function App() {
         {!reviewOnly && <a href="#/">하루 작성</a>}
         <a href="#/search">검색</a>
         <a href="#/reviews">검토함</a>
-        <a href="#/notifications">알림</a>
+        <a href="#/notifications">
+          알림
+          {badge?.show_badge && badge.unread > 0 && <span className="badge info" aria-label={`안 읽은 알림 ${badge.unread}건`}> {badge.unread}</span>}
+        </a>
         {!reviewOnly && (
           <>
             <a href="#/projects">프로젝트</a>
