@@ -5,7 +5,7 @@ import { listProjects, Project } from "../projects/api";
 type ScopeType = "SYSTEM" | "PROJECT" | "COLLECTION";
 type Grant = { action: string; scope_type: ScopeType; scope_id: string | null; ownership: "ANY" | "SELF" };
 type CatalogItem = { action: string; label: string; scope_types: ScopeType[]; ownership: boolean; self_only: boolean };
-type RolePreset = { role: string; label: string; grants: { action: string; ownership: "ANY" | "SELF" }[] };
+type RolePreset = { role: string; label: string; scope: ScopeType; grants: { action: string; ownership: "ANY" | "SELF" }[] };
 type UserRow = { id: string; login_name: string; display_name: string; is_active: boolean };
 type GrantState = { authz_epoch: number; grants: Grant[]; catalog: CatalogItem[]; roles: RolePreset[]; outside_scope_count: number };
 type Preview = { added: Grant[]; removed: Grant[]; effective: Grant[] };
@@ -59,11 +59,12 @@ export function PermissionsPage() {
     });
   }
 
-  // 역할 묶음: 현재 프로젝트의 노트·의견 권한을 그 역할 묶음으로 바꾼다(실험자·책임자는 함께 가질 수 없음).
+  // 역할 묶음(A-31): 프로젝트에서는 노트·의견 권한을 Author/Approver 묶음으로 바꾸고(둘은 함께 가질 수 없음),
+  // 시스템에서는 Manager 묶음의 관리 권한을 더한다.
   function applyRole(role: RolePreset) {
     setPreview(null);
     setDraft((d) => [
-      ...d.filter((g) => !(inScope(g) && /^(notes|comments)\./.test(g.action))),
+      ...d.filter((g) => !(inScope(g) && (role.scope === "PROJECT" ? /^(notes|comments)\./.test(g.action) : role.grants.some((r) => r.action === g.action)))),
       ...role.grants.map((r) => ({ action: r.action, scope_type: scopeType, scope_id: currentScopeId, ownership: r.ownership })),
     ]);
   }
@@ -144,9 +145,9 @@ export function PermissionsPage() {
           {scopeReady && (
             <fieldset>
               <legend>{SCOPE_LABEL[scopeType]} 권한</legend>
-              {scopeType === "PROJECT" && (
+              {state.roles.some((r) => r.scope === scopeType) && (
                 <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                  {state.roles.map((r) => (
+                  {state.roles.filter((r) => r.scope === scopeType).map((r) => (
                     <button key={r.role} type="button" onClick={() => applyRole(r)}>{r.label} 묶음 적용</button>
                   ))}
                 </div>

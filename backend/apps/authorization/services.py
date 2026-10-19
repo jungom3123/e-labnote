@@ -112,7 +112,7 @@ def grant_bootstrap_admin(user) -> None:
 
 def role_presets() -> list:
     return [
-        {"role": r, "label": spec["label"], "grants": [{"action": a, "ownership": o} for a, o in spec["grants"]]}
+        {"role": r, "label": spec["label"], "scope": spec["scope"], "grants": [{"action": a, "ownership": o} for a, o in spec["grants"]]}
         for r, spec in ROLE_PRESETS.items()
     ]
 
@@ -122,7 +122,7 @@ def _assert_roles_separate(grants: set) -> None:
     reviewing = {k[2] for k in grants if k[0] == "notes.review"}
     writing = {k[2] for k in grants if k[0] in WRITE_ACTIONS}
     if reviewing & writing:
-        raise ValidationFailedError(fields={"grants": "같은 프로젝트에서 실험자(작성)와 책임자(검토) 권한을 함께 줄 수 없습니다."})
+        raise ValidationFailedError(fields={"grants": "같은 프로젝트에서 Author(작성)와 Approver(검토) 권한을 함께 줄 수 없습니다."})
 
 
 def holds(user_id, action: str, project_id) -> bool:
@@ -282,10 +282,10 @@ def replace_grants(
 
 # ---- 프로젝트 수명주기 연동 ----
 
-# 생성자는 그 프로젝트의 관리자이자 실험자다. 책임자(검토)는 시스템 관리자가 따로 지정한다(A-28).
+# 생성자는 그 프로젝트의 관리자이자 Author다. Approver는 Manager가 따로 지정한다(A-28, A-31).
 PROJECT_CREATOR_PRESET = [
     ("projects.manage", "ANY"), ("projects.members.manage", "ANY"), ("permissions.manage", "ANY"),
-    *ROLE_PRESETS["EXPERIMENTER"]["grants"],
+    *ROLE_PRESETS["AUTHOR"]["grants"],
 ]
 
 

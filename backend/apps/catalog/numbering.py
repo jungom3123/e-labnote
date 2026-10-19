@@ -41,7 +41,7 @@ def render(fmt: str, project_code: str, experiment: str, serial: int, width: int
 
 
 def experiment_part(entered, work_date) -> str:
-    """실험자가 넣은 실험번호(형식 자유), 없으면 실험일 `T` + yymmdd(A-26)."""
+    """Author가 넣은 실험번호(형식 자유), 없으면 실험일 `T` + yymmdd(A-26)."""
     entered = code_key(entered or "")
     return entered or "T" + work_date.strftime("%y%m%d")
 

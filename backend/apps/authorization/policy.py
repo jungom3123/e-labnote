@@ -46,15 +46,17 @@ DEFAULT_USER = [("notes.read", "SYSTEM")]
 # 남의 초안 열람(ANY)은 부여하지 않는다(A-29). 담당 인계는 responsible_user로 처리한다(A-30).
 SELF_ONLY = {"notes.draft.read"}
 
-# 실험자 작성 계열과 책임자 검토는 같은 프로젝트에서 한 사람에게 함께 주지 않는다(A-28, D-24).
+# Author 작성 계열과 Approver 검토는 같은 프로젝트에서 한 사람에게 함께 주지 않는다(A-28, A-31, D-24).
 WRITE_ACTIONS = {"notes.create", "notes.edit", "notes.submit", "notes.amend"}
 
+# 역할 묶음(A-31). Author·Approver는 프로젝트 범위, Manager는 시스템 범위. 묶음은 체크박스를 채우는 편의일 뿐이다.
 ROLE_PRESETS = {
-    "EXPERIMENTER": {"label": "실험자", "grants": [
+    "AUTHOR": {"label": "Author", "scope": "PROJECT", "grants": [
         ("notes.read", "ANY"), ("notes.create", "ANY"), ("notes.draft.read", "SELF"), ("notes.edit", "SELF"),
         ("notes.submit", "SELF"), ("notes.amend", "ANY"), ("comments.write", "ANY"),
     ]},
-    "REVIEWER": {"label": "책임자", "grants": [
+    "APPROVER": {"label": "Approver", "scope": "PROJECT", "grants": [
         ("notes.read", "ANY"), ("notes.review", "ANY"), ("comments.write", "ANY"),
     ]},
+    "MANAGER": {"label": "Manager", "scope": "SYSTEM", "grants": [(a, "ANY") for a in BOOTSTRAP_ADMIN]},
 }

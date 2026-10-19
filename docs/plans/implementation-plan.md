@@ -394,14 +394,14 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 > **T20 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_notifications.py` 5건 실패 확인. GREEN — 5 passed, 전체 `pytest -q` 267 passed·6 skipped, `npm run test:e2e` 29 passed. 구현: 알림마다 `state`(검토 요청: 처리 필요·이미 처리됨·이전 버전, 결과 알림: 안내)와 `group`(노트 ID, 볼 수 없으면 `restricted`)을 붙인다. 권한이 사라진 노트는 제목·번호·상태(`UNKNOWN`)를 숨긴다. 같은 알림 한 번(기존 `dedup_key`), 읽음은 사용자별이며 `POST /notifications/read`(`ids` 없으면 전부)로 여러 건을 한 번에 처리하되 본인 알림만 바뀐다. 화면은 노트별 묶음·안 읽은 개수·‘이 묶음 읽음’·‘모두 읽음’. 계획 인터페이스의 알림 설정(`NotificationPreferenceInput`)은 시험 항목이 없어 만들지 않았다. 이메일·메신저 연결도 없다.
 
-### T21. 기본 조회 공개·실험자/책임자 역할
+### T21. 기본 조회 공개·Author/Approver 역할
 
 - **요구사항:** FR-003, FR-011, FR-017(A-20, A-28, A-29) · **선행:** T15
 - [x] 시험: 새 사용자는 기본으로 모든 프로젝트 제출본·과거 버전 조회 가능; 관리자가 회수하면 즉시 거부; 남의 초안은 관리자 부여로도 열람 불가(공식 인계받은 담당자만 예외, AT-051 회귀); 원본 다운로드는 기본 공개 아님; 같은 프로젝트에서 작성 계열과 검토 권한 동시 부여 거부; 모바일에서 조회 누구나·승인은 지정 검토자만.
-- [x] 구현: 기본 권한 묶음에 SYSTEM 범위 `notes.read` 추가, `notes.draft.read`의 ANY 범위 제거, 실험자·책임자 기본 묶음과 역할 충돌 검사 추가(D-24), 프로젝트 생성자 묶음 정리. 기본 거부 구조는 유지.
+- [x] 구현: 기본 권한 묶음에 SYSTEM 범위 `notes.read` 추가, `notes.draft.read`의 ANY 범위 제거, Author·Approver 기본 묶음과 역할 충돌 검사 추가(D-24), 프로젝트 생성자 묶음 정리. 기본 거부 구조는 유지.
 - [x] 커밋: `feat: default note visibility for signed-in users`
 
-> **T21 작업 기록 (2026-10-19, SQLite):** RED — `tests/security/test_default_visibility.py` 6건 실패 확인. GREEN — `pytest -q` 200 passed·6 skipped, `npm run test:e2e` 23 passed. 구현: `notes.read`에 SYSTEM 범위 허용, 계정 발급·최초 관리자에게 기본 부여, 검색·로트 추적·프로젝트 목록이 SYSTEM 열람을 반영. `notes.draft.read`는 본인(SELF)만 부여 가능, 기존 ANY grant는 마이그레이션 0002에서 제거하고 기존 활성 사용자에게 기본 열람을 부여. 같은 프로젝트의 작성 계열+검토 동시 보유는 422. 책임자에게 담당 인계 거부. 권한 화면에 ‘실험자/책임자 묶음 적용’ 버튼. 프로젝트 생성자 묶음 = 관리 + 실험자. 기존 모바일 e2e는 검토자에게 작성 권한을 함께 주던 준비 단계를 역할 분리에 맞게 고쳤다.
+> **T21 작업 기록 (2026-10-19, SQLite):** RED — `tests/security/test_default_visibility.py` 6건 실패 확인. GREEN — `pytest -q` 200 passed·6 skipped, `npm run test:e2e` 23 passed. 구현: `notes.read`에 SYSTEM 범위 허용, 계정 발급·최초 관리자에게 기본 부여, 검색·로트 추적·프로젝트 목록이 SYSTEM 열람을 반영. `notes.draft.read`는 본인(SELF)만 부여 가능, 기존 ANY grant는 마이그레이션 0002에서 제거하고 기존 활성 사용자에게 기본 열람을 부여. 같은 프로젝트의 작성 계열+검토 동시 보유는 422. Approver에게 담당 인계 거부. 권한 화면에 ‘Author/Approver 묶음 적용’ 버튼. 프로젝트 생성자 묶음 = 관리 + Author. 기존 모바일 e2e는 검토자에게 작성 권한을 함께 주던 준비 단계를 역할 분리에 맞게 고쳤다.
 
 ### T22. 프로젝트 배합번호 형식·자동 발급
 
@@ -410,7 +410,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 구현: 프로젝트 설정에 형식 저장, 서버 원자적 다음 번호 발급(D-19, D-23).
 - [x] 커밋: `feat: per-project formulation number formats`
 
-> **T22 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_formulation_numbers.py` 12건 실패 확인. GREEN — 13 passed, 전체 `pytest -q` 213 passed·6 skipped, `npm run test:e2e` 24 passed. 구현: `Project.formulation_format`, 프로젝트 배합표 `Collection.is_formulation_table`(프로젝트당 1개), `Formulation.code_key`(공백 제거 유일)·`seq`(표 순서), `apps/catalog/numbering.py`(해석·표기·다음 일련번호·발급). 발급은 프로젝트 행 잠금 + 요청키로 1회 처리. 발급 권한은 프로젝트 `notes.create`(실험자). 형식 1·2의 ‘이전 행’은 표 전체의 마지막 행, 형식 3은 같은 실험번호의 마지막 행. 직접 입력한 일련번호가 이미 쓰였으면 422. 프로젝트 생성·상세 화면에 형식 선택.
+> **T22 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_formulation_numbers.py` 12건 실패 확인. GREEN — 13 passed, 전체 `pytest -q` 213 passed·6 skipped, `npm run test:e2e` 24 passed. 구현: `Project.formulation_format`, 프로젝트 배합표 `Collection.is_formulation_table`(프로젝트당 1개), `Formulation.code_key`(공백 제거 유일)·`seq`(표 순서), `apps/catalog/numbering.py`(해석·표기·다음 일련번호·발급). 발급은 프로젝트 행 잠금 + 요청키로 1회 처리. 발급 권한은 프로젝트 `notes.create`(Author). 형식 1·2의 ‘이전 행’은 표 전체의 마지막 행, 형식 3은 같은 실험번호의 마지막 행. 직접 입력한 일련번호가 이미 쓰였으면 422. 프로젝트 생성·상세 화면에 형식 선택.
 
 ### T23. 본문 편집기(제목·목록·첨자·표)
 

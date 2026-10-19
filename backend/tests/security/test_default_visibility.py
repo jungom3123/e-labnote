@@ -93,10 +93,12 @@ def test_writer_and_reviewer_roles_cannot_overlap_in_a_project(world):
 def test_role_presets_match_roles():
     from apps.authorization.policy import ROLE_PRESETS, WRITE_ACTIONS
 
-    experimenter = {a for a, _ in ROLE_PRESETS["EXPERIMENTER"]["grants"]}
-    reviewer = {a for a, _ in ROLE_PRESETS["REVIEWER"]["grants"]}
-    assert WRITE_ACTIONS <= experimenter and "notes.review" not in experimenter
-    assert "notes.review" in reviewer and not (WRITE_ACTIONS & reviewer)
+    author = {a for a, _ in ROLE_PRESETS["AUTHOR"]["grants"]}
+    approver = {a for a, _ in ROLE_PRESETS["APPROVER"]["grants"]}
+    manager = {a for a, _ in ROLE_PRESETS["MANAGER"]["grants"]}
+    assert WRITE_ACTIONS <= author and "notes.review" not in author
+    assert "notes.review" in approver and not (WRITE_ACTIONS & approver)
+    assert {"users.manage", "permissions.manage"} <= manager and not (manager & (WRITE_ACTIONS | {"notes.review"}))
 
 
 def test_handover_lets_new_experimenter_continue_but_not_a_reviewer(world, make_user):

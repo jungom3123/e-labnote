@@ -74,7 +74,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 
 관련 표시용 부수 권한은 묶어서 안내하되, 클릭 하나로 시스템 관리·연구내용 열람·원본 다운로드를 무조건 함께 부여하지 않는다. 권한 관리자는 자신에게 위임된 범위를 넘어 다른 관리자 권한을 만들 수 없다. 마지막 활성 시스템 관리자의 권한 제거는 대체 관리자 없이는 막는 안을 사용한다.
 
-초안 공개(A-29 확정): 작성자만 열람한다. 다른 사람 초안 열람 체크박스는 두지 않는다(유일한 예외는 공식 담당 인계, A-30). 제출본은 로그인 사용자 전원에게 기본 공개하고(A-20) 관리자가 인원별로 줄일 수 있다. 실험자(작성 계열)와 책임자(`notes.review`) 권한은 같은 프로젝트에서 한 사람에게 함께 부여하지 않는다(D-24). 자기 검토는 기본 금지이며 최초 작성자 또는 실제 제출자의 자기 승인으로 처리되지 않게 한다.
+초안 공개(A-29 확정): 작성자만 열람한다. 다른 사람 초안 열람 체크박스는 두지 않는다(유일한 예외는 공식 담당 인계, A-30). 제출본은 로그인 사용자 전원에게 기본 공개하고(A-20) 관리자가 인원별로 줄일 수 있다. Author(작성 계열)와 Approver(`notes.review`) 권한은 같은 프로젝트에서 한 사람에게 함께 부여하지 않는다(D-24). 자기 검토는 기본 금지이며 최초 작성자 또는 실제 제출자의 자기 승인으로 처리되지 않게 한다.
 
 ## 3. 상태·모드 가드
 
@@ -222,7 +222,7 @@ Content-Type: application/json
 | POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + 프로젝트 notes.create |
 | GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 권한 notes.read |
 | POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 원본 프로젝트 notes.read + 노트 수정 권한 |
-| POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(실험자) |
+| POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(Author) |
 | GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록 |
 | GET / POST | /source-documents | SDS/MSDS/TDS/COA/원본 문서 메타데이터 |
 | POST | /source-documents/{id}/versions | 원본 AssetVersion을 연결한 개정본 |
