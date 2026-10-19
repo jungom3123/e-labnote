@@ -210,3 +210,17 @@ def test_tls_issue_chains_to_stable_local_ca_and_enables_https(tmp_path):
     assert again.serial_number == ca.serial_number
     with pytest.raises(ValueError):
         tls.issue(cfg, [" "])
+
+
+def test_busy_web_port_is_detected_before_start(tmp_path):
+    import socket
+
+    from eln.runtime import _port_in_use
+
+    cfg = elncfg.create(tmp_path / "data", db_port=50008)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        cfg.port = s.getsockname()[1]
+        assert _port_in_use(cfg)
+    assert not _port_in_use(cfg)

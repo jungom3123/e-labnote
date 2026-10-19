@@ -122,6 +122,16 @@ class BackupScheduler(threading.Thread):
                 self.stop_event.wait(1800)
 
 
+def _port_in_use(cfg: Config) -> bool:
+    """Windows는 같은 포트를 두 번 열어도 실패하지 않을 수 있어(SO_REUSEADDR) 먼저 접속해 본다."""
+    import socket
+
+    host = "127.0.0.1" if cfg.bind in ("0.0.0.0", "::") else cfg.bind
+    with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as s:
+        s.settimeout(1)
+        return s.connect_ex((host, cfg.port)) == 0
+
+
 def _upgrade(cfg: Config) -> None:
     """새 버전의 DB 변경이 있으면 먼저 DB를 덤프하고 적용한다(되돌리기용, 원본 파일은 바뀌지 않는다)."""
     from eln import postgres
@@ -186,7 +196,14 @@ def serve(cfg: Config) -> int:
             from cheroot.ssl.builtin import BuiltinSSLAdapter
 
             server.ssl_adapter = BuiltinSSLAdapter(str(cfg.tls_cert), str(cfg.tls_key))
-        server.prepare()
+        if _port_in_use(cfg):
+            log.error("웹 포트 %s를 이미 다른 프로그램이 쓰고 있습니다. eln.json의 port를 바꾸세요.", cfg.port)
+            return 1
+        try:
+            server.prepare()
+        except OSError as e:
+            log.error("웹 포트 %s를 열 수 없습니다(%s). 다른 프로그램이 쓰고 있으면 eln.json의 port를 바꾸세요.", cfg.port, e)
+            return 1
         threading.Thread(target=server.serve, daemon=True, name="web").start()
         log.info("접속 주소: %s  (종료: Ctrl+C 또는 eln stop)", url(cfg))
         while not stop_file.exists():
