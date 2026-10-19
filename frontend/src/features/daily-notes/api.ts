@@ -24,6 +24,7 @@ export type Draft = {
   latest_submitted_revision_no: number | null;
   latest_finalized_revision_no: number | null;
   latest_finalized_revision_id: string | null;
+  attachments?: { id: string; asset_id: string; asset_version_id: string; filename: string; caption: string; scan_state: string }[];
 };
 export type DraftResponse = { note_id: string; draft_version: number; etag: string; draft: Draft; warnings?: string[] };
 

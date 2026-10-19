@@ -4,7 +4,7 @@ from rest_framework.decorators import api_view
 from apps.catalog import numbering
 from apps.core.auth import actor_of, command_meta
 from apps.core.http import body, ok
-from apps.imports import insert, table
+from apps.imports import extraction_insert, insert, table
 
 
 @api_view(["GET"])
@@ -49,6 +49,17 @@ def note_table_insert(request, note_id):
     return ok({"note_id": str(v.note_id), "draft_version": v.draft_version, "etag": v.etag, "draft": v.content}, status=201)
 
 
+@api_view(["GET"])
+def extraction_preview(request, note_id, vid):
+    return ok(extraction_insert.extraction_preview(actor_of(request), note_id, vid))
+
+
+@api_view(["POST"])
+def extraction_inserts(request, note_id):
+    v = extraction_insert.insert_extraction(actor_of(request), note_id, body(request), command_meta(request))
+    return ok({"note_id": str(v.note_id), "draft_version": v.draft_version, "etag": v.etag, "draft": v.content}, status=201)
+
+
 urlpatterns = [
     path("projects/<uuid:pid>/formulation-table", formulation_table),
     path("projects/<uuid:pid>/formulation-table/paste-preview", paste_preview),
@@ -58,4 +69,6 @@ urlpatterns = [
     path("projects/<uuid:pid>/formulation-table/rows", rows),
     path("formulation-table/rows/<uuid:fid>", row),
     path("notes/<uuid:note_id>/table-inserts", note_table_insert),
+    path("notes/<uuid:note_id>/extractions/<uuid:vid>", extraction_preview),
+    path("notes/<uuid:note_id>/extraction-inserts", extraction_inserts),
 ]

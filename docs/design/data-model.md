@@ -74,6 +74,7 @@ PermissionGrant의 scope_type은 SYSTEM/PROJECT/COLLECTION으로 제한한다. �
 | FormulationComponent | id, formulation_version_id, material_id, row_order, amount_decimal, unit, display_text | 기준 배합 표. 원본과 실제 실행값을 혼동하지 않음 |
 | TablePaste (T16) | id, project_id, raw_text, raw_sha256, unit, number_column, skipped_rows, created_by, created_at | 불변. 기존 시트 붙여넣기 원문(고정 사본)과 건너뛴 행 |
 | NoteTableInsert (T16) | id, note_id, source_project_id, formulation_version_ids, column_ids, columns_snapshot, include_remark, draft_version_after | 불변. 배합표 행·열을 노트 표로 넣은 공개 이력 |
+| ExtractionInsert (T17) | id, note_id, asset_version_id, extractor_id, extractor_version, segment_ids, locators, draft_version_after | 불변. 확인 후 본문에 넣은 추출 조각과 원본 위치 |
 | Collection 배합표 필드 (T16) | is_formulation_table, table_columns[{id,name,kind}], table_unit(%/g) | 프로젝트당 배합표 1개. 행 값은 FormulationVersion.frozen_metadata(cells·remark·unit·source) |
 | ExecutionRecord | id, experiment_id, formulation_version_id, executed_date, record_status | 실제 수행 기록. 기준 배합 버전 연결 |
 | ExecutionMaterial | execution_id, material_lot_id, actual_value, unit | 실제 기록 출처. 작성만으로 재고를 차감하지 않음 |

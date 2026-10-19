@@ -34,3 +34,18 @@ class NoteTableInsert(ImmutableModel):
     draft_version_after = models.IntegerField()
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ExtractionInsert(ImmutableModel):
+    """첨부 추출 결과 중 사용자가 확인하고 고른 조각을 본문에 넣은 기록(T17)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    note = models.ForeignKey("notes.Note", on_delete=models.PROTECT, related_name="+")
+    asset_version = models.ForeignKey("assets.AssetVersion", on_delete=models.PROTECT, related_name="+")
+    extractor_id = models.CharField(max_length=30)
+    extractor_version = models.CharField(max_length=20)
+    segment_ids = models.JSONField()
+    locators = models.JSONField()
+    draft_version_after = models.IntegerField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)

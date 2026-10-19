@@ -339,14 +339,18 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 ### T17. 추출 결과 확인·선택 삽입
 
 - **요구사항:** FR-022 · **선행:** T16
-- **경로:** `backend/apps/assets/extractors/; backend/apps/imports/extraction_insert.py; frontend/src/features/extraction-preview/`
+- **경로:** `backend/apps/assets/processing.py`(위치 조각 `SEGMENTERS`); `backend/apps/imports/extraction_insert.py; frontend/src/features/extraction-preview/`
 - **인터페이스:** 입력: ExtractionInsertInput. 출력: insert_extraction(actor: ActorContext, note_id: UUID, data: ExtractionInsertInput, meta: CommandMeta) -> NoteDraftView.
 - **시험 파일:** `backend/tests/integration/test_extraction_insert.py; frontend/tests/e2e/extraction-preview.spec.ts`
 
-- [ ] 시험: 원본 페이지·시트·셀 위치 보존; 추출 실패 후 원본 유지; 확인하지 않은 값 자동 확정 없음; 지원하지 않는 형식에 성공 표시 없음; 원본 읽기·공개 권한 검사.
-- [ ] 구현: 승인된 파일 형식에 한해 추출 결과와 원문을 비교하고 선택한 부분만 노트에 삽입한다. 스캔 OCR·모든 표 완벽 복원은 포함하지 않는다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_extraction_insert.py -q`
-- [ ] 커밋: `feat: add reviewed extraction insertion`
+- [x] 시험: 원본 페이지·시트·셀 위치 보존; 추출 실패 후 원본 유지; 확인하지 않은 값 자동 확정 없음; 지원하지 않는 형식에 성공 표시 없음; 원본 읽기·공개 권한 검사.
+- [x] 구현: 승인된 파일 형식에 한해 추출 결과와 원문을 비교하고 선택한 부분만 노트에 삽입한다. 스캔 OCR·모든 표 완벽 복원은 포함하지 않는다.
+- [x] 검증: `cd backend && pytest tests/integration/test_extraction_insert.py -q`
+- [x] 커밋: `feat: add reviewed extraction insertion`
+
+> **T17 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_extraction_insert.py` 실패 확인. GREEN — 8 passed, 전체 `pytest -q` 249 passed·6 skipped, `npm run test:e2e` 27 passed. 구현: 같은 원본 바이트·추출기 버전(`text-basic 1`)에서 위치가 붙은 조각을 다시 만든다 — TXT `n줄`, CSV `n행`(칸 목록, 표로 삽입), DOCX `문단 n`, PDF `n쪽 m줄`. XLSX·이미지는 ‘미지원’, 저장된 추출이 실패면 ‘실패’로 표시하고 조각·삽입이 없다(원본은 그대로). 대상은 이 노트에 첨부한 원본만이며 원본 열람 권한(`assets.read`)과 노트 수정 권한을 함께 검사한다. `confirmed: true` 없이는 넣지 않는다. 고른 조각은 원본 순서로 본문 끝에 넣고 마지막에 `출처: 파일명 vN · 위치들 (추출기 …)` 문단을 붙이며 `ExtractionInsert`(불변)에 기록한다. 초안 버전 확인(409)·요청키 1회. 출시 차단 시험의 ‘P1 미구현 경로’ 목록에서 구현된 불러오기·추출 삽입을 뺐다(범위 밖 차단은 유지).
+
+
 
 ### T18. 새 실험 복제·동일 실험 후속 기록
 

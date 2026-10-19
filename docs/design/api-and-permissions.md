@@ -215,6 +215,8 @@ Content-Type: application/json
 | POST | /projects/{id}/formulation-table/paste-preview · /pastes | 붙여넣기 미리보기 · 원자적 등록(`skip_error_rows`). 권한 notes.create |
 | POST·PUT | /projects/{id}/formulation-table/rows · /columns · /unit | 행 (+)·열 (+)·단위 % / g. 권한 notes.create |
 | PUT | /formulation-table/rows/{formulation_id} | 행 저장 = 새 배합 버전(`expected_version_no`) |
+| GET | /notes/{id}/extractions/{asset_version_id} | 이 노트 첨부의 추출 조각(위치 포함)·상태. 원본 assets.read |
+| POST | /notes/{id}/extraction-inserts | 확인(`confirmed`)한 조각만 본문에 삽입(`expected_draft_version`, 요청키) |
 | POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 원본 프로젝트 notes.read + 노트 수정 권한 |
 | POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(실험자) |
 | GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록 |

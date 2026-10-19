@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { DocNode, toDoc } from "../body/doc";
 import { RichBody } from "../body/RichBody";
+import { ExtractionDialog } from "../extraction-preview/ExtractionDialog";
 import { ImportDialog } from "../formulation-table/ImportDialog";
 import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
@@ -93,6 +94,7 @@ export function NoteCard(props: {
   const [recovery, setRecovery] = useState<Form | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [extracting, setExtracting] = useState<NonNullable<Draft["attachments"]>[number] | null>(null);
   const draftRef = useRef(draft);
   const formRef = useRef(form);
   const queue = useRef<SaveQueue<Form, DraftResponse> | null>(null);
@@ -331,12 +333,27 @@ export function NoteCard(props: {
         <RichBody value={form.body} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
         <button type="button" onClick={() => setImporting(true)} disabled={status === "saving" || status === "conflict"}>배합표에서 불러오기</button>
       </div>
+      {(draft.attachments ?? []).length > 0 && (
+        <section aria-label="첨부">
+          <span className="field-label">첨부</span>
+          {draft.attachments!.map((a) => (
+            <div key={a.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span>{a.filename}{a.caption ? ` · ${a.caption}` : ""}</span>
+              <button type="button" onClick={() => setExtracting(a)}>추출 결과 확인</button>
+            </div>
+          ))}
+        </section>
+      )}
       <footer>
         <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
         <button onClick={props.onHide}>닫기</button>
         <button className="danger" onClick={() => setDiscarding(true)}>폐기</button>
         <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary" style={{ marginLeft: "auto" }}>제출</button>
       </footer>
+      {extracting && (
+        <ExtractionDialog draft={draft} attachment={extracting} prepare={prepareImport} onCancel={() => setExtracting(null)}
+          onInserted={(res) => { setExtracting(null); clearRecovery(userId, res.draft.note_id); reopened(res.draft); }} />
+      )}
       {importing && (
         <ImportDialog draft={draft} projects={projects} prepare={prepareImport} onCancel={() => setImporting(false)}
           onInserted={(res) => { setImporting(false); clearRecovery(userId, res.draft.note_id); reopened(res.draft); }} />
