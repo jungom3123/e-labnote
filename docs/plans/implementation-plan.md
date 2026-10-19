@@ -320,9 +320,11 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 ## 7. P1 채택 후속 기능
 
-### T16. 배합 불러오기 마법사
+### T16. 배합표 이관·입력 폼·불러오기 마법사
 
-- **요구사항:** FR-021 · **선행:** T15
+> **2026-10-19 범위 변경(A-18):** 원본은 XLSX/CSV 업로드가 아니라 프로젝트 배합표다. 기존 시트는 붙여넣기 이관(기능 명세 8.6), 새 배합은 입력 폼(8.7)으로 넣는다. 아래 시험에 AT-071·AT-072를 더한다. 원본 파일 대신 붙여넣은 원문 고정 사본이 출처다.
+
+- **요구사항:** FR-021 · **선행:** T15, T22, T23
 - **경로:** `backend/apps/imports/{models,contracts,selection,services,api}.py; frontend/src/features/import-wizard/`
 - **인터페이스:** 입력: ImportStartInput, ImportSelectionInput, ImportCommitInput. 출력: begin_import(actor: ActorContext, data: ImportStartInput) -> UUID; commit_import(actor: ActorContext, session_id: UUID, data: ImportCommitInput, meta: CommandMeta) -> NoteDraftView.
 - **시험 파일:** `backend/tests/integration/test_imports.py; backend/tests/security/test_import_visibility.py; frontend/tests/e2e/import-wizard.spec.ts`
@@ -379,6 +381,34 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [ ] 구현: 기본 검토함 이후 읽음·묶음·중복 방지 사용성을 개선한다. 이메일·메신저 연결은 자동 포함하지 않는다.
 - [ ] 검증: `cd backend && pytest tests/integration/test_notifications.py -q`
 - [ ] 커밋: `feat: refine in-app review notifications`
+
+### T21. 기본 조회 공개·실험자/책임자 역할
+
+- **요구사항:** FR-003, FR-011, FR-017(A-20, A-28, A-29) · **선행:** T15
+- [ ] 시험: 새 사용자는 기본으로 모든 프로젝트 제출본·과거 버전 조회 가능; 관리자가 회수하면 즉시 거부; 남의 초안은 관리자 부여로도 열람 불가(공식 인계받은 담당자만 예외, AT-051 회귀); 원본 다운로드는 기본 공개 아님; 같은 프로젝트에서 작성 계열과 검토 권한 동시 부여 거부; 모바일에서 조회 누구나·승인은 지정 검토자만.
+- [ ] 구현: 기본 권한 묶음에 SYSTEM 범위 `notes.read` 추가, `notes.draft.read`의 ANY 범위 제거, 실험자·책임자 기본 묶음과 역할 충돌 검사 추가(D-24), 프로젝트 생성자 묶음 정리. 기본 거부 구조는 유지.
+- [ ] 커밋: `feat: default note visibility for signed-in users`
+
+### T22. 프로젝트 배합번호 형식·자동 발급
+
+- **요구사항:** FR-026(A-22, A-26, A-27) · **선행:** T15
+- [ ] 시험: 형식 1·2·3 번호 생성·인식; 공백만 다른 번호 동일 취급; 실험번호 미입력 시 실험일 `T yymmdd`; 기존 번호+1·형식 불일치 시 1·임의 값 뒤 +1·사용 중 값 건너뜀; 동시 발급 중복 없음; 첫 발급 후 형식 변경 거부.
+- [ ] 구현: 프로젝트 설정에 형식 저장, 서버 원자적 다음 번호 발급(D-19, D-23).
+- [ ] 커밋: `feat: per-project formulation number formats`
+
+### T23. 본문 편집기(제목·목록·첨자·표)
+
+- **요구사항:** FR-010(A-19), AT-056 표 부분 · **선행:** T15
+- [ ] 시험: 제목·목록·아래/위첨자·표 저장·복원; 기존 문단 본문 변환 무손실; 버전 비교·검색·내보내기가 새 구조를 읽음; 한국어 조합 입력 중 저장 확정 없음.
+- [ ] 구현: Tiptap 3.x MIT 패키지만 사용, 버전 고정(D-16). `body_schema_version` 올리고 변환 규칙 추가.
+- [ ] 커밋: `feat: structured rich-text body editor`
+
+### T24. 노트 URL·이미지·텍스트 복사
+
+- **요구사항:** FR-025(A-21) · **선행:** T15, T23
+- [ ] 시험: URL은 여러 노트 복사; 이미지·텍스트 요청에 노트 2개 이상이면 거부; 권한 없는 노트 내용 미포함; 복사마다 감사기록; 모바일은 URL만.
+- [ ] 구현: 서버가 텍스트·이미지 내용을 권한 검사 후 생성, 브라우저 Clipboard API로 복사(D-20).
+- [ ] 커밋: `feat: single-note copy and multi-note link copy`
 
 ## 8. 개발 순서와 병렬화 경계
 
