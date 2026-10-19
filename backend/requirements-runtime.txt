@@ -1,4 +1,4 @@
-# 제품 실행에 필요한 패키지만(시험 도구 제외). 설치: pip install -r requirements-runtime.txt
+# Runtime packages for the product server only (no test tools). Install: pip install -r requirements-runtime.txt
 asgiref==3.12.1
 cffi==2.1.1
 cheroot==11.1.2
