@@ -80,6 +80,8 @@ export function NoteCard(props: {
   userId: string;
   workDate: string;
   projects: Project[];
+  /** 이 사용자가 노트를 만들 수 있는 프로젝트(없으면 전부 표시, 서버가 다시 검사한다) */
+  writable?: Set<string>;
   onCreated: (d: Draft) => void;
   onHide: () => void;
   onVoided: () => void;
@@ -242,7 +244,7 @@ export function NoteCard(props: {
           프로젝트
           <select defaultValue="" onChange={(e) => e.target.value && create(e.target.value)}>
             <option value="">선택</option>
-            {projects.filter((p) => p.status === "ACTIVE").map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+            {projects.filter((p) => p.status === "ACTIVE" && (!props.writable || props.writable.has(p.id))).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
         <button onClick={props.onHide}>닫기</button>

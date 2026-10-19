@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { api } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
 import { todaySeoul } from "./api";
 import { useDayCards } from "./cardStore";
@@ -23,9 +24,19 @@ export function DailyWorkspace({ userId }: { userId: string }) {
     setDate(next);
   }
 
+  const [writable, setWritable] = useState<Set<string> | undefined>(undefined);
+
   useEffect(() => {
     listProjects().then(setProjects, () => setProjects([]));
+    // 메뉴·선택지 표시용일 뿐, 실제 권한은 서버가 매 요청 검사한다
+    api.get<{ grants: { action: string; scope_type: string; scope_id: string | null }[] }>("/me/capabilities").then((caps) => {
+      const g = caps.grants.filter((x) => x.action === "notes.create");
+
+      setWritable(g.some((x) => x.scope_type === "SYSTEM") ? undefined : new Set(g.map((x) => x.scope_id ?? "")));
+    }, () => setWritable(undefined));
   }, []);
+
+  const noWritable = writable !== undefined && !projects.some((p) => p.status === "ACTIVE" && writable.has(p.id));
 
   async function saveAll() {
     setSummary("");
@@ -38,10 +49,13 @@ export function DailyWorkspace({ userId }: { userId: string }) {
       <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
         <h1 style={{ margin: 0 }}>하루 작성</h1>
         <label>업무일 <input type="date" value={date} onChange={(e) => changeDate(e.target.value)} /></label>
-        <button className="primary" onClick={day.add}>노트 추가</button>
+        <button className="primary" onClick={day.add} disabled={noWritable}>노트 추가</button>
         <button onClick={saveAll}>전체 저장</button>
         {summary && <span role="status" aria-label="일괄 결과">{summary}</span>}
       </div>
+      {noWritable && (
+        <p className="notice info">노트를 쓸 수 있는 프로젝트가 없습니다. 관리자에게 프로젝트의 Author 권한을 요청하세요. 관리자라면 <a href="#/projects">프로젝트</a>를 먼저 만드세요.</p>
+      )}
       {day.error && <p role="alert">{day.error}</p>}
       {day.cards.map((card) => (
         <NoteCard
@@ -51,13 +65,14 @@ export function DailyWorkspace({ userId }: { userId: string }) {
           workDate={date}
           onStatus={(s) => statuses.current.set(card.localId, s)}
           projects={projects}
+          writable={writable}
           onCreated={(d) => day.created(card.localId, d)}
           onHide={() => day.hide(card.localId)}
           onVoided={() => day.remove(card.localId)}
           register={(save) => day.register(card.localId, save)}
         />
       ))}
-      {day.cards.length === 0 && <p>이 날짜에 작성 중인 노트가 없습니다. ‘노트 추가’로 시작하세요.</p>}
+      {day.cards.length === 0 && !noWritable && <p>이 날짜에 작성 중인 노트가 없습니다. ‘노트 추가’로 시작하세요.</p>}
     </main>
   );
 }
