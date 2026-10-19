@@ -17,6 +17,7 @@ from apps.core.errors import (
 )
 from apps.core.idempotency import run_once
 from apps.core.validation import date_or_none, get_or_404
+from apps.notes import body as body_doc
 from apps.notes.contracts import DraftCreateInput, DraftSaveResult, etag_of
 from apps.notes.models import Note, NoteCounter, NoteWorkingCopy, ResponsibilityTransfer
 from apps.projects.models import Project
@@ -118,7 +119,7 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "draft_version": d.row_version, "title": d.title, "work_date": d.work_date.isoformat(),
         "purpose": d.purpose, "result_summary": d.result_summary, "result_status": d.result_status,
         "interpretation": d.interpretation, "formulation_description": d.formulation_description,
-        "body_json": d.body_json, "body_schema_version": d.body_schema_version,
+        "body_json": body_doc.to_doc(d.body_json), "body_schema_version": body_doc.SCHEMA_VERSION,
         "template_version_id": str(d.template_version_id) if d.template_version_id else None,
         "primary_experiment_state": d.primary_experiment_state, "primary_experiment": _experiment_view(d.primary_experiment),
         "experiment_none_reason": d.experiment_none_reason,
@@ -173,7 +174,8 @@ def create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) 
             author_user_id=actor.user_id, responsible_user_id=actor.user_id,
         )
         NoteWorkingCopy.objects.create(
-            note=note, work_date=work_date, body_json=body, template_version_id=template_version_id, updated_by_id=actor.user_id,
+            note=note, work_date=work_date, body_json=body_doc.to_doc(body), body_schema_version=body_doc.SCHEMA_VERSION,
+            template_version_id=template_version_id, updated_by_id=actor.user_id,
         )
         append_event(actor, "note.created", ResourceRef("note", note.id), meta)
         index_draft(note)
@@ -282,7 +284,7 @@ def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list
         body = changes["body_json"]
         if not isinstance(body, dict) or len(json.dumps(body, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
             raise ValidationFailedError(fields={"body_json": "본문 형식·크기를 확인하세요."})
-        d.body_json = body
+        d.body_json, d.body_schema_version = body_doc.validate(body), body_doc.SCHEMA_VERSION
 
     def experiment(value):
         try:

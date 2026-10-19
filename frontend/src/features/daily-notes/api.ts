@@ -1,3 +1,4 @@
+import type { DocNode, LegacyBody } from "../body/doc";
 import { api, newRequestKey } from "../../api/client";
 
 export type NumberState = "UNSET" | "LINKED" | "NONE";
@@ -13,7 +14,7 @@ export type Draft = {
   work_date: string;
   result_summary: string;
   result_status: string;
-  body_json: { blocks?: { type: string; text: string }[] };
+  body_json: DocNode | LegacyBody;
   primary_experiment_state: NumberState;
   primary_experiment: { id: string; code: string; title: string } | null;
   experiment_none_reason: string | null;

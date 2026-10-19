@@ -99,7 +99,7 @@ def test_template_body_is_copied_at_creation(admin, project):
     tpl.create_template_version(a, t, {"field_schema": [], "initial_body": {"blocks": []}}, meta())
     tpl.retire_template(a, t, meta())
     d = notes().get_draft(a, v.note_id)
-    assert d["body_json"] == {"blocks": [{"type": "paragraph", "text": "목적:"}]}
+    assert d["body_json"] == {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "목적:"}]}]}
     assert d["template_version_id"] == str(tv.id)
 
 

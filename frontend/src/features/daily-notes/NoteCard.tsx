@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
+import { DocNode, toDoc } from "../body/doc";
+import { RichBody } from "../body/RichBody";
 import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
 import { createNote, discardNote, Draft, DraftResponse, getDraft, NumberState, resumeReturned, saveDraft, startAmendment } from "./api";
@@ -12,7 +14,7 @@ export type Form = {
   title: string;
   result_status: string;
   result_summary: string;
-  body: string;
+  body: DocNode;
   expState: NumberState;
   expId: string;
   expReason: string;
@@ -36,7 +38,7 @@ export function formOf(d: Draft): Form {
     title: d.title,
     result_status: d.result_status,
     result_summary: d.result_summary,
-    body: (d.body_json.blocks ?? []).map((b) => b.text).join("\n"),
+    body: toDoc(d.body_json),
     expState: d.primary_experiment_state,
     expId: d.primary_experiment?.id ?? "",
     expReason: d.experiment_none_reason ?? "NON_EXPERIMENT",
@@ -50,7 +52,7 @@ export function changesOf(f: Form, d: Draft) {
     title: f.title,
     result_status: f.result_status,
     result_summary: f.result_summary,
-    body_json: { blocks: f.body.split("\n").map((text) => ({ type: "paragraph", text })) },
+    body_json: f.body,
     primary_experiment_state: f.expState,
     primary_experiment_id: f.expState === "LINKED" ? f.expId : null,
     experiment_none_reason: f.expState === "NONE" ? f.expReason : null,
@@ -169,7 +171,7 @@ export function NoteCard(props: {
   }
 
   function applyRecovery() {
-    if (recovery) edit(recovery);
+    if (recovery) edit({ ...recovery, body: toDoc(recovery.body) }); // 옛 탭 기록은 문자열 본문일 수 있다
     setRecovery(null);
   }
 
@@ -317,7 +319,10 @@ export function NoteCard(props: {
         </label>
       </div>
       <label>결과 요약 <textarea value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
-      <label>본문 <textarea value={form.body} rows={4} onChange={(e) => edit({ body: e.target.value })} {...ime} style={wide} /></label>
+      <div>
+        <span className="field-label">본문</span>
+        <RichBody value={form.body} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
+      </div>
       <footer>
         <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
         <button onClick={props.onHide}>닫기</button>

@@ -3,6 +3,7 @@ import difflib
 
 from apps.core.contracts import ActorContext
 from apps.core.errors import NotFoundError, ValidationFailedError
+from apps.notes.body import lines
 from apps.notes.models import NoteRevision
 from apps.notes.services import can_view_revision
 
@@ -21,7 +22,7 @@ def _ref_label(snap, kind) -> str:
 
 
 def _lines(snap) -> list:
-    return [b.get("text", "") for b in (snap.get("body_json") or {}).get("blocks", [])]
+    return lines(snap.get("body_json"))
 
 
 def _visible(actor, revision_id) -> NoteRevision:

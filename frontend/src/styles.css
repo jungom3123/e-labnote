@@ -190,3 +190,14 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 @media (prefers-reduced-motion: reduce) {
   button:active:not(:disabled) { transform: none; }
 }
+
+/* 노트 본문 편집기(T23) */
+.field-label { display: block; color: var(--color-body); font-size: 14px; line-height: 21px; }
+.rich-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-xs); }
+.rich-toolbar button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.rich-toolbar button[aria-pressed="true"] { background: var(--color-primary-strong); color: #ffffff; }
+.rich-body { min-height: 96px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: 8px; background: var(--color-canvas); }
+.rich-body:focus { outline: 2px solid var(--color-primary-strong); outline-offset: 1px; }
+.rich-body p, .note-body p { margin: 0; }
+.rich-body table td, .rich-body table th, .note-body td, .note-body th { border: 1px solid var(--color-border); min-width: 48px; }
+.rich-body .selectedCell { background: var(--color-weak-bg); }

@@ -1,3 +1,4 @@
+import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { ExportPanel } from "../exports/ExportPanel";
@@ -69,7 +70,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           </div>
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project.code} · 작성 {snap.author.display_name}</p>
           <p style={{ margin: 0 }}>결과: {snap.result_summary}</p>
-          {(snap.body_json.blocks ?? []).map((b, i) => <p key={i} style={{ margin: 0 }}>{b.text}</p>)}
+          <BodyView body={snap.body_json} />
           <h3 style={{ margin: "8px 0 0" }}>내부 확인 서명</h3>
           <ul>
             {selected.attestations.map((a) => (

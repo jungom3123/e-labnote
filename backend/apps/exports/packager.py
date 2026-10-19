@@ -58,7 +58,9 @@ def _markdown(rev, snap, attestations) -> str:
     for label, key in (("목적", "purpose"), ("결과", "result_summary"), ("해석", "interpretation")):
         if snap.get(key):
             lines += [f"## {label}", snap[key], ""]
-    blocks = [b.get("text", "") for b in (snap.get("body_json") or {}).get("blocks", [])]
+    from apps.notes.body import lines as body_lines
+
+    blocks = body_lines(snap.get("body_json"))
     if any(blocks):
         lines += ["## 본문", *blocks, ""]
     if snap.get("attachments"):

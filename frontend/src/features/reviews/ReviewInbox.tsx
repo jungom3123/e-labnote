@@ -1,3 +1,4 @@
+import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { decide, getReview, InboxItem, listInbox, reauthenticate, ReviewDetail } from "./api";
@@ -67,7 +68,7 @@ export function ReviewInbox() {
             {" · "}배합번호: {snap.primary_formulation ? `${snap.primary_formulation.code} v${snap.primary_formulation.version_no}` : `없음 (${NONE[snap.formulation_none_reason ?? ""] ?? ""})`}
           </p>
           <p style={{ margin: 0 }}>결과({RESULT_STATUS[snap.result_status] ?? snap.result_status}): {snap.result_summary}</p>
-          {(snap.body_json.blocks ?? []).map((b, i) => <p key={i} style={{ margin: 0 }}>{b.text}</p>)}
+          <BodyView body={snap.body_json} />
           {snap.attachments.length > 0 && (
             <ul aria-label="첨부">{snap.attachments.map((a) => <li key={a.sha256}>{a.filename} · {a.caption} · sha256 {a.sha256.slice(0, 12)}…</li>)}</ul>
           )}

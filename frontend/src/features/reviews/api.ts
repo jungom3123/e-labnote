@@ -1,3 +1,4 @@
+import type { DocNode, LegacyBody } from "../body/doc";
 import { api, newRequestKey } from "../../api/client";
 
 export type Reviewer = { id: string; login_name: string; display_name: string };
@@ -20,7 +21,7 @@ export type Snapshot = {
   result_summary: string;
   purpose: string;
   interpretation: string;
-  body_json: { blocks?: { text: string }[] };
+  body_json: DocNode | LegacyBody;
   project: { code: string; name: string };
   primary_experiment_state: string;
   primary_experiment: { code: string; title: string } | null;
