@@ -13,7 +13,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[2] / "backend"
+# 배포 묶음 시험: ELN_BACKEND=<묶음>/app/backend 로 묶음 코드를 쓴다
+BACKEND = Path(os.environ.get("ELN_BACKEND") or Path(__file__).resolve().parents[2] / "backend")
 PASSWORD = "synthetic-Smoke-admin-2026"  # 합성 시험 계정 전용
 
 
@@ -30,7 +31,7 @@ class Browser:
         self.base, self.jar = base, http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
 
-    def call(self, method, path, body=None, key=None):
+    def call(self, method, path, body=None, key=None, if_match=None):
         csrf = next((c.value for c in self.jar if c.name == "csrftoken"), None)
         if csrf is None and method != "GET":
             self.call("GET", "/api/v1/auth/csrf")
@@ -40,6 +41,8 @@ class Browser:
             headers["X-CSRFToken"] = csrf
         if key:
             headers["Idempotency-Key"] = key
+        if if_match:
+            headers["If-Match"] = if_match
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body is not None else None,
                                      method=method, headers=headers)
         try:
