@@ -33,7 +33,7 @@
 | 프론트 형 검사·lint | 오류 0 |
 | 프론트 단위 | 6 passed |
 | UI(e2e) | 34 passed(계정 관리 시나리오 포함) |
-| CI | 푸시 후 GitHub Actions 결과를 6장에 적는다 |
+| CI | 6장 참고(확인 전) |
 
 ## 4. 실측으로 찾아 고친 결함
 
@@ -53,4 +53,4 @@
 
 ## 6. CI 결과
 
-CI_RESULT
+푸시 직후 GitHub Actions 실행은 러너 대기(queued) 상태였다. 결과는 [PR #2](https://github.com/jungom3123/e-labnote/pull/2)의 검사 목록에서 확인한다. 이번 푸시부터 CI에 프론트 lint와 Linux 제품 수명주기 시험(`ops/product/smoke.py`)이 추가됐으며, Linux에서 처음 실행되는 시험이라 통과 여부는 아직 확인하지 않았다.
