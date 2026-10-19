@@ -10,7 +10,7 @@ dependencies = [
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.2,<3.3"]
-product = ["psycopg[binary]>=3.2,<3.3", "pgserver>=0.1.4", "cheroot>=11,<12", "fasteners>=0.19"]
+product = ["psycopg[binary]>=3.2,<3.3", "pgserver>=0.1.4", "cheroot>=11,<12", "fasteners>=0.19", "cryptography>=50,<51"]
 test = ["pytest>=8", "pytest-django>=4.9", "pgserver>=0.1.4", "psycopg[binary]>=3.2,<3.3"]
 
 [tool.pytest.ini_options]

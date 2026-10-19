@@ -110,3 +110,10 @@ def stop(cfg: Config) -> None:
 def django_database(cfg: Config) -> dict:
     return {"ENGINE": "django.db.backends.postgresql", "NAME": APP_DB, "USER": APP_ROLE, "PASSWORD": cfg.db_password,
             "HOST": "127.0.0.1", "PORT": str(cfg.db_port), "CONN_MAX_AGE": 60, "CONN_HEALTH_CHECKS": True}
+
+
+def dump(cfg: Config, target) -> None:
+    """DB 전체 덤프(pg_dump 사용자 지정 형식). 업그레이드 전 안전장치 — 복원은 pg_restore."""
+    env = {**os.environ, "PGPASSWORD": cfg.db_password}
+    _check(_run([_exe("pg_dump"), "-h", "127.0.0.1", "-p", str(cfg.db_port), "-U", APP_ROLE, "-d", APP_DB,
+                 "-Fc", "-f", str(target)], env=env), "pg_dump")

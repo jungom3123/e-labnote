@@ -6,7 +6,8 @@
     eln status  --data 폴더   실행 상태
     eln backup  --data 폴더   지금 백업 세트 만들기(+복구 시험)
     eln restore --data 새폴더 --from 백업세트 [--like 기존폴더]   백업 세트를 새 데이터 폴더로 복원
-    eln manage  --data 폴더 -- 명령…   Django 관리 명령(예: changepassword)
+    eln tls     --data 폴더 --name 192.168.0.10 [--name lab-server]   LAN HTTPS 인증서 발급·LAN 공개
+    eln manage  --data 폴더 -- 명령…   Django 관리 명령
 """
 import argparse
 import getpass
@@ -107,6 +108,24 @@ def cmd_restore(args) -> int:
     return 0
 
 
+def cmd_tls(args) -> int:
+    from eln import tls
+    from eln.config import save
+
+    cfg = load(args.data)
+    names = tls.issue(cfg, args.name)
+    cfg.bind = "0.0.0.0"
+    cfg.behind_proxy = False
+    cfg.allowed_hosts = list(dict.fromkeys([*cfg.allowed_hosts, *names]))
+    cfg.validate()
+    save(cfg)
+    print(f"HTTPS 인증서를 발급했습니다: {', '.join(names)}")
+    print(f"1) 서버를 다시 시작하세요. 접속 주소: https://{names[0]}:{cfg.port}/")
+    print(f"2) 연구원 PC마다 {cfg.data_dir / 'tls' / 'ca.crt'} 를 '신뢰할 수 있는 루트 인증 기관'에 한 번 설치하세요(설치 안내서 참고).")
+    print(f"3) Windows 방화벽에서 TCP {cfg.port} 포트 인바운드를 연구실 네트워크에만 허용하세요.")
+    return 0
+
+
 def cmd_manage(args) -> int:
     from eln import postgres, runtime
 
@@ -147,6 +166,10 @@ def main(argv=None) -> int:
     p.add_argument("--from", dest="source", required=True, help="백업 세트 폴더")
     p.add_argument("--like", help="포트·공개 설정을 가져올 기존 데이터 폴더(비밀값은 새로 만든다)")
     p.set_defaults(fn=cmd_restore)
+    p = sub.add_parser("tls", help="LAN HTTPS 인증서 발급·LAN 공개")
+    _data_arg(p)
+    p.add_argument("--name", action="append", required=True, help="연구원이 접속할 서버 IP 또는 이름(여러 번 가능)")
+    p.set_defaults(fn=cmd_tls)
     p = sub.add_parser("manage", help="Django 관리 명령")
     _data_arg(p)
     p.add_argument("rest", nargs=argparse.REMAINDER)
@@ -155,7 +178,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.fn(args)
-    except (ConfigError, RuntimeError) as e:
+    except (ConfigError, RuntimeError, ValueError) as e:
         print(f"오류: {e}", file=sys.stderr)
         return 2
 

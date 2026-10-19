@@ -96,11 +96,17 @@ jobs:
       - working-directory: frontend
         run: npm run typecheck
       - working-directory: frontend
+        run: npm run lint
+      - working-directory: frontend
         run: npm run test:unit
       - working-directory: frontend
         run: npx playwright install --with-deps chromium
       - working-directory: frontend
         run: npm run test:e2e
+      - name: 제품 수명주기 시험 (init → start → 로그인 → 백업·복구 시험 → 새 폴더 복원)
+        run: |
+          (cd frontend && npm run build)
+          python ops/product/smoke.py
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

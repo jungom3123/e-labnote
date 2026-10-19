@@ -122,6 +122,20 @@ class BackupScheduler(threading.Thread):
                 self.stop_event.wait(1800)
 
 
+def _upgrade(cfg: Config) -> None:
+    """새 버전의 DB 변경이 있으면 먼저 DB를 덤프하고 적용한다(되돌리기용, 원본 파일은 바뀌지 않는다)."""
+    from eln import postgres
+
+    if manage(cfg, "migrate", "--check", quiet=True).returncode == 0:
+        return
+    target = cfg.backups / f"pre-upgrade-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}-to-{__version__}.dump"
+    cfg.backups.mkdir(parents=True, exist_ok=True)
+    postgres.dump(cfg, target)
+    log.info("DB 변경 적용 전 덤프: %s", target)
+    manage(cfg, "migrate", "--noinput", check=True, quiet=True)
+    log.info("DB 변경을 적용했습니다(버전 %s).", __version__)
+
+
 # ---- 웹 서버 ----
 
 def _logging(cfg: Config):
@@ -153,7 +167,7 @@ def serve(cfg: Config) -> int:
     try:
         log.info("케미존 ELN %s · 데이터 %s", __version__, cfg.data_dir)
         started_db = postgres.start(cfg)
-        manage(cfg, "migrate", "--noinput", check=True, quiet=True)
+        _upgrade(cfg)
         if not cfg.local_only and not cfg.https:
             log.warning("경고: 암호화 없이 LAN에 열려 있습니다(allow_insecure_lan). 암호·연구 기록이 네트워크에 평문으로 흐릅니다.")
 

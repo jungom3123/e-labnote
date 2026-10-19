@@ -183,3 +183,30 @@ def test_first_admin_needs_strong_password_and_empty_install(monkeypatch, make_u
     assert PermissionGrant.objects.filter(user=boss, scope_type="SYSTEM").exists()
     with pytest.raises(CommandError, match="이미"):
         call_command("eln_create_admin", login="boss2", name="둘째")
+
+
+# ---- LAN HTTPS 인증서 ----
+
+def test_tls_issue_chains_to_stable_local_ca_and_enables_https(tmp_path):
+    from cryptography import x509
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from eln import tls
+
+    cfg = elncfg.create(tmp_path / "data", db_port=50007)
+    tls.issue(cfg, ["192.168.0.10", "lab-server", "192.168.0.10"])
+    ca = x509.load_pem_x509_certificate((cfg.data_dir / "tls" / "ca.crt").read_bytes())
+    leaf = x509.load_pem_x509_certificates(cfg.tls_cert.read_bytes())[0]
+    leaf.verify_directly_issued_by(ca)
+    san = leaf.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert "lab-server" in san.get_values_for_type(x509.DNSName)
+    assert {str(i) for i in san.get_values_for_type(x509.IPAddress)} >= {"192.168.0.10", "127.0.0.1"}
+    assert not leaf.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    assert isinstance(leaf.public_key(), ec.EllipticCurvePublicKey)
+    assert elncfg.load(cfg.data_dir).tls and elncfg.load(cfg.data_dir).transport == "https"
+
+    tls.issue(cfg, ["192.168.0.11"])  # 주소가 바뀌어도 CA는 그대로(연구원 PC 재설치 불필요)
+    again = x509.load_pem_x509_certificate((cfg.data_dir / "tls" / "ca.crt").read_bytes())
+    assert again.serial_number == ca.serial_number
+    with pytest.raises(ValueError):
+        tls.issue(cfg, [" "])
