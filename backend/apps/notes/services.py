@@ -438,6 +438,27 @@ def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
         index_draft(locked)
 
 
+def list_handover(actor: ActorContext, project_id) -> dict:
+    """담당 인계 화면(AT-051). 관리자에게 작성 중 노트의 번호·작성자·담당자만 보여준다 — 초안 내용은 없다(A-29)."""
+    from apps.accounts.models import User
+
+    authorize(actor, "projects.manage", ResourceRef("project", project_id))
+
+    def person(u):
+        return {"id": str(u.id), "display_name": u.display_name, "is_active": u.is_active}
+
+    qs = Note.objects.filter(project_id=project_id, lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"]) \
+        .select_related("author_user", "responsible_user").order_by("display_number")
+    # ponytail: 활성 사용자 전체를 훑는다 — 소규모 실험실 기준, 사용자가 수천 명이면 권한 테이블 조인으로 바꾼다
+    candidates = [u for u in User.objects.filter(is_active=True).order_by("display_name")
+                  if holds(u.id, "notes.create", project_id) and not holds(u.id, "notes.review", project_id)]
+    return {
+        "notes": [{"note_id": str(n.id), "display_number": n.display_number, "workflow_state": n.workflow_state,
+                   "author": person(n.author_user), "responsible": person(n.responsible_user)} for n in qs],
+        "candidates": [person(u) for u in candidates],
+    }
+
+
 def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: CommandMeta) -> None:
     from apps.accounts.models import User
 

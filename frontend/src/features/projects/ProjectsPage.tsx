@@ -136,6 +136,7 @@ function ProjectDetail({ project, folders, run }: { project: Project; folders: F
         </button>
         <small style={{ display: "block" }}>첫 배합번호를 발급한 뒤에는 바꿀 수 없습니다.</small>
       </div>
+      <Handover projectId={project.id} />
       {!project.is_common && (
         <div>
           <label>상태 변경 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -147,6 +148,63 @@ function ProjectDetail({ project, folders, run }: { project: Project; folders: F
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+type Person = { id: string; display_name: string; is_active: boolean };
+
+type HandoverView = { notes: { note_id: string; display_number: string; workflow_state: string; author: Person; responsible: Person }[]; candidates: Person[] };
+
+const who = (p: Person) => p.display_name + (p.is_active ? "" : " (비활성)");
+
+/** 담당 인계(AT-051): 관리 권한이 있을 때만 보인다. 초안 내용은 보이지 않고 번호·작성자·담당자만 나온다(A-29). */
+function Handover({ projectId }: { projectId: string }) {
+  const [view, setView] = useState<HandoverView | null>(null);
+  const [error, setError] = useState("");
+
+  const load = () => api.get<HandoverView>(`/projects/${projectId}/handover`).then(setView, () => setView(null));
+
+  useEffect(() => {
+    load();
+  }, [projectId]);
+
+  async function transfer(e: FormEvent<HTMLFormElement>, row: HandoverView["notes"][number]) {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    setError("");
+
+    try {
+      await api.post(`/users/${row.responsible.id}/responsibility-transfers`,
+        { object_type: "note", object_id: row.note_id, to_user_id: String(d.get("to_user_id")), reason: String(d.get("reason")) }, newRequestKey());
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : String(err));
+    }
+  }
+
+  if (!view) return null;
+
+  return (
+    <section aria-label="담당 인계">
+      <h3>담당 인계</h3>
+      <p><small>작성 중인 노트를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다.</small></p>
+      {view.notes.length === 0 && <p>작성 중인 노트가 없습니다.</p>}
+      {view.notes.map((n) => (
+        <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} style={{ display: "grid", gap: 4, marginBottom: 8 }}>
+          <span>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</span>
+          <label>
+            새 담당자
+            <select name="to_user_id" required defaultValue="">
+              <option value="" disabled>선택</option>
+              {view.candidates.filter((c) => c.id !== n.responsible.id).map((c) => <option key={c.id} value={c.id}>{c.display_name}</option>)}
+            </select>
+          </label>
+          <label>인계 사유 <input name="reason" required /></label>
+          <button type="submit">인계</button>
+        </form>
+      ))}
+      {error && <p role="alert">{error}</p>}
     </section>
   );
 }

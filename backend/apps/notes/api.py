@@ -80,6 +80,11 @@ def lifecycle(request, nid):
     return Response(status=204)
 
 
+@api_view(["GET"])
+def handover(request, pid):
+    return ok(s.list_handover(actor_of(request), pid))
+
+
 @api_view(["POST"])
 def responsibility_transfers(request, uid):
     d = body(request)
@@ -190,4 +195,5 @@ urlpatterns = [
     path("notes/clipboard", clipboard),
     path("notes/<uuid:nid>/attachments/<uuid:aid>", attachment),
     path("users/<uuid:uid>/responsibility-transfers", responsibility_transfers),
+    path("projects/<uuid:pid>/handover", handover),
 ]
