@@ -112,3 +112,37 @@ jobs:
         with:
           name: playwright-results
           path: frontend/test-results
+
+  windows-bundle:
+    # 고객 배포 형태(Python 내장 Windows 묶음)를 만들고, 공백 포함 경로에 풀어 묶음 안 Python만으로 수명주기 시험
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: backend/requirements.lock
+      - run: python -m pip install -r backend/requirements.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: npm ci && npm run build
+      - run: python ops/product/build_release.py
+      - name: 압축 해제본으로 수명주기 시험
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "eln bundle"
+          Expand-Archive dist-release/ChemizoneELN-*-win64.zip -DestinationPath $dest
+          $root = (Get-ChildItem $dest -Directory)[0].FullName
+          $env:ELN_BACKEND = Join-Path $root "app\backend"
+          & (Join-Path $root "python\python.exe") -s ops/product/smoke.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-bundle
+          path: dist-release/*.zip*
+          retention-days: 7
