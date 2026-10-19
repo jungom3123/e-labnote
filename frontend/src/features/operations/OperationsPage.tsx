@@ -64,7 +64,7 @@ export function OperationsPage() {
         </ul>
       </section>
       <p style={{ fontSize: 13 }}>
-        백업은 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행합니다.
+        제품 서버(<code>eln start</code>)는 매일 정한 시각에 백업하고 바로 격리 복구 시험까지 해 위 카드에 기록합니다. 지금 백업하려면 서버 PC에서 <code>eln backup --data 데이터폴더</code>를 실행하세요.
       </p>
       {error && <p role="alert">{error}</p>}
     </main>

@@ -134,8 +134,14 @@ def _security_card():
         "permission_changes_7d": AuditEvent.objects.filter(action="permission.changed", at__gte=since).count(),
         "scan_engine": "external" if settings.ASSET_SCAN_COMMAND else "structural-v1(외부 악성코드 검사기 미연결)",
     }
+    transport = getattr(settings, "TRANSPORT", "unknown")
+    detail["transport"] = {"https": "HTTPS", "http-local": "HTTP(이 PC 안에서만 접속)", "http-dev": "HTTP(개발)",
+                           "http-lan-insecure": "HTTP(LAN 공개·암호화 없음)"}.get(transport, transport)
+    if transport == "http-lan-insecure":
+        return _card("security", "보안·운영", "WARN", "암호화 없이 LAN에 열려 있습니다. 인증서(tls/)를 설치하세요.", detail)
     status = "WARN" if not settings.ASSET_SCAN_COMMAND else "OK"
-    return _card("security", "보안·운영", status, "건수만 표시합니다(프로젝트명·본문 미노출).", detail)
+    message = "외부 악성코드 검사기가 연결되지 않았습니다." if status == "WARN" else "건수만 표시합니다(프로젝트명·본문 미노출)."
+    return _card("security", "보안·운영", status, message, detail)
 
 
 def _clock_card():

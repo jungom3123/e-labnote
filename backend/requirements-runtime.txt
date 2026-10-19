@@ -1,0 +1,17 @@
+# 제품 실행에 필요한 패키지만(시험 도구 제외). 설치: pip install -r requirements-runtime.txt
+asgiref==3.12.1
+cheroot==11.1.2
+Django==5.2.18
+djangorestframework==3.16.1
+fasteners==0.20
+jaraco.functools==4.6.0
+more-itertools==11.1.0
+pgserver==0.1.4
+platformdirs==4.12.4
+psutil==7.2.2
+psycopg-binary==3.2.13
+psycopg==3.2.13
+pypdf==5.9.0
+sqlparse==0.6.0
+typing_extensions==4.16.0
+tzdata==2026.5

@@ -6,11 +6,18 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+# 제품 실행(`python -m eln start`)은 ELN_DATA_DIR의 eln.json에서 비밀값·DB·저장 위치를 읽는다.
+ELN = None
+if os.environ.get("ELN_DATA_DIR"):
+    from eln.config import load as _load_eln
+
+    ELN = _load_eln(os.environ["ELN_DATA_DIR"])
+
+DEBUG = ELN is None and os.environ.get("DJANGO_DEBUG") == "1"
+SECRET_KEY = ELN.secret_key if ELN else os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     raise ImproperlyConfigured("DJANGO_SECRET_KEY 환경변수가 필요하다. 저장소에 넣지 않는다.")
-ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h]
+ALLOWED_HOSTS = list(ELN.allowed_hosts) if ELN else [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h]
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -52,7 +59,11 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 TEMPLATES = []
 
-if os.environ.get("POSTGRES_DB"):
+if ELN:
+    from eln.postgres import django_database
+
+    DATABASES = {"default": django_database(ELN)}
+elif os.environ.get("POSTGRES_DB"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -91,17 +102,24 @@ USE_TZ = True
 # 세션·쿠키 보안 (NFR-002)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
-SESSION_COOKIE_SECURE = not DEBUG
+# 브라우저가 HTTPS로 접속하는가. 제품 실행은 eln.json(인증서·프록시)으로, 그 밖에는 DEBUG가 아니면 HTTPS로 본다.
+HTTPS = ELN.https if ELN else not DEBUG
+TRANSPORT = ELN.transport if ELN else ("https" if HTTPS else "http-dev")
+SESSION_COOKIE_SECURE = HTTPS
 SESSION_COOKIE_AGE = 8 * 3600
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
-CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = HTTPS
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_FAILURE_VIEW = "apps.core.errors.csrf_failure"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
-if not DEBUG:
-    SECURE_SSL_REDIRECT = True
+SECURE_REFERRER_POLICY = "same-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+if HTTPS:
+    SECURE_SSL_REDIRECT = not (ELN and ELN.tls)  # 직접 TLS면 HTTP 포트 자체가 없다
     SECURE_HSTS_SECONDS = 3600
+if ELN is None and not DEBUG or ELN and ELN.behind_proxy:
+    # 프록시가 붙인 헤더만 믿는다. 직접 서비스할 때 믿으면 누구나 HTTPS인 척할 수 있다.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 REST_FRAMEWORK = {
@@ -116,8 +134,26 @@ REST_FRAMEWORK = {
 LOGIN_RATE_LIMIT = (5, 15 * 60)  # (실패 횟수, 초)
 
 # 원본 저장 (O-12 임시 기준: 50 MiB, 승인된 형식 목록). 웹 공개 경로 밖 비공개 디렉터리.
-ASSET_ROOT = Path(os.environ.get("ASSET_ROOT", BASE_DIR / "var" / "assets"))
+ASSET_ROOT = ELN.assets if ELN else Path(os.environ.get("ASSET_ROOT", BASE_DIR / "var" / "assets"))
 ASSET_MAX_BYTES = 50 * 1024 * 1024
 ASSET_MAX_UNZIPPED_BYTES = 200 * 1024 * 1024
 # 외부 악성코드 검사 명령(예: clamdscan --no-summary). 미설정이면 구조 검사만 하고 엔진을 structural-v1로 기록한다.
-ASSET_SCAN_COMMAND = shlex.split(os.environ["ASSET_SCAN_COMMAND"]) if os.environ.get("ASSET_SCAN_COMMAND") else None
+_scan = ELN.asset_scan_command if ELN else os.environ.get("ASSET_SCAN_COMMAND")
+ASSET_SCAN_COMMAND = shlex.split(_scan, posix=os.name != "nt") if _scan else None
+
+# 제품 정보·화면(빌드한 프론트) 제공
+from eln import __version__ as APP_VERSION  # noqa: E402
+
+WEB_ROOT = Path(os.environ.get("ELN_WEB_ROOT", BASE_DIR.parent / "frontend" / "dist"))
+if ELN:
+    BACKUP_ROOT = ELN.backups
+    ELN.logs.mkdir(parents=True, exist_ok=True)
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+        "handlers": {"file": {"class": "logging.handlers.RotatingFileHandler", "filename": str(ELN.logs / "eln.log"),
+                              "maxBytes": 10 * 1024 * 1024, "backupCount": 10, "encoding": "utf-8", "formatter": "plain"}},
+        "root": {"handlers": ["file"], "level": "INFO"},
+        "loggers": {"django.request": {"level": "WARNING"}},
+    }

@@ -1,4 +1,6 @@
-from django.urls import include, path
+from django.urls import include, path, re_path
+
+from apps.core.web import health, spa
 
 urlpatterns = [
     path("api/v1/", include("apps.accounts.api")),
@@ -16,4 +18,6 @@ urlpatterns = [
     path("api/v1/", include("apps.operations.api")),
     path("api/v1/", include("apps.imports.api")),
     path("api/v1/", include("apps.analytics.api")),
+    path("api/v1/health", health),
+    re_path(r"^(?!api/)(?P<path>.*)$", spa),
 ]
