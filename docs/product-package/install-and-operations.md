@@ -53,7 +53,7 @@ certutil -hashfile ChemizoneELN-1.0.0-win64.zip SHA256
 eln init --data "D:\ELN-data" --admin-login admin --admin-name "연구소장"
 ```
 
-암호는 12자 이상이어야 하고 흔한 암호·숫자만으로 된 암호는 거부된다. 웹 포트를 바꾸려면 `--port 8443`를 붙인다.
+암호는 12자 이상이어야 하고 흔한 암호·숫자만으로 된 암호는 거부된다. 웹 포트를 바꾸려면 `--port 8443`를 붙인다. 데이터 폴더는 `D:\ELN-data`처럼 **짧은 경로**에 둔다. Windows 경로 길이 한도(260자) 때문에 백업 폴더 경로가 150자를 넘으면 `eln init`·`eln start`가 거부한다. `eln init`은 이 PC의 Microsoft Defender를 시험 검사해 동작하면 원본 검사에 자동 연결한다(‘악성코드 검사: Microsoft Defender 연결’). 서버 PC 실시간 백신이 감염 원본을 지우면 그 파일은 ‘격리됨’으로 확정되고 내려받을 수 없으며 백업 명세에 따로 기록된다.
 
 4. 서버를 시작한다.
 
