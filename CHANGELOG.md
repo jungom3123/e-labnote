@@ -18,6 +18,7 @@
 
 ### 개발 도구
 - **프론트엔드 lint:** `frontend/`에 oxlint 1.78.0과 anti-slop 규칙(dmmulroy/anti-slop, `tools/oxlint/anti-slop/`에 복사)을 설치했다. `npm run lint`로 실행한다.
+- **lint 오류 정리:** 기존 프론트엔드 코드의 anti-slop 오류 310건을 고쳤다. 상태 라벨 표를 `Map`으로 바꾸고, API 요청 본문을 JSON 타입과 요청별 타입(제출·검토·초안 저장)으로 좁혔으며, 남은 타입 단언에는 `SAFETY:` 근거를 달았다. 화면 동작은 바꾸지 않았다.
 
 ### 결정 반영(문서)
 - 역할 명칭을 Author·Approver·Manager로 통일하고(A-31), D-16~D-24 기본 동작과 복사 한계를 승인으로 확정했다(A-32).

@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { decide, getReview, InboxItem, listInbox, reauthenticate, ReviewDetail } from "./api";
 
-const RESULT_STATUS: Record<string, string> = { IN_PROGRESS: "진행 중", WAITING: "결과 대기", DONE: "완료", STOPPED: "중단", "": "선택 안 함" };
-const NONE: Record<string, string> = { NON_EXPERIMENT: "실험 아님", ONE_OFF: "일회성 업무", OTHER: "기타" };
+const RESULT_STATUS = new Map(Object.entries({ IN_PROGRESS: "진행 중", WAITING: "결과 대기", DONE: "완료", STOPPED: "중단", "": "선택 안 함" }));
+const NONE = new Map(Object.entries({ NON_EXPERIMENT: "실험 아님", ONE_OFF: "일회성 업무", OTHER: "기타" }));
 
 /** 검토함: 지정된 정확한 개정본만 보여주고, 열었던 그 버전에 대해서만 승인·반려한다. */
 export function ReviewInbox() {
@@ -29,6 +29,7 @@ export function ReviewInbox() {
   async function submit(decision: "APPROVE" | "RETURN") {
     if (!detail) return;
     setError("");
+
     try {
       const auth = decision === "APPROVE" ? await reauthenticate(password) : null;
       await decide(detail.id, {
@@ -40,12 +41,13 @@ export function ReviewInbox() {
       setReason("");
       await reload();
     } catch (e) {
-      const err = e as ApiError;
-      setError(err.status === 409 ? "검토 대상이 바뀌었거나 이미 처리됐습니다. 목록에서 다시 열어 확인하세요." : [err.message, ...Object.values(err.fields ?? {})].join(" "));
+      if (!(e instanceof ApiError)) setError(String(e));
+      else setError(e.status === 409 ? "검토 대상이 바뀌었거나 이미 처리됐습니다. 목록에서 다시 열어 확인하세요." : [e.message, ...Object.values(e.fields)].join(" "));
     }
   }
 
   const snap = detail?.revision.snapshot;
+
   return (
     <main className="page">
       <h1>검토함</h1>
@@ -64,10 +66,10 @@ export function ReviewInbox() {
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · 작성 {snap.author.display_name} · 제출 {snap.submitted_by.display_name}{snap.handed_over ? " (인계 후 제출)" : ""}</p>
           {snap.amendment_reason && <p style={{ margin: 0 }}>정정 사유: {snap.amendment_reason}</p>}
           <p style={{ margin: 0 }}>
-            실험번호: {snap.primary_experiment ? `${snap.primary_experiment.code} · ${snap.primary_experiment.title}` : `없음 (${NONE[snap.experiment_none_reason ?? ""] ?? ""})`}
-            {" · "}배합번호: {snap.primary_formulation ? `${snap.primary_formulation.code} v${snap.primary_formulation.version_no}` : `없음 (${NONE[snap.formulation_none_reason ?? ""] ?? ""})`}
+            실험번호: {snap.primary_experiment ? `${snap.primary_experiment.code} · ${snap.primary_experiment.title}` : `없음 (${NONE.get(snap.experiment_none_reason ?? "") ?? ""})`}
+            {" · "}배합번호: {snap.primary_formulation ? `${snap.primary_formulation.code} v${snap.primary_formulation.version_no}` : `없음 (${NONE.get(snap.formulation_none_reason ?? "") ?? ""})`}
           </p>
-          <p style={{ margin: 0 }}>결과({RESULT_STATUS[snap.result_status] ?? snap.result_status}): {snap.result_summary}</p>
+          <p style={{ margin: 0 }}>결과({RESULT_STATUS.get(snap.result_status) ?? snap.result_status}): {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
           {snap.attachments.length > 0 && (
             <ul aria-label="첨부">{snap.attachments.map((a) => <li key={a.sha256}>{a.filename} · {a.caption} · sha256 {a.sha256.slice(0, 12)}…</li>)}</ul>

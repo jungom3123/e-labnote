@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 
 type Status = "OK" | "WARN" | "FAILED" | "UNCHECKED";
-type Card = { key: string; title: string; status: Status; message: string; checked_at: string; detail: Record<string, unknown> };
+
+type Card = { key: string; title: string; status: Status; message: string; checked_at: string };
+
 type Dashboard = { overall: Status; cards: Card[]; maintenance: boolean; app_version: string };
+
 type Job = { id: string; kind: string; status: string; attempts: number; max_attempts: number; error_code: string; updated_at: string };
 
 // 색만으로 구분하지 않도록 기호와 문구를 함께 쓴다
@@ -17,6 +20,7 @@ export function OperationsPage() {
 
   async function reload() {
     setError("");
+
     try {
       setDash(await api.get<Dashboard>("/operations/status"));
       setJobs(await api.get<Job[]>("/operations/jobs"));
@@ -24,11 +28,13 @@ export function OperationsPage() {
       setError(e instanceof ApiError ? e.message : String(e));
     }
   }
+
   useEffect(() => {
     reload();
   }, []);
 
   if (!dash) return <main className="page">{error && <p role="alert">{error}</p>}</main>;
+
   return (
     <main className="page">
       <h1>운영 대시보드</h1>

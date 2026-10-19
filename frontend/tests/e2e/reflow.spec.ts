@@ -12,15 +12,19 @@ for (const { name, width, zoom } of [
   test(`${name}에서 주요 화면이 가로로 넘치지 않는다`, async ({ page }) => {
     await loginAs(page, E2E_USER);
     await page.setViewportSize({ width, height: 900 });
+
     for (const route of ROUTES) {
       await page.goto(`/${route}`);
       await page.getByRole("button", { name: "로그아웃" }).waitFor();
       await page.waitForTimeout(300);
+
       const overflow = await page.evaluate((z) => {
         document.documentElement.style.zoom = String(z);
         const d = document.documentElement;
+
         return d.scrollWidth - d.clientWidth;
       }, zoom);
+
       expect(overflow, `${route} @ ${name}`).toBeLessThanOrEqual(1);
     }
   });

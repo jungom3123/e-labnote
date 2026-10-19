@@ -3,14 +3,15 @@ import { api, ApiError, newRequestKey } from "../../api/client";
 import type { Draft, DraftResponse } from "../daily-notes/api";
 
 type Segment = { id: string; locator: string; text: string; cells?: string[] };
+
 type Extraction = { asset_version_id: string; filename: string; version_no: number; status: string; kind: "TEXT" | "TABLE" | null; segments: Segment[] };
 
-const STATUS: Record<string, string> = {
+const STATUS = new Map(Object.entries({
   UNSUPPORTED: "이 형식은 추출을 지원하지 않습니다. 원본은 그대로 보관되어 있습니다.",
   FAILED: "추출에 실패했습니다. 원본은 그대로 보관되어 있습니다.",
   QUEUED: "아직 추출 중입니다. 잠시 뒤 다시 여세요.",
   NOT_AVAILABLE: "파일 검사가 끝나지 않았거나 격리된 원본입니다.",
-};
+}));
 
 // FR-022: 첨부 추출 결과를 원문 위치와 함께 보고, 확인한 조각만 본문에 넣는다(자동 확정 없음).
 export function ExtractionDialog(props: {
@@ -34,8 +35,10 @@ export function ExtractionDialog(props: {
 
   async function insert() {
     setError("");
+
     try {
       const latest = await props.prepare();
+
       if (!latest) return setError("초안 저장을 먼저 마치세요.");
       props.onInserted(await api.post<DraftResponse>(`/notes/${latest.note_id}/extraction-inserts`, {
         asset_version_id: attachment.asset_version_id, segment_ids: [...chosen], confirmed,
@@ -46,7 +49,12 @@ export function ExtractionDialog(props: {
     }
   }
 
-  const toggle = (id: string, on: boolean) => { const next = new Set(chosen); if (on) next.add(id); else next.delete(id); setChosen(next); };
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(chosen);
+
+    if (on) next.add(id); else next.delete(id);
+    setChosen(next);
+  };
 
   return (
     <div role="dialog" aria-label="추출 결과 확인" aria-modal="true" className="dialog">
@@ -54,7 +62,7 @@ export function ExtractionDialog(props: {
       <a href={`/api/v1/assets/${attachment.asset_id}/versions/${attachment.asset_version_id}/download`}>
         원본 내려받아 비교하기(내려받기 권한 필요)
       </a>
-      {data && data.status !== "SUCCEEDED" && <p role="status">{STATUS[data.status] ?? data.status}</p>}
+      {data && data.status !== "SUCCEEDED" && <p role="status">{STATUS.get(data.status) ?? data.status}</p>}
       {data?.status === "SUCCEEDED" && (
         <fieldset style={{ maxHeight: 260, overflowY: "auto" }}>
           <legend>추출 결과 · {data.segments.length}개 중 {chosen.size}개 선택</legend>

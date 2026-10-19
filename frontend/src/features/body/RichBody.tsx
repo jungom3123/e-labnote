@@ -25,12 +25,14 @@ export function RichBody(props: {
   editable?: boolean;
 }) {
   const emitted = useRef(JSON.stringify(props.value)); // 편집기가 마지막으로 내보낸 값
+
   const editor = useEditor({
     extensions: EXTENSIONS,
     shouldRerenderOnTransaction: true, // 서식 버튼의 눌림 상태 갱신
     content: props.value,
     editable: props.editable ?? true,
     onUpdate: ({ editor }) => {
+      // SAFETY: getJSON()은 ProseMirror 문서 JSON(type·attrs·content·text·marks)을 내보내고 DocNode가 그 구조를 옮긴 것이다.
       const doc = editor.getJSON() as DocNode;
       emitted.current = JSON.stringify(doc);
       props.onChange(doc);
@@ -38,8 +40,16 @@ export function RichBody(props: {
     editorProps: {
       attributes: { "aria-label": "본문", role: "textbox", "aria-multiline": "true", class: "rich-body" },
       handleDOMEvents: {
-        compositionstart: () => { props.onComposing?.(true); return false; },
-        compositionend: () => { props.onComposing?.(false); return false; },
+        compositionstart: () => {
+          props.onComposing?.(true);
+
+          return false;
+        },
+        compositionend: () => {
+          props.onComposing?.(false);
+
+          return false;
+        },
       },
     },
   });
@@ -48,6 +58,7 @@ export function RichBody(props: {
   // 내가 방금 내보낸 값이 늦게 돌아온 경우는 무시해야 입력 중인 글자가 사라지지 않는다.
   useEffect(() => {
     const incoming = JSON.stringify(props.value);
+
     if (editor && incoming !== emitted.current) {
       emitted.current = incoming;
       editor.commands.setContent(props.value, { emitUpdate: false });
@@ -59,6 +70,7 @@ export function RichBody(props: {
   const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
   const run = (fn: () => boolean) => () => { fn(); };
   const inTable = editor.isActive("table");
+
   const tools: [string, () => void, boolean?][] = [
     ["제목", run(() => editor.chain().focus().toggleHeading({ level: 2 }).run()), editor.isActive("heading")],
     ["글머리 목록", run(() => editor.chain().focus().toggleBulletList().run()), editor.isActive("bulletList")],
@@ -67,6 +79,7 @@ export function RichBody(props: {
     ["위첨자", run(() => editor.chain().focus().toggleSuperscript().run()), editor.isActive("superscript")],
     ["표 삽입", run(() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())],
   ];
+
   const tableTools: [string, () => void][] = [
     ["행 추가", run(() => editor.chain().focus().addRowAfter().run())],
     ["열 추가", run(() => editor.chain().focus().addColumnAfter().run())],

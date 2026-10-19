@@ -14,10 +14,12 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
     expected_authz_epoch: g.authz_epoch, reason: "알림 시험",
   });
   const c = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-05" })).json.data;
+
   const s = (await apiCall(writer, "PATCH", `/notes/${c.note_id}/draft`, {
     __ifMatch: c.etag, title: "알림 설정 노트", result_summary: "결과",
     primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT", primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
   })).json.data;
+
   await submitVia(writer, c.note_id, s.draft_version, m.id, E2E_USER.password);
 
   const member = await (await browser.newContext()).newPage();

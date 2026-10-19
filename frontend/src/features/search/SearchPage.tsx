@@ -16,10 +16,11 @@ type Item = {
   work_date: string | null;
   match: string;
 };
+
 type Result = { items: Item[]; total: number; next_cursor: string | null };
 
-const STATE: Record<string, string> = { DRAFT: "작성 중", SUBMITTED: "검토 대기", RETURNED: "반려", FINALIZED: "확정", CLEAN: "원본" };
-const MATCH: Record<string, string> = { CODE: "번호 일치", PARTIAL_CODE: "번호 일부", TITLE: "제목", TEXT: "본문" };
+const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 대기", RETURNED: "반려", FINALIZED: "확정", CLEAN: "원본" }));
+const MATCH = new Map(Object.entries({ CODE: "번호 일치", PARTIAL_CODE: "번호 일부", TITLE: "제목", TEXT: "본문" }));
 
 /** 통합 검색: 번호 정확 일치 우선. 권한 없는 기록은 결과·개수·자동완성에 나오지 않는다. */
 export function SearchPage() {
@@ -38,6 +39,7 @@ export function SearchPage() {
   useEffect(() => {
     if (q.trim().length < 2) return setSuggestions([]);
     const t = setTimeout(() => api.get<{ label: string }[]>(`/search/suggest?q=${encodeURIComponent(q)}`).then(setSuggestions, () => setSuggestions([])), 250);
+
     return () => clearTimeout(t);
   }, [q]);
 
@@ -45,8 +47,11 @@ export function SearchPage() {
     e?.preventDefault();
     setError("");
     const params = new URLSearchParams({ q });
+
     if (projectId) params.set("project_id", projectId);
+
     if (history) params.set("include_history", "1");
+
     try {
       setResult(await api.get<Result>(`/search?${params}`));
     } catch (err) {
@@ -79,10 +84,15 @@ export function SearchPage() {
               <li key={i.id}>
                 {i.note_id && (
                   <input type="checkbox" aria-label={`${i.display_number} 링크 선택`} checked={picked.has(i.note_id)}
-                    onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(i.note_id!); else n.delete(i.note_id!); setPicked(n); }} />
+                    onChange={(e) => {
+                      const n = new Set(picked);
+
+                      if (e.target.checked) n.add(i.note_id!); else n.delete(i.note_id!);
+                      setPicked(n);
+                    }} />
                 )}{" "}
                 {i.note_id ? <a href={`#/notes/${i.note_id}`}>{i.display_number}{i.revision_no ? ` v${i.revision_no}` : ""} · {i.title}</a> : <span>원본: {i.title}</span>}
-                {" "}[{STATE[i.state] ?? i.state}{!i.is_latest && " · 과거 버전"} · {MATCH[i.match]}]{i.work_date && ` · ${i.work_date}`}
+                {" "}[{STATE.get(i.state) ?? i.state}{!i.is_latest && " · 과거 버전"} · {MATCH.get(i.match)}]{i.work_date && ` · ${i.work_date}`}
                 <div className="snippet">{i.snippet}</div>
               </li>
             ))}
@@ -97,6 +107,7 @@ export function SearchPage() {
 function LinkCopyBar({ items, picked }: { items: Item[]; picked: Set<string> }) {
   const [done, setDone] = useState("");
   const ids = [...new Set(items.filter((i) => i.note_id && picked.has(i.note_id)).map((i) => i.note_id!))];
+
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
       <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`노트 ${ids.length}개 링크를 복사했습니다.`))}>

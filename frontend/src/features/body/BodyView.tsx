@@ -4,23 +4,30 @@ import { DocNode, LegacyBody, toDoc } from "./doc";
 // 읽기 전용 렌더러. HTML 문자열을 주입하지 않고 허용 노드만 React 요소로 만든다.
 function inline(n: DocNode, key: number): ReactNode {
   if (n.type === "hardBreak") return <br key={key} />;
+
   if (n.type !== "text") return null;
   const marks = new Set((n.marks ?? []).map((m) => m.type));
+
   if (marks.has("subscript")) return <sub key={key}>{n.text}</sub>;
+
   if (marks.has("superscript")) return <sup key={key}>{n.text}</sup>;
+
   return <span key={key}>{n.text}</span>;
 }
 
 function block(n: DocNode, key: number): ReactNode {
   const kids = (n.content ?? []).map(block);
+
   switch (n.type) {
     case "paragraph":
       return <p key={key} style={{ margin: 0 }}>{(n.content ?? []).map(inline)}</p>;
     case "heading": {
       const level = Number(n.attrs?.level ?? 1);
-      const H = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5";
+      const H = level === 1 ? "h3" : level === 2 ? "h4" : "h5";
+
       return <H key={key} style={{ margin: "8px 0 4px" }}>{(n.content ?? []).map(inline)}</H>;
     }
+
     case "bulletList":
       return <ul key={key}>{kids}</ul>;
     case "orderedList":

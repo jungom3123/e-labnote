@@ -28,17 +28,28 @@ export function ImportDialog(props: {
 
   const saved = useMemo(() => (table?.rows ?? []).filter((r) => r.version_id), [table]);
   const shown = saved.filter((r) => r.code.toLowerCase().includes(filter.trim().toLowerCase()));
-  const toggle = (set: Set<string>, id: string, on: boolean) => { const next = new Set(set); if (on) next.add(id); else next.delete(id); return next; };
+
+  const toggle = (set: Set<string>, id: string, on: boolean) => {
+    const next = new Set(set);
+
+    if (on) next.add(id); else next.delete(id);
+
+    return next;
+  };
 
   async function insert() {
     setError("");
+
     try {
       const latest = await props.prepare();
+
       if (!latest) return setError("초안 저장을 먼저 마치세요.");
+
       const res = await insertIntoNote(latest.note_id, {
         source_project_id: projectId, version_ids: [...rows], column_ids: [...cols], include_remark: remark,
         expected_draft_version: latest.draft_version,
       }, key);
+
       props.onInserted(res);
     } catch (e) {
       setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));

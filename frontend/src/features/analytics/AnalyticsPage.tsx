@@ -3,16 +3,20 @@ import { api, ApiError } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
 
 type Point = { result_id: string; experiment_code: string; sample_code: string; value: string; unit: string; method: string; conditions: Record<string, string> };
+
 type Summary = { unit: string; count: number; min: string; max: string; mean: string };
+
 type Result = { metric_name: string; points: Point[]; summary: Summary[]; excluded: Record<string, number>; warnings: string[]; truncated: boolean };
+
 type Chart = "point" | "line" | "bar";
 
-const WARN: Record<string, string> = {
+const WARN = new Map(Object.entries({
   UNIT_MISMATCH: "단위가 서로 다른 결과가 섞여 있습니다. 단위별로 따로 보세요.",
   METHOD_MISMATCH: "측정 방법이 서로 다른 결과가 섞여 있습니다.",
   CONDITION_MISMATCH: "측정 조건이 서로 다른 결과가 섞여 있습니다.",
-};
-const EXCLUDED: Record<string, string> = { NOT_MEASURED: "미측정", BELOW_LIMIT: "검출 한계 미만", ABOVE_LIMIT: "측정 범위 초과", INVALID: "무효" };
+}));
+
+const EXCLUDED = new Map(Object.entries({ NOT_MEASURED: "미측정", BELOW_LIMIT: "검출 한계 미만", ABOVE_LIMIT: "측정 범위 초과", INVALID: "무효" }));
 
 // SC-13: 원본 결과 ID 기준 표와 간단한 점·선·막대 그래프(FR-024).
 export function AnalyticsPage() {
@@ -28,10 +32,12 @@ export function AnalyticsPage() {
   useEffect(() => { listProjects().then(setProjects, () => setProjects([])); }, []);
   useEffect(() => {
     setMetrics([]); setMetric(""); setResult(null);
+
     if (projectId) api.get<string[]>(`/analytics/metrics?project_id=${projectId}`).then(setMetrics, (e) => setError(String(e)));
   }, [projectId]);
   useEffect(() => {
     setResult(null); setError("");
+
     if (!projectId || !metric) return;
     api.get<Result>(`/analytics/measurements?project_id=${projectId}&metric_name=${encodeURIComponent(metric)}`).then((r) => {
       setResult(r);
@@ -40,6 +46,7 @@ export function AnalyticsPage() {
   }, [projectId, metric]);
 
   const shown = result?.points.filter((p) => p.unit === unit) ?? [];
+
   return (
     <main className="page">
       <h1>측정 결과 집계</h1>
@@ -68,15 +75,15 @@ export function AnalyticsPage() {
         )}
         <label>
           그래프 종류
-          <select value={chart} onChange={(e) => setChart(e.target.value as Chart)}>
+          <select value={chart} onChange={(e) => /* SAFETY: 선택지는 Chart 값(point·line·bar)뿐이다. */ setChart(e.target.value as Chart)}>
             <option value="point">점</option><option value="line">선</option><option value="bar">막대</option>
           </select>
         </label>
       </div>
       {result && (
         <>
-          {result.warnings.map((w) => <p key={w} role="alert" className="notice warn">{WARN[w] ?? w}</p>)}
-          {Object.entries(result.excluded).map(([k, n]) => <p key={k} className="caption">{EXCLUDED[k] ?? k} {n}건은 값이 없어 집계에서 뺐습니다(0으로 세지 않음).</p>)}
+          {result.warnings.map((w) => <p key={w} role="alert" className="notice warn">{WARN.get(w) ?? w}</p>)}
+          {Object.entries(result.excluded).map(([k, n]) => <p key={k} className="caption">{EXCLUDED.get(k) ?? k} {n}건은 값이 없어 집계에서 뺐습니다(0으로 세지 않음).</p>)}
           <table aria-label="요약">
             <thead><tr><th>단위</th><th>개수</th><th>최소</th><th>최대</th><th>평균</th></tr></thead>
             <tbody>{result.summary.map((s) => <tr key={s.unit}><td>{s.unit}</td><td>{s.count}</td><td>{s.min}</td><td>{s.max}</td><td>{s.mean}</td></tr>)}</tbody>
@@ -104,6 +111,7 @@ function MiniChart({ points, kind, label }: { points: Point[]; kind: Chart; labe
   const x = (i: number) => P + (points.length === 1 ? (W - 2 * P) / 2 : (i * (W - 2 * P)) / (points.length - 1));
   const y = (v: number) => H - P - ((v - lo) / (hi - lo || 1)) * (H - 2 * P);
   const bw = Math.max(4, (W - 2 * P) / points.length / 2);
+
   return (
     <figure style={{ margin: "12px 0", maxWidth: "100%", overflowX: "auto" }}>
       <svg role="img" aria-label={`${label} 그래프`} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: W }}>

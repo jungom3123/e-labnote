@@ -5,10 +5,11 @@ type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; title: string | null; display_number: string | null;
   revision_no: number | null; created_at: string; state: string; group: string;
 };
+
 type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
 
-const KIND: Record<string, string> = { REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려" };
-const STATE: Record<string, string> = { ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", INFO: "안내", UNKNOWN: "" };
+const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려" }));
+const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", INFO: "안내", UNKNOWN: "" }));
 const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인 알림"], ["REVIEW_RETURNED", "반려 알림"]];
 
 /** 앱 내 알림: 노트별 묶음 또는 시간순, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
@@ -23,6 +24,7 @@ export function NotificationsPage() {
   const markRead = (ids?: string[]) => api.post("/notifications/read", ids ? { ids } : {}, newRequestKey()).then(reload);
 
   const groups = new Map<string, Item[]>();
+
   if (prefs?.grouping === "TIME") groups.set("time", items);
   else for (const n of items) groups.set(n.group, [...(groups.get(n.group) ?? []), n]);
   const unread = items.filter((n) => !n.read).length;
@@ -40,6 +42,7 @@ export function NotificationsPage() {
         const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
         const byTime = key === "time";
         const name = byTime ? "시간순 알림" : head.accessible ? `${head.display_number} 알림` : "접근할 수 없는 기록 알림";
+
         return (
           <section key={key} aria-label={name} className="panel">
             {!byTime && <><strong>{head.accessible ? `${head.display_number} · ${head.title}` : "접근할 수 없는 기록"}</strong>{" "}</>}
@@ -49,8 +52,8 @@ export function NotificationsPage() {
               {list.map((n) => (
                 <li key={n.id} style={{ fontWeight: n.read ? "normal" : "bold" }}>
                   {byTime && (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ")}
-                  {KIND[n.kind] ?? n.kind}{n.revision_no ? ` · v${n.revision_no}` : ""}
-                  {STATE[n.state] && <span className="badge"> {STATE[n.state]}</span>}
+                  {KIND.get(n.kind) ?? n.kind}{n.revision_no ? ` · v${n.revision_no}` : ""}
+                  {STATE.get(n.state) && <span className="badge"> {STATE.get(n.state)}</span>}
                 </li>
               ))}
             </ul>
@@ -70,6 +73,7 @@ function Settings({ prefs, onSaved }: { prefs: Prefs; onSaved: (p: Prefs) => voi
 
   async function save() {
     setError("");
+
     try {
       onSaved(await api.put<Prefs>("/notifications/preferences", draft, newRequestKey()));
       setDone("알림 설정을 저장했습니다.");
@@ -102,7 +106,7 @@ function Settings({ prefs, onSaved }: { prefs: Prefs; onSaved: (p: Prefs) => voi
       </label>
       <label>
         보기 방식
-        <select value={draft.grouping} onChange={(e) => set({ grouping: e.target.value as Prefs["grouping"] })}>
+        <select value={draft.grouping} onChange={(e) => /* SAFETY: 선택지는 Prefs["grouping"] 값(NOTE·TIME)뿐이다. */ set({ grouping: e.target.value as Prefs["grouping"] })}>
           <option value="NOTE">노트별 묶음</option><option value="TIME">시간순</option>
         </select>
       </label>

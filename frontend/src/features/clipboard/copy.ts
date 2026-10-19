@@ -12,8 +12,10 @@ export const copyLinks = (urls: string[]) => navigator.clipboard.writeText(urls.
 export async function copyNote(noteId: string, format: "TEXT" | "IMAGE", revisionId?: string) {
   const clip = await api.post<Clip>("/notes/clipboard", { note_ids: [noteId], format, revision_id: revisionId ?? null }, newRequestKey());
   const text = `${clip.text}\n링크: ${location.origin}/${clip.link}`;
+
   if (format === "TEXT") return navigator.clipboard.writeText(text);
   const blob = await render(text.split("\n"));
+
   return navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 
@@ -25,13 +27,17 @@ function render(lines: string[]): Promise<Blob> {
   const font = '15px "Pretendard", "Noto Sans KR", sans-serif';
   ctx.font = font;
   const wrapped: string[] = [];
+
   for (const line of lines) {
     let current = "";
+
     for (const ch of line) {
       if (ctx.measureText(current + ch).width > width - pad * 2) { wrapped.push(current); current = ch; } else current += ch;
     }
+
     wrapped.push(current);
   }
+
   canvas.width = width;
   canvas.height = pad * 2 + wrapped.length * lineHeight;
   ctx.fillStyle = "#ffffff";
@@ -40,5 +46,6 @@ function render(lines: string[]): Promise<Blob> {
   ctx.font = font;
   ctx.textBaseline = "top";
   wrapped.forEach((l, i) => ctx.fillText(l, pad, pad + i * lineHeight));
+
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했습니다."))), "image/png"));
 }

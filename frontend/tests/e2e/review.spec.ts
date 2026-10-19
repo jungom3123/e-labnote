@@ -14,12 +14,14 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const users = (await apiCall(writerPage, "GET", "/users")).json.data;
   const member = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const grants = await apiCall(writerPage, "GET", `/users/${member.id}/permission-grants`);
+
   const put = await apiCall(writerPage, "PUT", `/users/${member.id}/permission-grants`, {
     grants: [...grants.json.data.grants,
       { action: "notes.review", scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" },
       { action: "notes.read", scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }],
     expected_authz_epoch: grants.json.data.authz_epoch, reason: "검토자 지정",
   });
+
   expect(put.status).toBe(200);
 
   // 작성

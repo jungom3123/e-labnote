@@ -9,6 +9,7 @@ test("측정 결과를 원본 결과 기준으로 집계하고 미측정은 0으
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: projectId, code: "E-1", title: "점도" })).json.data.id;
   const s1 = (await apiCall(page, "POST", "/samples", { experiment_id: exp, code: "S-1" })).json.data.id;
   const s2 = (await apiCall(page, "POST", "/samples", { experiment_id: exp, code: "S-2" })).json.data.id;
+
   for (const [sample, value, status, unit] of [[s1, "1200", "MEASURED", "cP"], [s2, "1350", "MEASURED", "cP"], [s2, "", "NOT_MEASURED", "cP"], [s1, "1.3", "MEASURED", "Pa·s"]]) {
     const r = await apiCall(page, "POST", "/measurement-results", { sample_id: sample, metric_name: "점도", value, value_status: status, unit, method: "B형" });
     expect(r.status).toBe(201);

@@ -38,6 +38,7 @@ export class SaveQueue<F, R> {
 
   setComposing(on: boolean) {
     this.composing = on;
+
     if (on) this.cancelTimer();
     else this.schedule();
   }
@@ -45,11 +46,15 @@ export class SaveQueue<F, R> {
   /** 즉시 저장(수동 저장·포커스 이동·제출 전). 저장 대기열이 빌 때까지 기다린다. */
   async flush(): Promise<boolean> {
     this.cancelTimer();
+
     if (this.inFlight) {
       this.again = true;
+
       return this.inFlight;
     }
+
     this.inFlight = this.run();
+
     try {
       return await this.inFlight;
     } finally {
@@ -69,6 +74,7 @@ export class SaveQueue<F, R> {
 
   private schedule() {
     this.cancelTimer();
+
     if (this.composing || this.stopped) return;
     this.timer = setTimeout(() => void this.flush(), this.o.debounceMs ?? 2000);
   }
@@ -80,22 +86,26 @@ export class SaveQueue<F, R> {
 
   private async run(): Promise<boolean> {
     let ok = true;
+
     do {
       this.again = false;
       const form = this.o.getForm();
       const key = this.retry && this.retry.form === form ? this.retry.key : newRequestKey();
       this.retry = { form, key };
       this.o.onStatus("saving");
+
       try {
         const result = await this.o.send(form, key);
         this.retry = null;
         this.o.onSaved(result);
         ok = true;
+
         // 응답을 기다리는 동안 새 입력이 있었다면 완료로 덮지 않고 이어서 저장한다
         if (this.o.getForm() !== form) this.again = true;
         else this.o.onStatus("saved");
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError(0, "NETWORK", "서버에 연결할 수 없습니다.");
+
         if (err.code === "DRAFT_ETAG_MISMATCH") {
           this.stopped = true;
           this.o.onStatus("conflict", err.message);
@@ -105,9 +115,11 @@ export class SaveQueue<F, R> {
           if (err.status >= 400 && err.status < 500) this.retry = null; // 같은 요청을 다시 보내도 결과가 같다
           this.o.onStatus("failed", err.message);
         }
+
         return false;
       }
     } while (this.again && !this.stopped);
+
     return ok;
   }
 }

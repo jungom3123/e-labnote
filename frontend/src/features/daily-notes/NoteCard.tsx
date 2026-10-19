@@ -6,12 +6,13 @@ import { ExtractionDialog } from "../extraction-preview/ExtractionDialog";
 import { ImportDialog } from "../formulation-table/ImportDialog";
 import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
-import { createNote, discardNote, Draft, DraftResponse, getDraft, NumberState, resumeReturned, saveDraft, startAmendment } from "./api";
+import { createNote, discardNote, Draft, DraftChanges, DraftResponse, getDraft, NumberState, resumeReturned, saveDraft, startAmendment } from "./api";
 import { Card } from "./cardStore";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
 import { SaveQueue, SaveStatus } from "./saveQueue";
 
 type Experiment = { id: string; code: string; title: string };
+
 export type Form = {
   title: string;
   result_status: string;
@@ -28,10 +29,12 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   clean: "저장됨", dirty: "미저장 변경 있음", saving: "저장 중", saved: "서버 저장 완료",
   failed: "저장 실패", conflict: "수정 충돌", auth: "다시 로그인 필요",
 };
+
 // 색만으로 구분하지 않는다: 배지 글자가 상태를 말하고 색은 보조
 const STATUS_BADGE: Record<SaveStatus, string> = {
   clean: "", dirty: "warn", saving: "info", saved: "ok", failed: "danger", conflict: "danger", auth: "danger",
 };
+
 const RESULT_STATUS: [string, string][] = [["", "선택 안 함"], ["IN_PROGRESS", "진행 중"], ["WAITING", "결과 대기"], ["DONE", "완료"], ["STOPPED", "중단"]];
 const NONE_REASON: [string, string][] = [["NON_EXPERIMENT", "실험 아님"], ["ONE_OFF", "일회성 업무"], ["OTHER", "기타"]];
 
@@ -49,8 +52,8 @@ export function formOf(d: Draft): Form {
   };
 }
 
-export function changesOf(f: Form, d: Draft) {
-  const changes: Record<string, unknown> = {
+export function changesOf(f: Form, d: Draft): DraftChanges {
+  const changes: DraftChanges = {
     title: f.title,
     result_status: f.result_status,
     result_summary: f.result_summary,
@@ -59,14 +62,14 @@ export function changesOf(f: Form, d: Draft) {
     primary_experiment_id: f.expState === "LINKED" ? f.expId : null,
     experiment_none_reason: f.expState === "NONE" ? f.expReason : null,
   };
+
   // 배합 연결 선택 화면은 이후 작업. 이미 연결된 값은 그대로 둔다.
   if (!(f.formState === "LINKED" && d.primary_formulation_state === "LINKED")) {
-    Object.assign(changes, {
-      primary_formulation_state: f.formState,
-      primary_formulation_version_id: null,
-      formulation_none_reason: f.formState === "NONE" ? f.formReason : null,
-    });
+    changes.primary_formulation_state = f.formState;
+    changes.primary_formulation_version_id = null;
+    changes.formulation_none_reason = f.formState === "NONE" ? f.formReason : null;
   }
+
   return changes;
 }
 
@@ -104,6 +107,7 @@ export function NoteCard(props: {
     setError(err ?? "");
     props.onStatus(s);
     const d = draftRef.current;
+
     if (s === "saved" && d) clearRecovery(userId, d.note_id);
   }
 
@@ -127,8 +131,10 @@ export function NoteCard(props: {
     if (card.draft) {
       attach(card.draft);
       const rec = loadRecovery<Form>(userId, card.draft.note_id);
+
       if (rec && !same(rec.form, formOf(card.draft))) setRecovery(rec.form);
     }
+
     return () => {
       queue.current?.dispose();
       props.register(null);
@@ -141,6 +147,7 @@ export function NoteCard(props: {
 
   async function create(projectId: string) {
     setError("");
+
     try {
       const res = await createNote(projectId, workDate, card.createKey);
       formRef.current = formOf(res.draft);
@@ -156,6 +163,7 @@ export function NoteCard(props: {
     const next = { ...formRef.current!, ...patch };
     formRef.current = next; // 저장 대기열이 최신 입력을 즉시 보도록
     setForm(next);
+
     if (draftRef.current) saveRecovery(userId, draftRef.current.note_id, next, draftRef.current.draft_version);
     queue.current?.touch();
   }
@@ -186,6 +194,7 @@ export function NoteCard(props: {
 
   async function confirmDiscard() {
     if (!draft) return;
+
     try {
       await discardNote(draft.note_id, reason);
       clearRecovery(userId, draft.note_id);
@@ -199,13 +208,16 @@ export function NoteCard(props: {
   async function openSubmit() {
     if (status !== "saved" && status !== "clean") {
       const ok = await queue.current!.flush();
+
       if (!ok) return;
     }
+
     setSubmitting(true);
   }
 
   async function prepareImport(): Promise<Draft | null> {
     if (status !== "saved" && status !== "clean" && !(await queue.current!.flush())) return null;
+
     return draftRef.current;
   }
 
@@ -254,7 +266,7 @@ export function NoteCard(props: {
       className="note-card"
       onBlur={(e) => {
         // 카드 밖으로 포커스가 나가면 즉시 저장 시도
-        if (status === "dirty" && !e.currentTarget.contains(e.relatedTarget as Node)) void queue.current?.flush();
+        if (status === "dirty" && !(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) void queue.current?.flush();
       }}
     >
       <header>
@@ -281,7 +293,7 @@ export function NoteCard(props: {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <label>
           실험번호
-          <select value={form.expState} onChange={(e) => edit({ expState: e.target.value as NumberState })}>
+          <select value={form.expState} onChange={(e) => /* SAFETY: 선택지는 NumberState 값으로만 만든다. */ edit({ expState: e.target.value as NumberState })}>
             <option value="UNSET">아직 선택하지 않음</option>
             <option value="LINKED">연결</option>
             <option value="NONE">없음</option>
@@ -306,7 +318,7 @@ export function NoteCard(props: {
         )}
         <label>
           배합번호
-          <select value={form.formState} onChange={(e) => edit({ formState: e.target.value as NumberState })}>
+          <select value={form.formState} onChange={(e) => /* SAFETY: 선택지는 NumberState 값으로만 만든다. */ edit({ formState: e.target.value as NumberState })}>
             <option value="UNSET">아직 선택하지 않음</option>
             {form.formState === "LINKED" && <option value="LINKED">연결됨 ({draft.primary_formulation?.code})</option>}
             <option value="NONE">없음</option>
@@ -379,6 +391,7 @@ function LockedCard({ draft, onReopen, onHide }: { draft: Draft; onReopen: (d: D
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const n = draft.latest_submitted_revision_no;
+
   const label =
     draft.workflow_state === "SUBMITTED" ? `제출됨 · v${n} 검토 대기`
     : draft.workflow_state === "RETURNED" ? `반려됨 · v${n}`
@@ -386,6 +399,7 @@ function LockedCard({ draft, onReopen, onHide }: { draft: Draft; onReopen: (d: D
 
   async function run(fn: () => Promise<{ draft: Draft }>) {
     setError("");
+
     try {
       onReopen((await fn()).draft);
     } catch (e) {

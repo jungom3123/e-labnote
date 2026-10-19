@@ -16,6 +16,7 @@ async function addCard(page: Page, projectLabel: string, title: string) {
   await fresh.getByLabel("프로젝트").selectOption({ label: projectLabel });
   const card = page.getByRole("article", { name: new RegExp(projectLabel.split(" ")[0]) }).last();
   await card.getByLabel("제목").fill(title);
+
   return card;
 }
 
@@ -32,6 +33,7 @@ test("여러 프로젝트 카드를 독립 저장하고 닫기·날짜 이동·�
   // 한 카드의 저장만 실패시켜도 다른 카드는 저장된다
   await page.route(/\/api\/v1\/notes\/[^/]+\/draft$/, async (route) => {
     const req = route.request();
+
     if (req.method() === "PATCH" && (req.postData() ?? "").includes("분석 의뢰")) {
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "DEPENDENCY_UNAVAILABLE", message: "일시 장애" } }) });
     } else await route.continue();

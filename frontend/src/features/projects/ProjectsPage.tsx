@@ -19,12 +19,14 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
     setProjects(p);
     setFolders(f);
   }
+
   useEffect(() => {
     reload().catch((e) => setError(e.message));
   }, []);
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run<T>(fn: () => Promise<T>) {
     setError("");
+
     try {
       await fn();
       await reload();
@@ -44,8 +46,10 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
     e.preventDefault();
     const form = e.currentTarget;
     const d = new FormData(form);
+    const text = (name: string) => String(d.get(name) ?? ""); // 이 폼에는 파일 입력이 없다
+
     run(() =>
-      api.post("/projects", { code: d.get("code"), name: d.get("name"), folder_id: d.get("folder_id") || null, formulation_format: d.get("formulation_format") || null }, newRequestKey()),
+      api.post("/projects", { code: text("code"), name: text("name"), folder_id: text("folder_id") || null, formulation_format: text("formulation_format") || null }, newRequestKey()),
     ).then(() => form.reset());
   }
 
@@ -59,7 +63,9 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
         <nav aria-label="프로젝트 폴더">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);
+
             if (g.id === null && items.length === 0) return null;
+
             return (
               <div role="group" aria-label={g.name} key={g.id ?? "none"}>
                 <strong>{g.name}</strong>
@@ -101,7 +107,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
   );
 }
 
-function ProjectDetail({ project, folders, run }: { project: Project; folders: Folder[]; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+function ProjectDetail({ project, folders, run }: { project: Project; folders: Folder[]; run: <T>(fn: () => Promise<T>) => Promise<void> }) {
   const [folderId, setFolderId] = useState(project.folder_id ?? "");
   const [reason, setReason] = useState("");
   const [format, setFormat] = useState(project.formulation_format ?? "");
@@ -151,7 +157,7 @@ function FormatSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
       배합번호 형식
       <select {...props} style={{ display: "block", maxWidth: "100%" }}>
         <option value="">나중에 정함</option>
-        {(Object.keys(FORMAT_LABEL) as FormulationFormat[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+        {/* SAFETY: FORMAT_LABEL은 Record<FormulationFormat, string>이라 키가 모두 FormulationFormat이다. */ (Object.keys(FORMAT_LABEL) as FormulationFormat[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
       </select>
     </label>
   );

@@ -14,10 +14,12 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
     expected_authz_epoch: g.authz_epoch, reason: "모바일 검토",
   });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-04-01" })).json.data;
+
   const saved = (await apiCall(writer, "PATCH", `/notes/${created.note_id}/draft`, {
     __ifMatch: created.etag, title: "모바일 검토 대상", result_summary: "표가 넓은 결과",
     primary_experiment_state: "NONE", experiment_none_reason: "ONE_OFF", primary_formulation_state: "NONE", formulation_none_reason: "ONE_OFF",
   })).json.data;
+
   await submitVia(writer, created.note_id, saved.draft_version, m.id, E2E_USER.password);
 
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();

@@ -3,7 +3,7 @@ import { ApiError, newRequestKey } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
 import { addColumn, addRow, Column, commitPaste, getTable, Preview, previewPaste, Row, saveRow, setUnit, Table } from "./api";
 
-const message = (e: unknown) => (e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+const message = (cause: unknown) => (cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause));
 
 // SC-12: 프로젝트 배합표. 기존 시트 붙여넣기 이관(1회성) + 입력 폼(행·열 추가, 단위 % / g).
 export function FormulationTablePage() {
@@ -17,14 +17,25 @@ export function FormulationTablePage() {
 
   async function load(id = projectId) {
     setError("");
+
     if (!id) return setTable(null);
+
     try { setTable(await getTable(id)); } catch (e) { setError(message(e)); }
   }
+
   useEffect(() => { void load(); }, [projectId]);
 
-  async function run(fn: () => Promise<unknown>, done?: string) {
+  async function run<T>(fn: () => Promise<T>, done?: string) {
     setError(""); setNotice("");
-    try { await fn(); if (done) setNotice(done); await load(); } catch (e) { setError(message(e)); }
+
+    try {
+      await fn();
+
+      if (done) setNotice(done);
+      await load();
+    } catch (e) {
+      setError(message(e));
+    }
   }
 
   return (
@@ -57,7 +68,7 @@ export function FormulationTablePage() {
   );
 }
 
-function TableGrid({ table, run }: { table: Table; run: (fn: () => Promise<unknown>, done?: string) => Promise<void> }) {
+function TableGrid({ table, run }: { table: Table; run: <T>(fn: () => Promise<T>, done?: string) => Promise<void> }) {
   const [colName, setColName] = useState("");
   const [colKind, setColKind] = useState<Column["kind"]>("NUMBER");
   const [experiment, setExperiment] = useState("");
@@ -84,13 +95,13 @@ function TableGrid({ table, run }: { table: Table; run: (fn: () => Promise<unkno
         {exp && <label>실험번호(비우면 오늘 T+yymmdd) <input value={experiment} onChange={(e) => setExperiment(e.target.value)} /></label>}
         <label>일련번호 직접 입력(선택) <input inputMode="numeric" value={serial} onChange={(e) => setSerial(e.target.value)} style={{ width: 96 }} /></label>
         <button disabled={!table.format} onClick={() => run(async () => {
-          await addRow(table.project_id, { ...(exp ? { experiment_code: experiment } : {}), ...(serial ? { serial: Number(serial) } : {}) });
+          await addRow(table.project_id, { experiment_code: exp ? experiment : undefined, serial: serial ? Number(serial) : undefined });
           setSerial("");
         })}>행 (+)</button>
         <label>새 열 이름 <input value={colName} onChange={(e) => setColName(e.target.value)} /></label>
         <label>
           종류
-          <select value={colKind} onChange={(e) => setColKind(e.target.value as Column["kind"])}>
+          <select value={colKind} onChange={(e) => /* SAFETY: 선택지는 Column["kind"] 값으로만 만든다. */ setColKind(e.target.value as Column["kind"])}>
             <option value="NUMBER">숫자(양)</option>
             <option value="TEXT">글자</option>
           </select>
@@ -101,10 +112,11 @@ function TableGrid({ table, run }: { table: Table; run: (fn: () => Promise<unkno
   );
 }
 
-function RowEditor({ row, columns, run }: { row: Row; columns: Column[]; run: (fn: () => Promise<unknown>, done?: string) => Promise<void> }) {
+function RowEditor({ row, columns, run }: { row: Row; columns: Column[]; run: <T>(fn: () => Promise<T>, done?: string) => Promise<void> }) {
   const [cells, setCells] = useState<Record<string, string>>(row.cells);
   const [remark, setRemark] = useState(row.remark);
   const dirty = JSON.stringify(cells) !== JSON.stringify(row.cells) || remark !== row.remark;
+
   return (
     <tr>
       <th scope="row">{row.code}</th>
@@ -138,11 +150,13 @@ function PastePanel({ table, onDone }: { table: Table; onDone: (notice: string) 
 
   async function runPreview(col = numberColumn) {
     setError("");
+
     try { setPreview(await previewPaste(table.project_id, text, col)); } catch (e) { setError(message(e)); }
   }
 
   async function commit() {
     setError("");
+
     try {
       const r = await commitPaste(table.project_id, { text, unit, number_column: preview?.number_column ?? null, skip_error_rows: skip }, key);
       setText(""); setPreview(null); setKey(newRequestKey());

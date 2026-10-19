@@ -11,14 +11,16 @@ type Diff = {
   body: { op: "added" | "removed"; text: string }[];
   attachments: { added: { filename: string; sha256: string }[]; removed: { filename: string; sha256: string }[] };
 };
+
 type CommentRow = { id: string; author_id: string; author_name: string; text: string | null; withdrawn: boolean; edited: boolean; version: number; target_revision_no: number | null };
 
-const FIELD: Record<string, string> = {
+const FIELD = new Map(Object.entries({
   title: "제목", work_date: "업무일", purpose: "목적", result_status: "결과 상태", result_summary: "결과 요약", interpretation: "해석",
   formulation_description: "배합 설명", amendment_reason: "정정 사유", primary_experiment: "실험번호", primary_formulation: "배합번호",
-};
-const REVIEW: Record<string, string> = { OPEN: "검토 대기", APPROVED: "승인", RETURNED: "반려" };
-const KIND: Record<string, string> = { AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" };
+}));
+
+const REVIEW = new Map(Object.entries({ OPEN: "검토 대기", APPROVED: "승인", RETURNED: "반려" }));
+const KIND = new Map(Object.entries({ AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" }));
 
 /** 노트 열람·이력: 특정 개정본(불변 스냅샷), 내부 확인 서명, 두 버전 비교, 후속 의견(본문과 분리). */
 export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false }: { noteId: string; userId: string; revisionId?: string; reviewOnly?: boolean }) {
@@ -32,6 +34,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
 
   async function runCopy(fn: () => Promise<void>, done: string) {
     setCopied(""); setError("");
+
     try { await fn(); setCopied(done); } catch (e) { setError(e instanceof ApiError ? e.message : String(e)); }
   }
 
@@ -40,12 +43,14 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
       setRevisions(revs);
       // 특정 버전 링크면 그 버전을, 아니면 최신 개정본을 연다
       const target = revisionId ?? revs[revs.length - 1]?.id;
+
       if (target) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${target}`));
     }, () => setError("이 기록을 볼 수 없습니다."));
   }, [noteId, revisionId]);
 
   async function compare() {
     setError("");
+
     try {
       setDiff(await api.get<Diff>(`/notes/${noteId}/diff?from=${from}&to=${to}`));
     } catch (e) {
@@ -54,6 +59,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
   }
 
   const snap = selected?.snapshot;
+
   return (
     <main className="page">
       <h1>{snap?.display_number ?? ""} 기록</h1>
@@ -62,7 +68,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
         {revisions.map((r) => (
           <li key={r.id}>
             <button onClick={async () => setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`))} aria-pressed={selected?.id === r.id}>
-              v{r.revision_no} · {REVIEW[r.review_status ?? ""] ?? "-"}
+              v{r.revision_no} · {REVIEW.get(r.review_status ?? "") ?? "-"}
             </button>{" "}
             제출 {new Date(r.submitted_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}{r.amendment_reason && ` · 정정: ${r.amendment_reason}`}
           </li>
@@ -91,7 +97,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           <ul>
             {selected.attestations.map((a) => (
               <li key={a.kind + a.occurred_at}>
-                {KIND[a.kind] ?? a.kind} · {a.actor_name} · {new Date(a.occurred_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (KST) · “{a.statement}” · 지문 {a.content_hash.slice(0, 12)}…
+                {KIND.get(a.kind) ?? a.kind} · {a.actor_name} · {new Date(a.occurred_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (KST) · “{a.statement}” · 지문 {a.content_hash.slice(0, 12)}…
               </li>
             ))}
           </ul>
@@ -121,7 +127,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           <table>
             <tbody>
               {diff.fields.map((f) => (
-                <tr key={f.field}><th scope="row">{FIELD[f.field] ?? f.field}</th><td>이전: {String(f.before ?? "")}</td><td>이후: {String(f.after ?? "")}</td></tr>
+                <tr key={f.field}><th scope="row">{FIELD.get(f.field) ?? f.field}</th><td>이전: {String(f.before ?? "")}</td><td>이후: {String(f.after ?? "")}</td></tr>
               ))}
             </tbody>
           </table>
@@ -150,8 +156,9 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
     reload();
   }, [noteId]);
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run<T>(fn: () => Promise<T>) {
     setError("");
+
     try {
       await fn();
       await reload();
@@ -216,6 +223,7 @@ function CopyPanel({ noteId }: { noteId: string }) {
 
   async function copy(mode: "NEW_EXPERIMENT" | "FOLLOW_UP") {
     setError(""); setDone("");
+
     try {
       const res = await api.post<{ draft: { display_number: string } }>(`/notes/${noteId}/copies`, { mode, items: [...items], work_date: workDate }, key);
       setKey(newRequestKey());
@@ -232,7 +240,12 @@ function CopyPanel({ noteId }: { noteId: string }) {
         <legend>가져올 항목(결과·서명·검토 상태는 가져오지 않음)</legend>
         {COPY_ITEMS.map(([id, label]) => (
           <label key={id} style={{ marginRight: 12 }}>
-            <input type="checkbox" checked={items.has(id)} onChange={(e) => { const n = new Set(items); if (e.target.checked) n.add(id); else n.delete(id); setItems(n); }} /> {label}
+            <input type="checkbox" checked={items.has(id)} onChange={(e) => {
+              const n = new Set(items);
+
+              if (e.target.checked) n.add(id); else n.delete(id);
+              setItems(n);
+            }} /> {label}
           </label>
         ))}
       </fieldset>

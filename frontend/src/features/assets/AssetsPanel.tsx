@@ -10,10 +10,11 @@ type AssetRow = {
   extraction_status?: string;
 };
 
-const SCAN: Record<string, string> = { PENDING: "검사 대기", CLEAN: "검사 통과", QUARANTINED: "격리됨", FAILED: "검사 실패" };
-const EXTRACT: Record<string, string> = {
+const SCAN = new Map(Object.entries({ PENDING: "검사 대기", CLEAN: "검사 통과", QUARANTINED: "격리됨", FAILED: "검사 실패" }));
+
+const EXTRACT = new Map(Object.entries({
   NOT_REQUESTED: "추출 없음", QUEUED: "추출 대기", SUCCEEDED: "추출 완료", FAILED: "추출 실패", UNSUPPORTED: "추출 미지원",
-};
+}));
 
 /** 원본 업로드: 세션 생성 → 격리 영역에 바이트 전송 → 서버 길이·해시 확인. 검사 통과 전에는 열 수 없다. */
 export function AssetsPanel({ collectionId }: { collectionId: string }) {
@@ -26,15 +27,18 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
     reload();
     // 검사·추출은 서버 작업으로 진행되므로 대기 중이면 주기적으로 갱신한다
     const t = setInterval(reload, 2000);
+
     return () => clearInterval(t);
   }, [collectionId]);
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
+
     if (!file) return;
     setBusy(true);
     setError("");
+
     try {
       const { id } = await api.post<{ id: string }>("/assets/uploads", { collection_id: collectionId, filename: file.name, byte_size: file.size }, newRequestKey());
       await api.putBytes(`/assets/uploads/${id}/content`, file);
@@ -57,7 +61,7 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
       <ul>
         {assets.map((a) => (
           <li key={a.id}>
-            {a.display_name} (v{a.version_no}) · {SCAN[a.scan_state ?? "PENDING"]} · {EXTRACT[a.extraction_status ?? "NOT_REQUESTED"]}
+            {a.display_name} (v{a.version_no}) · {SCAN.get(a.scan_state ?? "PENDING")} · {EXTRACT.get(a.extraction_status ?? "NOT_REQUESTED")}
             {a.scan_state === "CLEAN" && (
               <> · <a href={`/api/v1/assets/${a.id}/versions/${a.version_id}/download`}>원본 내려받기</a></>
             )}

@@ -26,8 +26,10 @@ function useHash() {
   useEffect(() => {
     const on = () => setHash(location.hash);
     addEventListener("hashchange", on);
+
     return () => removeEventListener("hashchange", on);
   }, []);
+
   return hash;
 }
 
@@ -60,11 +62,13 @@ function App() {
   }, [me, hash]);
 
   if (me === undefined) return null;
+
   if (me === null) return <LoginPage onLogin={setMe} />;
   // 메뉴 표시는 편의일 뿐, 실제 권한·세션 모드는 서버가 매 요청 검사한다.
   const can = (a: string) => !!caps?.grants.some((g) => g.action === a);
   const reviewOnly = me.mode === "REVIEW_ONLY";
   const home = hash === "" || hash === "#/";
+
   return (
     <>
       <header className="app-header" ref={markCurrent(hash)}>
@@ -101,6 +105,7 @@ function App() {
       {hash === "#/search" && <SearchPage />}
       {hash.startsWith("#/notes/") && (() => {
         const [noteId, , revisionId] = hash.slice("#/notes/".length).split("/");
+
         return <NoteHistoryPage key={hash} noteId={noteId} revisionId={revisionId} userId={me.id} reviewOnly={reviewOnly} />;
       })()}
       {!reviewOnly && (

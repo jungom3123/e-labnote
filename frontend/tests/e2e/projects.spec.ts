@@ -52,6 +52,7 @@ test("배합번호 형식을 고르면 행 추가 시 번호가 이어서 발급
   const project = (await apiCall(page, "GET", "/projects")).json.data.find((p: { code: string }) => p.code === "FMT-1");
   expect(project.formulation_format).toBe("F");
   const codes = [];
+
   for (let i = 0; i < 2; i++) codes.push((await apiCall(page, "POST", `/projects/${project.id}/formulation-numbers`, {})).json.data.code);
   expect(codes).toEqual(["F1", "F2"]);
 

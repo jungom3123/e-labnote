@@ -16,6 +16,7 @@ export function DailyWorkspace({ userId }: { userId: string }) {
   function changeDate(next: string) {
     if (!next) return;
     const unsaved = [...statuses.current.values()].filter((s) => s === "dirty" || s === "saving" || s === "failed" || s === "conflict").length;
+
     // 날짜 이동 전 미저장·실패 카드를 안내한다(저장된 업무일은 바꾸지 않는다)
     if (unsaved && !window.confirm(`저장되지 않은 노트가 ${unsaved}건 있습니다. 다른 날짜로 이동할까요? (서버에 저장된 내용만 다시 불러옵니다)`)) return;
     statuses.current.clear();

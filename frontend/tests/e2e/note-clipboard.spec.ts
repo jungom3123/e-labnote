@@ -15,12 +15,15 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지는 �
     expected_authz_epoch: g.authz_epoch, reason: "복사 시험",
   });
   const ids: string[] = [];
+
   for (const title of ["클립보드 첫 노트", "클립보드 둘째 노트"]) {
     const c = (await apiCall(page, "POST", "/notes", { project_id: projectId, work_date: "2026-07-04" })).json.data;
+
     const s = (await apiCall(page, "PATCH", `/notes/${c.note_id}/draft`, {
       __ifMatch: c.etag, title, result_summary: "점도 1200 cP",
       primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT", primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
     })).json.data;
+
     await submitVia(page, c.note_id, s.draft_version, m.id, E2E_USER.password);
     ids.push(c.note_id);
   }

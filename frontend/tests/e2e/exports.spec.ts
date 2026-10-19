@@ -24,10 +24,12 @@ test("특정 버전 링크로 같은 스냅샷을 열고, 권한 범위 안에�
     expected_authz_epoch: mg.authz_epoch, reason: "내보내기 권한",
   });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-05-01" })).json.data;
+
   const saved = (await apiCall(writer, "PATCH", `/notes/${created.note_id}/draft`, {
     __ifMatch: created.etag, title: "내보낼 기록", result_summary: "결과 980",
     primary_experiment_state: "NONE", experiment_none_reason: "ONE_OFF", primary_formulation_state: "NONE", formulation_none_reason: "ONE_OFF",
   })).json.data;
+
   await submitVia(writer, created.note_id, saved.draft_version, m.id, E2E_USER.password);
   await decideVia(member, "EXP-1", "APPROVE", E2E_MEMBER.password);
   const revId = (await apiCall(writer, "GET", `/notes/${created.note_id}/revisions`)).json.data[0].id;

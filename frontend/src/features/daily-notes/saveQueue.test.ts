@@ -8,6 +8,7 @@ function setup(send: (f: Form, key: string) => Promise<string>) {
   let form: Form = { title: "" };
   const statuses: SaveStatus[] = [];
   const saved: string[] = [];
+
   const q = new SaveQueue<Form, string>({
     getForm: () => form,
     send,
@@ -15,6 +16,7 @@ function setup(send: (f: Form, key: string) => Promise<string>) {
     onStatus: (s) => statuses.push(s),
     debounceMs: 2000,
   });
+
   return {
     q, statuses, saved,
     type(title: string) {
@@ -55,10 +57,12 @@ describe("SaveQueue", () => {
 
   it("저장 중 새 입력이 있으면 완료로 덮지 않고 이어서 한 번 더 저장한다", async () => {
     let release!: () => void;
+
     const send = vi.fn((f: Form) => new Promise<string>((resolve) => {
       if (f.title === "첫") release = () => resolve(f.title);
       else resolve(f.title);
     }));
+
     const t = setup(send);
     t.type("첫");
     const flushing = t.q.flush();
@@ -75,13 +79,16 @@ describe("SaveQueue", () => {
   it("동시에 요청을 두 개 보내지 않는다", async () => {
     let inFlight = 0;
     let max = 0;
+
     const send = vi.fn(async (f: Form) => {
       inFlight++;
       max = Math.max(max, inFlight);
       await new Promise((r) => setTimeout(r, 100));
       inFlight--;
+
       return f.title;
     });
+
     const t = setup(send);
     t.type("a");
     const p1 = t.q.flush();
@@ -95,14 +102,18 @@ describe("SaveQueue", () => {
   it("응답이 유실된 같은 내용 재시도는 같은 요청키를 쓴다", async () => {
     const keys: string[] = [];
     let fail = true;
+
     const send = vi.fn(async (f: Form, key: string) => {
       keys.push(key);
+
       if (fail) {
         fail = false;
         throw new ApiError(0, "NETWORK", "연결 끊김");
       }
+
       return f.title;
     });
+
     const t = setup(send);
     t.type("같은 내용");
     expect(await t.q.flush()).toBe(false);
@@ -115,6 +126,7 @@ describe("SaveQueue", () => {
     const send = vi.fn(async () => {
       throw new ApiError(412, "DRAFT_ETAG_MISMATCH", "충돌");
     });
+
     const t = setup(send);
     t.type("내 입력");
     await t.q.flush();

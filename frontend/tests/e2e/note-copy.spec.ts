@@ -17,11 +17,13 @@ test("확정 노트를 새 실험으로 복제하면 새 노트 번호가 생기
     expected_authz_epoch: g.authz_epoch, reason: "복제 시험",
   });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-02" })).json.data;
+
   const saved = (await apiCall(writer, "PATCH", `/notes/${created.note_id}/draft`, {
     __ifMatch: created.etag, title: "점도 측정", purpose: "기준 배합 비교", result_summary: "1200 cP",
     primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT",
     primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
   })).json.data;
+
   await submitVia(writer, created.note_id, saved.draft_version, m.id, E2E_USER.password);
   await decideVia(member, "CPY-1", "APPROVE", E2E_MEMBER.password);
 
