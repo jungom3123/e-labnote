@@ -154,3 +154,18 @@ test("늦게 나타나는 ‘설치 후 할 일’이 하루 작성 버튼을 �
   await expect(page.getByRole("region", { name: "설치 후 할 일" })).toBeVisible({ timeout: 5000 });
   expect(await add.boundingBox()).toEqual(before);
 });
+
+test("프로젝트 목록이 늦게 와도 ‘노트 추가’가 잠깐 꺼졌다 켜지지 않는다(클릭 무시 방지)", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.getByRole("link", { name: "프로젝트" }).click();
+  await expect(page.getByRole("navigation", { name: "프로젝트 폴더" })).toBeVisible();
+  await page.route(/\/api\/v1\/projects$/, async (route) => {
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.continue();
+  });
+  const caps = page.waitForResponse(/\/api\/v1\/me\/capabilities$/);
+  await page.getByRole("link", { name: "하루 작성" }).click();
+  await caps; // 권한은 왔고 프로젝트 목록은 아직
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("button", { name: "노트 추가" })).toBeEnabled({ timeout: 100 });
+});

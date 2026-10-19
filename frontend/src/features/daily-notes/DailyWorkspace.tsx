@@ -9,7 +9,7 @@ import { SaveStatus } from "./saveQueue";
 /** 하루 작성 화면: 같은 날짜의 독립 노트 카드 모음. 날짜는 조회 기준일 뿐 저장된 업무일을 바꾸지 않는다. */
 export function DailyWorkspace({ userId }: { userId: string }) {
   const [date, setDate] = useState(todaySeoul());
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[] | null>(null); // null = 아직 불러오는 중
   const [summary, setSummary] = useState("");
   const day = useDayCards(date);
   const statuses = useRef(new Map<string, SaveStatus>());
@@ -36,7 +36,8 @@ export function DailyWorkspace({ userId }: { userId: string }) {
     }, () => setWritable(undefined));
   }, []);
 
-  const noWritable = writable !== undefined && !projects.some((p) => p.status === "ACTIVE" && writable.has(p.id));
+  // 두 목록이 모두 온 뒤에만 판단한다. 권한만 먼저 오면 버튼이 잠깐 꺼져 그 사이 클릭이 무시됐다(CI e2e 실측).
+  const noWritable = writable !== undefined && projects !== null && !projects.some((p) => p.status === "ACTIVE" && writable.has(p.id));
 
   async function saveAll() {
     setSummary("");
@@ -64,7 +65,7 @@ export function DailyWorkspace({ userId }: { userId: string }) {
           userId={userId}
           workDate={date}
           onStatus={(s) => statuses.current.set(card.localId, s)}
-          projects={projects}
+          projects={projects ?? []}
           writable={writable}
           onCreated={(d) => day.created(card.localId, d)}
           onHide={() => day.hide(card.localId)}
