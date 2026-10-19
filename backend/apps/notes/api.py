@@ -143,6 +143,13 @@ def attachment(request, nid, aid):
 
 
 @api_view(["POST"])
+def clipboard(request):
+    from apps.notes.clipboard import clipboard_content
+
+    return ok(clipboard_content(actor_of(request), body(request), command_meta(request)))
+
+
+@api_view(["POST"])
 def copies(request, nid):
     from apps.notes.copies import copy_note
 
@@ -180,6 +187,7 @@ urlpatterns = [
     path("notes/<uuid:nid>/resume-returned", resume_returned),
     path("notes/<uuid:nid>/attachments", attachments),
     path("notes/<uuid:nid>/copies", copies),
+    path("notes/clipboard", clipboard),
     path("notes/<uuid:nid>/attachments/<uuid:aid>", attachment),
     path("users/<uuid:uid>/responsibility-transfers", responsibility_transfers),
 ]

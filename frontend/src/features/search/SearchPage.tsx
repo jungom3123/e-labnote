@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError } from "../../api/client";
+import { copyLinks, noteUrl } from "../clipboard/copy";
 import { listProjects, Project } from "../projects/api";
 
 type Item = {
@@ -22,6 +23,7 @@ const MATCH: Record<string, string> = { CODE: "번호 일치", PARTIAL_CODE: "�
 
 /** 통합 검색: 번호 정확 일치 우선. 권한 없는 기록은 결과·개수·자동완성에 나오지 않는다. */
 export function SearchPage() {
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [projectId, setProjectId] = useState("");
   const [history, setHistory] = useState(false);
@@ -71,9 +73,14 @@ export function SearchPage() {
       {result && (
         <section aria-label="검색 결과">
           <p role="status">총 {result.total}건</p>
+          <LinkCopyBar items={result.items} picked={picked} />
           <ol>
             {result.items.map((i) => (
               <li key={i.id}>
+                {i.note_id && (
+                  <input type="checkbox" aria-label={`${i.display_number} 링크 선택`} checked={picked.has(i.note_id)}
+                    onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(i.note_id!); else n.delete(i.note_id!); setPicked(n); }} />
+                )}{" "}
                 {i.note_id ? <a href={`#/notes/${i.note_id}`}>{i.display_number}{i.revision_no ? ` v${i.revision_no}` : ""} · {i.title}</a> : <span>원본: {i.title}</span>}
                 {" "}[{STATE[i.state] ?? i.state}{!i.is_latest && " · 과거 버전"} · {MATCH[i.match]}]{i.work_date && ` · ${i.work_date}`}
                 <div className="snippet">{i.snippet}</div>
@@ -83,5 +90,19 @@ export function SearchPage() {
         </section>
       )}
     </main>
+  );
+}
+
+// 여러 노트의 링크를 한 번에 복사한다(모바일 포함). 링크는 접근권한을 주지 않는다.
+function LinkCopyBar({ items, picked }: { items: Item[]; picked: Set<string> }) {
+  const [done, setDone] = useState("");
+  const ids = [...new Set(items.filter((i) => i.note_id && picked.has(i.note_id)).map((i) => i.note_id!))];
+  return (
+    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`노트 ${ids.length}개 링크를 복사했습니다.`))}>
+        선택한 노트 링크 복사
+      </button>
+      {done && <span aria-live="polite">{done}</span>}
+    </div>
   );
 }

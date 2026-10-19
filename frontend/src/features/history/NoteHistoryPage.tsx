@@ -1,6 +1,7 @@
 import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import { copyNote } from "../clipboard/copy";
 import { ExportPanel } from "../exports/ExportPanel";
 import { todaySeoul } from "../daily-notes/api";
 import { Revision } from "../reviews/api";
@@ -27,6 +28,12 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
   const [to, setTo] = useState("");
   const [diff, setDiff] = useState<Diff | null>(null);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+
+  async function runCopy(fn: () => Promise<void>, done: string) {
+    setCopied(""); setError("");
+    try { await fn(); setCopied(done); } catch (e) { setError(e instanceof ApiError ? e.message : String(e)); }
+  }
 
   useEffect(() => {
     api.get<Revision[]>(`/notes/${noteId}/revisions`).then(async (revs) => {
@@ -68,8 +75,15 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
-            <span style={{ fontSize: 12 }}>링크를 받아도 권한이 생기지 않습니다.</span>
+            {!reviewOnly && (
+              <>
+                <button onClick={() => runCopy(() => copyNote(noteId, "TEXT", selected.id), "텍스트를 복사했습니다.")}>텍스트 복사</button>
+                <button onClick={() => runCopy(() => copyNote(noteId, "IMAGE", selected.id), "이미지를 복사했습니다.")}>이미지 복사</button>
+              </>
+            )}
+            <span style={{ fontSize: 12 }}>링크를 받아도 권한이 생기지 않습니다. 텍스트·이미지는 한 번에 노트 하나만 복사됩니다.</span>
           </div>
+          {copied && <p role="status">{copied}</p>}
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project.code} · 작성 {snap.author.display_name}</p>
           <p style={{ margin: 0 }}>결과: {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
