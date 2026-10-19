@@ -211,6 +211,11 @@ Content-Type: application/json
 | GET / POST | /materials, /material-lots | 원료·로트 참조 등록·조회. 수량·위치 필드 없음 |
 | GET / POST | /formulations | 배합 식별 정보 |
 | POST | /formulations/{id}/versions | 정식 또는 번호 참조용 고정 버전 |
+| GET | /projects/{id}/formulation-table | 배합표(열·단위·행 최신 버전). 권한 notes.read |
+| POST | /projects/{id}/formulation-table/paste-preview · /pastes | 붙여넣기 미리보기 · 원자적 등록(`skip_error_rows`). 권한 notes.create |
+| POST·PUT | /projects/{id}/formulation-table/rows · /columns · /unit | 행 (+)·열 (+)·단위 % / g. 권한 notes.create |
+| PUT | /formulation-table/rows/{formulation_id} | 행 저장 = 새 배합 버전(`expected_version_no`) |
+| POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 원본 프로젝트 notes.read + 노트 수정 권한 |
 | POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(실험자) |
 | GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록 |
 | GET / POST | /source-documents | SDS/MSDS/TDS/COA/원본 문서 메타데이터 |

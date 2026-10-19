@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { DocNode, toDoc } from "../body/doc";
 import { RichBody } from "../body/RichBody";
+import { ImportDialog } from "../formulation-table/ImportDialog";
 import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
 import { createNote, discardNote, Draft, DraftResponse, getDraft, NumberState, resumeReturned, saveDraft, startAmendment } from "./api";
@@ -91,6 +92,7 @@ export function NoteCard(props: {
   const [reason, setReason] = useState("");
   const [recovery, setRecovery] = useState<Form | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const draftRef = useRef(draft);
   const formRef = useRef(form);
   const queue = useRef<SaveQueue<Form, DraftResponse> | null>(null);
@@ -198,6 +200,11 @@ export function NoteCard(props: {
       if (!ok) return;
     }
     setSubmitting(true);
+  }
+
+  async function prepareImport(): Promise<Draft | null> {
+    if (status !== "saved" && status !== "clean" && !(await queue.current!.flush())) return null;
+    return draftRef.current;
   }
 
   async function reloadDraft() {
@@ -322,6 +329,7 @@ export function NoteCard(props: {
       <div>
         <span className="field-label">본문</span>
         <RichBody value={form.body} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
+        <button type="button" onClick={() => setImporting(true)} disabled={status === "saving" || status === "conflict"}>배합표에서 불러오기</button>
       </div>
       <footer>
         <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
@@ -329,6 +337,10 @@ export function NoteCard(props: {
         <button className="danger" onClick={() => setDiscarding(true)}>폐기</button>
         <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary" style={{ marginLeft: "auto" }}>제출</button>
       </footer>
+      {importing && (
+        <ImportDialog draft={draft} projects={projects} prepare={prepareImport} onCancel={() => setImporting(false)}
+          onInserted={(res) => { setImporting(false); clearRecovery(userId, res.draft.note_id); reopened(res.draft); }} />
+      )}
       {submitting && (
         <SubmitDialog draft={draft} onCancel={() => setSubmitting(false)}
           onDone={() => { setSubmitting(false); void reloadDraft(); }} />

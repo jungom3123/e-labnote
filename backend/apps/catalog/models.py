@@ -21,6 +21,8 @@ class Collection(models.Model):
     owner_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
     project = models.ForeignKey("projects.Project", null=True, on_delete=models.PROTECT, related_name="+")
     is_formulation_table = models.BooleanField(default=False)  # 프로젝트 배합표(T16·T22)
+    table_columns = models.JSONField(default=list)  # 배합표 열 [{id, name, kind: NUMBER/TEXT}] (화면 구성, 값은 버전에 고정)
+    table_unit = models.CharField(max_length=4, blank=True)  # 숫자 열 단위 % / g (A-23)
 
     class Meta:
         constraints = [

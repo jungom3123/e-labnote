@@ -7,6 +7,7 @@ import { loadMe, logout, Me } from "./features/auth/session";
 import { PermissionsPage } from "./features/permissions/PermissionsPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { CatalogPage } from "./features/catalog/CatalogPage";
+import { FormulationTablePage } from "./features/formulation-table/FormulationTablePage";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
 import { DailyWorkspace } from "./features/daily-notes/DailyWorkspace";
 import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
@@ -68,6 +69,7 @@ function App() {
         {!reviewOnly && (
           <>
             <a href="#/projects">프로젝트</a>
+            <a href="#/formulations">배합표</a>
             <a href="#/catalog">자료실</a>
             <a href="#/templates">템플릿</a>
             {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
@@ -97,6 +99,7 @@ function App() {
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}
           {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
+          {hash === "#/formulations" && <FormulationTablePage />}
           {hash === "#/catalog" && <CatalogPage />}
           {hash === "#/templates" && <TemplatesPage />}
         </>

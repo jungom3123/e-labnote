@@ -325,14 +325,16 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 > **2026-10-19 범위 변경(A-18):** 원본은 XLSX/CSV 업로드가 아니라 프로젝트 배합표다. 기존 시트는 붙여넣기 이관(기능 명세 8.6), 새 배합은 입력 폼(8.7)으로 넣는다. 아래 시험에 AT-071·AT-072를 더한다. 원본 파일 대신 붙여넣은 원문 고정 사본이 출처다.
 
 - **요구사항:** FR-021 · **선행:** T15, T22, T23
-- **경로:** `backend/apps/imports/{models,contracts,selection,services,api}.py; frontend/src/features/import-wizard/`
-- **인터페이스:** 입력: ImportStartInput, ImportSelectionInput, ImportCommitInput. 출력: begin_import(actor: ActorContext, data: ImportStartInput) -> UUID; commit_import(actor: ActorContext, session_id: UUID, data: ImportCommitInput, meta: CommandMeta) -> NoteDraftView.
-- **시험 파일:** `backend/tests/integration/test_imports.py; backend/tests/security/test_import_visibility.py; frontend/tests/e2e/import-wizard.spec.ts`
+- **경로:** `backend/apps/imports/{models,table,insert,api}.py; frontend/src/features/formulation-table/`
+- **인터페이스(구현):** `parse_table(text, fmt, project_code, number_column)`, `preview_paste`·`commit_paste`(붙여넣기), `get_table`·`add_column`·`set_unit`·`save_row`(입력 폼), `insert_table(actor, note_id, data, meta) -> NoteDraftView`(노트 삽입). 행 (+)는 T22 `issue_formulation`.
+- **시험 파일:** `backend/tests/integration/test_formulation_table.py; backend/tests/security/test_import_visibility.py; frontend/tests/e2e/import-wizard.spec.ts`
 
-- [ ] 시험: 행·열 교집합과 전체 개수 일치; 앞자리 0·빈 값·단위 보존; 숨김 열 제외; 수식 캐시 없음 경고; 원본 권한 회수 시 commit 거부; 선택하지 않은 데이터 미공개; 재시도 표 중복 없음.
-- [ ] 구현: 고정 원본 버전·선택 스냅샷·공개 이벤트·대상 초안 버전 검사를 포함한 마법사를 구현한다. 최초 원본과 노트 내 수정본을 분리한다.
-- [ ] 검증: `cd backend && pytest tests/integration/test_imports.py tests/security/test_import_visibility.py -q`
-- [ ] 커밋: `feat: add provenance-preserving table import`
+- [x] 시험: 행·열 교집합과 전체 개수 일치; 앞자리 0·빈 값·단위 보존; 숨김 열 제외; 수식 캐시 없음 경고; 원본 권한 회수 시 commit 거부; 선택하지 않은 데이터 미공개; 재시도 표 중복 없음.
+- [x] 구현: 고정 원본 버전·선택 스냅샷·공개 이벤트·대상 초안 버전 검사를 포함한 마법사를 구현한다. 최초 원본과 노트 내 수정본을 분리한다.
+- [x] 검증: `cd backend && pytest tests/integration/test_formulation_table.py tests/security/test_import_visibility.py -q`
+- [x] 커밋: `feat: add provenance-preserving table import`
+
+> **T16 작업 기록 (2026-10-19, SQLite):** RED — 두 시험 파일 11건 실패·8건 오류 확인. GREEN — 19 passed, 전체 `pytest -q` 241 passed·6 skipped, `npm run test:e2e` 26 passed. 구현: 붙여넣기는 탭 구분 텍스트를 읽고(첫 행 = 열 이름), 형식과 맞는 값이 가장 많은 열을 번호 열로 제안한다. 비어 있지 않은 값이 모두 `숫자`·`숫자 (메모)`인 열은 숫자 열(`-`·빈 칸만 있는 열 포함), 아니면 글자 열. 숫자 열의 `-`·빈 칸 = 0, 괄호 안 = 비고(`LFP: 건조 30분`), 표시 정밀도(`3.600`) 보존. 붙여넣기 안 중복·기존 번호는 오류 행이며 `skip_error_rows` 없이는 아무것도 등록하지 않는다. 원문은 `TablePaste`(불변)에, 행 값은 `FormulationVersion.frozen_metadata.cells`(불변)에 고정하고 숫자 값은 `FormulationComponent`로도 남긴다. 열 목록·단위는 `Collection.table_columns`·`table_unit`. 입력 폼 행 저장은 새 버전을 만들고 `expected_version_no`가 다르면 409. 노트 삽입은 배합표 순서로 행·열 교집합만 표로 만들어 본문 끝에 붙이고(숫자 열 머리에 단위), `NoteTableInsert`에 출처를 남긴다. 초안 버전이 다르면 409, 같은 요청키는 1회, 원본 프로젝트 열람·대상 노트 수정 권한을 모두 검사. **AT-059·AT-060(수식·숨김·병합 셀)은 파일 업로드를 전제로 한 시험이라 A-18로 적용 대상이 아니다.** 붙여넣기는 시트 프로그램이 복사해 준 표시값만 받는다.
 
 ### T17. 추출 결과 확인·선택 삽입
 
