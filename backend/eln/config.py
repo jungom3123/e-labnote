@@ -37,7 +37,8 @@ class Config:
     backup_dir: str = "backups"
     backup_hour: int = 2  # 매일 이 시각(서버 현지 시각)에 자동 백업
     backup_keep: int = 14  # 성공한 백업 세트를 최근 N개 남긴다
-    asset_scan_command: str = ""  # 예: "C:/Program Files/ClamAV/clamdscan.exe --no-summary"
+    asset_scan_command: str = ""  # `eln scanner`로 설정. 예: "C:/Program Files/ClamAV/clamdscan.exe" --no-summary
+    time_server: str = "pool.ntp.org"  # 운영 화면 서버 시간 점검용 NTP 서버. 빈 값이면 점검하지 않는다
 
     # ---- 경로 ----
     @property
@@ -99,8 +100,15 @@ class Config:
 
     def to_json(self) -> dict:
         keys = ("secret_key", "db_port", "db_password", "db_super_password", "bind", "port", "allowed_hosts",
-                "allow_insecure_lan", "behind_proxy", "backup_dir", "backup_hour", "backup_keep", "asset_scan_command")
+                "allow_insecure_lan", "behind_proxy", "backup_dir", "backup_hour", "backup_keep", "asset_scan_command", "time_server")
         return {"format": 1, **{k: getattr(self, k) for k in keys}}
+
+
+def split_command(command: str) -> list:
+    """설정의 명령 문자열을 인자 목록으로. Windows 경로의 역슬래시를 살리고 "공백 포함 경로"의 따옴표만 벗긴다."""
+    import shlex
+
+    return [a[1:-1] if len(a) > 1 and a[0] == a[-1] == '"' else a for a in shlex.split(command, posix=False)]
 
 
 def _is_loopback(host: str) -> bool:

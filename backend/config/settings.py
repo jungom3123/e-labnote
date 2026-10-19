@@ -1,5 +1,4 @@
 import os
-import shlex
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -139,7 +138,11 @@ ASSET_MAX_BYTES = 50 * 1024 * 1024
 ASSET_MAX_UNZIPPED_BYTES = 200 * 1024 * 1024
 # 외부 악성코드 검사 명령(예: clamdscan --no-summary). 미설정이면 구조 검사만 하고 엔진을 structural-v1로 기록한다.
 _scan = ELN.asset_scan_command if ELN else os.environ.get("ASSET_SCAN_COMMAND")
-ASSET_SCAN_COMMAND = shlex.split(_scan, posix=os.name != "nt") if _scan else None
+from eln.config import split_command  # noqa: E402
+
+ASSET_SCAN_COMMAND = split_command(_scan) if _scan else None
+# 운영 화면 서버 시간 점검(SNTP). 비어 있으면 '미점검'으로 표시한다.
+TIME_SERVER = ELN.time_server if ELN else os.environ.get("ELN_TIME_SERVER", "")
 
 # 제품 정보·화면(빌드한 프론트) 제공
 from eln import __version__ as APP_VERSION  # noqa: E402

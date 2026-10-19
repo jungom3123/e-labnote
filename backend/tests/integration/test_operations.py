@@ -167,3 +167,43 @@ def test_operations_api(api, env):
     dash = a.get("/api/v1/operations/status").json()["data"]
     assert {c["key"] for c in dash["cards"]} >= {"db", "storage", "worker", "capacity", "backup", "restore_drill", "security", "clock"}
     assert "외부 시점인증" in card(dash, "clock")["message"]
+
+
+def _fake_ntp(offset_seconds, leap=0):
+    """127.0.0.1의 임시 SNTP 서버: 현재 시각 + offset을 한 번 응답한다."""
+    import socket
+    import struct
+    import threading
+    import time
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", 0))
+
+    def serve():
+        _, addr = sock.recvfrom(48)
+        t = time.time() + offset_seconds + 2208988800
+        reply = bytes([(leap << 6) | (4 << 3) | 4]) + bytes(39) + struct.pack("!II", int(t), int((t % 1) * 2**32))
+        sock.sendto(reply, addr)
+        sock.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    return f"127.0.0.1:{sock.getsockname()[1]}"
+
+
+@pytest.mark.parametrize("offset, leap, expected", [(0.3, 0, "OK"), (90, 0, "WARN"), (0, 3, "WARN")])
+def test_clock_card_measures_offset_against_time_server(env, settings, offset, leap, expected):
+    settings.TIME_SERVER = _fake_ntp(offset, leap)
+    c = card(ops().collect_operations(actor_for(env.admin)), "clock")
+    assert c["status"] == expected and "외부 시점인증" in c["message"]
+    assert c["detail"]["time_server"] == settings.TIME_SERVER
+
+
+def test_clock_card_is_unchecked_when_server_unreachable_or_unset(env, settings):
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:  # 응답하지 않는 포트
+        s.bind(("127.0.0.1", 0))
+        settings.TIME_SERVER = f"127.0.0.1:{s.getsockname()[1]}"
+        assert card(ops().collect_operations(actor_for(env.admin)), "clock")["status"] == "UNCHECKED"
+    settings.TIME_SERVER = ""
+    assert card(ops().collect_operations(actor_for(env.admin)), "clock")["status"] == "UNCHECKED"

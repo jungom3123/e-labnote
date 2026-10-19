@@ -161,6 +161,23 @@ def test_external_scanner_results(admin, coll, settings, tmp_path):
     assert ok.state == "CLEAN" and ok.engine.startswith("external")
 
 
+def test_scanner_file_placeholder_and_engine_exit_codes(admin, coll, settings, tmp_path, monkeypatch):
+    """Microsoft Defender(MpCmdRun)처럼 파일 위치가 인자 중간에 오고 위협 발견 코드가 2인 검사기."""
+    import os
+
+    from apps.assets import processing
+
+    script = tmp_path / "scanner.py"
+    script.write_text("import sys\nf = sys.argv[sys.argv.index('-File') + 1]\nsys.exit(2 if b'EICAR' in open(f,'rb').read() else 0)\n")
+    settings.ASSET_SCAN_COMMAND = [sys.executable, str(script), "-File", "{file}", "-DisableRemediation"]
+    monkeypatch.setitem(processing.INFECTED_EXIT, os.path.basename(sys.executable).lower(), 2)
+    _, infected = upload(admin, coll, "a.txt", b"EICAR test")
+    _, clean = upload(admin, coll, "c.txt", b"fine")
+    work()
+    assert scan_state(infected["version_id"]).state == "QUARANTINED"
+    assert scan_state(clean["version_id"]).state == "CLEAN"
+
+
 def test_structural_only_scan_is_labelled(admin, coll):
     _, res = upload(admin, coll, "a.txt", b"hello")
     work()

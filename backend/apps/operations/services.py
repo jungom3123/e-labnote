@@ -145,9 +145,21 @@ def _security_card():
 
 
 def _clock_card():
-    return _card("clock", "서버 시간", "UNCHECKED",
-                 "시간 동기화 확인 수단이 설정되지 않았습니다. 서버 시각은 외부 시점인증이 아닙니다.",
-                 {"server_time_utc": timezone.now().isoformat()})
+    from apps.operations import clock
+
+    server = getattr(settings, "TIME_SERVER", "")
+    detail = {"server_time_utc": timezone.now().isoformat(), "time_server": server or None}
+    note = "서버 시각은 외부 시점인증이 아닙니다."
+    if not server:
+        return _card("clock", "서버 시간", "UNCHECKED", f"시간 서버가 설정되지 않아 점검하지 않았습니다. {note}", detail)
+    r = clock.check(server)
+    detail.update(r)
+    if r["status"] == "OK":
+        return _card("clock", "서버 시간", "OK", f"시간 서버와 차이 {r['offset_seconds']:+.1f}초. {note}", detail)
+    if r["offset_seconds"] is not None:
+        return _card("clock", "서버 시간", "WARN",
+                     f"시간 서버와 {r['offset_seconds']:+.1f}초 차이납니다. Windows 시간 동기화를 확인하세요. {note}", detail)
+    return _card("clock", "서버 시간", r["status"], f"{r['error']} {note}", detail)
 
 
 def collect_operations(actor: ActorContext) -> dict:

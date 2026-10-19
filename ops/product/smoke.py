@@ -31,7 +31,7 @@ class Browser:
         self.base, self.jar = base, http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
 
-    def call(self, method, path, body=None, key=None, if_match=None):
+    def call(self, method, path, body=None, key=None, if_match=None, raw=None):
         csrf = next((c.value for c in self.jar if c.name == "csrftoken"), None)
         if csrf is None and method != "GET":
             self.call("GET", "/api/v1/auth/csrf")
@@ -43,8 +43,10 @@ class Browser:
             headers["Idempotency-Key"] = key
         if if_match:
             headers["If-Match"] = if_match
-        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body is not None else None,
-                                     method=method, headers=headers)
+        if raw is not None:
+            headers["Content-Type"] = "application/octet-stream"
+        payload = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        req = urllib.request.Request(self.base + path, data=payload, method=method, headers=headers)
         try:
             with self.opener.open(req, timeout=30) as r:
                 raw = r.read()
@@ -74,6 +76,28 @@ def stop(data, proc):
     assert "false" in eln("status", "--data", str(data), check=False).stdout.split('"db_running":')[1][:8], "DB가 남아 있다"
 
 
+def upload_and_scan(b) -> str:
+    """원본 업로드 → 작업 처리기의 검사 완료(CLEAN)까지. 검사 엔진 이름을 돌려준다(Windows: Defender 자동 연결)."""
+    status, coll = b.call("POST", "/api/v1/collections", {"scope": "PERSONAL", "name": "시험 원본"}, key="smoke-c")
+    assert status == 201, (status, coll)
+    content = "합성 측정 원본: 점도 1200 cP\n".encode()
+    status, up = b.call("POST", "/api/v1/assets/uploads", {"collection_id": coll["data"]["id"], "filename": "측정원본.txt",
+                                                            "byte_size": len(content)}, key="smoke-u")
+    assert status == 201, (status, up)
+    uid = up["data"]["id"]
+    assert b.call("PUT", f"/api/v1/assets/uploads/{uid}/content", raw=content)[0] == 204
+    status, done = b.call("POST", f"/api/v1/assets/uploads/{uid}/complete", key="smoke-uc")
+    assert status == 200, (status, done)
+    path = f"/api/v1/assets/{done['data']['asset_id']}/versions/{done['data']['version_id']}"
+    for _ in range(60):
+        v = b.call("GET", path)[1]["data"]
+        if v["scan_state"] != "PENDING":
+            break
+        time.sleep(1)
+    assert v["scan_state"] == "CLEAN", v
+    return v["scan_engine"]
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     tmp = Path(tempfile.mkdtemp(prefix="eln-smoke-"))
@@ -95,6 +119,7 @@ def main():
             assert status == 201, (status, created)
             note = created["data"]["note_id"]
             print("PASS 설치·실행·로그인·노트 생성")
+            print("PASS 원본 업로드·검사", upload_and_scan(b))
             backup = json.loads(eln("backup", "--data", str(data)).stdout)
             assert backup["backup"] == "SUCCESS" and backup["drill"] == "SUCCESS", backup
             print("PASS 백업·복구 시험")

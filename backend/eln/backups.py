@@ -103,7 +103,7 @@ def restore_into_new(source, data_dir, like=None) -> Config:
     if like:
         old = load(like)
         for k in ("port", "bind", "allowed_hosts", "allow_insecure_lan", "behind_proxy", "backup_dir",
-                  "backup_hour", "backup_keep", "asset_scan_command"):
+                  "backup_hour", "backup_keep", "asset_scan_command", "time_server"):
             setattr(cfg, k, getattr(old, k))
         if old.backups == old.data_dir / old.backup_dir:  # 데이터 폴더 안 백업이면 새 폴더 안으로
             cfg.backup_dir = "backups"

@@ -68,18 +68,25 @@ def _check_archive(data: bytes) -> None:
             raise Rejected("ARCHIVE_TOO_LARGE")
 
 
+# 검사기별 '위협 발견' 종료 코드. 나머지는 0 = 정상, 그 밖 = 검사 오류(FAILED). 기본은 ClamAV 규칙(1).
+INFECTED_EXIT = {"mpcmdrun.exe": 2}  # Microsoft Defender: 0 위협 없음, 2 위협 발견
+
+
 def _external_scan(path) -> tuple:
     cmd = settings.ASSET_SCAN_COMMAND
     if not cmd:
         return "CLEAN", "structural-v1", ""
-    engine = f"external:{os.path.basename(cmd[0])}"[:50]
+    exe = os.path.basename(cmd[0]).lower()
+    engine = f"external:{exe}"[:50]
+    # {file}이 있으면 그 자리에, 없으면 맨 뒤에 파일 경로를 넣는다
+    args = [str(path) if a == "{file}" else a for a in cmd] if "{file}" in cmd else [*cmd, str(path)]
     try:
-        r = subprocess.run([*cmd, str(path)], capture_output=True, timeout=300)
+        r = subprocess.run(args, capture_output=True, timeout=300)
     except (OSError, subprocess.TimeoutExpired):
         return "FAILED", engine, "SCANNER_ERROR"
     if r.returncode == 0:
         return "CLEAN", engine, ""
-    if r.returncode == 1:
+    if r.returncode == INFECTED_EXIT.get(exe, 1):
         return "QUARANTINED", engine, "MALWARE_DETECTED"
     return "FAILED", engine, "SCANNER_ERROR"
 

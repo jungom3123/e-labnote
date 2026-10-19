@@ -224,3 +224,25 @@ def test_busy_web_port_is_detected_before_start(tmp_path):
         cfg.port = s.getsockname()[1]
         assert _port_in_use(cfg)
     assert not _port_in_use(cfg)
+
+
+# ---- 악성코드 검사기 연결 ----
+
+def test_scan_command_keeps_quoted_paths_with_spaces():
+    assert elncfg.split_command('"C:/Program Files/Windows Defender/MpCmdRun.exe" -Scan -File {file}') ==         ["C:/Program Files/Windows Defender/MpCmdRun.exe", "-Scan", "-File", "{file}"]
+
+
+def test_scanner_command_is_saved_only_after_a_real_probe(tmp_path, capsys):
+    from eln.__main__ import main
+
+    d = tmp_path / "data"
+    elncfg.create(d, db_port=50009)
+    ok, bad = tmp_path / "ok scanner.py", tmp_path / "bad.py"
+    ok.write_text("import sys; sys.exit(0)")
+    bad.write_text("import sys; sys.exit(3)")
+    assert main(["scanner", "--data", str(d), "--command", f'"{sys.executable}" "{bad}" {{file}}']) == 1
+    assert elncfg.load(d).asset_scan_command == ""  # 검사가 실패하면 저장하지 않는다
+    assert main(["scanner", "--data", str(d), "--command", f'"{sys.executable}" "{ok}" {{file}}']) == 0
+    assert elncfg.load(d).asset_scan_command.endswith("{file}")
+    assert main(["scanner", "--data", str(d), "--off"]) == 0
+    assert elncfg.load(d).asset_scan_command == ""

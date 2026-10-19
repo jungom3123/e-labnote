@@ -7,6 +7,7 @@
     eln backup  --data 폴더   지금 백업 세트 만들기(+복구 시험)
     eln restore --data 새폴더 --from 백업세트 [--like 기존폴더]   백업 세트를 새 데이터 폴더로 복원
     eln tls     --data 폴더 --name 192.168.0.10 [--name lab-server]   LAN HTTPS 인증서 발급·LAN 공개
+    eln scanner --data 폴더 [--command "검사 명령 {file}" | --off]   악성코드 검사기 연결(기본: Microsoft Defender 자동 감지)
     eln manage  --data 폴더 -- 명령…   Django 관리 명령
 """
 import argparse
@@ -27,8 +28,15 @@ def _data_arg(p):
 def cmd_init(args) -> int:
     from eln import postgres, runtime
 
+    from eln import scanner
+    from eln.config import save
+
     cfg = create(args.data, port=args.port, db_port=args.db_port)
     print(f"설정 생성: {cfg.data_dir / 'eln.json'}")
+    cfg.asset_scan_command = scanner.detect()
+    save(cfg)
+    print("악성코드 검사: " + ("Microsoft Defender 연결" if cfg.asset_scan_command else
+                             "검사기를 찾지 못해 구조 검사만 합니다. 다른 백신은 `eln scanner --command`로 연결하세요."))
     print("DB 초기화 중…")
     postgres.init_cluster(cfg)
     started = postgres.start(cfg)
@@ -126,6 +134,24 @@ def cmd_tls(args) -> int:
     return 0
 
 
+def cmd_scanner(args) -> int:
+    from eln import scanner
+    from eln.config import save
+
+    cfg = load(args.data)
+    if args.off:
+        cfg.asset_scan_command = ""
+    else:
+        command = args.command or scanner.detect()
+        if not command or not scanner.probe(command):
+            print("검사 명령이 깨끗한 시험 파일을 정상(종료 코드 0)으로 검사하지 못했습니다. 설정을 바꾸지 않았습니다.")
+            return 1
+        cfg.asset_scan_command = command
+    save(cfg)
+    print(f"악성코드 검사 명령: {cfg.asset_scan_command or '(없음 — 구조 검사만)'}. 서버를 다시 시작하면 적용됩니다.")
+    return 0
+
+
 def cmd_manage(args) -> int:
     from eln import postgres, runtime
 
@@ -170,6 +196,12 @@ def main(argv=None) -> int:
     _data_arg(p)
     p.add_argument("--name", action="append", required=True, help="연구원이 접속할 서버 IP 또는 이름(여러 번 가능)")
     p.set_defaults(fn=cmd_tls)
+    p = sub.add_parser("scanner", help="악성코드 검사기 연결")
+    _data_arg(p)
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--command", help='검사 명령. 파일 자리는 {file}(없으면 맨 뒤). 위협 발견 종료 코드: ClamAV 1, Defender 2')
+    g.add_argument("--off", action="store_true", help="외부 검사기를 끄고 구조 검사만")
+    p.set_defaults(fn=cmd_scanner)
     p = sub.add_parser("manage", help="Django 관리 명령")
     _data_arg(p)
     p.add_argument("rest", nargs=argparse.REMAINDER)
