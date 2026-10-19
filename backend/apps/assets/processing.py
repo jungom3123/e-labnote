@@ -1,4 +1,5 @@
 """검사·추출 작업 처리기. 같은 버전을 다시 처리해도 결과가 중복되지 않는다."""
+import errno
 import io
 import os
 import subprocess
@@ -91,12 +92,29 @@ def _external_scan(path) -> tuple:
     return "FAILED", engine, "SCANNER_ERROR"
 
 
+# 서버 PC 실시간 백신이 원본을 지우거나(파일 없음) 열기를 막은 경우. 재시도해도 돌아오지 않으므로 격리로 확정한다.
+# 실측(Windows 10, Defender, EICAR): 파일은 남아 있는데 열면 OSError errno 22(EINVAL, winerror 없음), 뒤이어 삭제.
+AV_WINERRORS = {225, 226}  # ERROR_VIRUS_INFECTED, ERROR_VIRUS_DELETED
+REMOVED_BY_ANTIVIRUS = "REMOVED_BY_ANTIVIRUS"
+
+
+def _blocked_by_antivirus(e: OSError) -> bool:
+    return isinstance(e, FileNotFoundError) or e.errno == errno.EINVAL or getattr(e, "winerror", None) in AV_WINERRORS
+
+
 def scan_version(version_id) -> None:
     scan = AssetScan.objects.select_related("asset_version").get(asset_version_id=version_id)
     if scan.state != "PENDING":
         return  # 이미 처리됨(재시도·중복 작업)
     v: AssetVersion = scan.asset_version
-    data = storage.read_bytes(v.storage_key)
+    try:
+        data = storage.read_bytes(v.storage_key)
+    except OSError as e:
+        if not _blocked_by_antivirus(e):
+            raise  # 권한·잠금 같은 일시 오류는 작업 재시도
+        AssetScan.objects.filter(pk=scan.pk, state="PENDING").update(
+            state="QUARANTINED", engine="os-antivirus", error_code=REMOVED_BY_ANTIVIRUS, scanned_at=timezone.now())
+        return
     detected = detect(data)
     expected = "text" if v.declared_type in TEXT_KINDS else v.declared_type
     try:

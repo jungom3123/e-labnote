@@ -246,3 +246,14 @@ def test_scanner_command_is_saved_only_after_a_real_probe(tmp_path, capsys):
     assert elncfg.load(d).asset_scan_command.endswith("{file}")
     assert main(["scanner", "--data", str(d), "--off"]) == 0
     assert elncfg.load(d).asset_scan_command == ""
+
+
+def test_too_long_backup_path_is_rejected_before_backups_silently_fail(tmp_path):
+    """Windows 경로 260자 제한(긴 경로 지원 꺼짐): 백업 파일 경로 = 백업 폴더 + 약 100자. 실측에서 261자로 INCOMPLETE."""
+    d = tmp_path / "data"
+    elncfg.create(d, db_port=50010)
+    _edit(d, backup_dir="C:/" + "b" * 160)
+    with pytest.raises(elncfg.ConfigError, match="경로"):
+        elncfg.load(d)
+    with pytest.raises(elncfg.ConfigError, match="경로"):
+        elncfg.create(tmp_path / ("d" * 160), db_port=50011)

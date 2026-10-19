@@ -17,6 +17,8 @@ from django.db import connection, transaction
 from django.db.migrations.recorder import MigrationRecorder
 from django.utils import timezone
 
+from apps.assets.processing import REMOVED_BY_ANTIVIRUS
+
 EXCLUDED_APPS = {"contenttypes", "sessions", "search", "jobs", "operations"}
 EXCLUDED_MODELS = {"auth.permission", "auth.group"}
 CHUNK = 1024 * 1024
@@ -86,17 +88,24 @@ def create_backup(target) -> "BackupSet":  # noqa: F821
             counts = _counts()
             versions = list(AssetVersion.objects.select_related("scan").order_by("uploaded_at"))
             derived_keys = list(ExtractionArtifact.objects.filter(status="SUCCEEDED").values_list("text_object_key", flat=True))
-        assets, missing = [], []
+        assets, missing, removed = [], [], []
         for v in versions:
             src = storage.path_of(v.storage_key)
             entry = {"asset_version_id": str(v.id), "storage_key": v.storage_key, "sha256": v.sha256, "byte_size": v.byte_size,
                      "scan_state": v.scan.state}
+            if v.scan.error_code == REMOVED_BY_ANTIVIRUS:
+                removed.append(entry)  # 서버 백신이 막은 감염 원본: 누락이 아니라 격리 기록(내려받기 불가로 이미 확정)
+                continue
             if not src.exists():
                 missing.append(entry)
                 continue
             dst = target / "files" / v.storage_key
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
+            try:
+                shutil.copyfile(src, dst)
+            except OSError as e:  # 읽을 수 없는 원본 하나가 백업 전체를 실패시키지 않게 누락으로 남긴다
+                missing.append({**entry, "reason": f"UNREADABLE:{type(e).__name__}"})
+                continue
             if _sha256(dst) != v.sha256 or dst.stat().st_size != v.byte_size:
                 missing.append({**entry, "reason": "HASH_MISMATCH"})
                 continue
@@ -114,6 +123,7 @@ def create_backup(target) -> "BackupSet":  # noqa: F821
             "backup_id": str(bset.id), "snapshot_at": snapshot_at.isoformat(), "status": status,
             "db": {"vendor": connection.vendor, "file": "db.json", "sha256": _sha256(target / "db.json")},
             "schema": _schema(), "counts": counts, "assets": assets, "derived": derived, "missing": missing,
+            "removed_by_antivirus": removed,
             "required_secrets": _required_secrets(),
             "secret_recovery": "운영 비밀 저장소에서 별도로 복구한다. 키·암호는 이 세트에 포함하지 않는다.",
             "excluded": sorted(EXCLUDED_APPS | EXCLUDED_MODELS),
@@ -206,7 +216,7 @@ def verify_restore(source) -> dict:
                 if a.content_hash != a.note_revision.snapshot_hash]
     check("attestations_bound_to_revision_hash", not bad_atts, bad_atts)
     bad_files = []
-    for v in AssetVersion.objects.all():
+    for v in AssetVersion.objects.exclude(scan__error_code=REMOVED_BY_ANTIVIRUS):
         p = storage.path_of(v.storage_key)
         if not p.exists() or _sha256(p) != v.sha256:
             bad_files.append(str(v.id))

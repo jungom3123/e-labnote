@@ -16,6 +16,7 @@ from pathlib import Path
 
 CONFIG_NAME = "eln.json"
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+MAX_BACKUP_PATH = 150  # 260 - 백업 안 파일 경로 약 100자 - 여유
 
 
 class ConfigError(Exception):
@@ -97,6 +98,10 @@ class Config:
             )
         if self.tls and self.behind_proxy:
             raise ConfigError("tls 인증서와 behind_proxy를 함께 쓰지 않습니다. 하나만 고르세요.")
+        # Windows 기본 경로 한도 260자: 백업 파일은 '백업 폴더\시각\files\objects\xx\64자 해시'(약 +100자)
+        if len(str(self.backups)) > MAX_BACKUP_PATH:
+            raise ConfigError(f"백업 폴더 경로가 {len(str(self.backups))}자로 너무 깁니다(최대 {MAX_BACKUP_PATH}자). "
+                              "데이터 폴더나 backup_dir를 D:\\ELN-data처럼 짧은 경로로 두세요.")
 
     def to_json(self) -> dict:
         keys = ("secret_key", "db_port", "db_password", "db_super_password", "bind", "port", "allowed_hosts",

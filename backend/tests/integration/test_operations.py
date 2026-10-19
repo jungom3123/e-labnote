@@ -207,3 +207,72 @@ def test_clock_card_is_unchecked_when_server_unreachable_or_unset(env, settings)
         assert card(ops().collect_operations(actor_for(env.admin)), "clock")["status"] == "UNCHECKED"
     settings.TIME_SERVER = ""
     assert card(ops().collect_operations(actor_for(env.admin)), "clock")["status"] == "UNCHECKED"
+
+
+def test_original_removed_by_os_antivirus_is_quarantined_and_does_not_break_backups(env):
+    """서버 PC 실시간 백신이 업로드 직후 감염 원본을 지운 경우(실측: Defender + EICAR)."""
+    from apps.assets import services as assets
+    from apps.assets import storage
+    from apps.assets.contracts import UploadInput
+    from apps.assets.models import AssetScan, AssetVersion
+    from apps.catalog.services import create_collection
+    from apps.core.errors import DomainError
+    from apps.jobs.worker import run_until_idle
+
+    a = actor_for(env.admin)
+    coll = create_collection(a, {"scope": "PERSONAL", "name": "원본"}, meta())
+    uid = assets.begin_upload(a, UploadInput(coll, "x.txt", 5), meta())
+    assets.write_upload_content(a, uid, io.BytesIO(b"virus"))
+    assets.complete_upload(a, uid, meta())
+    v = AssetVersion.objects.get(id=assets.upload_result(a, uid)["version_id"])
+    path = storage.path_of(v.storage_key)
+    path.chmod(0o644)
+    path.unlink()  # 백신이 지움
+    run_until_idle()
+    scan = AssetScan.objects.get(asset_version=v)
+    assert (scan.state, scan.error_code) == ("QUARANTINED", "REMOVED_BY_ANTIVIRUS")
+    with pytest.raises(DomainError):
+        assets.fetch_asset(a, v.id, "download")
+
+    upload(env.admin, b"fine", "ok.txt")  # 정상 원본은 그대로 백업된다
+    target = env.tmp / "after-av"
+    bset = ops().create_backup(target)
+    assert bset.status == "SUCCESS" and bset.missing_count == 0
+    manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
+    assert [r["asset_version_id"] for r in manifest["removed_by_antivirus"]] == [str(v.id)]
+
+
+@pytest.mark.parametrize("error, expected", [
+    (OSError(22, "Invalid argument"), "QUARANTINED"),  # Windows Defender 실측
+    (PermissionError(13, "Permission denied"), "PENDING"),  # 일시 오류는 재시도
+])
+def test_scan_distinguishes_antivirus_block_from_transient_errors(env, monkeypatch, error, expected):
+    from apps.assets import processing
+    from apps.assets.models import AssetScan
+
+    def blocked(key):
+        raise error
+
+    monkeypatch.setattr(processing.storage, "read_bytes", blocked)
+    res = upload(env.admin, b"x", "b.txt")
+    assert AssetScan.objects.get(asset_version_id=res["version_id"]).state == expected
+
+
+def test_unreadable_original_does_not_fail_whole_backup(env, monkeypatch):
+    import shutil
+
+    from apps.assets import storage
+    from apps.assets.models import AssetVersion
+
+    res = upload(env.admin, b"fine", "ok.txt")
+    locked = storage.path_of(AssetVersion.objects.get(id=res["version_id"]).storage_key)
+    real = shutil.copyfile
+
+    def copy(src, dst):
+        if src == locked:
+            raise PermissionError(13, "locked")
+        return real(src, dst)
+
+    monkeypatch.setattr(shutil, "copyfile", copy)
+    bset = ops().create_backup(env.tmp / "locked")
+    assert bset.status == "INCOMPLETE" and bset.missing_count == 1
