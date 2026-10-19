@@ -53,7 +53,7 @@ export function SetupChecklist() {
   }
 
   return (
-    <section className="panel" aria-label="설치 후 할 일" style={{ margin: "var(--space-xl) var(--space-xl) 0", maxWidth: 1032 }}>
+    <section className="panel" aria-label="설치 후 할 일" style={{ margin: "0 var(--space-xl) var(--space-xl)", maxWidth: 1032 }}>
       <h2>설치 후 할 일</h2>
       <ol className="stack" style={{ margin: 0, paddingLeft: 20 }}>
         {steps.map((s) => (

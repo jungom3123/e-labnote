@@ -106,8 +106,9 @@ function App() {
           검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.
         </p>
       )}
-      {home && !reviewOnly && can("users.manage") && <SetupChecklist />}
       {home && (reviewOnly ? <ReviewInbox /> : <DailyWorkspace userId={me.id} />)}
+      {/* 응답을 기다렸다가 나타나므로 본문 아래에 둔다(위에 끼면 ‘노트 추가’ 등 버튼이 밀려 클릭이 빗나간다) */}
+      {home && !reviewOnly && can("users.manage") && <SetupChecklist />}
       {hash === "#/reviews" && <ReviewInbox />}
       {hash === "#/notifications" && <NotificationsPage />}
       {hash === "#/search" && <SearchPage />}

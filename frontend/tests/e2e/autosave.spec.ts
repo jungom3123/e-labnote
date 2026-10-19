@@ -140,3 +140,17 @@ test("저장 응답이 늦게 와도 입력 중인 칸의 커서 위치가 그�
   await expect(status(card)).toHaveText("서버 저장 완료", { timeout: 10000 });
   expect(await title.evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(4);
 });
+
+test("늦게 나타나는 ‘설치 후 할 일’이 하루 작성 버튼을 밀지 않는다(클릭 빗나감 방지)", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.getByRole("link", { name: "프로젝트" }).click();
+  await page.route(/\/api\/v1\/operations$/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "하루 작성" }).click();
+  const add = page.getByRole("button", { name: "노트 추가" });
+  const before = await add.boundingBox();
+  await expect(page.getByRole("region", { name: "설치 후 할 일" })).toBeVisible({ timeout: 5000 });
+  expect(await add.boundingBox()).toEqual(before);
+});
