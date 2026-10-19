@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
-import { Folder, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
+import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
 
 const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
   ACTIVE: [{ to: "CLOSED", label: "종료" }, { to: "ARCHIVED", label: "보관" }],
@@ -45,7 +45,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
     const form = e.currentTarget;
     const d = new FormData(form);
     run(() =>
-      api.post("/projects", { code: d.get("code"), name: d.get("name"), folder_id: d.get("folder_id") || null }, newRequestKey()),
+      api.post("/projects", { code: d.get("code"), name: d.get("name"), folder_id: d.get("folder_id") || null, formulation_format: d.get("formulation_format") || null }, newRequestKey()),
     ).then(() => form.reset());
   }
 
@@ -89,6 +89,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
                   {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
               </label>
+              <FormatSelect name="formulation_format" defaultValue="" />
               <button type="submit" className="primary">프로젝트 생성</button>
             </form>
           </>
@@ -103,6 +104,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
 function ProjectDetail({ project, folders, run }: { project: Project; folders: Folder[]; run: (fn: () => Promise<unknown>) => Promise<void> }) {
   const [folderId, setFolderId] = useState(project.folder_id ?? "");
   const [reason, setReason] = useState("");
+  const [format, setFormat] = useState(project.formulation_format ?? "");
 
   return (
     <section aria-label="프로젝트 상세" style={{ display: "grid", gap: 8, alignContent: "start" }}>
@@ -120,6 +122,14 @@ function ProjectDetail({ project, folders, run }: { project: Project; folders: F
           폴더 이동
         </button>
       </div>
+      <div>
+        <FormatSelect value={format} onChange={(e) => setFormat(e.target.value)} />
+        <button disabled={!format || format === project.formulation_format}
+          onClick={() => run(() => api.patch(`/projects/${project.id}`, { formulation_format: format, expected_row_version: project.row_version }, newRequestKey()))}>
+          형식 저장
+        </button>
+        <small style={{ display: "block" }}>첫 배합번호를 발급한 뒤에는 바꿀 수 없습니다.</small>
+      </div>
       {!project.is_common && (
         <div>
           <label>상태 변경 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -132,5 +142,17 @@ function ProjectDetail({ project, folders, run }: { project: Project; folders: F
         </div>
       )}
     </section>
+  );
+}
+
+function FormatSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <label>
+      배합번호 형식
+      <select {...props} style={{ display: "block", maxWidth: "100%" }}>
+        <option value="">나중에 정함</option>
+        {(Object.keys(FORMAT_LABEL) as FormulationFormat[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+      </select>
+    </label>
   );
 }

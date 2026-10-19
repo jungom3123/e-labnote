@@ -211,6 +211,7 @@ Content-Type: application/json
 | GET / POST | /materials, /material-lots | 원료·로트 참조 등록·조회. 수량·위치 필드 없음 |
 | GET / POST | /formulations | 배합 식별 정보 |
 | POST | /formulations/{id}/versions | 정식 또는 번호 참조용 고정 버전 |
+| POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(실험자) |
 | GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록 |
 | GET / POST | /source-documents | SDS/MSDS/TDS/COA/원본 문서 메타데이터 |
 | POST | /source-documents/{id}/versions | 원본 AssetVersion을 연결한 개정본 |

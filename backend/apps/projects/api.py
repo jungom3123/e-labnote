@@ -26,7 +26,10 @@ def projects(request):
     if request.method == "GET":
         return ok(services.list_projects(actor))
     d = body(request)
-    data = ProjectInput(str(d.get("code", "")), str(d.get("name", "")), optional_uuid(d.get("folder_id"), "folder_id"))
+    data = ProjectInput(
+        str(d.get("code", "")), str(d.get("name", "")), optional_uuid(d.get("folder_id"), "folder_id"),
+        d.get("formulation_format") or None,
+    )
     pid = services.create_project(actor, data, command_meta(request))
     return ok({"id": str(pid)}, status=201)
 

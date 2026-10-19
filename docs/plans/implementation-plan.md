@@ -394,9 +394,11 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 ### T22. 프로젝트 배합번호 형식·자동 발급
 
 - **요구사항:** FR-026(A-22, A-26, A-27) · **선행:** T15
-- [ ] 시험: 형식 1·2·3 번호 생성·인식; 공백만 다른 번호 동일 취급; 실험번호 미입력 시 실험일 `T yymmdd`; 기존 번호+1·형식 불일치 시 1·임의 값 뒤 +1·사용 중 값 건너뜀; 동시 발급 중복 없음; 첫 발급 후 형식 변경 거부.
-- [ ] 구현: 프로젝트 설정에 형식 저장, 서버 원자적 다음 번호 발급(D-19, D-23).
-- [ ] 커밋: `feat: per-project formulation number formats`
+- [x] 시험: 형식 1·2·3 번호 생성·인식; 공백만 다른 번호 동일 취급; 실험번호 미입력 시 실험일 `T yymmdd`; 기존 번호+1·형식 불일치 시 1·임의 값 뒤 +1·사용 중 값 건너뜀; 동시 발급 중복 없음; 첫 발급 후 형식 변경 거부.
+- [x] 구현: 프로젝트 설정에 형식 저장, 서버 원자적 다음 번호 발급(D-19, D-23).
+- [x] 커밋: `feat: per-project formulation number formats`
+
+> **T22 작업 기록 (2026-10-19, SQLite):** RED — `tests/integration/test_formulation_numbers.py` 12건 실패 확인. GREEN — 13 passed, 전체 `pytest -q` 213 passed·6 skipped, `npm run test:e2e` 24 passed. 구현: `Project.formulation_format`, 프로젝트 배합표 `Collection.is_formulation_table`(프로젝트당 1개), `Formulation.code_key`(공백 제거 유일)·`seq`(표 순서), `apps/catalog/numbering.py`(해석·표기·다음 일련번호·발급). 발급은 프로젝트 행 잠금 + 요청키로 1회 처리. 발급 권한은 프로젝트 `notes.create`(실험자). 형식 1·2의 ‘이전 행’은 표 전체의 마지막 행, 형식 3은 같은 실험번호의 마지막 행. 직접 입력한 일련번호가 이미 쓰였으면 422. 프로젝트 생성·상세 화면에 형식 선택.
 
 ### T23. 본문 편집기(제목·목록·첨자·표)
 

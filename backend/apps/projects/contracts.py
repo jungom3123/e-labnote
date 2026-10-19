@@ -8,6 +8,7 @@ class ProjectInput:
     code: str
     name: str
     folder_id: Optional[UUID] = None
+    formulation_format: Optional[str] = None
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,13 @@ export type Project = {
   is_common: boolean;
   folder_id: string | null;
   row_version: number;
+  formulation_format: FormulationFormat | null;
+};
+export type FormulationFormat = "HASH" | "F" | "PROJECT_EXP";
+export const FORMAT_LABEL: Record<FormulationFormat, string> = {
+  HASH: "# 21",
+  F: "F1",
+  PROJECT_EXP: "약어-실험번호-배합번호",
 };
 export type Folder = { id: string; name: string; parent_id: string | null; display_order: number };
 
