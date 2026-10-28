@@ -131,6 +131,11 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .app-header a:hover { color: var(--color-fg); }
 .app-header a[aria-current="page"] { color: var(--color-primary-strong); }
 .app-header .user { margin-left: auto; color: var(--color-body); font-size: 14px; }
+.app-header .signal { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: 14px; font-weight: 600; color: var(--color-body); }
+.signal .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-green900); }
+.signal.warn .dot { background: var(--color-orange500); }
+.signal.down .dot { background: var(--color-red800); }
+.signal.down { color: var(--color-red900); }
 
 .page { padding: var(--space-xl); display: grid; gap: var(--space-lg); max-width: 1080px; }
 .page.narrow { max-width: 900px; }

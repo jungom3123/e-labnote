@@ -106,6 +106,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | POST | /users/{id}/deactivate | reason, Idempotency-Key. 계정 비활성화·세션 회수·감사기록 |
 | POST | /auth/password-reset/request | 계정 존재 여부를 드러내지 않는 재설정 요청 |
 | POST | /auth/password-reset/complete | 유효한 일회용 토큰과 새 암호 |
+| GET | /health | 로그인한 누구나. 헤더 연결 신호용. `{maintenance}`만 돌려주고 DB를 한 번 읽는다(실패 시 500). `no-store` |
 | POST | /users/{id}/responsibility-transfers | 대상·새 담당자·사유. 최초 작성자는 유지 |
 | GET | /projects/{id}/handover | `projects.manage`. 작성 중(DRAFT·RETURNED) 노트의 번호·작성자·담당자와 인계 후보(Approver가 아닌 Author)만. 초안 내용은 없다(A-29) |
 | GET / POST | /folders | 권한 있는 프로젝트를 담는 표시용 폴더 목록/생성 |

@@ -18,6 +18,7 @@ import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
+import { ConnectionSignal } from "./features/connection/ConnectionSignal";
 
 type Caps = { grants: { action: string }[] };
 
@@ -93,6 +94,7 @@ function App() {
         )}
         <span className="user">{me.display_name}님</span>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
+        <ConnectionSignal />
       </header>
       {reviewOnly && (
         <p role="status" aria-label="세션 모드" className="notice info" style={{ borderRadius: 0 }}>

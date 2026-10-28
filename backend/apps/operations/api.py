@@ -5,12 +5,21 @@ from rest_framework.response import Response
 from apps.core.auth import actor_of, command_meta
 from apps.core.http import body, ok
 from apps.operations import services as s
+from apps.operations.models import MaintenanceState
 
 
 @api_view(["GET"])
 def status(request):
     res = ok(s.collect_operations(actor_of(request)))
     res["Cache-Control"] = "private, no-store"
+    return res
+
+
+@api_view(["GET"])
+def health(request):
+    """헤더 연결 신호용. 로그인한 누구나. DB를 한 번 읽고(실패 시 500) 점검 여부만 돌려준다."""
+    res = ok({"maintenance": MaintenanceState.is_active()})
+    res["Cache-Control"] = "no-store"
     return res
 
 
@@ -33,6 +42,7 @@ def maintenance(request):
 
 
 urlpatterns = [
+    path("health", health),
     path("operations/status", status),
     path("operations/jobs", jobs),
     path("operations/jobs/<uuid:jid>/retry", retry),

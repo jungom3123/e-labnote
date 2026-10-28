@@ -167,3 +167,15 @@ def test_operations_api(api, env):
     dash = a.get("/api/v1/operations/status").json()["data"]
     assert {c["key"] for c in dash["cards"]} >= {"db", "storage", "worker", "capacity", "backup", "restore_drill", "security", "clock"}
     assert "외부 시점인증" in card(dash, "clock")["message"]
+
+
+def test_health_signal_for_every_signed_in_user(api, env, make_user):
+    """헤더 연결 신호: 로그인한 누구나 DB 응답과 점검(백업) 여부만 받는다. 운영 상세는 없다."""
+    make_user("plain")
+    a = api()
+    assert a.get("/api/v1/health").status_code in (401, 403)
+    a.login("plain")
+    assert a.get("/api/v1/health").json()["data"] == {"maintenance": False}
+    ops().set_maintenance(actor_for(env.admin), True, meta(reason="백업"))
+    res = a.get("/api/v1/health")
+    assert res.json()["data"] == {"maintenance": True} and res["Cache-Control"] == "no-store"
