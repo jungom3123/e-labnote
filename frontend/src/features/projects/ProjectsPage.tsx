@@ -59,7 +59,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
   return (
     <main className="page">
       <div>
-        <h1>프로젝트</h1>
+        <h1>프로젝트 관리하기</h1>
         <nav aria-label="프로젝트 폴더">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);

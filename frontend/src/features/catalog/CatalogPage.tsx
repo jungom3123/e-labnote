@@ -82,7 +82,7 @@ export function CatalogPage() {
 
   return (
     <main className="page">
-      <h1>자료실</h1>
+      <h1>실험·원료 등록하기</h1>
       <p>원료·로트·배합·문서의 출처 관계만 관리합니다. 재고 수량·보관 위치는 다루지 않습니다.</p>
 
       <Panel title="자료 묶음">

@@ -227,7 +227,7 @@ function CopyPanel({ noteId }: { noteId: string }) {
     try {
       const res = await api.post<{ draft: { display_number: string } }>(`/notes/${noteId}/copies`, { mode, items: [...items], work_date: workDate }, key);
       setKey(newRequestKey());
-      setDone(`${res.draft.display_number} 초안을 만들었습니다(${workDate} 하루 작성에서 이어서 쓰세요).`);
+      setDone(`${res.draft.display_number} 초안을 만들었습니다(${workDate} 노트 쓰기에서 이어서 쓰세요).`);
     } catch (e) {
       setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
     }

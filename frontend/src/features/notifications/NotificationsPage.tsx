@@ -33,7 +33,7 @@ export function NotificationsPage() {
 
   return (
     <main className="page">
-      <h1>알림</h1>
+      <h1>알림 보기</h1>
       <p>
         안 읽은 알림 {unread}건{" "}
         {unread > 0 && <button onClick={() => markRead()}>모두 읽음</button>}

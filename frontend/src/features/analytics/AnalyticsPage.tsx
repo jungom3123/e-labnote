@@ -49,7 +49,7 @@ export function AnalyticsPage() {
 
   return (
     <main className="page">
-      <h1>측정 결과 집계</h1>
+      <h1>측정 결과 모아 보기</h1>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <label>
           프로젝트

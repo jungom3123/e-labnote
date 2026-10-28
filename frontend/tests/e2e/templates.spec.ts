@@ -10,7 +10,7 @@ test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }
 
   await expect(page.getByLabel("자료 묶음 선택")).toContainText("양식");
   await openMenu(page, "기록", "템플릿 만들기");
-  await expect(page.getByRole("heading", { name: "템플릿 관리" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "템플릿 만들기" })).toBeVisible();
   await page.getByLabel("자료 묶음").selectOption({ label: "양식" });
   await page.getByLabel("새 템플릿 이름").fill("합성 기록");
   await page.getByRole("button", { name: "템플릿 만들기" }).click();

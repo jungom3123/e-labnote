@@ -5,7 +5,7 @@ import { loginAs, openMenu } from "./helpers";
 test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 없는 사용자에게는 메뉴가 없다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   await openMenu(page, "관리", "서버·백업 관리하기");
-  await expect(page.getByRole("heading", { name: "운영 대시보드" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "서버·백업 관리하기" })).toBeVisible();
   await expect(page.getByRole("region", { name: "DB" })).toContainText("✔ 정상");
   await expect(page.getByRole("region", { name: "작업 처리" })).toContainText("✔ 정상");
   await expect(page.getByRole("region", { name: "백업", exact: true })).toContainText("? 미점검");

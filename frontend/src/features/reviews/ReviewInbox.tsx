@@ -50,7 +50,7 @@ export function ReviewInbox() {
 
   return (
     <main className="page">
-      <h1>검토함</h1>
+      <h1>검토하기</h1>
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       {items.length === 0 && <p>지정된 검토 요청이 없습니다.</p>}
       <ul>

@@ -120,7 +120,7 @@ export function OperationsPage() {
 
   return (
     <main className="page">
-      <h1>운영 대시보드</h1>
+      <h1>서버·백업 관리하기</h1>
       <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version}{dash.maintenance && " · 점검 중"}</p>
       <div className="status-grid">
         {dash.cards.map((c) => (

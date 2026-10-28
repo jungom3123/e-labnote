@@ -40,7 +40,7 @@ export function FormulationTablePage() {
 
   return (
     <main className="page">
-      <h1>배합표</h1>
+      <h1>배합표 정리하기</h1>
       <label>
         프로젝트
         <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>

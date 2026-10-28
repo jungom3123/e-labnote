@@ -131,7 +131,7 @@ export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
 
   return (
     <main className="page">
-      <h1>사용자·권한 관리</h1>
+      <h1>사용자·권한 설정하기</h1>
       <label>
         대상 사용자
         <select value={userId} onChange={(e) => load(e.target.value)} disabled={issuing} style={{ display: "block" }}>
