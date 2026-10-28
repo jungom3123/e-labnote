@@ -40,12 +40,12 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지는 �
 
   await page.goto(`/#/notes/${ids[0]}`);
   await page.getByRole("button", { name: "텍스트 복사" }).click();
-  await expect(page.getByRole("status")).toHaveText("텍스트를 복사했습니다.");
+  await expect(page.locator("main").getByRole("status")).toHaveText("텍스트를 복사했습니다.");
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain("CLP-1-0001 v1 · 클립보드 첫 노트");
   expect(text).not.toContain("클립보드 둘째 노트");
   await page.getByRole("button", { name: "이미지 복사" }).click();
-  await expect(page.getByRole("status")).toHaveText("이미지를 복사했습니다.");
+  await expect(page.locator("main").getByRole("status")).toHaveText("이미지를 복사했습니다.");
   const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types));
   expect(types).toContain("image/png");
 

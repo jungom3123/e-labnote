@@ -17,7 +17,7 @@ from apps.core.auth import actor_of
 from apps.core.contracts import ActorContext, CommandMeta, LoginInput, MutationResult, ResourceRef
 from apps.core.errors import (
     AuthenticationFailedError, DomainError, ReauthRequiredError, InvalidTokenError, NotFoundError,
-    PermissionDeniedError, RateLimitedError, ValidationFailedError,
+    PermissionDeniedError, RateLimitedError, StateConflictError, ValidationFailedError,
 )
 from apps.core.idempotency import run_once
 
@@ -151,11 +151,42 @@ def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> Mu
     return run_once(actor, "users.deactivate", str(user_id), meta, {"reason": meta.reason}, apply)
 
 
-def request_password_reset(login_name: str, meta: CommandMeta) -> None:
-    """응답은 항상 같다. 전달 수단(O-09) 결정 전이라 토큰을 만들지 않고 관리자 확인용 기록만 남긴다."""
+def request_password_reset(login_name: str, client_ip: str, meta: CommandMeta) -> None:
+    """응답은 항상 같다. 있는 계정이면 감사기록을 남기고 사용자 관리자에게 앱 알림을 보낸다(토큰은 만들지 않음)."""
+    limit, window = settings.LOGIN_RATE_LIMIT
+    key = f"reset-req:{client_ip}"
+    # 계정 존재 여부와 무관하게 모든 요청을 센다. 프로세스 로컬 캐시(로그인 제한과 같은 한계)
+    if cache.get(key, 0) >= limit:
+        raise RateLimitedError()
+    cache.set(key, cache.get(key, 0) + 1, window)
     user = User.objects.filter(login_name__iexact=login_name.strip(), is_active=True).first()
-    if user:
+    if user is None:
+        return
+    from apps.authorization.services import system_grant_holders
+    from apps.notifications.services import local_day, notify
+
+    with transaction.atomic():
         append_event(None, "auth.password_reset_requested", _user_ref(user.id), meta)
+        for uid in set(system_grant_holders("users.manage")) & set(system_grant_holders("permissions.manage")):
+            notify(uid, "PASSWORD_RESET_REQUESTED", user.id, target_type="user",
+                   dedup_key=f"PASSWORD_RESET_REQUESTED:{user.id}:{local_day()}:{uid}")
+
+
+def issue_password_reset_link(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> dict:
+    """Manager가 발급하는 일회용 재설정 링크의 uid·토큰. 감사기록에는 토큰·uid를 넣지 않는다."""
+    from apps.authorization.policy import SYSTEM
+    from apps.authorization.services import authorize
+
+    _require_user_admin(actor)
+    # 링크는 그 사람이 되는 수단이다. 어차피 아무 권한이나 줄 수 있는 permissions.manage 보유자만 발급해 권한 확대를 막는다
+    authorize(actor, "permissions.manage", SYSTEM)
+    user = User.objects.filter(id=user_id).first()
+    if user is None:
+        raise NotFoundError()
+    if not user.is_active:
+        raise StateConflictError("비활성화된 사용자에게는 재설정 링크를 발급할 수 없습니다.")
+    append_event(actor, "user.password_reset_link_issued", _user_ref(user.id), meta)
+    return {**issue_password_token(user), "expires_in_seconds": settings.PASSWORD_RESET_TIMEOUT}
 
 
 def complete_password_reset(uid: str, token: str, new_password: str, meta: CommandMeta) -> None:

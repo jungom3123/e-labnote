@@ -1,19 +1,26 @@
 import datetime as dt
 import uuid
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
+from apps.authorization.services import _active_grants, _covers
 from apps.core.contracts import ActorContext
 from apps.core.errors import NotFoundError, ValidationFailedError
 from apps.notifications.models import Notification, NotificationPreference
 
 
-def notify(recipient_id, kind: str, revision_id) -> None:
-    """업무 트랜잭션 안에서 호출한다. 같은 알림은 한 번만."""
+def notify(recipient_id, kind: str, target_id, *, target_type: str = "note_revision", dedup_key: str = None) -> None:
+    """업무 트랜잭션 안에서 호출한다. 같은 알림(dedup_key)은 한 번만."""
     Notification.objects.get_or_create(
-        dedup_key=f"{kind}:{revision_id}:{recipient_id}",
-        defaults={"recipient_id": recipient_id, "kind": kind, "target_type": "note_revision", "target_id": revision_id},
+        dedup_key=dedup_key or f"{kind}:{target_id}:{recipient_id}",
+        defaults={"recipient_id": recipient_id, "kind": kind, "target_type": target_type, "target_id": target_id},
     )
+
+
+def local_day(now=None) -> str:
+    """'하루 1회' 중복 제거 키용 서울 날짜."""
+    return (now or timezone.now()).astimezone(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
 
 
 def _state(n: Notification, rev) -> str:
@@ -28,6 +35,35 @@ def _state(n: Notification, rev) -> str:
     return "ACTION_NEEDED"
 
 
+# 재설정 요청은 링크를 발급할 수 있는 사람(A-39: users.manage + permissions.manage)만 처리할 수 있다
+SYSTEM_KIND_ACTIONS = {"BACKUP_DUE": ("operations.view",), "PASSWORD_RESET_REQUESTED": ("users.manage", "permissions.manage")}
+
+
+def _system_item(n: Notification, held: set, pref) -> dict:
+    """노트가 아닌 알림(백업 기한·재설정 요청). 매번 수신자의 시스템 권한을 다시 확인한다."""
+    from apps.accounts.models import User
+    from apps.audit.models import AuditEvent
+
+    accessible = all(_covers(held, a, "SYSTEM", None) for a in SYSTEM_KIND_ACTIONS[n.kind])
+    subject, state = None, "UNKNOWN"
+    if accessible and n.kind == "BACKUP_DUE":
+        state = "INFO"
+    elif accessible:
+        target = User.objects.filter(id=n.target_id).first()
+        subject = f"{target.display_name} ({target.login_name})" if target else None
+        # 처리 여부는 추가 전용 감사기록에서 읽는다(별도 상태 테이블 없음)
+        done = target is None or not target.is_active or AuditEvent.objects.filter(
+            action__in=("user.password_reset_link_issued", "auth.password_set"), resource_id=n.target_id, at__gte=n.created_at).exists()
+        state = "PROCESSED" if done else "ACTION_NEEDED"
+    auto_read = pref.auto_read_processed and state == "PROCESSED"
+    return {
+        "id": str(n.id), "kind": n.kind, "created_at": n.created_at.isoformat(), "read": n.read_at is not None or auto_read,
+        "accessible": accessible, "target_type": n.target_type, "target_id": str(n.target_id) if accessible else None, "subject": subject,
+        "title": None, "display_number": None, "note_id": None, "revision_no": None,
+        "state": state, "group": "system" if accessible else "restricted",
+    }
+
+
 def list_notifications(actor: ActorContext) -> list:
     """사용자별 알림. 목록마다 대상 권한을 다시 검사하고, 볼 수 없는 기록은 제목·번호 없이 한 묶음으로 둔다."""
     from apps.notes.models import NoteRevision
@@ -37,8 +73,12 @@ def list_notifications(actor: ActorContext) -> list:
     qs = Notification.objects.filter(recipient_id=actor.user_id).exclude(kind__in=pref.muted_kinds)
     if pref.hide_read_after_days:
         qs = qs.exclude(read_at__lt=timezone.now() - dt.timedelta(days=pref.hide_read_after_days))
+    held = _active_grants(actor.user_id)
     out = []
     for n in qs.order_by("-created_at")[:100]:
+        if n.target_type != "note_revision":
+            out.append(_system_item(n, held, pref))
+            continue
         rev = NoteRevision.objects.filter(id=n.target_id).select_related("note", "review").first()
         accessible = rev is not None and can_view_revision(actor, rev)
         state = _state(n, rev) if accessible else "UNKNOWN"
@@ -47,6 +87,7 @@ def list_notifications(actor: ActorContext) -> list:
         out.append({
             "id": str(n.id), "kind": n.kind, "created_at": n.created_at.isoformat(), "read": n.read_at is not None or auto_read,
             "accessible": accessible,
+            "target_type": n.target_type, "target_id": str(n.target_id) if accessible else None, "subject": None,
             # 접근권한이 사라진 노트는 제목·번호·상태를 보여주지 않는다
             "title": rev.snapshot_json.get("title") if accessible else None,
             "display_number": rev.note.display_number if accessible else None,

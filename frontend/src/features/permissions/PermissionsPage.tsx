@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
+import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 
 type ScopeType = "SYSTEM" | "PROJECT" | "COLLECTION";
 
@@ -23,7 +24,7 @@ const errorText = (cause: unknown) =>
 
 const keyOf = (g: Grant) => `${g.action}|${g.scope_type}|${g.scope_id ?? ""}|${g.ownership}`;
 
-export function PermissionsPage() {
+export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [userId, setUserId] = useState("");
   const [state, setState] = useState<GrantState | null>(null);
@@ -36,6 +37,8 @@ export function PermissionsPage() {
   const [error, setError] = useState("");
   const [saveKey, setSaveKey] = useState(newRequestKey);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [resetLink, setResetLink] = useState<ResetLink | null>(null);
+  const [issuing, setIssuing] = useState(false);
 
   useEffect(() => {
     api.get<UserRow[]>("/users").then(setUsers, (e) => setError(e.message));
@@ -45,6 +48,7 @@ export function PermissionsPage() {
   async function load(id: string) {
     setUserId(id);
     setPreview(null);
+    setResetLink(null);
     setMessage("");
     setError("");
 
@@ -109,6 +113,20 @@ export function PermissionsPage() {
     }
   }
 
+  async function issueLink() {
+    setError("");
+    // 발급 중에는 버튼과 대상 선택을 잠가 중복 발급·다른 사용자 화면에 링크가 뜨는 일을 막는다
+    setIssuing(true);
+
+    try {
+      setResetLink(await issueResetLink(userId));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setIssuing(false);
+    }
+  }
+
   const scopeReady = scopeType === "SYSTEM" || /^[0-9a-f-]{36}$/i.test(scopeId.trim());
 
   return (
@@ -116,7 +134,7 @@ export function PermissionsPage() {
       <h1>사용자·권한 관리</h1>
       <label>
         대상 사용자
-        <select value={userId} onChange={(e) => load(e.target.value)} style={{ display: "block" }}>
+        <select value={userId} onChange={(e) => load(e.target.value)} disabled={issuing} style={{ display: "block" }}>
           <option value="">선택</option>
           {users.map((u) => (
             <option key={u.id} value={u.id} disabled={!u.is_active}>
@@ -128,6 +146,12 @@ export function PermissionsPage() {
 
       {state && (
         <>
+          {canIssueReset && users.find((u) => u.id === userId)?.is_active && (
+            <section aria-label="암호 재설정 링크" className="panel quiet">
+              <div><button type="button" onClick={issueLink} disabled={issuing}>재설정 링크 발급</button></div>
+              {resetLink && <ResetLinkBox link={resetLink} />}
+            </section>
+          )}
           <div style={{ display: "flex", gap: 12 }}>
             <label>
               범위

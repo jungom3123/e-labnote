@@ -42,3 +42,21 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
   const muted = await apiCall(member, "PUT", "/notifications/preferences", { muted_kinds: ["REVIEW_REQUESTED"] });
   expect(muted.status).toBe(422);
 });
+
+test("암호 재설정 요청 알림에서 바로 링크를 발급한다", async ({ browser }) => {
+  const member = await (await browser.newContext()).newPage();
+  await member.goto("/");
+  await member.getByRole("button", { name: "암호를 잊었어요" }).click();
+  await member.getByLabel("로그인명").fill(E2E_MEMBER.login);
+  await member.getByRole("button", { name: "재설정 요청" }).click();
+  await expect(member.getByRole("status")).toBeVisible();
+
+  const manager = await (await browser.newContext()).newPage();
+  await loginAs(manager, E2E_USER);
+  await manager.getByRole("link", { name: /알림/ }).click();
+  const item = manager.getByRole("listitem").filter({ hasText: `암호 재설정 요청 · ${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
+  await expect(item).toContainText("처리 필요");
+  await item.getByRole("button", { name: "링크 발급" }).click();
+  await expect(item.getByLabel("재설정 링크", { exact: true })).toHaveValue(/#\/reset-password\?uid=.+&token=.+/);
+  await expect(item).toContainText("이미 처리됨");
+});

@@ -18,6 +18,7 @@ import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
+import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { ConnectionSignal } from "./features/connection/ConnectionSignal";
 
 type Caps = { grants: { action: string }[] };
@@ -61,6 +62,9 @@ function App() {
     // 화면을 옮길 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
     if (me) api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
   }, [me, hash]);
+
+  // 재설정 링크는 로그인 여부와 무관하게 연다
+  if (hash.startsWith("#/reset-password")) return <ResetPasswordPage key={hash} />;
 
   if (me === undefined) return null;
 
@@ -112,7 +116,7 @@ function App() {
       })()}
       {!reviewOnly && (
         <>
-          {hash === "#/permissions" && <PermissionsPage />}
+          {hash === "#/permissions" && <PermissionsPage canIssueReset={can("users.manage") && can("permissions.manage")} />}
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}
           {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}

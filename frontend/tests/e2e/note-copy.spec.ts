@@ -31,7 +31,7 @@ test("확정 노트를 새 실험으로 복제하면 새 노트 번호가 생기
   await writer.getByText("이 노트를 바탕으로 새 노트 만들기").click();
   await writer.getByLabel("새 노트 업무일").fill("2026-07-03");
   await writer.getByRole("button", { name: "새 실험으로 복제(실험번호 다시 선택)" }).click();
-  await expect(writer.getByRole("status")).toContainText("CPY-1-0002 초안을 만들었습니다");
+  await expect(writer.locator("main").getByRole("status")).toContainText("CPY-1-0002 초안을 만들었습니다");
 
   await writer.goto("/#/");
   await writer.getByLabel("업무일").fill("2026-07-03");

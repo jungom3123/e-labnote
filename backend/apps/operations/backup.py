@@ -132,6 +132,41 @@ def create_backup(target) -> "BackupSet":  # noqa: F821
     return bset
 
 
+def run_backup_with_maintenance(target, wait_seconds=60) -> "BackupSet":  # noqa: F821
+    """점검 모드 켜기 -> 다른 RUNNING 작업 대기 -> create_backup -> finally 점검 끄기. 명령과 작업 처리기가 공용.
+
+    LEASE(5분)보다 오래 걸려도 worker가 하나뿐이면 무해하다. worker가 둘 이상이면 둘째가 임대 만료로 보고 작업을
+    FAILED 처리할 수 있고, 도중에 프로세스가 죽으면 finally가 돌지 않아 점검 모드가 켜진 채 남는다
+    (worker 재시작 시 recover_interrupted_backup이 정리한다).
+    """
+    from apps.jobs.models import BackgroundJob
+    from apps.operations.models import MaintenanceState
+
+    MaintenanceState.objects.update_or_create(id=1, defaults={"active": True, "reason": "backup"})
+    try:
+        deadline = time.monotonic() + wait_seconds
+        # 자기 자신(backup.create)은 기다리지 않는다
+        while BackgroundJob.objects.filter(status="RUNNING").exclude(kind="backup.create").exists():
+            if time.monotonic() > deadline:
+                raise TimeoutError("실행 중인 작업이 끝나지 않아 백업을 중단했다")
+            time.sleep(1)
+        return create_backup(target)
+    finally:
+        MaintenanceState.objects.filter(id=1).update(active=False)
+
+
+def recover_interrupted_backup() -> None:
+    """worker 시작 시 호출. worker는 하나뿐이므로 이때 RUNNING인 백업은 이전 프로세스가 죽으며 남긴 것이다."""
+    from apps.jobs.models import BackgroundJob
+    from apps.operations.models import BackupSet, MaintenanceState
+
+    BackgroundJob.objects.filter(kind="backup.create", status="RUNNING").update(
+        status="FAILED", last_error_code="WorkerRestarted", lease_until=None)
+    BackupSet.objects.filter(status="RUNNING").update(status="FAILED", error_code="WorkerRestarted")
+    # 사람이 켠 점검(사유가 backup이 아님)은 건드리지 않는다
+    MaintenanceState.objects.filter(id=1, active=True, reason="backup").update(active=False)
+
+
 def verify_backup_files(source) -> dict:
     source = Path(source)
     manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))

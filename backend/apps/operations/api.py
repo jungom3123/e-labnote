@@ -34,6 +34,15 @@ def retry(request, jid):
     return Response(status=204)
 
 
+@api_view(["GET", "POST"])
+def backups(request):
+    if request.method == "GET":
+        res = ok(s.list_backups(actor_of(request)))
+        res["Cache-Control"] = "private, no-store"
+        return res
+    return ok(s.request_backup(actor_of(request), body(request).get("target"), command_meta(request)), status=202)
+
+
 @api_view(["POST"])
 def maintenance(request):
     d = body(request)
@@ -47,4 +56,5 @@ urlpatterns = [
     path("operations/jobs", jobs),
     path("operations/jobs/<uuid:jid>/retry", retry),
     path("operations/maintenance", maintenance),
+    path("operations/backups", backups),
 ]

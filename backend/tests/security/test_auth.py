@@ -201,3 +201,126 @@ def test_audit_events_are_append_only(make_user):
         event.save()
     with pytest.raises(PermissionError):
         event.delete()
+
+
+# ---- T26: Manager 발급 일회용 재설정 링크 (A-39) ----
+
+def notifications_of(user, kind):
+    from apps.notifications.services import list_notifications
+    from tests.conftest import actor_for
+
+    return [n for n in list_notifications(actor_for(user)) if n["kind"] == kind]
+
+
+def issue_link(admin_api, user, key="k1"):
+    return admin_api.post(f"/api/v1/users/{user.id}/password-reset-link", {}, key=key)
+
+
+def test_reset_request_notifies_user_managers_once_per_day(api, make_user):
+    admin = make_user("admin", admin=True)
+    kim, lee = make_user("kim"), make_user("lee")
+    for _ in range(2):
+        assert api().post("/api/v1/auth/password-reset/request", {"login_name": "kim"}).status_code == 202
+    got = notifications_of(admin, "PASSWORD_RESET_REQUESTED")
+    assert len(got) == 1
+    assert got[0]["target_id"] == str(kim.id) and got[0]["subject"] == "합성 사용자 (kim)" and got[0]["state"] == "ACTION_NEEDED"
+    assert notifications_of(lee, "PASSWORD_RESET_REQUESTED") == []
+    api().post("/api/v1/auth/password-reset/request", {"login_name": "nobody"})
+    assert len(notifications_of(admin, "PASSWORD_RESET_REQUESTED")) == 1
+
+
+def test_reset_request_is_rate_limited_per_ip(api, make_user):
+    make_user("kim")
+    for name in ("kim", "nobody", "kim", "nobody", "kim"):
+        assert api().post("/api/v1/auth/password-reset/request", {"login_name": name}).status_code == 202
+    for name in ("nobody", "kim"):
+        res = api().post("/api/v1/auth/password-reset/request", {"login_name": name})
+        assert res.status_code == 429 and error_code(res) == "RATE_LIMITED"
+
+
+def test_manager_issues_one_time_reset_link(api, make_user):
+    make_user("admin", admin=True)
+    kim = make_user("kim")
+    admin = api()
+    admin.login("admin")
+    res = issue_link(admin, kim)
+    assert res.status_code == 201 and "no-store" in res["Cache-Control"]
+    data = res.json()["data"]
+    assert data["uid"] and data["token"] and data["expires_in_seconds"] == 86400
+    body = {"uid": data["uid"], "token": data["token"]}
+    done = api().post("/api/v1/auth/password-reset/complete", {**body, "new_password": "synthetic-New-5678"})
+    assert done.status_code == 204
+    assert api().login("kim", "synthetic-New-5678").status_code == 200
+    again = api().post("/api/v1/auth/password-reset/complete", {**body, "new_password": "synthetic-Other-9999"})
+    assert again.status_code == 400 and error_code(again) == "INVALID_TOKEN"
+
+
+def test_reset_link_not_issued_for_inactive_user(api, make_user):
+    import uuid
+
+    make_user("admin", admin=True)
+    kim = make_user("kim")
+    admin = api()
+    admin.login("admin")
+    admin.post(f"/api/v1/users/{kim.id}/deactivate", {"reason": "퇴사"}, key="k0")
+    res = issue_link(admin, kim)
+    assert res.status_code == 409 and error_code(res) == "STATE_CONFLICT"
+    missing = admin.post(f"/api/v1/users/{uuid.uuid4()}/password-reset-link", {}, key="k2")
+    assert missing.status_code == 404 and error_code(missing) == "RESOURCE_NOT_FOUND"
+
+
+def test_reset_link_requires_users_manage_and_key(api, make_user):
+    make_user("admin", admin=True)
+    kim = make_user("kim")
+    make_user("lee")
+    a = api()
+    a.login("lee")
+    res = issue_link(a, kim)
+    assert res.status_code == 403 and error_code(res) == "PERMISSION_DENIED"
+    admin = api()
+    admin.login("admin")
+    res = admin.post(f"/api/v1/users/{kim.id}/password-reset-link", {})
+    assert res.status_code == 400 and error_code(res) == "INVALID_REQUEST"
+
+
+def test_reset_link_audit_has_no_token(api, make_user):
+    from apps.audit.models import AuditEvent
+
+    make_user("admin", admin=True)
+    kim = make_user("kim")
+    admin = api()
+    admin.login("admin")
+    data = issue_link(admin, kim).json()["data"]
+    event = AuditEvent.objects.get(action="user.password_reset_link_issued", resource_id=kim.id)
+    for field in ("action", "resource_type", "before_ref", "after_ref", "request_id", "reason"):
+        value = getattr(event, field)
+        assert data["token"] not in value and data["uid"] not in value
+
+
+def test_reset_link_needs_permissions_manage_too(api, make_user):
+    """users.manage만으로는 남의 계정(더 높은 권한 포함)을 가져갈 링크를 만들 수 없다. 권한을 바꿀 수 있는 사람만 발급한다."""
+    from apps.authorization.models import PermissionGrant
+
+    make_user("admin", admin=True)
+    kim = make_user("kim")
+    clerk = make_user("clerk")
+    PermissionGrant.objects.create(user=clerk, action="users.manage", scope_type="SYSTEM")
+    a = api()
+    a.login("clerk")
+    res = issue_link(a, kim)
+    assert res.status_code == 403 and error_code(res) == "PERMISSION_DENIED"
+
+
+def test_reset_request_notifies_only_those_who_can_issue(api, make_user):
+    """링크를 발급할 수 없는 사람(users.manage만)은 처리할 수 없는 알림을 받지 않는다."""
+    from apps.authorization.models import PermissionGrant
+    from apps.notifications.models import Notification
+
+    admin = make_user("admin", admin=True)
+    make_user("kim")
+    clerk = make_user("clerk")
+    PermissionGrant.objects.create(user=clerk, action="users.manage", scope_type="SYSTEM")
+    a = api()
+    a.post("/api/v1/auth/password-reset/request", {"login_name": "kim"})
+    recipients = set(Notification.objects.filter(kind="PASSWORD_RESET_REQUESTED").values_list("recipient_id", flat=True))
+    assert recipients == {admin.id}

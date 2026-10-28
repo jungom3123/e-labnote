@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../api/client";
 
 const POLL_MS = 30_000;
 const SLOW_MS = 2_000;
@@ -15,19 +14,22 @@ async function probe(): Promise<{ level: Level; label: string; detail: string }>
   const t0 = performance.now();
 
   try {
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS));
+    // 시간 초과 시 요청 자체를 끊어, 서버가 멈춰도 확인 요청이 쌓여 저장 요청을 막지 않게 한다
+    const res = await fetch("/api/v1/health", { credentials: "same-origin", signal: AbortSignal.timeout(TIMEOUT_MS) });
 
-    const h = await Promise.race([api.get<{ maintenance: boolean }>("/health"), timeout]);
+    if (res.status >= 500) return { level: "down", label: LABEL.down, detail: "서버에 연결할 수 없습니다. 저장이 되지 않을 수 있습니다." };
+
+    // 서버가 4xx로 답했다면 연결 자체는 살아 있다(세션 만료 등은 각 화면이 처리)
+    if (!res.ok) return { level: "ok", label: LABEL.ok, detail: "서버와 연결되어 있습니다." };
+
+    const h: { maintenance: boolean } = (await res.json()).data;
 
     if (h.maintenance) return { level: "warn", label: "점검 중", detail: "백업·점검 중이라 저장이 잠시 막힙니다. 입력 내용은 지워지지 않습니다." };
 
     if (performance.now() - t0 > SLOW_MS) return { level: "warn", label: LABEL.warn, detail: "서버 응답이 느립니다." };
 
     return { level: "ok", label: LABEL.ok, detail: "서버와 정상 연결되어 있습니다." };
-  } catch (e) {
-    // 서버가 4xx로 답했다면 연결 자체는 살아 있다(세션 만료 등은 각 화면이 처리)
-    if (e instanceof ApiError && e.status < 500) return { level: "ok", label: LABEL.ok, detail: "서버와 연결되어 있습니다." };
-
+  } catch {
     return { level: "down", label: LABEL.down, detail: "서버에 연결할 수 없습니다. 저장이 되지 않을 수 있습니다." };
   }
 }
@@ -38,7 +40,14 @@ export function ConnectionSignal() {
 
   useEffect(() => {
     let alive = true;
-    const check = () => probe().then((s) => alive && setState(s));
+    let seq = 0;
+
+    // 늦게 끝난 이전 확인이 최신 결과를 덮지 않게 마지막 요청 결과만 쓴다
+    const check = () => {
+      const mine = ++seq;
+      probe().then((s) => alive && mine === seq && setState(s));
+    };
+
     const onVisible = () => document.visibilityState === "visible" && check();
     check();
     const timer = setInterval(check, POLL_MS);

@@ -24,7 +24,7 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   await expect(preview).toContainText("LFP: 건조 30분");
   await expect(preview).toContainText("오류 행 0개");
   await preview.getByRole("button", { name: "등록" }).click();
-  await expect(page.getByRole("status")).toContainText("2개 행을 등록했습니다");
+  await expect(page.locator("main").getByRole("status")).toContainText("2개 행을 등록했습니다");
 
   const grid = page.getByRole("table", { name: "배합표" });
   await expect(grid.getByLabel("F 1 5% PVA")).toHaveValue("0");
@@ -34,7 +34,7 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   await expect(grid.getByRole("rowheader", { name: "F6" })).toBeVisible();
   await grid.getByLabel("F6 NMP").fill("4.1");
   await grid.getByRole("row", { name: /F6/ }).getByRole("button", { name: "저장" }).click();
-  await expect(page.getByRole("status")).toContainText("F6 저장했습니다");
+  await expect(page.locator("main").getByRole("status")).toContainText("F6 저장했습니다");
 
   // 노트에 불러오기
   await page.getByRole("link", { name: "하루 작성" }).click();

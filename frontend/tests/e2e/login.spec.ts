@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { E2E_USER } from "./e2e-user";
+import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 
 test("잘못된 암호는 거부하고 계정 존재 여부를 드러내지 않는다", async ({ page }) => {
   await page.goto("/");
@@ -24,4 +24,19 @@ test("로그인 후 로그아웃하면 세션이 남지 않는다", async ({ pag
   await expect(page.getByLabel("로그인명")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("로그인명")).toBeVisible();
+});
+
+test("암호를 잊었어요 요청은 계정 존재와 무관하게 같은 안내를 보여준다", async ({ page }) => {
+  for (const login of [E2E_MEMBER.login, "no-such-user"]) {
+    await page.goto("/");
+    await page.getByRole("button", { name: "암호를 잊었어요" }).click();
+    await expect(page.getByRole("heading", { name: "암호 재설정 요청" })).toBeVisible();
+    await expect(page.getByLabel("암호", { exact: true })).toHaveCount(0);
+    await page.getByLabel("로그인명").fill(login);
+    await page.getByRole("button", { name: "재설정 요청" }).click();
+    await expect(page.getByRole("status")).toHaveText("요청을 보냈습니다. 관리자가 재설정 링크를 전달할 때까지 기다리세요.");
+  }
+
+  await page.getByRole("button", { name: "로그인으로 돌아가기" }).click();
+  await expect(page.getByLabel("암호", { exact: true })).toBeVisible();
 });

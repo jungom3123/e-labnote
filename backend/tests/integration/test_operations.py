@@ -113,7 +113,7 @@ def test_backup_failure_and_restore_drill_failure_are_distinct(env):
     assert card(ops().collect_operations(actor_for(env.admin)), "restore_drill")["status"] == "OK"
 
 
-def test_old_backup_violates_proposed_rpo(env):
+def test_old_backup_violates_rpo(env):
     from apps.operations.models import BackupSet
 
     upload(env.admin)
@@ -179,3 +179,204 @@ def test_health_signal_for_every_signed_in_user(api, env, make_user):
     ops().set_maintenance(actor_for(env.admin), True, meta(reason="백업"))
     res = a.get("/api/v1/health")
     assert res.json()["data"] == {"maintenance": True} and res["Cache-Control"] == "no-store"
+
+
+# ---- T25: 외장 하드 백업 화면·알림 (A-37) ----
+
+BACKUPS = "/api/v1/operations/backups"
+
+
+@pytest.fixture
+def hdd(env, settings):
+    root = env.tmp / "hdd"
+    root.mkdir()
+    settings.BACKUP_TARGETS = [str(root)]
+    return root
+
+
+def backup_notifications(user):
+    from apps.notifications.services import list_notifications
+
+    return [n for n in list_notifications(actor_for(user)) if n["kind"] == "BACKUP_DUE"]
+
+
+def test_backup_targets_come_from_setting_and_report_free_space(api, env, settings):
+    (env.tmp / "hdd").mkdir()
+    settings.BACKUP_TARGETS = [str(env.tmp / "hdd"), str(env.tmp / "missing")]
+    a = api()
+    a.login("admin")
+    res = a.get(BACKUPS)
+    assert res.status_code == 200 and "no-store" in res["Cache-Control"]
+    data = res.json()["data"]
+    assert [t["root"] for t in data["targets"]] == [str(env.tmp / "hdd")]
+    assert data["targets"][0]["free_bytes"] > 0 and data["targets"][0]["total_bytes"] > 0
+    assert data["last_job"] is None and data["sets"] == []
+
+
+def test_backup_request_rejects_target_outside_list(api, env, hdd):
+    from apps.jobs.models import BackgroundJob
+
+    a = api()
+    a.login("admin")
+    for i, bad in enumerate((str(env.tmp / "other"), "", None, 5)):
+        res = a.post(BACKUPS, {"target": bad}, key=f"k{i}")
+        assert res.status_code == 422 and res.json()["error"]["code"] == "VALIDATION_FAILED", bad
+        assert "target" in res.json()["error"]["fields"]
+    assert BackgroundJob.objects.count() == 0
+
+
+def test_backup_request_enqueues_job_and_worker_completes_it(api, env, hdd):
+    from apps.audit.models import AuditEvent
+    from apps.jobs.models import BackgroundJob
+    from apps.jobs.worker import run_until_idle
+    from apps.operations.models import BackupSet, MaintenanceState
+
+    upload(env.admin)
+    a = api()
+    a.login("admin")
+    res = a.post(BACKUPS, {"target": str(hdd)}, key="k1")
+    assert res.status_code == 202
+    data = res.json()["data"]
+    assert data["location"].startswith(str(hdd / "ELN-backup"))
+    job = BackgroundJob.objects.get(id=data["job_id"])
+    assert job.status == "QUEUED" and job.kind == "backup.create"
+    assert a.get(BACKUPS).json()["data"]["last_job"]["status"] == "QUEUED"
+
+    run_until_idle()
+    job.refresh_from_db()
+    assert job.status == "SUCCEEDED"
+    bset = BackupSet.objects.get()
+    assert bset.status == "SUCCESS" and bset.location == data["location"]
+    assert MaintenanceState.is_active() is False
+    event = AuditEvent.objects.get(action="operations.backup_requested")
+    assert event.after_ref == data["location"] and str(event.resource_id) == data["job_id"]
+    got = a.get(BACKUPS).json()["data"]
+    assert got["last_job"]["status"] == "SUCCEEDED" and got["sets"][0]["status"] == "SUCCESS"
+
+
+def test_second_backup_request_while_queued_is_409(api, env, hdd):
+    a = api()
+    a.login("admin")
+    assert a.post(BACKUPS, {"target": str(hdd)}, key="k1").status_code == 202
+    res = a.post(BACKUPS, {"target": str(hdd)}, key="k2")
+    assert res.status_code == 409 and res.json()["error"]["code"] == "STATE_CONFLICT"
+
+
+def test_failed_backup_is_not_retried_and_maintenance_is_off(api, env, hdd):
+    from pathlib import Path
+
+    from apps.jobs.models import BackgroundJob
+    from apps.jobs.worker import run_until_idle
+    from apps.operations.models import MaintenanceState
+
+    a = api()
+    a.login("admin")
+    location = Path(a.post(BACKUPS, {"target": str(hdd)}, key="k1").json()["data"]["location"])
+    location.mkdir(parents=True)
+    (location / "stray.txt").write_text("x")  # 비어 있지 않은 위치 -> ValueError
+    run_until_idle()
+    job = BackgroundJob.objects.get()
+    assert job.status == "FAILED" and job.attempts == 1 and job.last_error_code == "ValueError"
+    assert MaintenanceState.is_active() is False
+    assert a.get(BACKUPS).json()["data"]["last_job"]["status"] == "FAILED"
+
+
+def test_backup_create_command_uses_shared_runner(env):
+    from django.core.management import call_command
+
+    from apps.operations.models import BackupSet, MaintenanceState
+
+    call_command("backup_create", target=str(env.tmp / "cmd"))
+    assert BackupSet.objects.get().status == "SUCCESS"
+    assert MaintenanceState.is_active() is False
+
+
+def test_backup_due_notification_once_per_day_to_operations_holders(env, make_user):
+    from apps.jobs.worker import run_until_idle
+
+    plain = make_user("plain")
+    run_until_idle()
+    run_until_idle()
+    got = backup_notifications(env.admin)
+    assert len(got) == 1 and backup_notifications(plain) == []
+    n = got[0]
+    assert n["target_type"] == "system" and n["state"] == "INFO" and n["group"] == "system" and n["accessible"] is True
+    assert n["subject"] is None and n["note_id"] is None
+
+
+def test_backup_due_not_sent_when_snapshot_is_fresh(env):
+    from apps.jobs.worker import run_until_idle
+    from apps.operations.models import BackupSet
+
+    ops().create_backup(env.tmp / "fresh")
+    run_until_idle()
+    assert backup_notifications(env.admin) == []
+    BackupSet.objects.update(snapshot_at=timezone.now() - dt.timedelta(hours=30))
+    run_until_idle()
+    assert len(backup_notifications(env.admin)) == 1
+
+
+def test_backups_api_requires_operations_grant(api, env, make_user, hdd):
+    make_user("plain")
+    a = api()
+    a.login("plain")
+    assert a.get(BACKUPS).status_code == 403
+    res = a.post(BACKUPS, {"target": str(hdd)}, key="k1")
+    assert res.status_code == 403 and res.json()["error"]["code"] == "PERMISSION_DENIED"
+
+
+def test_worker_restart_releases_interrupted_backup(env):
+    """백업 중 worker가 죽으면 점검 모드가 켜진 채 남는다. worker가 다시 시작할 때 그 작업을 실패로 닫고 점검을 끈다."""
+    from apps.jobs.models import BackgroundJob
+    from apps.operations.backup import recover_interrupted_backup
+    from apps.operations.models import BackupSet, MaintenanceState
+
+    MaintenanceState.objects.update_or_create(id=1, defaults={"active": True, "reason": "backup"})
+    job = BackgroundJob.objects.create(kind="backup.create", unique_key="b", status="RUNNING", attempts=1, max_attempts=1,
+                                       lease_until=timezone.now() - dt.timedelta(hours=1))
+    bset = BackupSet.objects.create(location=str(env.tmp / "x"))
+    recover_interrupted_backup()
+    job.refresh_from_db()
+    bset.refresh_from_db()
+    assert job.status == "FAILED" and job.last_error_code == "WorkerRestarted"
+    assert bset.status == "FAILED" and MaintenanceState.is_active() is False
+
+
+def test_worker_restart_keeps_manual_maintenance(env):
+    from apps.operations.backup import recover_interrupted_backup
+    from apps.operations.models import MaintenanceState
+
+    MaintenanceState.objects.update_or_create(id=1, defaults={"active": True, "reason": "서버 점검"})
+    recover_interrupted_backup()
+    assert MaintenanceState.is_active() is True
+
+
+def test_backup_job_rechecks_target_at_run_time(api, env, hdd, settings):
+    """요청 뒤 저장 위치가 목록에서 빠지면(외장 하드 분리·문자 변경) 실행하지 않는다."""
+    from apps.jobs.models import BackgroundJob
+    from apps.jobs.worker import run_until_idle
+    from apps.operations.models import BackupSet
+
+    a = api()
+    a.login("admin")
+    assert a.post(BACKUPS, {"target": str(hdd)}, key="k1").status_code == 202
+    settings.BACKUP_TARGETS = []
+    run_until_idle()
+    assert BackgroundJob.objects.get().status == "FAILED" and not BackupSet.objects.exists()
+
+
+def test_backup_target_with_trailing_separator_runs(api, env, settings):
+    """설정값 끝에 경로 구분자가 붙어 있어도 목록에 보인 위치는 실행 시 재검사를 통과한다."""
+    import os
+
+    from apps.jobs.models import BackgroundJob
+    from apps.jobs.worker import run_until_idle
+
+    root = env.tmp / "hdd2"
+    root.mkdir()
+    settings.BACKUP_TARGETS = [str(root) + os.sep]
+    a = api()
+    a.login("admin")
+    assert a.post(BACKUPS, {"target": str(root) + os.sep}, key="k1").status_code == 202
+    run_until_idle()
+    assert BackgroundJob.objects.get().status == "SUCCEEDED"

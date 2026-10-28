@@ -104,7 +104,8 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | GET | /me/capabilities | 프로젝트/자료별 허용 동작, 정책 버전 |
 | GET / POST | /users | 사용자 목록/초기 계정·초대 발급 |
 | POST | /users/{id}/deactivate | reason, Idempotency-Key. 계정 비활성화·세션 회수·감사기록 |
-| POST | /auth/password-reset/request | 계정 존재 여부를 드러내지 않는 재설정 요청 |
+| POST | /auth/password-reset/request | 계정 존재 여부를 드러내지 않는 재설정 요청. 항상 202·빈 본문. IP당 `LOGIN_RATE_LIMIT`(기본 15분 5회)으로 제한하며 초과 시 429 `RATE_LIMITED`. 활성 계정이면 `users.manage` 보유자에게 `PASSWORD_RESET_REQUESTED` 알림(사용자·날짜별 1건) (A-39) |
+| POST | /users/{id}/password-reset-link | `users.manage` + `permissions.manage`(링크는 그 사람이 되는 수단이라 권한을 줄 수 있는 사람만), Idempotency-Key. 일회용 재설정 링크의 `{uid, token, expires_in_seconds}`를 201로 한 번 돌려준다(`Cache-Control: no-store`). 서버는 URL을 만들지 않는다. 토큰·uid는 감사기록·로그·알림에 남기지 않는다. 사용자 없음 404, 비활성 사용자 409 `STATE_CONFLICT`. 완료는 `/auth/password-reset/complete` (A-39) |
 | POST | /auth/password-reset/complete | 유효한 일회용 토큰과 새 암호 |
 | GET | /health | 로그인한 누구나. 헤더 연결 신호용. `{maintenance}`만 돌려주고 DB를 한 번 읽는다(실패 시 500). `no-store` |
 | POST | /users/{id}/responsibility-transfers | 대상·새 담당자·사유. 최초 작성자는 유지 |
@@ -244,7 +245,9 @@ Content-Type: application/json
 | GET | /operations/summary | 운영 대시보드 요약 |
 | GET | /operations/jobs | 허용된 작업 상태·안전한 오류 상세 |
 | POST | /operations/jobs/{id}/retry | 재시도 가능한 작업만, 운영 권한·중복 방지 |
-| GET | /operations/backups, /operations/restore-drills | 백업과 실제 복구 시험 분리 표시 |
+| GET | /operations/backups | `operations.view`. `{targets[{root,free_bytes,total_bytes}], last_job, sets[최근 20]}`. 저장 위치 목록은 서버가 정한다(`BACKUP_TARGETS` 설정 또는 운영·원본 디스크를 뺀 Windows 드라이브). `private, no-store` (A-37) |
+| POST | /operations/backups | `operations.view`, Idempotency-Key. `{target}`이 위 `targets[].root`와 정확히 같을 때만 `backup.create` 작업을 큐에 넣고 202 `{job_id, location}`. 목록 밖 422, 진행 중 작업 있음 409 `STATE_CONFLICT`, 점검 모드 중 503. 실행은 worker가 한다 (A-37) |
+| GET | /operations/restore-drills | 실제 복구 시험 표시(백업과 분리) |
 
 복잡한 자료 편집은 기본 메타데이터 PATCH와 새 버전 생성으로 제한한다. 삭제는 사용 중지 또는 참조 보호를 적용한다. 파일 바이트를 업데이트하는 AssetVersion PATCH는 제공하지 않는다.
 
@@ -279,6 +282,8 @@ Idempotency-Key는 사용자·동작·대상에 결합한다. 같은 키·같은
 
 ## 9. 감사 이벤트 최소 목록
 
-`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`.
+`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`.
+
+알림은 노트 외 대상도 가진다. 모든 항목에 `target_type`·`target_id`·`subject`가 있고, `BACKUP_DUE`(system, 마지막 유효 스냅샷이 24시간을 넘으면 `operations.view` 보유자에게 하루 1회, 서울 날짜 기준)와 `PASSWORD_RESET_REQUESTED`(user, `users.manage` 보유자)는 `group: "system"`이며 끌 수 없다. 재설정 요청의 `PROCESSED` 여부는 감사기록(`user.password_reset_link_issued`·`auth.password_set`)으로 판단한다.
 
 권한 변경·보관·정정·반려·책임 인계는 사유를 보존한다. 인증 실패의 세부 정보는 공격자가 계정 존재를 추측할 수 없는 수준으로 사용자에게 표시하며, 운영 로그에도 암호·토큰·전체 연구 본문은 기록하지 않는다.

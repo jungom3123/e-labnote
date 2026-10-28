@@ -20,7 +20,7 @@ test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다",
 
   await page.getByLabel("변경 사유").fill("프로젝트 합류");
   await page.getByRole("button", { name: "저장" }).click();
-  await expect(page.getByRole("status")).toHaveText("저장했습니다.");
+  await expect(page.locator("main").getByRole("status")).toHaveText("저장했습니다.");
 
   // 다시 불러와도 서버에 저장된 체크 상태가 보인다
   await page.reload();
