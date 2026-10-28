@@ -243,6 +243,7 @@ Content-Type: application/json
 | GET | /exports/{id}/download | 현재 권한·만료 재검사 후 파일 전송 |
 | GET | /audit-events | 범위 제한 감사기록 조회 |
 | GET | /operations/summary | 운영 대시보드 요약 |
+| GET | /operations/status | `operations.view`. 상태 카드 8개 `{key,title,status,message,detail,checked_at}`, 일부 카드(db·storage·worker·capacity·backup·restore_drill)에 선택 키 `metrics`(DB 응답 ms, 용량·데이터 양, 백업 경과 시간, 복구 시험 경과 일수 등. 측정 대상 없음은 null). 판정 추가: DB 중앙값 200ms 초과 WARN, 복구 시험 90일 경과 WARN. `private, no-store` (A-37) |
 | GET | /operations/jobs | 허용된 작업 상태·안전한 오류 상세 |
 | POST | /operations/jobs/{id}/retry | 재시도 가능한 작업만, 운영 권한·중복 방지 |
 | GET | /operations/backups | `operations.view`. `{targets[{root,free_bytes,total_bytes}], last_job, sets[최근 20]}`. 저장 위치 목록은 서버가 정한다(`BACKUP_TARGETS` 설정 또는 운영·원본 디스크를 뺀 Windows 드라이브). `private, no-store` (A-37) |

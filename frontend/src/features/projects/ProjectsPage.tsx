@@ -81,11 +81,13 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
         </nav>
         {canCreate && (
           <>
-            <form onSubmit={addFolder} style={{ marginTop: 16 }}>
+            <hr />
+            <form onSubmit={addFolder}>
               <label>새 폴더 이름 <input name="name" required /></label>
               <button type="submit">폴더 추가</button>
             </form>
-            <form onSubmit={addProject} style={{ marginTop: 16, display: "grid", gap: 8 }}>
+            <hr />
+            <form onSubmit={addProject} style={{ display: "grid", gap: 8 }}>
               <label>프로젝트 코드 <input name="code" required maxLength={50} /></label>
               <label>프로젝트 이름 <input name="name" required maxLength={200} /></label>
               <label>
@@ -101,6 +103,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
           </>
         )}
       </div>
+      {project && <hr />}
       {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} />}
       {error && <p role="alert" style={{ gridColumn: "1 / -1" }}>{error}</p>}
     </main>

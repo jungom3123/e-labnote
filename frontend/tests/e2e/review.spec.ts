@@ -30,7 +30,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await writerPage.getByRole("button", { name: "노트 추가" }).click();
   await writerPage.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: "REV-1 · 검토 흐름" });
   const card = writerPage.getByRole("article", { name: /REV-1-0001/ });
-  await card.getByLabel("제목").fill("점도 측정 결과");
+  await card.getByLabel("제목", { exact: true }).fill("점도 측정 결과");
   await card.getByLabel("실험번호").selectOption("NONE");
   await card.getByLabel("배합번호").selectOption("NONE");
   await card.getByLabel("결과 요약").fill("1200 cP");
@@ -47,7 +47,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await dialog.getByLabel("암호 재확인").fill(E2E_USER.password);
   await dialog.getByRole("button", { name: "확인하고 제출" }).click();
   await expect(card).toContainText("제출됨 · v1 검토 대기");
-  await expect(card.getByLabel("제목")).toHaveCount(0); // 제출본은 직접 수정하지 않는다
+  await expect(card.getByLabel("제목", { exact: true })).toHaveCount(0); // 제출본은 직접 수정하지 않는다
 
   // 검토
   const reviewerPage = await (await browser.newContext()).newPage();
@@ -78,5 +78,5 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await finalCard.getByLabel("정정 사유").fill("단위 표기 정정");
   await finalCard.getByRole("button", { name: "정정 시작" }).click();
   await expect(finalCard).toContainText("정정 작성 중 · 기존 v1 확정");
-  await expect(finalCard.getByLabel("제목")).toHaveValue("점도 측정 결과");
+  await expect(finalCard.getByLabel("제목", { exact: true })).toHaveValue("점도 측정 결과");
 });

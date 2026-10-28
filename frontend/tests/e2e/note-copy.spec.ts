@@ -36,7 +36,7 @@ test("확정 노트를 새 실험으로 복제하면 새 노트 번호가 생기
   await writer.goto("/#/");
   await writer.getByLabel("업무일").fill("2026-07-03");
   const card = writer.getByRole("article", { name: /CPY-1-0002/ });
-  await expect(card.getByLabel("제목")).toHaveValue("점도 측정");
+  await expect(card.getByLabel("제목", { exact: true })).toHaveValue("점도 측정");
   await expect(card.getByLabel("결과 요약")).toHaveValue("");
   await expect(card.getByLabel("실험번호")).toHaveValue("UNSET");
 });

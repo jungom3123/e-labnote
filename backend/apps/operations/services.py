@@ -2,7 +2,9 @@
 import datetime as dt
 import os
 import shutil
+import statistics
 import string
+import time
 from pathlib import Path
 from uuid import UUID
 
@@ -22,19 +24,32 @@ RPO = dt.timedelta(hours=24)  # A-37 확정
 HEARTBEAT_STALE = dt.timedelta(minutes=2)
 QUEUE_STALE = dt.timedelta(minutes=10)
 LOW_FREE_RATIO = 0.15
+DB_SLOW_MS = 200  # 제안 목표(측정 전 임시값)
+DRILL_CYCLE_DAYS = 90  # A-37: 분기 1회
 ORDER = {"FAILED": 3, "WARN": 2, "UNCHECKED": 1, "OK": 0}
 
 
-def _card(key, title, status, message, detail=None):
-    return {"key": key, "title": title, "status": status, "message": message, "detail": detail or {},
+def _card(key, title, status, message, detail=None, metrics=None):
+    card = {"key": key, "title": title, "status": status, "message": message, "detail": detail or {},
             "checked_at": timezone.now().isoformat()}
+    if metrics is not None:
+        card["metrics"] = metrics
+    return card
 
 
 def _db_card():
     try:
+        samples = []
         with connection.cursor() as c:
-            c.execute("SELECT 1")
-        return _card("db", "DB", "OK", f"{connection.vendor} 연결 정상")
+            for _ in range(5):
+                t0 = time.perf_counter()
+                c.execute("SELECT 1")
+                samples.append((time.perf_counter() - t0) * 1000)
+        query_ms = round(statistics.median(samples), 1)
+        metrics = {"query_ms": query_ms, "samples": len(samples)}
+        if query_ms > DB_SLOW_MS:
+            return _card("db", "DB", "WARN", f"DB 응답이 느립니다({query_ms} ms)", metrics=metrics)
+        return _card("db", "DB", "OK", f"{connection.vendor} 연결 정상", metrics=metrics)
     except Exception as e:  # noqa: BLE001
         return _card("db", "DB", "FAILED", "DB 연결 실패", {"error": type(e).__name__})
 
@@ -44,9 +59,16 @@ def _storage_card():
     try:
         root.mkdir(parents=True, exist_ok=True)
         probe = root / ".health-probe"
+        t0 = time.perf_counter()
         probe.write_bytes(b"ok")
+        t1 = time.perf_counter()
+        content = probe.read_bytes()
+        t2 = time.perf_counter()
         probe.unlink()
-        return _card("storage", "원본 저장소", "OK", "쓰기·삭제 점검 통과")
+        if content != b"ok":
+            return _card("storage", "원본 저장소", "FAILED", "원본 저장소 읽기 내용 불일치", {"error": "ProbeMismatch"})
+        return _card("storage", "원본 저장소", "OK", "쓰기·읽기·삭제 점검 통과",
+                     metrics={"write_ms": round((t1 - t0) * 1000, 1), "read_ms": round((t2 - t1) * 1000, 1)})
     except OSError as e:
         return _card("storage", "원본 저장소", "FAILED", "원본 저장소 접근 실패", {"error": type(e).__name__})
 
@@ -65,13 +87,16 @@ def _worker_card():
         return _card("worker", "작업 처리", "UNCHECKED", "작업 처리기 실행 기록이 없습니다.", detail)
     detail["last_seen"] = hb.last_seen.isoformat()
     now = timezone.now()
+    metrics = {k: detail[k] for k in ("queued", "running", "retry_wait", "failed")}
+    metrics["oldest_waiting_seconds"] = int((now - oldest).total_seconds()) if oldest else None
+    metrics["heartbeat_age_seconds"] = int((now - hb.last_seen).total_seconds())
     if now - hb.last_seen > HEARTBEAT_STALE:
-        return _card("worker", "작업 처리", "WARN", "작업 처리기 응답이 없습니다(대기 작업이 없어도 정상으로 보지 않음).", detail)
+        return _card("worker", "작업 처리", "WARN", "작업 처리기 응답이 없습니다(대기 작업이 없어도 정상으로 보지 않음).", detail, metrics)
     if oldest and now - oldest > QUEUE_STALE:
-        return _card("worker", "작업 처리", "WARN", "오래 기다리는 작업이 있습니다.", detail)
+        return _card("worker", "작업 처리", "WARN", "오래 기다리는 작업이 있습니다.", detail, metrics)
     if detail["failed"]:
-        return _card("worker", "작업 처리", "WARN", f"실패한 작업 {detail['failed']}건", detail)
-    return _card("worker", "작업 처리", "OK", "작업 처리기 정상", detail)
+        return _card("worker", "작업 처리", "WARN", f"실패한 작업 {detail['failed']}건", detail, metrics)
+    return _card("worker", "작업 처리", "OK", "작업 처리기 정상", detail, metrics)
 
 
 def _usage(path) -> dict:
@@ -83,17 +108,27 @@ def _usage(path) -> dict:
 
 
 def _capacity_card():
+    from django.db.models import Sum
+
+    from apps.assets.models import AssetVersion
+    from apps.notes.models import Note
+
     stores = {"assets": _usage(settings.ASSET_ROOT)}
     if connection.vendor == "sqlite":
         stores["db"] = _usage(Path(connection.settings_dict["NAME"]).parent if connection.settings_dict["NAME"] != ":memory:" else settings.BASE_DIR)
     backup_root = getattr(settings, "BACKUP_ROOT", None)
     if backup_root:
         stores["backup"] = _usage(backup_root)
+    volumes = [{"name": k, "path": v["path"], "used_bytes": v["total_bytes"] - v["free_bytes"], "total_bytes": v["total_bytes"],
+                "used_ratio": round((v["total_bytes"] - v["free_bytes"]) / v["total_bytes"], 3)} for k, v in stores.items()]
+    volume = {"notes": Note.objects.count(), "asset_versions": AssetVersion.objects.count(),
+              "asset_bytes": AssetVersion.objects.aggregate(s=Sum("byte_size"))["s"] or 0}
+    metrics = {"volumes": volumes, "volume": volume}
     low = [k for k, v in stores.items() if v["free_ratio"] < LOW_FREE_RATIO]
     # 저장소별로 따로 판단한다(하나로 합쳐 부족을 숨기지 않는다)
     if low:
-        return _card("capacity", "용량", "WARN", f"여유 공간 부족: {', '.join(low)}", stores)
-    return _card("capacity", "용량", "OK", "저장소별 여유 공간 15% 이상", stores)
+        return _card("capacity", "용량", "WARN", f"여유 공간 부족: {', '.join(low)}", stores, metrics)
+    return _card("capacity", "용량", "OK", "저장소별 여유 공간 15% 이상", stores, metrics)
 
 
 def _backup_card():
@@ -104,13 +139,18 @@ def _backup_card():
     detail = {"latest_attempt": {"id": str(latest.id), "status": latest.status, "started_at": latest.started_at.isoformat(),
                                  "missing": latest.missing_count},
               "last_valid_snapshot_at": valid.snapshot_at.isoformat() if valid else None}
+    now = timezone.now()
+    metrics = {"hours_since_valid": round((now - valid.snapshot_at).total_seconds() / 3600, 1) if valid else None,
+               "rpo_hours": int(RPO.total_seconds() // 3600),
+               "last_duration_seconds": int((latest.finished_at - latest.started_at).total_seconds()) if latest.finished_at else None,
+               "last_asset_count": latest.asset_count}
     if valid is None:
-        return _card("backup", "백업", "WARN", "성공한(완전한) 백업 세트가 없습니다.", detail)
+        return _card("backup", "백업", "WARN", "성공한(완전한) 백업 세트가 없습니다.", detail, metrics)
     if latest.status != "SUCCESS":
-        return _card("backup", "백업", "WARN", f"최근 백업 시도가 {latest.status}입니다.", detail)
-    if timezone.now() - valid.snapshot_at > RPO:
-        return _card("backup", "백업", "WARN", "마지막 유효 스냅샷이 RPO 24시간을 넘었습니다.", detail)
-    return _card("backup", "백업", "OK", "최근 유효 백업 세트 있음", detail)
+        return _card("backup", "백업", "WARN", f"최근 백업 시도가 {latest.status}입니다.", detail, metrics)
+    if now - valid.snapshot_at > RPO:
+        return _card("backup", "백업", "WARN", "마지막 유효 스냅샷이 RPO 24시간을 넘었습니다.", detail, metrics)
+    return _card("backup", "백업", "OK", "최근 유효 백업 세트 있음", detail, metrics)
 
 
 def _drill_card():
@@ -120,9 +160,13 @@ def _drill_card():
     detail = {"id": str(latest.id), "backup_set": latest.backup_set_ref, "recorded_at": latest.recorded_at.isoformat(),
               "duration_seconds": latest.duration_seconds,
               "failed_checks": [c["name"] for c in latest.evidence.get("checks", []) if not c.get("ok")]}
+    days = (timezone.now() - latest.recorded_at).days
+    metrics = {"days_since": days, "cycle_days": DRILL_CYCLE_DAYS, "duration_seconds": latest.duration_seconds}
     if latest.status != "SUCCESS":
-        return _card("restore_drill", "복구 시험", "FAILED", "최근 복구 시험이 실패했습니다.", detail)
-    return _card("restore_drill", "복구 시험", "OK", "최근 복구 시험 통과", detail)
+        return _card("restore_drill", "복구 시험", "FAILED", "최근 복구 시험이 실패했습니다.", detail, metrics)
+    if days > DRILL_CYCLE_DAYS:
+        return _card("restore_drill", "복구 시험", "WARN", f"복구 시험 후 {days}일 지남(분기 1회 기준)", detail, metrics)
+    return _card("restore_drill", "복구 시험", "OK", "최근 복구 시험 통과", detail, metrics)
 
 
 def _security_card():

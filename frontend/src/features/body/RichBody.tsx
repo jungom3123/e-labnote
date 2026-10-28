@@ -3,7 +3,7 @@ import Superscript from "@tiptap/extension-superscript";
 import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useRef } from "react";
+import { ReactNode, useEffect, useRef } from "react";
 import { DocNode } from "./doc";
 
 // 허용 서식: 제목·목록·아래/위첨자·표(A-19). 나머지 StarterKit 기능은 끈다(서버도 거부).
@@ -17,6 +17,20 @@ const EXTENSIONS = [
   Superscript,
   TableKit.configure({ table: { resizable: false } }),
 ];
+
+// 서식 버튼 아이콘(듀오톤: 주요 형태는 진하게, 본문 줄은 같은 색을 옅게). 이름은 aria-label·title로 둔다.
+const svg = (children: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">{children}</svg>;
+
+const line = (y: number, x = 10) => <rect x={x} y={y - 1.25} width={21 - x} height="2.5" rx="1.25" opacity=".35" />;
+
+const ICONS = {
+  소제목: svg(<><text x="12" y="16.5" textAnchor="middle" fontSize="18" fontWeight="700">H</text>{line(20.5, 4)}</>),
+  "글머리 목록": svg(<><circle cx="5" cy="6" r="1.8" /><circle cx="5" cy="12" r="1.8" /><circle cx="5" cy="18" r="1.8" />{line(6)}{line(12)}{line(18)}</>),
+  "번호 목록": svg(<>{[6, 12, 18].map((y, i) => <text key={y} x="0.5" y={y + 3} fontSize="8.5" fontWeight="700">{i + 1}.</text>)}{line(6)}{line(12)}{line(18)}</>),
+  아래첨자: svg(<><text x="1" y="16" fontSize="19" fontWeight="600">x</text><text x="13.5" y="22.5" fontSize="10" fontWeight="700">2</text></>),
+  위첨자: svg(<><text x="1" y="21" fontSize="19" fontWeight="600">x</text><text x="13.5" y="10" fontSize="10" fontWeight="700">2</text></>),
+  "표 삽입": svg(<><rect x="3" y="4" width="18" height="5" opacity=".35" /><path d="M3 4h18v16H3zM3 9h18M3 14.5h18M9 4v16M15 4v16" fill="none" stroke="currentColor" strokeWidth="1.6" /></>),
+};
 
 export function RichBody(props: {
   value: DocNode;
@@ -71,8 +85,8 @@ export function RichBody(props: {
   const run = (fn: () => boolean) => () => { fn(); };
   const inTable = editor.isActive("table");
 
-  const tools: [string, () => void, boolean?][] = [
-    ["제목", run(() => editor.chain().focus().toggleHeading({ level: 2 }).run()), editor.isActive("heading")],
+  const tools: [keyof typeof ICONS, () => void, boolean?][] = [
+    ["소제목", run(() => editor.chain().focus().toggleHeading({ level: 2 }).run()), editor.isActive("heading")],
     ["글머리 목록", run(() => editor.chain().focus().toggleBulletList().run()), editor.isActive("bulletList")],
     ["번호 목록", run(() => editor.chain().focus().toggleOrderedList().run()), editor.isActive("orderedList")],
     ["아래첨자", run(() => editor.chain().focus().toggleSubscript().run()), editor.isActive("subscript")],
@@ -93,7 +107,7 @@ export function RichBody(props: {
       {(props.editable ?? true) && (
         <div role="toolbar" aria-label="본문 서식" className="rich-toolbar">
           {tools.map(([label, onClick, pressed]) => (
-            <button key={label} type="button" onMouseDown={keepFocus} onClick={onClick} aria-pressed={pressed ?? undefined}>{label}</button>
+            <button key={label} type="button" className="tool" aria-label={label} title={label} onMouseDown={keepFocus} onClick={onClick} aria-pressed={pressed ?? undefined}>{ICONS[label]}</button>
           ))}
           {inTable && tableTools.map(([label, onClick]) => <button key={label} type="button" onMouseDown={keepFocus} onClick={onClick}>{label}</button>)}
         </div>

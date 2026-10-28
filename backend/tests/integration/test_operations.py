@@ -74,6 +74,60 @@ def test_worker_heartbeat_and_stale_jobs(env):
     assert w["status"] == "WARN" and w["detail"]["queued"] == 1
 
 
+def test_worker_metrics_seconds(env):
+    from apps.jobs.models import BackgroundJob
+    from apps.jobs.worker import run_until_idle
+    from apps.operations.models import WorkerHeartbeat
+
+    run_until_idle()
+    WorkerHeartbeat.objects.update(last_seen=timezone.now() - dt.timedelta(minutes=10))
+    BackgroundJob.objects.create(kind="asset.scan", unique_key="old", status="QUEUED", run_after=timezone.now())
+    m = card(ops().collect_operations(actor_for(env.admin)), "worker")["metrics"]
+    assert m["queued"] == 1 and m["running"] == 0 and m["retry_wait"] == 0 and m["failed"] == 0
+    assert m["oldest_waiting_seconds"] >= 0 and m["heartbeat_age_seconds"] >= 600
+
+
+def test_db_card_reports_latency_median(env):
+    c = card(ops().collect_operations(actor_for(env.admin)), "db")
+    assert c["status"] == "OK" and c["metrics"]["samples"] == 5
+    assert isinstance(c["metrics"]["query_ms"], float) and 0 <= c["metrics"]["query_ms"] < 1000
+
+
+def test_db_card_warns_when_slow(env, monkeypatch):
+    ticks = iter(i * 0.3 for i in range(1000))  # 호출마다 0.3초씩 흐르는 시계
+    monkeypatch.setattr(ops().time, "perf_counter", lambda: next(ticks))
+    c = card(ops().collect_operations(actor_for(env.admin)), "db")
+    assert c["status"] == "WARN" and c["metrics"]["query_ms"] > 200
+
+
+def test_storage_card_reports_probe_ms(env):
+    c = card(ops().collect_operations(actor_for(env.admin)), "storage")
+    assert c["status"] == "OK" and "읽기" in c["message"]
+    assert c["metrics"]["write_ms"] >= 0 and c["metrics"]["read_ms"] >= 0
+
+
+def test_capacity_metrics_volumes_and_volume(env):
+    upload(env.admin)
+    c = card(ops().collect_operations(actor_for(env.admin)), "capacity")
+    assert c["metrics"]["volume"] == {"notes": 0, "asset_versions": 1, "asset_bytes": 5}
+    assert c["metrics"]["volumes"]
+    for v in c["metrics"]["volumes"]:
+        assert v["used_bytes"] + c["detail"][v["name"]]["free_bytes"] == v["total_bytes"]
+        assert 0 <= v["used_ratio"] <= 1
+
+
+def test_restore_drill_older_than_quarter_is_warn(env):
+    from apps.operations.models import RestoreDrill
+
+    ops().record_restore_drill("set-z", {"status": "SUCCESS", "checks": [{"name": "all", "ok": True}], "duration_seconds": 30})
+    RestoreDrill.objects.update(recorded_at=timezone.now() - dt.timedelta(days=91))
+    c = card(ops().collect_operations(actor_for(env.admin)), "restore_drill")
+    assert c["status"] == "WARN" and "91일" in c["message"]
+    assert c["metrics"] == {"days_since": 91, "cycle_days": 90, "duration_seconds": 30}
+    RestoreDrill.objects.update(recorded_at=timezone.now() - dt.timedelta(days=10))
+    assert card(ops().collect_operations(actor_for(env.admin)), "restore_drill")["status"] == "OK"
+
+
 def test_backup_set_is_success_only_when_every_file_verifies(env):
     res = upload(env.admin, files.docx(["원본"]), "a.docx")
     target = env.tmp / "backup1"
@@ -85,6 +139,19 @@ def test_backup_set_is_success_only_when_every_file_verifies(env):
     assert (target / "db.json").exists()
     dash = ops().collect_operations(actor_for(env.admin))
     assert card(dash, "backup")["status"] == "OK"
+
+
+def test_backup_metrics_hours_since_and_rpo(env):
+    from apps.operations.models import BackupSet
+
+    upload(env.admin)
+    ops().create_backup(env.tmp / "m")
+    m = card(ops().collect_operations(actor_for(env.admin)), "backup")["metrics"]
+    assert m["hours_since_valid"] < 1 and m["rpo_hours"] == 24 and m["last_asset_count"] == 1
+    assert m["last_duration_seconds"] is not None and m["last_duration_seconds"] >= 0
+    BackupSet.objects.update(snapshot_at=timezone.now() - dt.timedelta(hours=30))
+    b = card(ops().collect_operations(actor_for(env.admin)), "backup")
+    assert b["status"] == "WARN" and b["metrics"]["hours_since_valid"] >= 30
 
 
 def test_missing_source_makes_backup_incomplete(env, settings):
@@ -167,6 +234,8 @@ def test_operations_api(api, env):
     dash = a.get("/api/v1/operations/status").json()["data"]
     assert {c["key"] for c in dash["cards"]} >= {"db", "storage", "worker", "capacity", "backup", "restore_drill", "security", "clock"}
     assert "외부 시점인증" in card(dash, "clock")["message"]
+    assert card(dash, "db")["metrics"]["samples"] == 5
+    assert "metrics" not in card(dash, "security") and "metrics" not in card(dash, "clock")
 
 
 def test_health_signal_for_every_signed_in_user(api, env, make_user):

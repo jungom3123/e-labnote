@@ -15,7 +15,7 @@ test("본문에 제목·첨자·목록·표를 넣고 저장하면 다시 열어
   const tools = card.getByRole("toolbar", { name: "본문 서식" });
 
   await body.click();
-  await tools.getByRole("button", { name: "제목" }).click();
+  await tools.getByRole("button", { name: "소제목" }).click();
   await page.keyboard.type("점도 측정");
   await page.keyboard.press("Enter");
   await page.keyboard.type("H");
