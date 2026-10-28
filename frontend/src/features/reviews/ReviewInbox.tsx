@@ -78,7 +78,7 @@ export function ReviewInbox() {
           <hr />
           <p style={{ margin: 0 }}>{detail.statement}</p>
           <label>암호 재확인 <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-          <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>
             <button className="primary" onClick={() => submit("APPROVE")} disabled={!password}>승인</button>
             <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
             <button className="danger" onClick={() => submit("RETURN")} disabled={!reason.trim()}>반려</button>
