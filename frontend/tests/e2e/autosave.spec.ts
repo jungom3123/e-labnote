@@ -1,17 +1,17 @@
 import { expect, Locator, Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { loginAs } from "./helpers";
+import { loginAs, openMenu } from "./helpers";
 
 const DAY = "2026-09-01";
 
 async function setup(page: Page, code: string) {
   await loginAs(page, E2E_USER);
-  await page.getByRole("link", { name: "프로젝트" }).click();
+  await openMenu(page, "자료", "프로젝트 관리하기");
   await page.getByLabel("프로젝트 코드").fill(code);
   await page.getByLabel("프로젝트 이름").fill(`자동저장 ${code}`);
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
   await expect(page.getByRole("button", { name: new RegExp(code) })).toBeVisible();
-  await page.getByRole("link", { name: "하루 작성" }).click();
+  await openMenu(page, "기록", "노트 쓰기");
   await page.getByLabel("업무일").fill(DAY);
   await page.getByRole("button", { name: "노트 추가" }).click();
   await page.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: `${code} · 자동저장 ${code}` });

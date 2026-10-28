@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, loginAs } from "./helpers";
+import { apiCall, loginAs, openMenu } from "./helpers";
 
 // T19 / AT-068·AT-069: 원본 결과 기준 집계, 미측정 제외, 단위 섞임 경고, 그래프 표시.
 test("측정 결과를 원본 결과 기준으로 집계하고 미측정은 0으로 세지 않는다", async ({ page }) => {
@@ -15,7 +15,7 @@ test("측정 결과를 원본 결과 기준으로 집계하고 미측정은 0으
     expect(r.status).toBe(201);
   }
 
-  await page.getByRole("link", { name: "집계" }).click();
+  await openMenu(page, "자료", "측정 결과 모아 보기");
   await page.getByLabel("프로젝트").selectOption({ label: "ANA-1 · 집계" });
   await page.getByLabel("측정 항목").selectOption("점도");
   await expect(page.getByRole("alert").first()).toContainText("단위가 서로 다른 결과");

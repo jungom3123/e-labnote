@@ -20,6 +20,7 @@ import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { ConnectionSignal } from "./features/connection/ConnectionSignal";
+import { HeaderMenu } from "./features/nav/HeaderMenu";
 
 type Caps = { grants: { action: string }[] };
 
@@ -33,18 +34,6 @@ function useHash() {
   }, []);
 
   return hash;
-}
-
-/** 현재 화면 메뉴에 aria-current="page"를 붙인다(시각 강조와 보조기기 안내를 함께). */
-function markCurrent(hash: string) {
-  return (el: HTMLElement | null) => {
-    if (!el) return;
-    const here = hash === "" ? "#/" : hash.startsWith("#/notes/") ? "" : hash;
-    el.querySelectorAll("a").forEach((a) => {
-      if (a.getAttribute("href") === here) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    });
-  };
 }
 
 function App() {
@@ -76,26 +65,8 @@ function App() {
 
   return (
     <>
-      <header className="app-header" ref={markCurrent(hash)}>
-        {!reviewOnly && <a href="#/">하루 작성</a>}
-        <a href="#/search">검색</a>
-        <a href="#/reviews">검토함</a>
-        <a href="#/notifications">
-          알림
-          {badge?.show_badge && badge.unread > 0 && <span className="badge info" aria-label={`안 읽은 알림 ${badge.unread}건`}> {badge.unread}</span>}
-        </a>
-        {!reviewOnly && (
-          <>
-            <a href="#/projects">프로젝트</a>
-            <a href="#/formulations">배합표</a>
-            <a href="#/analytics">집계</a>
-            <a href="#/catalog">자료실</a>
-            <a href="#/templates">템플릿</a>
-            {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
-            {can("audit.read") && <a href="#/audit">감사기록</a>}
-            {can("operations.view") && <a href="#/operations">운영</a>}
-          </>
-        )}
+      <header className="app-header">
+        <HeaderMenu hash={hash} reviewOnly={reviewOnly} can={can} badge={badge} />
         <span className="user">{me.display_name}님</span>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
         <ConnectionSignal />

@@ -1,6 +1,6 @@
 import { expect, Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs } from "./helpers";
+import { apiCall, loginAs, openMenu } from "./helpers";
 
 const NEW_PASSWORD = "synthetic-E2E-reset-2026-new";
 
@@ -14,7 +14,7 @@ async function setPassword(page: Page, url: string, password: string) {
 // 이 spec은 E2E_MEMBER 암호를 바꾼다. 뒤에 실행되는 spec이 E2E_MEMBER를 쓰므로 끝에 원래 암호로 되돌린다.
 test("Manager가 발급한 링크로 새 암호를 정하고, 같은 링크는 다시 쓸 수 없다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
-  await page.getByRole("link", { name: "권한 관리" }).click();
+  await openMenu(page, "관리", "사용자·권한 설정하기");
   await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await page.getByRole("button", { name: "재설정 링크 발급" }).click();
   const url = await page.getByLabel("재설정 링크", { exact: true }).inputValue();

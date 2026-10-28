@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, loginAs } from "./helpers";
+import { apiCall, loginAs, openMenu } from "./helpers";
 
 const PASTE = [
   "일시\t구분\tNMP\tLFP\t5% PVA\t분산제 종류",
@@ -13,7 +13,7 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   await loginAs(page, E2E_USER);
   await apiCall(page, "POST", "/projects", { code: "TBL-1", name: "배합표", formulation_format: "F" });
 
-  await page.getByRole("link", { name: "배합표" }).click();
+  await openMenu(page, "자료", "배합표 정리하기");
   await page.getByLabel("프로젝트").selectOption({ label: "TBL-1 · 배합표" });
   await page.getByText("기존 시트 붙여넣기(이관)").click();
   await page.getByLabel("붙여넣을 표").fill(PASTE);
@@ -37,7 +37,7 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   await expect(page.locator("main").getByRole("status")).toContainText("F6 저장했습니다");
 
   // 노트에 불러오기
-  await page.getByRole("link", { name: "하루 작성" }).click();
+  await openMenu(page, "기록", "노트 쓰기");
   await page.getByLabel("업무일").fill("2026-09-10");
   await page.getByRole("button", { name: "노트 추가" }).click();
   await page.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: "TBL-1 · 배합표" });

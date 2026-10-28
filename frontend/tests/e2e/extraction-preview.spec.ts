@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, loginAs } from "./helpers";
+import { apiCall, loginAs, openMenu } from "./helpers";
 
 // T17 / AT-065: 첨부 추출 결과를 위치와 함께 보고, 확인한 줄만 본문에 넣는다.
 test("첨부 텍스트의 추출 결과를 확인하고 고른 줄만 출처와 함께 본문에 넣는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await page.getByRole("link", { name: "자료실" }).click();
+  await openMenu(page, "자료", "실험·원료 등록하기");
   await page.getByLabel("묶음 이름").fill("추출함");
   await page.getByRole("button", { name: "개인 자료 묶음 만들기" }).click();
   await page.getByLabel("자료 묶음 선택").selectOption({ label: "[개인] 추출함" });
@@ -17,7 +17,7 @@ test("첨부 텍스트의 추출 결과를 확인하고 고른 줄만 출처와 
   const coll = collections.find((c: { name: string }) => c.name === "추출함");
   const asset = (await apiCall(page, "GET", `/assets?collection_id=${coll.id}`)).json.data[0];
   await apiCall(page, "POST", "/projects", { code: "EXT-1", name: "추출" });
-  await page.getByRole("link", { name: "하루 작성" }).click();
+  await openMenu(page, "기록", "노트 쓰기");
   await page.getByLabel("업무일").fill("2026-09-15");
   await page.getByRole("button", { name: "노트 추가" }).click();
   await page.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: "EXT-1 · 추출" });
