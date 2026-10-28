@@ -1,9 +1,6 @@
-import time
-
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.operations.backup import create_backup
-from apps.operations.models import MaintenanceState
+from apps.operations.backup import run_backup_with_maintenance
 
 
 class Command(BaseCommand):
@@ -14,18 +11,10 @@ class Command(BaseCommand):
         parser.add_argument("--wait", type=int, default=60, help="실행 중 작업이 끝나길 기다릴 최대 초")
 
     def handle(self, *args, target, wait, **kwargs):
-        from apps.jobs.models import BackgroundJob
-
-        MaintenanceState.objects.update_or_create(id=1, defaults={"active": True, "reason": "backup"})
         try:
-            deadline = time.monotonic() + wait
-            while BackgroundJob.objects.filter(status="RUNNING").exists():
-                if time.monotonic() > deadline:
-                    raise CommandError("실행 중인 작업이 끝나지 않아 백업을 중단했다")
-                time.sleep(1)
-            bset = create_backup(target)
-        finally:
-            MaintenanceState.objects.filter(id=1).update(active=False)
+            bset = run_backup_with_maintenance(target, wait)
+        except TimeoutError as e:
+            raise CommandError(str(e))
         self.stdout.write(f"backup {bset.id} {bset.status} assets={bset.asset_count} missing={bset.missing_count}")
         if bset.status != "SUCCESS":
             raise CommandError(f"백업 세트가 {bset.status} 상태 — 유효 복구 지점으로 쓰지 않는다")

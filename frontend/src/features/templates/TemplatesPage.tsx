@@ -43,7 +43,7 @@ export function TemplatesPage() {
 
   return (
     <main className="page">
-      <h1>템플릿 관리</h1>
+      <h1>템플릿 만들기</h1>
       <p>템플릿을 고치면 새 버전이 만들어지며, 이미 작성한 노트는 바뀌지 않습니다. 사용된 템플릿은 삭제하지 않고 사용 중지합니다.</p>
       <label>
         자료 묶음

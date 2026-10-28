@@ -75,3 +75,65 @@ def test_revoked_access_hides_title_and_groups_as_restricted(world):
     n = items(world.reviewer)[0]
     assert n["accessible"] is False and n["title"] is None and n["display_number"] is None
     assert n["group"] == "restricted" and n["state"] == "UNKNOWN"
+
+
+# ---- T25·T26: 노트가 아닌 대상(시스템·사용자) 알림 ----
+
+def system_world(make_user, api):
+    from apps.jobs.worker import run_until_idle
+
+    admin = make_user("admin", admin=True)
+    kim = make_user("kim")
+    api().post("/api/v1/auth/password-reset/request", {"login_name": "kim"})
+    run_until_idle()  # BACKUP_DUE 생성
+    return admin, kim
+
+
+def kinds(user):
+    return {n["kind"]: n for n in items(user)}
+
+
+def test_reset_request_notification_becomes_processed_after_issue(api, make_user):
+    admin, kim = system_world(make_user, api)
+    n = kinds(admin)["PASSWORD_RESET_REQUESTED"]
+    assert n["state"] == "ACTION_NEEDED" and n["subject"] == "합성 사용자 (kim)" and n["target_id"] == str(kim.id)
+    assert n["target_type"] == "user" and n["group"] == "system" and n["title"] is None and n["read"] is False
+    a = api()
+    a.login("admin")
+    assert a.post(f"/api/v1/users/{kim.id}/password-reset-link", {}, key="k1").status_code == 201
+    n = kinds(admin)["PASSWORD_RESET_REQUESTED"]
+    assert n["state"] == "PROCESSED" and n["read"] is True  # auto_read_processed 기본값
+
+
+def test_system_notifications_hidden_when_grant_revoked(api, make_user):
+    from apps.authorization.models import PermissionGrant
+
+    admin, _ = system_world(make_user, api)
+    PermissionGrant.objects.filter(user=admin, action__in=["users.manage", "operations.view"]).delete()
+    got = kinds(admin)
+    assert set(got) == {"BACKUP_DUE", "PASSWORD_RESET_REQUESTED"}
+    for n in got.values():
+        assert n["accessible"] is False and n["subject"] is None and n["state"] == "UNKNOWN" and n["group"] == "restricted"
+
+
+def test_system_kinds_cannot_be_muted(make_user):
+    from apps.core.errors import ValidationFailedError
+    from apps.notifications.services import set_preferences
+
+    user = make_user("kim")
+    for kind in ("BACKUP_DUE", "PASSWORD_RESET_REQUESTED"):
+        with pytest.raises(ValidationFailedError):
+            set_preferences(actor_for(user), {"muted_kinds": [kind]}, meta())
+
+
+def test_lost_access_hides_system_target_id(make_user):
+    """users.manage를 잃은 사람에게는 누가 재설정을 요청했는지(사용자 id)도 보이지 않는다."""
+    from apps.authorization.models import PermissionGrant
+    from apps.notifications.services import list_notifications, notify
+
+    ex = make_user("ex")
+    kim = make_user("kim")
+    notify(ex.id, "PASSWORD_RESET_REQUESTED", kim.id, target_type="user", dedup_key="x")
+    PermissionGrant.objects.filter(user=ex).delete()
+    item = next(n for n in list_notifications(actor_for(ex)) if n["kind"] == "PASSWORD_RESET_REQUESTED")
+    assert item["accessible"] is False and item["target_id"] is None and item["subject"] is None

@@ -102,8 +102,16 @@ def deactivate(request, user_id):
 @authentication_classes([])
 def password_reset_request(request):
     require_csrf(request)
-    services.request_password_reset(text(request, "login_name"), anonymous_meta(request))
+    services.request_password_reset(text(request, "login_name"), request.META.get("REMOTE_ADDR", ""), anonymous_meta(request))
     return Response(status=202)
+
+
+@api_view(["POST"])
+def password_reset_link(request, user_id):
+    data = services.issue_password_reset_link(actor_of(request), user_id, command_meta(request))
+    res = ok(data, status=201)
+    res["Cache-Control"] = "no-store"  # 링크는 bearer secret
+    return res
 
 
 @api_view(["POST"])
@@ -127,4 +135,5 @@ urlpatterns = [
     path("me", me),
     path("users", users),
     path("users/<uuid:user_id>/deactivate", deactivate),
+    path("users/<uuid:user_id>/password-reset-link", password_reset_link),
 ]

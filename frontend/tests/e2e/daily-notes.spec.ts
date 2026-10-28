@@ -1,9 +1,9 @@
 import { expect, Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { loginAs } from "./helpers";
+import { loginAs, openMenu } from "./helpers";
 
 async function createProject(page: Page, code: string, name: string) {
-  await page.getByRole("link", { name: "프로젝트" }).click();
+  await openMenu(page, "자료", "프로젝트 관리하기");
   await page.getByLabel("프로젝트 코드").fill(code);
   await page.getByLabel("프로젝트 이름").fill(name);
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
@@ -15,7 +15,7 @@ async function addCard(page: Page, projectLabel: string, title: string) {
   const fresh = page.getByRole("article").filter({ hasText: "프로젝트를 선택하면" }).last();
   await fresh.getByLabel("프로젝트").selectOption({ label: projectLabel });
   const card = page.getByRole("article", { name: new RegExp(projectLabel.split(" ")[0]) }).last();
-  await card.getByLabel("제목").fill(title);
+  await card.getByLabel("제목", { exact: true }).fill(title);
 
   return card;
 }
@@ -25,7 +25,7 @@ test("여러 프로젝트 카드를 독립 저장하고 닫기·날짜 이동·�
   await createProject(page, "DAY-1", "하루 작성 1");
   await createProject(page, "DAY-2", "하루 작성 2");
 
-  await page.getByRole("link", { name: "하루 작성" }).click();
+  await openMenu(page, "기록", "노트 쓰기");
   await page.getByLabel("업무일").fill("2026-10-18");
 
   const a = await addCard(page, "DAY-1 · 하루 작성 1", "합성 결과 정리");
@@ -55,7 +55,7 @@ test("여러 프로젝트 카드를 독립 저장하고 닫기·날짜 이동·�
   await page.reload();
   await page.getByLabel("업무일").fill("2026-10-18");
   await expect(page.getByRole("article", { name: /DAY-1-0001/ })).toBeVisible();
-  await expect(page.getByRole("article", { name: /DAY-1-0001/ }).getByLabel("제목")).toHaveValue("합성 결과 정리");
+  await expect(page.getByRole("article", { name: /DAY-1-0001/ }).getByLabel("제목", { exact: true })).toHaveValue("합성 결과 정리");
 
   // 날짜 이동은 저장된 업무일을 바꾸지 않는다
   await page.getByLabel("업무일").fill("2026-10-19");

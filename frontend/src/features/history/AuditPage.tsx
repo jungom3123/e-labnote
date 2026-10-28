@@ -24,7 +24,7 @@ export function AuditPage() {
 
   return (
     <main className="page">
-      <h1>감사기록</h1>
+      <h1>변경 이력 보기</h1>
       <label>감사 범위
         <select value={scope} onChange={(e) => setScope(e.target.value)}>
           <option value="">시스템 전체</option>

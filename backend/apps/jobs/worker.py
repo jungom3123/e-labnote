@@ -30,7 +30,17 @@ def _export(payload):
     build_export(payload["export_id"])
 
 
-HANDLERS = {"asset.scan": _scan, "asset.extract": _extract, "export.build": _export}
+def _backup(payload):
+    from apps.operations.backup import run_backup_with_maintenance
+    from apps.operations.services import backup_targets
+
+    # 요청 뒤 외장 하드가 빠지거나 드라이브 문자가 바뀌었으면 쓰지 않는다
+    if payload.get("target") not in {t["root"] for t in backup_targets()}:
+        raise ValueError("backup target no longer offered")
+    run_backup_with_maintenance(payload["location"])
+
+
+HANDLERS = {"asset.scan": _scan, "asset.extract": _extract, "export.build": _export, "backup.create": _backup}
 
 
 def claim_next(now=None):
@@ -81,8 +91,10 @@ def run_one(now=None) -> bool:
 
 def run_until_idle(now=None, limit: int = 1000) -> int:
     from apps.operations.models import MaintenanceState, WorkerHeartbeat
+    from apps.operations.services import notify_backup_due
 
     WorkerHeartbeat.beat()
+    notify_backup_due()  # 점검 중에도 호출한다: 날짜별 중복 제거라 비용이 거의 없다
     if MaintenanceState.is_active():
         return 0  # 점검(백업) 중에는 새 작업을 처리하지 않는다
     done = 0

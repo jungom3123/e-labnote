@@ -129,6 +129,12 @@ def holds(user_id, action: str, project_id) -> bool:
     return _covers(_active_grants(user_id), action, "PROJECT", str(project_id))
 
 
+def system_grant_holders(action: str) -> list:
+    """시스템 범위로 action을 가진 활성 사용자. 운영·사용자 관리 알림 수신자 선정용."""
+    return list(PermissionGrant.objects.filter(action=action, scope_type="SYSTEM", user__is_active=True)
+                .values_list("user_id", flat=True).distinct())
+
+
 # ---- 권한 변경 ----
 
 def _normalize(grants) -> set:

@@ -1,16 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { loginAs } from "./helpers";
+import { loginAs, openMenu } from "./helpers";
 
 test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await page.getByRole("link", { name: "자료실" }).click();
+  await openMenu(page, "자료", "실험·원료 등록하기");
   await page.getByLabel("묶음 이름").fill("양식");
   await page.getByRole("button", { name: "개인 자료 묶음 만들기" }).click();
 
   await expect(page.getByLabel("자료 묶음 선택")).toContainText("양식");
-  await page.getByRole("link", { name: "템플릿" }).click();
-  await expect(page.getByRole("heading", { name: "템플릿 관리" })).toBeVisible();
+  await openMenu(page, "기록", "템플릿 만들기");
+  await expect(page.getByRole("heading", { name: "템플릿 만들기" })).toBeVisible();
   await page.getByLabel("자료 묶음").selectOption({ label: "양식" });
   await page.getByLabel("새 템플릿 이름").fill("합성 기록");
   await page.getByRole("button", { name: "템플릿 만들기" }).click();

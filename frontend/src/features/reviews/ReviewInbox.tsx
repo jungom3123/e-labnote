@@ -50,7 +50,7 @@ export function ReviewInbox() {
 
   return (
     <main className="page">
-      <h1>검토함</h1>
+      <h1>검토하기</h1>
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       {items.length === 0 && <p>지정된 검토 요청이 없습니다.</p>}
       <ul>
@@ -74,11 +74,11 @@ export function ReviewInbox() {
           {snap.attachments.length > 0 && (
             <ul aria-label="첨부">{snap.attachments.map((a) => <li key={a.sha256}>{a.filename} · {a.caption} · sha256 {a.sha256.slice(0, 12)}…</li>)}</ul>
           )}
-          <p style={{ margin: 0, fontSize: 12 }}>스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</p>
+          <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
           <p style={{ margin: 0 }}>{detail.statement}</p>
           <label>암호 재확인 <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-          <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>
             <button className="primary" onClick={() => submit("APPROVE")} disabled={!password}>승인</button>
             <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
             <button className="danger" onClick={() => submit("RETURN")} disabled={!reason.trim()}>반려</button>

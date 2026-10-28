@@ -52,3 +52,9 @@ export async function decideVia(page: Page, prefix: string, decision: "APPROVE" 
 
   expect(res.status).toBe(200);
 }
+
+/** 헤더 분류 버튼을 눌러 메뉴를 펼치고 항목 링크를 누른다. 이동하면 메뉴는 저절로 닫힌다. */
+export async function openMenu(page: Page, category: string, item: string | RegExp) {
+  await page.getByRole("button", { name: new RegExp(`^${category}`) }).click();
+  await page.getByRole("navigation", { name: `${category} 메뉴` }).getByRole("link", { name: item }).click();
+}

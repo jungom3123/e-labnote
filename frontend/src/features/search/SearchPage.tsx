@@ -61,7 +61,7 @@ export function SearchPage() {
 
   return (
     <main className="page">
-      <h1>검색</h1>
+      <h1>노트 찾기</h1>
       <form onSubmit={run} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <label>검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
         <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>

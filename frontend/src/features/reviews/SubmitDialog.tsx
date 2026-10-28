@@ -42,9 +42,9 @@ export function SubmitDialog({ draft, onDone, onCancel }: { draft: Draft; onDone
     <div role="dialog" aria-label="제출 확인" aria-modal="true" className="dialog">
       <strong>{draft.display_number} · 작업 버전 {draft.draft_version}</strong>
       <p style={{ margin: 0 }}>{STATEMENT}</p>
-      <p style={{ margin: 0, fontSize: 13 }}>
+      <small className="caption">
         내부 확인 서명입니다(인증된 사용자·의사표시·대상 버전·서버 시각을 연결). 공인 전자서명이나 외부 시점인증이 아닙니다.
-      </p>
+      </small>
       <label>
         검토자
         <select value={reviewerId} onChange={(e) => setReviewerId(e.target.value)}>

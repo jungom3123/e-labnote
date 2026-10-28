@@ -36,7 +36,7 @@ export function DailyWorkspace({ userId }: { userId: string }) {
   return (
     <main className="page">
       <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0 }}>하루 작성</h1>
+        <h1 style={{ margin: 0 }}>노트 쓰기</h1>
         <label>업무일 <input type="date" value={date} onChange={(e) => changeDate(e.target.value)} /></label>
         <button className="primary" onClick={day.add}>노트 추가</button>
         <button onClick={saveAll}>전체 저장</button>

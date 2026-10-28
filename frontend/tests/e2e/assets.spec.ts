@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { loginAs } from "./helpers";
+import { loginAs, openMenu } from "./helpers";
 
 test("원본을 올리면 검사·추출 후 내려받을 수 있고 위장 파일은 격리된다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await page.getByRole("link", { name: "자료실" }).click();
+  await openMenu(page, "자료", "실험·원료 등록하기");
   await page.getByLabel("묶음 이름").fill("원본함");
   await page.getByRole("button", { name: "개인 자료 묶음 만들기" }).click();
   await page.getByLabel("자료 묶음 선택").selectOption({ label: "[개인] 원본함" });

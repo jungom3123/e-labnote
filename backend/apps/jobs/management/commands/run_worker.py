@@ -13,6 +13,9 @@ class Command(BaseCommand):
         parser.add_argument("--interval", type=float, default=2.0)
 
     def handle(self, *args, once=False, interval=2.0, **kwargs):
+        from apps.operations.backup import recover_interrupted_backup
+
+        recover_interrupted_backup()
         while True:
             run_until_idle()
             if once:

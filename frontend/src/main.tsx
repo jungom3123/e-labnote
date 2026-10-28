@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
 import { api } from "./api/client";
 import { LoginPage } from "./features/auth/LoginPage";
@@ -18,6 +19,9 @@ import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
+import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
+import { ConnectionSignal } from "./features/connection/ConnectionSignal";
+import { HeaderMenu } from "./features/nav/HeaderMenu";
 
 type Caps = { grants: { action: string }[] };
 
@@ -31,18 +35,6 @@ function useHash() {
   }, []);
 
   return hash;
-}
-
-/** 현재 화면 메뉴에 aria-current="page"를 붙인다(시각 강조와 보조기기 안내를 함께). */
-function markCurrent(hash: string) {
-  return (el: HTMLElement | null) => {
-    if (!el) return;
-    const here = hash === "" ? "#/" : hash.startsWith("#/notes/") ? "" : hash;
-    el.querySelectorAll("a").forEach((a) => {
-      if (a.getAttribute("href") === here) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    });
-  };
 }
 
 function App() {
@@ -61,6 +53,9 @@ function App() {
     if (me) api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
   }, [me, hash]);
 
+  // 재설정 링크는 로그인 여부와 무관하게 연다
+  if (hash.startsWith("#/reset-password")) return <ResetPasswordPage key={hash} />;
+
   if (me === undefined) return null;
 
   if (me === null) return <LoginPage onLogin={setMe} />;
@@ -71,28 +66,11 @@ function App() {
 
   return (
     <>
-      <header className="app-header" ref={markCurrent(hash)}>
-        {!reviewOnly && <a href="#/">하루 작성</a>}
-        <a href="#/search">검색</a>
-        <a href="#/reviews">검토함</a>
-        <a href="#/notifications">
-          알림
-          {badge?.show_badge && badge.unread > 0 && <span className="badge info" aria-label={`안 읽은 알림 ${badge.unread}건`}> {badge.unread}</span>}
-        </a>
-        {!reviewOnly && (
-          <>
-            <a href="#/projects">프로젝트</a>
-            <a href="#/formulations">배합표</a>
-            <a href="#/analytics">집계</a>
-            <a href="#/catalog">자료실</a>
-            <a href="#/templates">템플릿</a>
-            {(can("permissions.manage") || can("users.manage")) && <a href="#/permissions">권한 관리</a>}
-            {can("audit.read") && <a href="#/audit">감사기록</a>}
-            {can("operations.view") && <a href="#/operations">운영</a>}
-          </>
-        )}
+      <header className="app-header">
+        <HeaderMenu hash={hash} reviewOnly={reviewOnly} can={can} badge={badge} />
         <span className="user">{me.display_name}님</span>
         <button onClick={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }}>로그아웃</button>
+        <ConnectionSignal />
       </header>
       {reviewOnly && (
         <p role="status" aria-label="세션 모드" className="notice info" style={{ borderRadius: 0 }}>
@@ -110,7 +88,7 @@ function App() {
       })()}
       {!reviewOnly && (
         <>
-          {hash === "#/permissions" && <PermissionsPage />}
+          {hash === "#/permissions" && <PermissionsPage canIssueReset={can("users.manage") && can("permissions.manage")} />}
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}
           {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}

@@ -113,6 +113,9 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
+# 백업 저장 위치 허용 목록(쉼표 구분). 비면 Windows 드라이브에서 운영 디스크를 뺀 목록을 쓴다(시험·Linux CI용 지정).
+BACKUP_TARGETS = [p.strip() for p in os.environ.get("BACKUP_TARGETS", "").split(",") if p.strip()]
+
 LOGIN_RATE_LIMIT = (5, 15 * 60)  # (실패 횟수, 초)
 
 # 원본 저장 (O-12 임시 기준: 50 MiB, 승인된 형식 목록). 웹 공개 경로 밖 비공개 디렉터리.

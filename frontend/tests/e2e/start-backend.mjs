@@ -1,7 +1,7 @@
 // Playwright webServer: 빈 e2e DB를 만들고 합성 계정을 넣은 뒤 Django 개발 서버를 띄운다.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +14,13 @@ rmSync(db, { force: true });
 
 rmSync(join(backend, "var", "e2e-assets"), { recursive: true, force: true });
 
+// 외장 하드 대신 쓰는 시험용 저장 위치(운영 화면 백업 시험)
+const backupTarget = join(backend, "var", "e2e-backup");
+
+rmSync(backupTarget, { recursive: true, force: true });
+
+mkdirSync(backupTarget, { recursive: true });
+
 const { E2E_USER, E2E_MEMBER } = await import("./e2e-user.ts").catch(() => import("./e2e-user.js"));
 
 const env = {
@@ -23,6 +30,7 @@ const env = {
   DJANGO_SECRET_KEY: randomBytes(32).toString("hex"),
   SQLITE_PATH: db,
   ASSET_ROOT: join(backend, "var", "e2e-assets"),
+  BACKUP_TARGETS: backupTarget,
   DJANGO_SUPERUSER_PASSWORD: E2E_USER.password,
 };
 

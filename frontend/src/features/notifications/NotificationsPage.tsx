@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 
 type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; title: string | null; display_number: string | null;
   revision_no: number | null; created_at: string; state: string; group: string;
+  target_type: string; target_id: string | null; subject: string | null;
 };
 
 type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
 
-const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려" }));
+const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려", BACKUP_DUE: "백업할 때가 됐습니다", PASSWORD_RESET_REQUESTED: "암호 재설정 요청" }));
 const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", INFO: "안내", UNKNOWN: "" }));
 const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인 알림"], ["REVIEW_RETURNED", "반려 알림"]];
 
@@ -31,7 +33,7 @@ export function NotificationsPage() {
 
   return (
     <main className="page">
-      <h1>알림</h1>
+      <h1>알림 보기</h1>
       <p>
         안 읽은 알림 {unread}건{" "}
         {unread > 0 && <button onClick={() => markRead()}>모두 읽음</button>}
@@ -41,19 +43,22 @@ export function NotificationsPage() {
         const head = list[0];
         const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
         const byTime = key === "time";
-        const name = byTime ? "시간순 알림" : head.accessible ? `${head.display_number} 알림` : "접근할 수 없는 기록 알림";
+        const system = head.group === "system";
+        const name = byTime ? "시간순 알림" : system ? "시스템 알림" : head.accessible ? `${head.display_number} 알림` : "접근할 수 없는 기록 알림";
 
         return (
           <section key={key} aria-label={name} className="panel">
-            {!byTime && <><strong>{head.accessible ? `${head.display_number} · ${head.title}` : "접근할 수 없는 기록"}</strong>{" "}</>}
+            {!byTime && <><strong>{system ? "시스템 알림" : head.accessible ? `${head.display_number} · ${head.title}` : "접근할 수 없는 기록"}</strong>{" "}</>}
             <small>알림 {list.length}건{unreadIds.length ? ` · 안 읽음 ${unreadIds.length}건` : ""}</small>{" "}
             {unreadIds.length > 0 && <button onClick={() => markRead(unreadIds)}>이 묶음 읽음</button>}
             <ul>
               {list.map((n) => (
                 <li key={n.id} style={{ fontWeight: n.read ? "normal" : "bold" }}>
-                  {byTime && (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ")}
-                  {KIND.get(n.kind) ?? n.kind}{n.revision_no ? ` · v${n.revision_no}` : ""}
+                  {byTime && n.target_type === "note_revision" && (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ")}
+                  {KIND.get(n.kind) ?? n.kind}{n.subject ? ` · ${n.subject}` : ""}{n.revision_no ? ` · v${n.revision_no}` : ""}
                   {STATE.get(n.state) && <span className="badge"> {STATE.get(n.state)}</span>}
+                  {n.kind === "BACKUP_DUE" && <> <a href="#/operations">서버·백업 관리하기로</a></>}
+                  {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} onDone={reload} />}
                 </li>
               ))}
             </ul>
@@ -62,6 +67,35 @@ export function NotificationsPage() {
       })}
       {items.length === 0 && <p>알림이 없습니다.</p>}
     </main>
+  );
+}
+
+/** 재설정 요청 알림에서 바로 일회용 링크를 발급한다. 링크는 발급한 이 화면에만 한 번 보이고 알림 목록을 다시 읽어도 유지한다. */
+function ResetRequest({ n, onDone }: { n: Item; onDone: () => void }) {
+  const [link, setLink] = useState<ResetLink | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function issue() {
+    setError("");
+    setBusy(true);
+
+    try {
+      setLink(await issueResetLink(n.target_id!));
+      onDone();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 8, display: "grid", gap: 8, fontWeight: "normal" }}>
+      {!link && n.state === "ACTION_NEEDED" && <div><button type="button" onClick={issue} disabled={busy}>링크 발급</button></div>}
+      {link && <ResetLinkBox link={link} />}
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }
 
@@ -113,7 +147,7 @@ function Settings({ prefs, onSaved }: { prefs: Prefs; onSaved: (p: Prefs) => voi
       <label style={{ display: "block" }}>
         <input type="checkbox" checked={draft.show_unread_badge} onChange={(e) => set({ show_unread_badge: e.target.checked })} /> 메뉴에 안 읽은 알림 수 표시
       </label>
-      <p className="caption">숨긴 알림도 기록은 지우지 않습니다. 이메일·메신저로는 보내지 않습니다.</p>
+      <small className="caption">숨긴 알림도 기록은 지우지 않습니다. 이메일·메신저로는 보내지 않습니다.</small>
       <button className="primary" onClick={save}>설정 저장</button>
       {done && <p role="status">{done}</p>}
       {error && <p role="alert">{error}</p>}

@@ -1,17 +1,17 @@
 import { expect, Locator, Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { loginAs } from "./helpers";
+import { loginAs, openMenu } from "./helpers";
 
 const DAY = "2026-09-01";
 
 async function setup(page: Page, code: string) {
   await loginAs(page, E2E_USER);
-  await page.getByRole("link", { name: "프로젝트" }).click();
+  await openMenu(page, "자료", "프로젝트 관리하기");
   await page.getByLabel("프로젝트 코드").fill(code);
   await page.getByLabel("프로젝트 이름").fill(`자동저장 ${code}`);
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
   await expect(page.getByRole("button", { name: new RegExp(code) })).toBeVisible();
-  await page.getByRole("link", { name: "하루 작성" }).click();
+  await openMenu(page, "기록", "노트 쓰기");
   await page.getByLabel("업무일").fill(DAY);
   await page.getByRole("button", { name: "노트 추가" }).click();
   await page.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: `${code} · 자동저장 ${code}` });
@@ -38,23 +38,23 @@ test("입력을 멈추면 자동저장되고 늦은 응답이 새 입력을 완�
 
     await route.continue();
   });
-  await card.getByLabel("제목").fill("첫 입력");
+  await card.getByLabel("제목", { exact: true }).fill("첫 입력");
   await expect(status(card)).toHaveText("저장 중", { timeout: 5000 });
-  await card.getByLabel("제목").fill("첫 입력 추가"); // 첫 저장이 진행 중일 때 새 입력
+  await card.getByLabel("제목", { exact: true }).fill("첫 입력 추가"); // 첫 저장이 진행 중일 때 새 입력
   await expect(status(card)).toHaveText("서버 저장 완료", { timeout: 10000 });
   expect(sent).toHaveLength(2);
   expect(sent[1]).toContain("첫 입력 추가");
 
   await page.reload();
   await page.getByLabel("업무일").fill(DAY);
-  await expect(page.getByRole("article", { name: /AUTO-1-0001/ }).getByLabel("제목")).toHaveValue("첫 입력 추가");
+  await expect(page.getByRole("article", { name: /AUTO-1-0001/ }).getByLabel("제목", { exact: true })).toHaveValue("첫 입력 추가");
 });
 
 test("한글 조합 중에는 자동저장하지 않고 조합이 끝나면 저장한다", async ({ page }) => {
   const card = await setup(page, "AUTO-2");
   let patches = 0;
   page.on("request", (r) => r.method() === "PATCH" && r.url().endsWith("/draft") && patches++);
-  const title = card.getByLabel("제목");
+  const title = card.getByLabel("제목", { exact: true });
   await title.dispatchEvent("compositionstart");
   await title.fill("한글 조합");
   await page.waitForTimeout(3000);
@@ -67,25 +67,25 @@ test("한글 조합 중에는 자동저장하지 않고 조합이 끝나면 저�
 
 test("다른 탭이 먼저 저장하면 충돌을 알리고 내 입력을 지키며 복구할 수 있다", async ({ page, context }) => {
   const card = await setup(page, "AUTO-3");
-  await card.getByLabel("제목").fill("원본");
+  await card.getByLabel("제목", { exact: true }).fill("원본");
   await expect(status(card)).toHaveText("서버 저장 완료", { timeout: 5000 });
 
   const other = await context.newPage();
   await other.goto("/");
   await other.getByLabel("업무일").fill(DAY);
   const otherCard = other.getByRole("article", { name: /AUTO-3-0001/ });
-  await otherCard.getByLabel("제목").fill("다른 탭의 수정");
+  await otherCard.getByLabel("제목", { exact: true }).fill("다른 탭의 수정");
   await otherCard.getByRole("button", { name: "저장" }).click();
   await expect(status(otherCard)).toHaveText("서버 저장 완료");
 
-  await card.getByLabel("제목").fill("내 수정");
+  await card.getByLabel("제목", { exact: true }).fill("내 수정");
   await expect(status(card)).toHaveText("수정 충돌", { timeout: 5000 });
-  await expect(card.getByLabel("제목")).toHaveValue("내 수정");
+  await expect(card.getByLabel("제목", { exact: true })).toHaveValue("내 수정");
 
   await card.getByRole("button", { name: /서버 최신본 열기/ }).click();
-  await expect(card.getByLabel("제목")).toHaveValue("다른 탭의 수정");
+  await expect(card.getByLabel("제목", { exact: true })).toHaveValue("다른 탭의 수정");
   await card.getByRole("region", { name: "복구 안내" }).getByRole("button", { name: "복구" }).click();
-  await expect(card.getByLabel("제목")).toHaveValue("내 수정");
+  await expect(card.getByLabel("제목", { exact: true })).toHaveValue("내 수정");
   await expect(status(card)).toHaveText("서버 저장 완료", { timeout: 5000 });
 });
 
