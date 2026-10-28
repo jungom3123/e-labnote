@@ -387,7 +387,7 @@ The H1–H4, Body and Body Small roles above are a different surface: computed s
 ### Brand face, substitute, safe default
 
 - **Brand face:** Toss Product Sans. No general redistribution right is asserted by the current official sources, so most adopters cannot install it.
-- **Substitute:** none chosen. No measured comparison against an open-licence face exists yet, so no face is named as a substitute.
+- **Substitute:** none chosen. No measured comparison against an open-licence face exists yet, so no face is named as a substitute. This ELN bundles Pretendard Variable (OFL-1.1, `pretendard@1.3.9`) as its project fallback; it is a project choice, not a measured match, and is never labelled Toss Product Sans.
 - **Safe default (not the brand face):** Noto Sans KR for Hangul and Noto Sans for Latin, when a project must install a face. Label it as a fallback; never present it as Toss Product Sans.
 
 ## Layout

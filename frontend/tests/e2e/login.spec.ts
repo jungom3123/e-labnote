@@ -40,3 +40,16 @@ test("암호를 잊었어요 요청은 계정 존재와 무관하게 같은 안�
   await page.getByRole("button", { name: "로그인으로 돌아가기" }).click();
   await expect(page.getByLabel("암호", { exact: true })).toBeVisible();
 });
+
+test("한글 화면은 앱이 제공하는 Pretendard 서체로 그린다", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "케미존 전자연구노트" })).toBeVisible();
+
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+
+    return [...document.fonts].some((f) => f.family.includes("Pretendard") && f.status === "loaded");
+  });
+
+  expect(loaded).toBe(true);
+});

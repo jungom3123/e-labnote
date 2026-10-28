@@ -42,8 +42,8 @@
   --radius-button-small: 8px;
   --radius-button-medium: 10px;
 
-  /* Toss Product Sans는 배포 권리가 확인되지 않아 설치하지 않는다. 있으면 쓰고, 없으면 문서의 안전 기본값으로 대체. */
-  --font-sans: "Toss Product Sans", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
+  /* Toss Product Sans는 배포 권리가 확인되지 않아 설치하지 않는다. 있으면 쓰고, 없으면 앱이 직접 제공하는 Pretendard(OFL)로 대체. */
+  --font-sans: "Toss Product Sans", "Pretendard Variable", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
