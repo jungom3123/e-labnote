@@ -87,7 +87,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
                 <button onClick={() => runCopy(() => copyNote(noteId, "IMAGE", selected.id), "이미지를 복사했습니다.")}>이미지 복사</button>
               </>
             )}
-            <span style={{ fontSize: 12 }}>링크를 받아도 권한이 생기지 않습니다. 텍스트·이미지는 한 번에 노트 하나만 복사됩니다.</span>
+            <small>링크를 받아도 권한이 생기지 않습니다. 텍스트·이미지는 한 번에 노트 하나만 복사됩니다.</small>
           </div>
           {copied && <p role="status">{copied}</p>}
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project.code} · 작성 {snap.author.display_name}</p>
@@ -101,7 +101,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
               </li>
             ))}
           </ul>
-          <p style={{ margin: 0, fontSize: 12 }}>앱 내부 확인 기록이며 공인 전자서명·외부 시점인증이 아닙니다.</p>
+          <small className="caption">앱 내부 확인 기록이며 공인 전자서명·외부 시점인증이 아닙니다.</small>
         </section>
       )}
       {revisions.length > 1 && (

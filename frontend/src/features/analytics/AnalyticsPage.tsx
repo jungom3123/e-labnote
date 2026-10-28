@@ -83,7 +83,7 @@ export function AnalyticsPage() {
       {result && (
         <>
           {result.warnings.map((w) => <p key={w} role="alert" className="notice warn">{WARN.get(w) ?? w}</p>)}
-          {Object.entries(result.excluded).map(([k, n]) => <p key={k} className="caption">{EXCLUDED.get(k) ?? k} {n}건은 값이 없어 집계에서 뺐습니다(0으로 세지 않음).</p>)}
+          {Object.entries(result.excluded).map(([k, n]) => <small key={k} className="caption">{EXCLUDED.get(k) ?? k} {n}건은 값이 없어 집계에서 뺐습니다(0으로 세지 않음).</small>)}
           <table aria-label="요약">
             <thead><tr><th>단위</th><th>개수</th><th>최소</th><th>최대</th><th>평균</th></tr></thead>
             <tbody>{result.summary.map((s) => <tr key={s.unit}><td>{s.unit}</td><td>{s.count}</td><td>{s.min}</td><td>{s.max}</td><td>{s.mean}</td></tr>)}</tbody>

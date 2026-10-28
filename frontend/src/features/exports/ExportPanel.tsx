@@ -62,7 +62,7 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
             </ul>
           )}
           <a href={`/api/v1/exports/${job.id}/download`}>패키지 내려받기</a>
-          <span style={{ fontSize: 12 }}>패키지 지문 sha256 {job.package_hash.slice(0, 16)}…</span>
+          <small>패키지 지문 sha256 {job.package_hash.slice(0, 16)}…</small>
         </>
       )}
       {error && <p role="alert">{error}</p>}

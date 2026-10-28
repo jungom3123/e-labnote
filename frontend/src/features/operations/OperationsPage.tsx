@@ -125,7 +125,7 @@ export function OperationsPage() {
       <div className="status-grid">
         {dash.cards.map((c) => (
           <section key={c.key} aria-label={c.title} className={`status-card ${c.status}`}>
-            <h2 style={{ fontSize: 15, lineHeight: "22.5px" }}>{c.title}</h2>
+            <h2 style={{ fontSize: 16, lineHeight: "24px" }}>{c.title}</h2>
             <strong>{LABEL[c.status]}</strong>
             <p>{c.message}</p>
             <small>점검 {new Date(c.checked_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</small>
@@ -188,7 +188,7 @@ export function OperationsPage() {
           ))}
         </ul>
       </section>
-      <p style={{ fontSize: 13 }}>
+      <p style={{ maxWidth: "36em" }}>
         백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행합니다.
       </p>
       {error && <p role="alert">{error}</p>}

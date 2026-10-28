@@ -57,12 +57,13 @@ body {
   line-height: 24px;
 }
 
-/* 제목: h1=문서 h3 역할(24/36/600), h2=t4(20/29), h3=t5(17/25.5) */
+/* 글자 크기는 14·16·20·24 네 단계만 쓴다. 제목: h1=문서 h3 역할(24/36/600), h2=t4(20/29), h3=본문 크기 굵게 */
 h1 { font-size: 24px; line-height: 36px; font-weight: 600; margin: 0; }
 h2 { font-size: 20px; line-height: 29px; font-weight: 600; margin: 0; }
-h3 { font-size: 17px; line-height: 25.5px; font-weight: 600; margin: 0; }
+h3 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 0; }
 p { margin: 0; }
-small, .caption { font-size: 13px; line-height: 19.5px; color: var(--color-caption); }
+small, .caption { font-size: 14px; line-height: 21px; color: var(--color-caption); }
+.caption { display: block; }
 
 a { color: var(--color-primary-strong); text-underline-offset: 2px; }
 
@@ -86,23 +87,23 @@ input::placeholder, textarea::placeholder { color: var(--color-caption); }
 input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; accent-color: var(--color-primary-strong); vertical-align: middle; }
 input:disabled, select:disabled, textarea:disabled { background: var(--color-surface); color: var(--color-body); }
 
-/* 버튼: TDS 크기 체계 중 웹에 맞는 medium(38px/10px)·small(32px/8px). 기본은 weak 변형 */
+/* 버튼: TDS 크기 체계 중 웹에 맞는 medium(38px/10px)·small(32px/8px). 기본은 회색 면, 파랑은 주요 버튼(.primary)에만 */
 button {
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 22.5px;
+  line-height: 24px;
   min-height: 38px;
   padding: 0 var(--space-lg);
   border: 0;
   border-radius: var(--radius-button-medium);
-  background: var(--color-weak-bg);
-  color: var(--color-weak-fg);
+  background: var(--color-surface);
+  color: var(--color-fg);
   cursor: pointer;
   max-width: 100%;
 }
 button:active:not(:disabled) { transform: scale(0.96); } /* TDS pressed: 크기 피드백 */
-button:disabled { background: var(--color-surface); color: var(--color-body); cursor: not-allowed; }
+button:disabled { background: var(--color-grey50); color: var(--color-caption); cursor: not-allowed; }
 button.primary { background: var(--color-primary-strong); color: #ffffff; }
 button.primary:hover:not(:disabled) { background: var(--color-primary-stronger); }
 button.danger { background: var(--color-red50); color: var(--color-red800); }
@@ -127,7 +128,7 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
   padding: var(--space-md) var(--space-xl); border-bottom: 1px solid var(--color-border); background: var(--color-canvas);
   position: sticky; top: 0; z-index: 10;
 }
-.app-header .menu-button { display: inline-flex; align-items: center; gap: var(--space-xs); background: transparent; color: var(--color-body); font-size: 15px; padding: 0 var(--space-md); }
+.app-header .menu-button { display: inline-flex; align-items: center; gap: var(--space-xs); background: transparent; color: var(--color-body); font-size: 16px; padding: 0 var(--space-md); }
 .app-header .menu-button:hover, .app-header .menu-button[aria-expanded="true"] { background: var(--color-surface); color: var(--color-fg); }
 .app-header .menu-button[data-current] { color: var(--color-primary-strong); }
 
@@ -137,10 +138,10 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-lg) var(--space-xl); align-items: start;
   padding: var(--space-xl); background: var(--color-canvas); border-bottom: 1px solid var(--color-border);
 }
-.menu-caption { font-size: 13px; line-height: 19.5px; color: var(--color-caption); }
+.menu-caption { font-size: 14px; line-height: 21px; color: var(--color-caption); }
 .menu-column ul { list-style: none; padding: 0; margin: 0; }
 .menu-column li + li { margin-top: 0; }
-.menu-panel a { display: flex; align-items: center; gap: var(--space-xs); min-height: 44px; color: var(--color-fg); font-size: 17px; font-weight: 700; text-decoration: none; }
+.menu-panel a { display: flex; align-items: center; gap: var(--space-xs); min-height: 44px; color: var(--color-fg); font-size: 16px; font-weight: 700; text-decoration: none; }
 .menu-panel a:hover { color: var(--color-primary-strong); }
 .menu-panel a[aria-current="page"] { color: var(--color-primary-strong); }
 .app-header .user { margin-left: auto; color: var(--color-body); font-size: 14px; }
@@ -168,20 +169,20 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .notice.danger { background: var(--color-red50); border-left-color: var(--color-red800); }
 
 /* 배지(상태 표시, 동작 아님): weak 변형 */
-.badge { display: inline-block; font-size: 13px; line-height: 19.5px; font-weight: 600; padding: 2px var(--space-md); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-grey800); white-space: nowrap; }
+.badge { display: inline-block; font-size: 14px; line-height: 21px; font-weight: 600; padding: 2px var(--space-md); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-grey800); white-space: nowrap; }
 .badge.ok { background: var(--color-green50); color: var(--color-green900); }
 .badge.info { background: var(--color-weak-bg); color: var(--color-weak-fg); }
 .badge.warn { background: var(--color-orange50); color: var(--color-fg); }
 .badge.danger { background: var(--color-red50); color: var(--color-red900); }
 
 /* 오류 문구: 위험 색(red800, 흰 배경 5.62:1) + 문구 자체로 상태를 말한다 */
-.error, [role="alert"] { color: var(--color-red800); font-size: 14px; line-height: 21px; font-weight: 600; }
+.error, [role="alert"] { color: var(--color-red800); font-size: 16px; line-height: 24px; font-weight: 600; }
 
 /* 노트 카드 */
 .note-card { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--color-canvas); }
 .note-card.locked { background: var(--color-grey50); }
 .note-card header { display: flex; gap: var(--space-md); align-items: baseline; flex-wrap: wrap; }
-.note-card header .number { font-weight: 700; font-size: 17px; }
+.note-card header .number { font-weight: 700; font-size: 16px; }
 .note-card header .project { color: var(--color-body); font-size: 14px; }
 .note-card header .badge { margin-left: auto; }
 .note-card footer { display: flex; gap: var(--space-md); flex-wrap: wrap; }
@@ -218,10 +219,23 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 /* 노트 본문 편집기(T23) */
 .field-label { display: block; color: var(--color-body); font-size: 14px; line-height: 21px; }
 .rich-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-xs); }
-.rich-toolbar button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.rich-toolbar button { min-height: 32px; padding: 0 10px; font-size: 14px; }
 .rich-toolbar button[aria-pressed="true"] { background: var(--color-primary-strong); color: #ffffff; }
 .rich-body { min-height: 96px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: 8px; background: var(--color-canvas); }
 .rich-body:focus { outline: 2px solid var(--color-primary-strong); outline-offset: 1px; }
 .rich-body p, .note-body p { margin: 0; }
 .rich-body table td, .rich-body table th, .note-body td, .note-body th { border: 1px solid var(--color-border); min-width: 48px; }
 .rich-body .selectedCell { background: var(--color-weak-bg); }
+
+/* 휴대폰: 손가락으로 누르는 대상은 44px 이상, 서로 8px 이상 띄운다(위 규칙보다 뒤에 둬야 이긴다) */
+@media (max-width: 767px) {
+  button, button.small, button.text, .rich-toolbar button, input:not([type="checkbox"]), select { min-height: 44px; }
+  .app-header .menu-button { min-width: 44px; }
+  .app-header { row-gap: var(--space-md); }
+  .rich-toolbar { gap: var(--space-md); }
+  /* 입력칸 라벨은 한 줄씩 쌓고, 체크박스는 라벨 전체(44px)를 누르는 영역으로 쓴다 */
+  label:has(> input:not([type="checkbox"]), > select, > textarea) { display: grid; margin-bottom: var(--space-md); }
+  label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: var(--space-md); min-height: 44px; }
+  input[type="checkbox"] { width: 24px; height: 24px; }
+  summary { padding: 10px 0; }
+}

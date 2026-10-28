@@ -57,7 +57,7 @@ export function NotificationsPage() {
                   {byTime && n.target_type === "note_revision" && (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ")}
                   {KIND.get(n.kind) ?? n.kind}{n.subject ? ` · ${n.subject}` : ""}{n.revision_no ? ` · v${n.revision_no}` : ""}
                   {STATE.get(n.state) && <span className="badge"> {STATE.get(n.state)}</span>}
-                  {n.kind === "BACKUP_DUE" && <> <a href="#/operations">운영 화면으로</a></>}
+                  {n.kind === "BACKUP_DUE" && <> <a href="#/operations">서버·백업 관리하기로</a></>}
                   {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} onDone={reload} />}
                 </li>
               ))}
@@ -147,7 +147,7 @@ function Settings({ prefs, onSaved }: { prefs: Prefs; onSaved: (p: Prefs) => voi
       <label style={{ display: "block" }}>
         <input type="checkbox" checked={draft.show_unread_badge} onChange={(e) => set({ show_unread_badge: e.target.checked })} /> 메뉴에 안 읽은 알림 수 표시
       </label>
-      <p className="caption">숨긴 알림도 기록은 지우지 않습니다. 이메일·메신저로는 보내지 않습니다.</p>
+      <small className="caption">숨긴 알림도 기록은 지우지 않습니다. 이메일·메신저로는 보내지 않습니다.</small>
       <button className="primary" onClick={save}>설정 저장</button>
       {done && <p role="status">{done}</p>}
       {error && <p role="alert">{error}</p>}

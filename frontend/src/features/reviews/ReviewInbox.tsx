@@ -74,7 +74,7 @@ export function ReviewInbox() {
           {snap.attachments.length > 0 && (
             <ul aria-label="첨부">{snap.attachments.map((a) => <li key={a.sha256}>{a.filename} · {a.caption} · sha256 {a.sha256.slice(0, 12)}…</li>)}</ul>
           )}
-          <p style={{ margin: 0, fontSize: 12 }}>스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</p>
+          <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
           <p style={{ margin: 0 }}>{detail.statement}</p>
           <label>암호 재확인 <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>

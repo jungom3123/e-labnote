@@ -24,7 +24,7 @@ test("백업 기한 알림이 운영 권한자에게 보인다", async ({ page }
   await openMenu(page, "검토", "알림 보기");
   const group = page.getByRole("region", { name: "시스템 알림" });
   await expect(group).toContainText("백업할 때가 됐습니다");
-  await expect(group.getByRole("link", { name: "운영 화면으로" })).toBeVisible();
+  await expect(group.getByRole("link", { name: "서버·백업 관리하기로" })).toBeVisible();
 });
 
 test("백업 저장 위치를 고르고 백업을 누르면 서버가 끝까지 수행하고 결과가 표시된다", async ({ page }) => {

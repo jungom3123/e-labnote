@@ -167,7 +167,7 @@ function PastePanel({ table, onDone }: { table: Table; onDone: (notice: string) 
   return (
     <details style={{ marginTop: 24 }}>
       <summary>기존 시트 붙여넣기(이관)</summary>
-      <p className="caption">엑셀·구글 시트에서 첫 행(열 이름)부터 표를 복사해 붙여넣으세요. 숫자 열의 `-`·빈 칸은 0, `16.449 (건조 30분)`의 괄호 안은 비고로 들어갑니다.</p>
+      <small className="caption">엑셀·구글 시트에서 첫 행(열 이름)부터 표를 복사해 붙여넣으세요. 숫자 열의 `-`·빈 칸은 0, `16.449 (건조 30분)`의 괄호 안은 비고로 들어갑니다.</small>
       <label>붙여넣을 표 <textarea value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} style={{ width: "100%" }} /></label>
       <div style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
         <div role="group" aria-label="붙여넣기 단위" style={{ display: "flex", gap: 4 }}>

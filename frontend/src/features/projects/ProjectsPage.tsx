@@ -85,7 +85,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
               <label>새 폴더 이름 <input name="name" required /></label>
               <button type="submit">폴더 추가</button>
             </form>
-            <form onSubmit={addProject} style={{ marginTop: 16, display: "grid", gap: 4 }}>
+            <form onSubmit={addProject} style={{ marginTop: 16, display: "grid", gap: 8 }}>
               <label>프로젝트 코드 <input name="code" required maxLength={50} /></label>
               <label>프로젝트 이름 <input name="name" required maxLength={200} /></label>
               <label>
