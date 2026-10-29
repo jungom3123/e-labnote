@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, newRequestKey } from "../../api/client";
 import { CatalogItem, errorText, GROUPS, Ownership, putRole, RoleDef } from "./api";
 
-type Props = { role: RoleDef; catalog: CatalogItem[]; onClose: () => void; onSaved: () => void };
+type Props = { role: RoleDef; catalog: CatalogItem[]; onClose: () => void; onSaved: () => void; onConflict: () => void };
 
 /** 역할 정의 편집(시스템 Manager만, 설계 §7). 저장하면 그 역할을 가진 모든 사람에게 즉시 반영된다. */
-export function RoleEditDialog({ role, catalog, onClose, onSaved }: Props) {
+export function RoleEditDialog({ role, catalog, onClose, onSaved, onConflict }: Props) {
   const [grants, setGrants] = useState(role.grants);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -33,6 +33,9 @@ export function RoleEditDialog({ role, catalog, onClose, onSaved }: Props) {
       await putRole(role.name, { grants, expected_version: role.version, reason }, key);
       onSaved();
     } catch (e) {
+      // 다른 관리자가 먼저 바꿨으면 창을 닫고 최신 역할 버전을 다시 읽는다(다시 열면 새 버전으로 시작)
+      if (e instanceof ApiError && e.code === "STATE_CONFLICT") return onConflict();
+
       // 서버가 답한 실패는 다음 시도에 새 요청키를 쓴다. 응답을 못 받았으면 같은 키로 다시 보낸다
       if (e instanceof ApiError) setKey(newRequestKey());
       setError(errorText(e));

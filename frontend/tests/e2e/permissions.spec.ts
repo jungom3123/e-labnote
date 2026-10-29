@@ -60,6 +60,7 @@ test("Custom으로 Approver의 의견 작성을 빼면 API가 거부한다 (AT-0
   await assignProjectRole(page, "PR-2", "Approver");
 
   await page.getByRole("button", { name: "PR-2", exact: true }).click();
+  await expect(page.getByRole("button", { name: "PR-2", exact: true })).toHaveAttribute("aria-current", "true");
   const table = page.getByRole("table", { name: "PR-2 권한" });
   const tri = table.getByRole("button", { name: /^의견 작성 Custom/ });
   await expect(tri).toHaveAccessibleName("의견 작성 Custom: 없음");
@@ -95,6 +96,8 @@ test("Author 역할에서 정정 작성을 빼면 다른 Author의 요약에서 
   await page.getByRole("button", { name: "PR-3", exact: true }).click();
   const table = page.getByRole("table", { name: "PR-3 권한" });
   await expect(table.getByRole("cell", { name: "새 정정 초안 작성 요약: 허용" })).toBeVisible();
+  // 역할 줄이 본인(SELF) 범위면 열에 "본인"을 붙인다
+  await expect(table.getByRole("row", { name: /^작업 초안 수정/ }).getByRole("img", { name: "Author 역할로 허용(본인)" })).toBeVisible();
 
   const editAuthor = async (checked: boolean, reason: string) => {
     await table.getByRole("button", { name: "Author 역할 편집" }).click();

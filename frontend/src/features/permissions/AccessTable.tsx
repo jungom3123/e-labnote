@@ -58,8 +58,9 @@ export function AccessTable(p: Props) {
             <tr><th scope="rowgroup" colSpan={3 + roles.length}>{group}</th></tr>
             {items.map((c) => {
               const cur = p.custom.find((x) => x.action === c.action);
-              const byRole = roles.map((r) => r.grants.some((g) => g.action === c.action));
-              const dup = cur?.effect === "ALLOW" && roles.some((r, i) => byRole[i] && p.assigned.includes(r.name));
+              const lines = roles.map((r) => r.grants.find((g) => g.action === c.action));
+              // 중복: 지정된 역할이 같은 소유 범위로 이미 준 권한을 Custom으로 또 더함
+              const dup = cur?.effect === "ALLOW" && roles.some((r, i) => lines[i]?.ownership === cur.ownership && p.assigned.includes(r.name));
               const on = allowed(c.action);
 
               return (
@@ -80,11 +81,15 @@ export function AccessTable(p: Props) {
                       )}
                     </span>
                   </td>
-                  {roles.map((r, i) => (
-                    <td key={r.name} className={p.assigned.includes(r.name) ? "role-on" : "role-off"}>
-                      {byRole[i] && <span role="img" aria-label={`${r.label} 역할로 허용`}>✓</span>}
-                    </td>
-                  ))}
+                  {roles.map((r, i) => {
+                    const self = lines[i]?.ownership === "SELF";
+
+                    return (
+                      <td key={r.name} className={p.assigned.includes(r.name) ? "role-on" : "role-off"}>
+                        {lines[i] && <span role="img" aria-label={`${r.label} 역할로 허용${self ? "(본인)" : ""}`}>✓{self && " 본인"}</span>}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}
