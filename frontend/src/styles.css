@@ -1,5 +1,6 @@
 /*
- * 뉴모피즘(soft UI) 실험, 콘셉트 "도자기 스팟 플레이트": 바탕은 연구실 도자기 회색(porcelain)이고 돌출 면이 접시,
+ * 디자인 토큰: 프로젝트 루트 DESIGN.md(Porcelain Spot Plate) 값만 사용한다.
+ * 뉴모피즘(soft UI), 콘셉트 "도자기 스팟 플레이트": 바탕은 연구실 도자기 회색(porcelain)이고 돌출 면이 접시,
  * 모든 입력·선택·textarea·.rich-body·meter·막대 트랙은 접시에 파인 우물(well)이다. 강조는 우물에만 쓰고 나머지는 조용히 둔다.
  * 팔레트(6색, 아래 비율은 모두 WCAG 대비, 그림자는 대비로 치지 않는다):
  *  - porcelain #e3e7ea 바탕 / well #d8dde1 우물 안쪽 면
