@@ -1,4 +1,4 @@
-import { devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
@@ -200,12 +200,218 @@ test("접근할 수 없는 알림은 링크 없이 보인다", async ({ page }) 
 });
 
 const ALL_IDS = LAUNCHER.map((i) => i.id);
+const LABELS = LAUNCHER.map((i) => i.label);
+
+// 홈 그리드의 알림 링크에는 안 읽은 수 배지 글자가 붙을 수 있다
+const LINK_LABELS = LABELS.map((l) => (l === "알림" ? /^알림/ : l));
 
 /** 저장된 배치를 기본값으로 되돌린다(다른 시험에 영향 없게). */
 const restoreDefaults = (page: Page) => apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: [] });
 
-// AT-083: 화면 설정 창에서 홈 아이콘 숨김·순서를 저장하고, 알림 설정은 같은 값을 알림 화면과 공유한다.
-test("화면 설정에서 홈 아이콘 표시·순서와 알림 설정을 저장한다", async ({ page }) => {
+/** 화면 설정 → [홈 아이콘 순서 변경]으로 홈 그리드를 편집 모드로 바꾼다. */
+async function enterEdit(page: Page) {
+  await page.getByRole("button", { name: "화면 설정" }).click();
+  const dialog = page.getByRole("dialog", { name: "화면 설정" });
+
+  await dialog.getByRole("button", { name: "홈 아이콘 순서 변경" }).click();
+  await expect(dialog).toHaveCount(0);
+  const edit = page.getByRole("region", { name: "홈 아이콘 순서 변경" });
+
+  await expect(edit.getByText("아이콘을 끌어서 옮기세요")).toBeVisible();
+
+  return edit;
+}
+
+const tiles = (edit: Locator) => edit.getByRole("list").getByRole("button");
+
+/** 첫 줄에 놓인 타일 수 = 열 수. */
+async function columns(links: Locator) {
+  const ys = await links.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+
+  return ys.filter((y) => y === ys[0]).length;
+}
+
+// A-45: 데스크톱 홈 그리드는 4열 × 3행으로 알림 패널 앞 영역을 채우고, 좁으면 3열·2열.
+test("홈 그리드는 데스크톱 4열로 영역을 채우고 좁으면 3열·2열이 된다", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await loginAs(page, E2E_USER);
+  const links = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link");
+
+  await expect(links).toHaveCount(12);
+  expect(await columns(links)).toBe(4);
+  const first = (await links.nth(0).boundingBox())!;
+  const fifth = (await links.nth(4).boundingBox())!;
+  const fourth = (await links.nth(3).boundingBox())!;
+  const last = (await links.nth(11).boundingBox())!;
+  const panel = (await page.getByRole("region", { name: "최근 알림" }).boundingBox())!;
+
+  expect(fifth.y).toBeGreaterThanOrEqual(first.y + first.height);
+  expect(Math.abs(fifth.x - first.x)).toBeLessThan(2);
+  // 오른쪽 끝이 알림 패널 바로 앞(페이지 간격 24px), 3행이 머리줄 아래 남은 높이를 채운다
+  expect(panel.x - (fourth.x + fourth.width)).toBeGreaterThanOrEqual(0);
+  expect(panel.x - (fourth.x + fourth.width)).toBeLessThanOrEqual(32);
+  expect(last.y + last.height).toBeGreaterThan(800 - 40);
+  expect(last.y + last.height).toBeLessThanOrEqual(800);
+  await expect(links.first().locator("svg")).toHaveCSS("width", "48px");
+  await expect(links.first().locator(".launcher-label")).toHaveCSS("font-size", "20px");
+
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect.poll(() => columns(links)).toBe(3);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => columns(links)).toBe(2);
+  // 휴대폰 폭에서는 알림 패널이 그리드 아래로
+  expect((await page.getByRole("region", { name: "최근 알림" }).boundingBox())!.y).toBeGreaterThan((await links.last().boundingBox())!.y);
+});
+
+// AT-083: 편집 모드에서 아이콘을 끌어 옮기고 [완료]로 저장한다. 홈·팝오버가 같은 순서.
+test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await loginAs(page, E2E_USER);
+
+  try {
+    expect((await restoreDefaults(page)).status).toBe(200);
+    await page.reload();
+
+    const edit = await enterEdit(page);
+
+    await expect(page.getByRole("navigation", { name: "모든 화면" })).toHaveCount(0);
+    await expect(tiles(edit)).toHaveText(LABELS);
+    await expect(tiles(edit).first()).toBeFocused();
+    await expect(edit.locator("button.primary")).toHaveText(["완료"]);
+
+    const from = (await edit.getByRole("button", { name: "측정 결과" }).boundingBox())!;
+    const to = (await edit.getByRole("button", { name: "노트 쓰기" }).boundingBox())!;
+
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect(tiles(edit)).toHaveText(["측정 결과", ...LABELS.filter((l) => l !== "측정 결과")]);
+    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 1번째로 옮겼습니다");
+    // 끌기가 끝난 뒤에 생기는 클릭이 타일을 집지 않는다
+    await expect(edit.getByRole("button", { name: "측정 결과" })).toHaveAttribute("aria-pressed", "false");
+
+    const put = page.waitForRequest((r) => r.url().endsWith("/me/home-layout") && r.method() === "PUT");
+
+    await edit.getByRole("button", { name: "완료" }).click();
+    expect((await put).postDataJSON().hidden).toEqual([]);
+    await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했습니다." })).toBeVisible();
+    await expect(edit).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "화면 설정" })).toBeFocused();
+
+    await page.reload();
+    const grid = page.getByRole("navigation", { name: "모든 화면" });
+
+    await expect(grid.getByRole("link").first()).toHaveText("측정 결과");
+    await expect(grid.getByRole("link").nth(1)).toHaveText("노트 쓰기");
+
+    // 팝오버도 같은 순서
+    await page.goto("/#/search");
+    await page.getByRole("button", { name: "모든 화면" }).click();
+    await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link").first()).toHaveText("측정 결과");
+  } finally {
+    await restoreDefaults(page);
+  }
+});
+
+// A-45 끌기 대안(WCAG 2.5.7·키보드): 눌러 집고 다른 타일 누르기, Space·화살표·Space. 편집 중 타일은 이동하지 않는다.
+test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·Esc는 버린다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  try {
+    expect((await restoreDefaults(page)).status).toBe(200);
+    await page.reload();
+
+    let edit = await enterEdit(page);
+    const pick = (label: string) => edit.getByRole("button", { name: label });
+
+    // 편집 중 타일은 이동하지 않고 집기만 한다
+    await pick("노트 찾기").click();
+    await expect(page).toHaveURL(/\/(#\/)?$/);
+    await expect(pick("노트 찾기")).toHaveAttribute("aria-pressed", "true");
+    await pick("노트 찾기").click();
+    await expect(pick("노트 찾기")).toHaveAttribute("aria-pressed", "false");
+
+    // 눌러 옮기기
+    await pick("변경 이력").click();
+    await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "true");
+    await pick("노트 찾기").click();
+    await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
+    await expect(edit.getByRole("status")).toHaveText("변경 이력을(를) 2번째로 옮겼습니다");
+    await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "false");
+
+    // 키보드: Space로 집고 화살표로 옮기고 Space로 놓는다
+    await pick("측정 결과").focus();
+    await page.keyboard.press("Space");
+    await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 9번째로 옮겼습니다");
+    await expect(pick("측정 결과")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "false");
+    await expect(tiles(edit).nth(8)).toHaveText("측정 결과");
+
+    // 위 화살표는 한 줄(4칸) 위로, 들고 있는 동안 Esc는 집은 자리로 되돌리고 편집 모드는 유지한다
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowUp");
+    await expect(tiles(edit).nth(4)).toHaveText("측정 결과");
+    await page.keyboard.press("Escape");
+    await expect(tiles(edit).nth(8)).toHaveText("측정 결과");
+    await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "false");
+    await expect(edit).toBeVisible();
+
+    // [취소]는 버리고 나가며 포커스는 [화면 설정]으로
+    await edit.getByRole("button", { name: "취소" }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "화면 설정" })).toBeFocused();
+    const grid = page.getByRole("navigation", { name: "모든 화면" });
+
+    await expect(grid.getByRole("link")).toHaveText(LINK_LABELS);
+
+    // Esc도(들고 있지 않을 때) 버리고 나간다
+    edit = await enterEdit(page);
+    await pick("변경 이력").click();
+    await pick("노트 찾기").click();
+    await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
+    await page.keyboard.press("Escape");
+    await expect(edit).toHaveCount(0);
+    await expect(grid.getByRole("link")).toHaveText(LINK_LABELS);
+
+    // [기본 순서로]는 초안만 기본 순서로 되돌린다
+    edit = await enterEdit(page);
+    await pick("변경 이력").click();
+    await pick("노트 찾기").click();
+    await edit.getByRole("button", { name: "기본 순서로" }).click();
+    await expect(tiles(edit)).toHaveText(LABELS);
+  } finally {
+    await restoreDefaults(page);
+  }
+});
+
+// A-45: 숨김 기능 제거. 예전에 저장된 hidden 값은 무시하고, 저장은 항상 hidden: [].
+test("예전에 저장한 숨김 값은 무시한다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  try {
+    expect((await apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: ["audit"] })).status).toBe(200);
+    await page.reload();
+    const grid = page.getByRole("navigation", { name: "모든 화면" });
+
+    await expect(grid.getByRole("link", { name: "변경 이력" })).toBeVisible();
+    await expect(grid.getByRole("link")).toHaveCount(12);
+
+    const edit = await enterEdit(page);
+    const put = page.waitForRequest((r) => r.url().endsWith("/me/home-layout") && r.method() === "PUT");
+
+    await edit.getByRole("button", { name: "완료" }).click();
+    expect((await put).postDataJSON()).toEqual({ order: ALL_IDS, hidden: [] });
+  } finally {
+    await restoreDefaults(page);
+  }
+});
+
+// AT-083: 화면 설정 창은 [홈 아이콘 순서 변경] 버튼 하나와 알림 설정. 알림 설정은 알림 화면과 같은 값을 공유한다.
+test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
   // 안 읽은 알림 3건이 있는 것으로 하되, 배지 표시 여부는 실제 저장된 설정을 따른다
   await page.route("**/api/v1/notifications/summary", async (r) => {
     const prefs = (await (await r.fetch({ url: new URL("/api/v1/notifications/preferences", r.request().url()).toString() })).json()).data;
@@ -215,6 +421,7 @@ test("화면 설정에서 홈 아이콘 표시·순서와 알림 설정을 저�
   await loginAs(page, E2E_USER);
 
   try {
+    // 프론트 레지스트리의 모든 ID를 서버가 받는다
     expect((await restoreDefaults(page)).status).toBe(200);
     await page.goto("/#/");
 
@@ -223,64 +430,27 @@ test("화면 설정에서 홈 아이콘 표시·순서와 알림 설정을 저�
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
     await open.click();
-    await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "홈 아이콘" })).toBeFocused();
-    await expect(dialog.getByRole("button", { name: "노트 쓰기 위로" })).toBeDisabled();
-    await expect(dialog.getByRole("button", { name: "서버·백업 아래로" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "홈 아이콘 순서 변경" })).toBeEnabled();
+    await expect(dialog.getByRole("checkbox", { name: "변경 이력 표시" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: /위로$|아래로$/ })).toHaveCount(0);
 
-    await dialog.getByRole("checkbox", { name: "변경 이력 표시" }).uncheck();
-    await dialog.getByRole("button", { name: "측정 결과 위로" }).click();
-    await expect(dialog.getByRole("status").filter({ hasText: "옮겼습니다" })).toHaveText("측정 결과을(를) 8번째로 옮겼습니다");
-    await dialog.getByRole("button", { name: "측정 결과 위로" }).click();
-
-    await dialog.getByRole("button", { name: "홈 아이콘 저장" }).click();
-    await expect(dialog.getByRole("status").filter({ hasText: "저장했습니다" })).toHaveText("홈 아이콘 설정을 저장했습니다.");
-
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(open).toBeFocused();
-
-    await page.reload();
-    await expect(grid.getByRole("link", { name: "변경 이력" })).toHaveCount(0);
-    await expect(grid.getByRole("link")).toHaveCount(11);
-    await expect(grid.getByRole("link").nth(6)).toHaveText("측정 결과");
-
-    // 팝오버도 같은 순서
-    await page.goto("/#/search");
-    await page.getByRole("button", { name: "모든 화면" }).click();
-    await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link").nth(6)).toHaveText("측정 결과");
-
-    // 기본값으로 되돌리기
-    await page.goto("/#/");
-    await open.click();
-    await expect(dialog.getByRole("checkbox", { name: "변경 이력 표시" })).not.toBeChecked();
-    await dialog.getByRole("button", { name: "기본값으로" }).click();
-    await dialog.getByRole("button", { name: "홈 아이콘 저장" }).click();
-    await expect(dialog.getByRole("status").filter({ hasText: "저장했습니다" })).toBeVisible();
-    await dialog.getByRole("button", { name: "닫기" }).click();
-    await expect(grid.getByRole("link")).toHaveCount(12);
-    await expect(grid.getByRole("link").nth(8)).toHaveText("측정 결과");
-
-    // 프론트 레지스트리의 모든 ID를 서버가 받는다
-    expect((await restoreDefaults(page)).status).toBe(200);
-
-    // 알림 구역: 배지 표시를 끄고 저장 → 알림 화면 설정도 같은 값
-    await open.click();
     const badge = dialog.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" });
+
     await expect(badge).toBeChecked();
     await expect(grid.getByLabel("안 읽은 알림 3건")).toBeVisible(); // 끄기 전에는 배지가 있다
     await badge.uncheck();
     await dialog.getByRole("button", { name: "설정 저장" }).click();
     await expect(dialog.getByRole("status").filter({ hasText: "알림 설정을 저장했습니다." })).toBeVisible();
-    await expect(dialog.locator("button.primary")).toHaveText(["홈 아이콘 저장"]);
-    await dialog.getByRole("button", { name: "닫기" }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
 
     await page.goto("/#/notifications");
     await page.getByText("알림 설정", { exact: true }).click();
     await expect(page.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" })).not.toBeChecked();
     await expect(page.getByRole("button", { name: "설정 저장" })).toHaveClass(/primary/);
     await expect(page.getByRole("link", { name: "알림", exact: true }).getByLabel(/안 읽은 알림/)).toHaveCount(0);
-
   } finally {
     // 공유 시험 계정의 배치·알림 설정을 되돌린다
     await restoreDefaults(page);
@@ -291,44 +461,50 @@ test("화면 설정에서 홈 아이콘 표시·순서와 알림 설정을 저�
   }
 });
 
-// 최종 검토: 모르는 ID가 와도 창이 죽지 않고(12행), 맨 위/아래로 옮긴 뒤 포커스가 반대 화살표로 간다.
-test("화면 설정은 모르는 ID를 건너뛰고 이동 후 포커스를 유지한다", async ({ page }) => {
-  await loginAs(page, E2E_USER);
+// 최종 검토: 이 번들이 모르는 ID가 와도 편집 모드가 죽지 않고, 저장에 섞어 보내지 않는다(서버는 422).
+test("편집 모드는 모르는 ID를 건너뛰고 저장한다", async ({ page }) => {
   await page.route("**/api/v1/me/home-layout", async (r) => {
     if (r.request().method() !== "GET") return r.continue();
     const body = await (await r.fetch()).json();
 
     await r.fulfill({ json: { ...body, data: { ...body.data, order: [...body.data.order, "zzz"] } } });
   });
-  await page.goto("/#/");
-  await page.getByRole("button", { name: "화면 설정" }).click();
-  const dialog = page.getByRole("dialog", { name: "화면 설정" });
+  await loginAs(page, E2E_USER);
 
-  await expect(dialog.getByRole("checkbox")).toHaveCount(12);
-  const second = dialog.getByRole("listitem").nth(1).getByRole("checkbox");
-  const label = ((await second.getAttribute("aria-label")) ?? "").replace(/ 표시$/, "");
+  try {
+    const edit = await enterEdit(page);
 
-  await dialog.getByRole("button", { name: `${label} 위로` }).click();
-  await expect(dialog.getByRole("button", { name: `${label} 위로` })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: `${label} 아래로` })).toBeFocused();
+    await expect(tiles(edit)).toHaveCount(12);
+    await edit.getByRole("button", { name: "완료" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했습니다." })).toBeVisible();
+  } finally {
+    await restoreDefaults(page);
+  }
 });
 
-test("서버가 저장을 거부하면 창 안에 메시지를 보이고 입력을 유지한다", async ({ page }) => {
-  await loginAs(page, E2E_USER);
+test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순서를 유지한다", async ({ page }) => {
   await page.route("**/api/v1/me/home-layout", (r) => r.request().method() === "PUT"
     ? r.fulfill({ status: 422, json: { error: { code: "VALIDATION_FAILED", message: "홈 배치가 올바르지 않습니다.", fields: { order: "알 수 없는 화면 xyz" } } } })
     : r.continue());
-  await page.goto("/#/");
-  await page.getByRole("button", { name: "화면 설정" }).click();
-  const dialog = page.getByRole("dialog", { name: "화면 설정" });
+  await loginAs(page, E2E_USER);
 
-  await dialog.getByRole("checkbox", { name: "프로젝트 표시" }).uncheck();
-  await dialog.getByRole("button", { name: "홈 아이콘 저장" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("홈 배치가 올바르지 않습니다. 알 수 없는 화면 xyz");
-  await expect(dialog.getByRole("checkbox", { name: "프로젝트 표시" })).not.toBeChecked();
+  const edit = await enterEdit(page);
+
+  await edit.getByRole("button", { name: "프로젝트" }).click();
+  await edit.getByRole("button", { name: "노트 쓰기" }).click();
+  await edit.getByRole("button", { name: "완료" }).click();
+  await expect(edit.getByRole("alert")).toHaveText("홈 배치가 올바르지 않습니다. 알 수 없는 화면 xyz");
+  await expect(tiles(edit).first()).toHaveText("프로젝트");
+
+  // 네트워크 오류는 한국어 안내
+  await page.unroute("**/api/v1/me/home-layout");
+  await page.route("**/api/v1/me/home-layout", (r) => r.request().method() === "PUT" ? r.abort() : r.continue());
+  await edit.getByRole("button", { name: "완료" }).click();
+  await expect(edit.getByRole("alert")).toHaveText("저장하지 못했습니다. 다시 시도하세요.");
+  await expect(edit).toBeVisible();
 });
 
-// spec 10: 배치를 못 읽으면 기본 배치 + 안내 띠, 저장은 막는다(덮어쓰기 방지).
+// spec 10: 배치를 못 읽으면 기본 배치 + 안내 띠, 순서 변경은 막는다(덮어쓰기 방지).
 test("layout load failure", async ({ page }) => {
   await page.route("**/api/v1/me/home-layout", (r) => r.abort());
   await loginAs(page, E2E_USER);
@@ -336,21 +512,7 @@ test("layout load failure", async ({ page }) => {
   await expect(page.getByText("화면 설정을 불러오지 못해 기본 배치로 보여 줍니다.")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link")).toHaveCount(12);
   await page.getByRole("button", { name: "화면 설정" }).click();
-  await expect(page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 저장" })).toBeDisabled();
-});
-
-// spec 10: 전부 숨기면 안내 문구, [화면 설정]은 그대로.
-test("all hidden", async ({ page }) => {
-  await loginAs(page, E2E_USER);
-
-  try {
-    expect((await apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: ALL_IDS })).status).toBe(200);
-    await page.reload();
-    await expect(page.getByText("표시할 화면이 없습니다. 화면 설정에서 켜세요.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "화면 설정" })).toBeVisible();
-  } finally {
-    await restoreDefaults(page);
-  }
+  await expect(page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 순서 변경" })).toBeDisabled();
 });
 
 // 배치를 읽는 중에 [화면 설정]을 열어 저장하면 기본값이 저장된 배치를 덮어쓴다 -> 읽기가 끝날 때까지 막는다.

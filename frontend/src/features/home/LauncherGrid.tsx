@@ -14,21 +14,18 @@ type Props = { items: LauncherItem[]; current?: string; compact?: boolean; badge
 export function LauncherGrid({ items, current, compact, badge }: Props) {
   return (
     <nav aria-label="모든 화면">
-      {items.length === 0 ? (
-        <p>표시할 화면이 없습니다. 화면 설정에서 켜세요.</p>
-      ) : (
-        <ul className={compact ? "launcher launcher-compact" : "launcher"}>
-          {items.map((i) => (
-            <li key={i.id}>
-              <a className="launcher-tile" href={i.href} aria-current={i.href === current ? "page" : undefined}>
-                <LauncherIcon id={i.id} />
-                <span className="launcher-label">{i.label}</span>
-                {i.badge && <UnreadBadge badge={badge} />}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* 숨김이 없어(A-45) 노트 찾기·검토하기·알림은 항상 보이므로 빈 상태가 없다 */}
+      <ul className={compact ? "launcher launcher-compact" : "launcher"}>
+        {items.map((i) => (
+          <li key={i.id}>
+            <a className="launcher-tile" href={i.href} aria-current={i.href === current ? "page" : undefined}>
+              <LauncherIcon id={i.id} />
+              <span className="launcher-label">{i.label}</span>
+              {i.badge && <UnreadBadge badge={badge} />}
+            </a>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

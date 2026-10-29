@@ -2,6 +2,7 @@ export type LauncherId =
   | "daily" | "search" | "templates" | "reviews" | "notifications" | "projects"
   | "catalog" | "formulations" | "analytics" | "permissions" | "audit" | "operations";
 
+// hidden은 서버 계약에 남아 있지만 숨김 기능은 없앴다(A-45): 읽을 때 무시하고 저장은 항상 []
 export type Layout = { order: LauncherId[]; hidden: LauncherId[] };
 
 export type LauncherItem = {
@@ -31,11 +32,11 @@ export const LAUNCHER: readonly LauncherItem[] = [
 
 export const DEFAULT_LAYOUT: Layout = { order: LAUNCHER.map((i) => i.id), hidden: [] };
 
-/** layout.order 순서대로, 표시 조건을 만족하고 숨김이 아닌 항목만. */
+/** layout.order 순서대로, 표시 조건을 만족하는 항목만. 예전에 저장된 hidden은 무시한다(A-45). */
 export function visibleItems(layout: Layout, reviewOnly: boolean, can: (action: string) => boolean): LauncherItem[] {
   return layout.order.flatMap((id) => {
     const item = LAUNCHER.find((i) => i.id === id);
 
-    return item && !layout.hidden.includes(id) && item.show(reviewOnly, can) ? [item] : [];
+    return item && item.show(reviewOnly, can) ? [item] : [];
   });
 }
