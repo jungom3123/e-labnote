@@ -258,10 +258,12 @@ def test_role_edit_conflict_message_names_user_and_project(make_user):
     from tests.conftest import meta
 
     admin = make_user(admin=True)
-    _author_without_write_plus_custom_review(make_user)
+    kim, _ = _author_without_write_plus_custom_review(make_user)
+    kim.display_name = "김연구"
+    kim.save(update_fields=["display_name"])
     with pytest.raises(ValidationFailedError) as e:
         replace_role(actor_for(admin), "AUTHOR", lines("AUTHOR"), 1, meta())
-    assert e.value.fields["grants"] == "이 권한을 넣으면 합성 사용자이(가) CHEM-01에서 작성과 검토를 함께 갖게 됩니다. (외 1건)"
+    assert e.value.fields["grants"] == "이 권한을 넣으면 김연구이(가) CHEM-01에서 작성과 검토를 함께 갖게 됩니다. (외 1건)"
 
 
 def test_role_edit_ignores_inactive_assignees(make_user):
@@ -276,6 +278,22 @@ def test_role_edit_ignores_inactive_assignees(make_user):
     with pytest.raises(ValidationFailedError) as e:
         replace_role(actor_for(admin), "AUTHOR", lines("AUTHOR"), 1, meta())
     assert e.value.fields["grants"] == "이 권한을 넣으면 합성 사용자이(가) CHEM-01에서 작성과 검토를 함께 갖게 됩니다."
+
+
+def test_role_edit_audit_keeps_full_lines(make_user):
+    from apps.audit.models import AuditEvent
+    from apps.authorization.policy import CATALOG
+    from apps.authorization.roles import replace_role
+    from tests.conftest import meta
+
+    admin = make_user(admin=True)
+    # 프로젝트 범위의 ANY 기능 전부(검토 제외)를 Author에 더한다. 겹치는 줄은 소유 범위가 같아 집합으로 합쳐진다.
+    extra = [a for a, spec in CATALOG.items() if "PROJECT" in spec[0] and not spec[1] and a != "notes.review"]
+    full = sorted({(x["action"], x["ownership"]) for x in lines("AUTHOR", *extra)})
+    replace_role(actor_for(admin), "AUTHOR", [{"action": a, "ownership": o} for a, o in full], 1, meta())
+    after = AuditEvent.objects.get(action="role.changed").after_ref
+    assert len(after) > 200
+    assert after == ",".join(f"{a}:{o}" for a, o in full)
 
 
 def test_role_edit_requires_system_manager(make_user):

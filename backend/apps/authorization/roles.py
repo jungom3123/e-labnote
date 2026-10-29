@@ -56,6 +56,8 @@ def _assert_assignees_separate(role: Role, new: set) -> None:
 
     pairs = list(RoleAssignment.objects.filter(role=role, user__is_active=True, scope_id__isnull=False)
                  .order_by("id").values_list("user_id", "scope_id"))
+    # 같은 사람의 역할 지정·Custom 저장과 동시에 통과하지 않도록 지정 대상 행을 잠근다(id순으로 교착 방지).
+    list(User.objects.select_for_update().filter(id__in={uid for uid, _ in pairs}).order_by("id"))
     held = _grants_of({uid for uid, _ in pairs}, {role.name: sorted(new)})
     bad = []
     for uid, sid in pairs:
@@ -74,8 +76,7 @@ def _assert_assignees_separate(role: Role, new: set) -> None:
 
 
 def _ref(lines: set) -> str:
-    # shortcut: 감사 before/after_ref는 200자 열이라 잘린다, 역할 줄이 많아지면 별도 상세 기록으로 옮긴다.
-    return ",".join(f"{a}:{o}" for a, o in sorted(lines))[:200]
+    return ",".join(f"{a}:{o}" for a, o in sorted(lines))
 
 
 def replace_role(actor: ActorContext, name: str, grants: list, expected_version: int, meta: CommandMeta) -> MutationResult:
