@@ -1,7 +1,7 @@
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, setProjectAccess, createProject, loginAs, openScreen, submitVia } from "./helpers";
 
 // AT-082: 로그인하면 1단계 홈, 타일로 2단계 화면, 홈 버튼으로 돌아온다.
 test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async ({ browser }) => {
@@ -145,12 +145,7 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
   await loginAs(writer, E2E_USER);
   const projectId = (await createProject(writer, { code: "HL-1", name: "홈 알림" })).json.data.id;
   const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
-
-  await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, ...["notes.review", "notes.read"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
-    expected_authz_epoch: g.authz_epoch, reason: "홈 알림 시험",
-  });
+  await setProjectAccess(writer, m.id, projectId, ["APPROVER"]);
 
   const c = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-07" })).json.data;
 

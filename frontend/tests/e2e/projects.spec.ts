@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, grantAuthorToSelf, loginAs, openScreen } from "./helpers";
+import { apiCall, setProjectAccess, createProject, grantAuthorToSelf, loginAs, openScreen } from "./helpers";
 
 test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 종료할 수 있다", async ({ page }) => {
   await loginAs(page, E2E_USER);
@@ -69,12 +69,7 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
   const projectId = (await createProject(admin, { code: "HO-1", name: "인계" })).json.data.id;
   const users = (await apiCall(admin, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const g = (await apiCall(admin, "GET", `/users/${m.id}/permission-grants`)).json.data;
-  await apiCall(admin, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, { action: "notes.create", scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" },
-      ...["notes.edit", "notes.draft.read"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "SELF" }))],
-    expected_authz_epoch: g.authz_epoch, reason: "인계 시험",
-  });
+  await setProjectAccess(admin, m.id, projectId, ["AUTHOR"]);
   const created = (await apiCall(admin, "POST", "/notes", { project_id: projectId, work_date: "2026-05-01" })).json.data;
   await apiCall(admin, "PATCH", `/notes/${created.note_id}/draft`, { __ifMatch: created.etag, title: "숨겨야 할 초안 제목" });
 

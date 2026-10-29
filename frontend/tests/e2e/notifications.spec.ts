@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, setProjectAccess, createProject, loginAs, openScreen, submitVia } from "./helpers";
 
 // AT-081 (A-33): 알림 설정 — 배지, 보기 방식, 검토 요청은 끌 수 없음.
 test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 요청 알림은 끌 수 없다", async ({ browser }) => {
@@ -8,11 +8,7 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
   await loginAs(writer, E2E_USER);
   const projectId = (await createProject(writer, { code: "NTF-1", name: "알림" })).json.data.id;
   const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
-  await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, ...["notes.review", "notes.read"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
-    expected_authz_epoch: g.authz_epoch, reason: "알림 시험",
-  });
+  await setProjectAccess(writer, m.id, projectId, ["APPROVER"]);
   const c = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-05" })).json.data;
 
   const s = (await apiCall(writer, "PATCH", `/notes/${c.note_id}/draft`, {
