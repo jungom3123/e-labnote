@@ -6,6 +6,7 @@
 
 ### 변경
 - **프로젝트 생성자는 Author를 자동으로 받지 않는다 (A-47):** 프로젝트를 만든 사람(실제로는 Manager)은 그 프로젝트의 관리 권한(`projects.manage`·`projects.members.manage`·`permissions.manage`)만 받는다. Author도 Approver처럼 Manager가 권한 화면에서 프로젝트마다 지정한다. **주의(사용자 영향):** Manager가 직접 노트를 쓰려면 새 프로젝트에서 자신을 Author로 지정해야 한다. 이미 만든 프로젝트의 기존 grant는 그대로 둔다(이관 없음).
+- **모든 로그인 사용자가 모든 자료 묶음을 열람한다 (A-48):** 기본 권한 묶음에 `catalog.read`(SYSTEM 범위)를 더했다. 남의 개인·프로젝트·실험실 묶음의 템플릿·원료·로트·배합·문서 메타데이터를 누구나 보고, 수정은 묶음별 `catalog.manage`·`templates.manage` 보유자(만든 사람)만 한다. 원본 파일(`assets.read`·`assets.download`)은 그대로 묶음별 권한이며, 권한이 없으면 원본 파일 영역에 안내만 보인다. 관리자가 인원별로 회수할 수 있다. 마이그레이션 `0003_default_catalog_read`가 기존 활성 사용자에게 채운다(정책 버전 2026-10-30.1). 템플릿 홈 타일은 이제 기본으로 흐리지 않다.
 
 ## 2026-10-29
 

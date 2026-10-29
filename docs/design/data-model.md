@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-10-29 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-10-30 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -59,7 +59,7 @@ PermissionGrant의 scope_type은 SYSTEM/PROJECT/COLLECTION으로 제한한다. �
 
 ### 4.1 Collection
 
-자료실의 묶음으로 `PERSONAL`, `PROJECT`, `LAB` 범위를 갖는다. PERSONAL은 owner_user_id 필수, PROJECT는 project_id 필수, LAB은 별도 사용자 grant가 필요하다. 공개 자료실을 뜻하는 범위는 없다.
+자료실의 묶음으로 `PERSONAL`, `PROJECT`, `LAB` 범위를 갖는다. PERSONAL은 owner_user_id 필수, PROJECT는 project_id 필수, LAB 생성은 별도 사용자 grant가 필요하다. 범위는 **누가 고치는지**를 뜻하며 열람을 막지 않는다: 로그인 사용자는 누구나 모든 묶음의 메타데이터(템플릿·원료·로트·배합·문서)를 열람하고(A-48), 수정은 묶음별 `catalog.manage`·`templates.manage` 보유자만 한다. 원본 파일(`assets.*`)은 묶음별 grant가 따로 필요하다(규칙 7).
 
 원본 열람·원본 다운로드·다른 프로젝트로 선택 데이터 복사 권한은 분리한다. 원본의 존재·이름 자체가 비공개일 수 있으므로 출처 일반 표시도 별도 허용 여부를 검사한다.
 

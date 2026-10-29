@@ -3,7 +3,7 @@ from uuid import UUID
 
 from apps.core.contracts import ResourceRef
 
-POLICY_VERSION = "2026-10-19.2"
+POLICY_VERSION = "2026-10-30.1"
 SYSTEM = ResourceRef("system", UUID(int=0))
 
 S, P, C = "SYSTEM", "PROJECT", "COLLECTION"
@@ -18,7 +18,7 @@ CATALOG = {
     "projects.manage": ({P}, False, "프로젝트 정보·종료·보관"),
     "projects.members.manage": ({P}, False, "프로젝트 참여자 관리"),
     "templates.manage": ({C}, False, "템플릿 관리"),
-    "catalog.read": ({C}, False, "자료 열람"),
+    "catalog.read": ({S, C}, False, "자료 열람"),
     "catalog.manage": ({C}, False, "자료 등록·개정"),
     "notes.read": ({S, P}, False, "제출 노트 열람"),
     "notes.draft.read": ({P}, True, "초안 열람"),
@@ -40,8 +40,9 @@ CATALOG = {
 # 최초 관리자(createsuperuser) 기본 체크. exports.archive_all은 별도 명시 부여.
 BOOTSTRAP_ADMIN = ["users.manage", "permissions.manage", "operations.view", "audit.read", "projects.create"]
 
-# 로그인 사용자 기본 묶음(A-20): 모든 프로젝트의 제출 노트 열람. 관리자가 인원별로 회수할 수 있다.
-DEFAULT_USER = [("notes.read", "SYSTEM")]
+# 로그인 사용자 기본 묶음(A-20, A-48): 모든 프로젝트의 제출 노트 열람 + 모든 자료 묶음 열람(원본 파일 제외).
+# 관리자가 인원별로 회수할 수 있다. 수정(catalog.manage·templates.manage)과 원본(assets.*)은 묶음별 grant가 따로 필요하다.
+DEFAULT_USER = [("notes.read", "SYSTEM"), ("catalog.read", "SYSTEM")]
 
 # 남의 초안 열람(ANY)은 부여하지 않는다(A-29). 담당 인계는 responsible_user로 처리한다(A-30).
 SELF_ONLY = {"notes.draft.read"}

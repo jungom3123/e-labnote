@@ -54,7 +54,8 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | projects.manage | 프로젝트 정보·종료·보관 | PROJECT |
 | projects.members.manage | 프로젝트 참여자 관리 | PROJECT |
 | templates.manage | 템플릿 관리 | COLLECTION |
-| catalog.read / catalog.manage | 자료 열람/등록·개정 | COLLECTION |
+| catalog.read | 자료 열람 | SYSTEM/COLLECTION (로그인 사용자 기본 SYSTEM, A-48) |
+| catalog.manage | 자료 등록·개정 | COLLECTION |
 | notes.read | 노트 열람 | PROJECT |
 | notes.draft.read | 초안 열람 | PROJECT + SELF/ANY |
 | notes.create | 노트 작성 | PROJECT |

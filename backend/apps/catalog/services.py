@@ -79,10 +79,11 @@ def create_collection(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
 
 
 def list_collections(actor: ActorContext) -> list:
-    ids = allowed_scope(actor, "catalog.read").any_ids
+    scope = allowed_scope(actor, "catalog.read")
+    rows = Collection.objects.all() if scope.system else Collection.objects.filter(id__in=scope.any_ids)
     return [
         {"id": str(c.id), "scope": c.scope, "name": c.name, "project_id": str(c.project_id) if c.project_id else None}
-        for c in Collection.objects.filter(id__in=ids).order_by("scope", "name")
+        for c in rows.order_by("scope", "name")
     ]
 
 

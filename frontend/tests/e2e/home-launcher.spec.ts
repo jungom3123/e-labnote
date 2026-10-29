@@ -15,6 +15,7 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   const grid = page.getByRole("navigation", { name: "모든 화면" });
   await expect(grid.getByRole("link")).toHaveCount(12); // E2E_USER는 관리자
   await expect(grid.getByRole("link", { name: "측정 결과" })).not.toHaveAttribute("aria-current", /.*/);
+  await expect(grid.getByRole("link", { name: "템플릿" })).not.toHaveAttribute("aria-disabled", /.*/); // A-48: 자료 열람은 기본 권한
 
   await grid.getByRole("link", { name: "측정 결과" }).click();
   await expect(page).toHaveURL(/#\/analytics$/);

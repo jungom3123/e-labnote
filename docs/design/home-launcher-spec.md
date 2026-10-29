@@ -88,7 +88,7 @@
 |---|---|---|---|---|---|---|
 | `daily` | 노트 쓰기 | `#/daily` | 흐림 | `notes.create` | 노트 생성 `authorize(notes.create)` | 펜촉이 놓인 종이 한 장 |
 | `search` | 노트 찾기 | `#/search` | 열림 | 없음(로그인 사용자) | `/search`는 거부 없이 `notes.read`·`notes.draft.read`·`assets.read` 범위로 거름 | 돋보기 |
-| `templates` | 템플릿 | `#/templates` | 흐림 | `catalog.read` | `/collections`는 `catalog.read` 범위로 거르고 `/templates`는 `authorize(catalog.read)` — 없으면 화면이 빔 | 겹친 종이 두 장(뒤 장은 점선) |
+| `templates` | 템플릿 | `#/templates` | 흐림 | `catalog.read` | `/collections`는 `catalog.read` 범위로 거르고(기본 SYSTEM 범위라 모든 묶음, A-48) `/templates`는 `authorize(catalog.read)` — 없으면 화면이 빔 | 겹친 종이 두 장(뒤 장은 점선) |
 | `reviews` | 검토하기 | `#/reviews` | 열림 | `notes.review` | `/reviews`는 `notes.review`가 있는 요청만 돌려줌 | 체크 표시가 있는 클립보드 |
 | `notifications` | 알림 | `#/notifications` | 열림. 배지 있음 | 없음 | 본인 알림, 항목마다 권한 재검사 | 종(bell) |
 | `projects` | 프로젝트 | `#/projects` | 흐림 | 없음 | `/projects`는 거부 없이 보이는 프로젝트로 거름(생성 버튼만 `projects.create`) | 서류 폴더 |
@@ -99,7 +99,7 @@
 | `audit` | 변경 이력 | `#/audit` | 흐림 | `audit.read` | `/audit-events` `authorize(audit.read)` | 시계 바늘 + 되감기 화살표 |
 | `operations` | 서버·백업 | `#/operations` | 흐림 | `operations.view` | `/operations/*` `authorize(operations.view)` | 서버 상자 2단 + 상태 점 |
 
-- **설계 제안**(A-46) 기본 묶음으로 보면: Author(프로젝트 범위)는 검토하기·템플릿·사용자·권한·변경 이력·서버·백업 5개가, Approver는 노트 쓰기·템플릿·사용자·권한·변경 이력·서버·백업 5개가, Manager(시스템 범위 + 모든 사용자 기본 `notes.read`)는 노트 쓰기·템플릿·검토하기 3개가 흐리다. 템플릿은 자료 모음(`catalog.read`)을 받은 사람만 열린다(모음을 만든 사람은 자동으로 받음). 따라서 기본 역할 묶음(Author·Approver·Manager)과 최초 관리자 모두 `catalog.read`를 받거나 모음을 직접 만들기 전까지는 템플릿이 흐리다. 프로젝트를 만든 사람은 그 프로젝트의 `permissions.manage`를 받으므로 사용자·권한이 열린다(서버 `GET /users`도 같은 기준). 생성자는 Author를 자동으로 받지 않으므로(A-47) 프로젝트를 만들어도 노트 쓰기는 Manager가 자신을 Author로 지정하기 전까지 흐리다. `can()`은 어느 범위든 그 기능 코드가 하나라도 있으면 참이다. 흐림은 편의일 뿐이고 서버 검사는 바꾸지 않는다(규칙 6).
+- **설계 제안**(A-46) 기본 묶음으로 보면: Author(프로젝트 범위)는 검토하기·사용자·권한·변경 이력·서버·백업 4개가, Approver는 노트 쓰기·사용자·권한·변경 이력·서버·백업 4개가, Manager(시스템 범위 + 모든 사용자 기본 `notes.read`)는 노트 쓰기·검토하기 2개가 흐리다. 템플릿은 모든 로그인 사용자가 기본으로 받는 `catalog.read`(A-48, 이전에는 모든 역할에서 흐렸음)로 열린다. 관리자가 `catalog.read`를 회수한 사람만 흐리다. 만들기·고치기는 묶음별 `templates.manage`가 따로 필요하고 서버가 거부한다. 프로젝트를 만든 사람은 그 프로젝트의 `permissions.manage`를 받으므로 사용자·권한이 열린다(서버 `GET /users`도 같은 기준). 생성자는 Author를 자동으로 받지 않으므로(A-47) 프로젝트를 만들어도 노트 쓰기는 Manager가 자신을 Author로 지정하기 전까지 흐리다. `can()`은 어느 범위든 그 기능 코드가 하나라도 있으면 참이다. 흐림은 편의일 뿐이고 서버 검사는 바꾸지 않는다(규칙 6).
 - **설계 제안** 프론트는 `frontend/src/features/home/registry.ts`에 `{ id, label, href, review?, needs?, badge? }`(`review`: 검토 전용 세션에서 열림, `needs`: 필요 권한)와 `blockOf(item, reviewOnly, can) → "mode" | "permission" | null`, `orderedItems(layout)`를, `frontend/src/features/home/icons.tsx`에 `id → <svg>`(자물쇠 포함)를 둔다. 서버는 `backend/apps/accounts/home_layout.py`에 `LAUNCHER_IDS = ("daily", "search", …)` 튜플(위 순서)을 둔다. 두 목록은 같아야 하며 어긋남은 e2e(AT-083)에서 전체 ID로 PUT해 잡는다.
 - **확정** 2단계 상단 줄의 "모든 화면" 팝오버와 홈 그리드는 같은 레지스트리·같은 ~~표시 조건~~ 흐림 조건(A-46)·같은 사용자 설정(~~숨김·~~순서)을 쓴다. 숨김은 A-45로 없앴다.
 - 아이콘 추가 규칙: 새 화면이 생기면 양쪽 레지스트리에 ID를 더한다. 저장된 사용자 순서에 없는 ID는 기본 순서대로 **뒤에** 붙으므로 새 아이콘은 자동으로 보인다(5.3).
