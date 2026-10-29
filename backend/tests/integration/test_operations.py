@@ -449,3 +449,25 @@ def test_backup_target_with_trailing_separator_runs(api, env, settings):
     assert a.post(BACKUPS, {"target": str(root) + os.sep}, key="k1").status_code == 202
     run_until_idle()
     assert BackgroundJob.objects.get().status == "SUCCEEDED"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_restore_replaces_seeded_roles_with_backup_roles(env):
+    """새 환경의 이관이 만든 시작 역할 대신 백업의 (편집된) 역할이 남아야 한다. 겹치는 권한 줄도 없어야 한다."""
+    from django.core.management import call_command
+
+    from apps.authorization.models import Role, RoleGrant
+    from apps.authorization.roles import replace_role
+    from apps.authorization.seed import SEED_ROLES, seed_roles
+    from apps.operations.backup import restore_backup
+
+    edited = [{"action": a, "ownership": o} for a, o in SEED_ROLES["AUTHOR"]["grants"] if a != "notes.amend"]
+    edited.append({"action": "exports.create", "ownership": "ANY"})
+    replace_role(actor_for(env.admin), "AUTHOR", edited, 1, meta())
+    ops().create_backup(env.tmp / "b")
+    call_command("flush", verbosity=0, interactive=False)
+    seed_roles(Role, RoleGrant)  # 새 환경의 0004 이관이 만든 시작 역할
+    restore_backup(env.tmp / "b")
+    got = list(RoleGrant.objects.filter(role_id="AUTHOR").values_list("action", "ownership"))
+    assert sorted(got) == sorted((x["action"], x["ownership"]) for x in edited)
+    assert Role.objects.get(name="AUTHOR").version == 2

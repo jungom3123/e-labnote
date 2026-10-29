@@ -31,13 +31,16 @@ def _role_ref(name: str) -> ResourceRef:
     return ResourceRef("role", uuid5(NAMESPACE_URL, f"eln:role:{name}"))
 
 
-def _grants_of(user_ids: Iterable) -> dict:
-    """실제 권한 = (지정된 역할의 권한 줄 ∪ ALLOW) − DENY. 활성 사용자만 키가 있다(행이 없는 사용자는 빠진다)."""
+def _grants_of(user_ids: Iterable, role_lines: Optional[dict] = None) -> dict:
+    """실제 권한 = (지정된 역할의 권한 줄 ∪ ALLOW) − DENY. 활성 사용자만 키가 있다(행이 없는 사용자는 빠진다).
+    role_lines={역할 이름: [(action, ownership)]}를 주면 그 역할은 저장 전 새 권한 줄로 계산한다(역할 편집 검사용)."""
     allow, deny = defaultdict(set), defaultdict(set)
+    role_lines = role_lines or {}
     for a in (RoleAssignment.objects.filter(user_id__in=user_ids, user__is_active=True)
               .select_related("role").prefetch_related("role__grants")):
         sid = str(a.scope_id) if a.scope_id else None
-        allow[a.user_id] |= {(rg.action, a.role.scope_type, sid, rg.ownership) for rg in a.role.grants.all()}
+        rows = role_lines[a.role_id] if a.role_id in role_lines else [(rg.action, rg.ownership) for rg in a.role.grants.all()]
+        allow[a.user_id] |= {(action, a.role.scope_type, sid, own) for action, own in rows}
     for g in PermissionGrant.objects.filter(user_id__in=user_ids, user__is_active=True):
         if g.effect == "ALLOW":
             allow[g.user_id].add(_key(g))
@@ -116,8 +119,9 @@ def capabilities(actor: ActorContext) -> dict:
 
 def catalog() -> list:
     return [
-        {"action": a, "label": label, "scope_types": sorted(scopes), "ownership": owns, "self_only": a in SELF_ONLY}
-        for a, (scopes, owns, label) in CATALOG.items()
+        {"action": a, "label": label, "description": description, "group": group,
+         "scope_types": sorted(scopes), "ownership": owns, "self_only": a in SELF_ONLY}
+        for a, (scopes, owns, label, description, group) in CATALOG.items()
     ]
 
 
@@ -171,6 +175,21 @@ def project_holders(action: str, project_id) -> list:
 
 # ---- 권한 변경 ----
 
+def _check_item(action, scope_type, ownership, scope_error="이 기능에 허용되지 않는 범위입니다.") -> Optional[str]:
+    """권한 한 줄 검사(Custom·역할 공통). 문제가 있으면 오류 문구, 없으면 None."""
+    spec = CATALOG.get(action) if isinstance(action, str) else None
+    if spec is None:
+        return "알 수 없는 기능입니다."
+    scopes, owns = spec[0], spec[1]
+    if scope_type not in scopes:
+        return scope_error
+    if ownership not in ("ANY", "SELF") or (ownership == "SELF" and not owns):
+        return "본인/다른 사람 범위를 쓸 수 없는 기능입니다."
+    if action in SELF_ONLY and ownership != "SELF":
+        return "다른 사람의 초안 열람은 부여할 수 없습니다(본인만)."
+    return None
+
+
 def _normalize(grants) -> set:
     if not isinstance(grants, list):
         raise ValidationFailedError(fields={"grants": "목록이어야 합니다."})
@@ -179,19 +198,9 @@ def _normalize(grants) -> set:
         g = g if isinstance(g, dict) else {}
         action, st, own = g.get("action"), g.get("scope_type"), g.get("ownership", "ANY")
         sid = g.get("scope_id")
-        spec = CATALOG.get(action)
-        if spec is None:
-            errors[str(i)] = "알 수 없는 기능입니다."
-            continue
-        scopes, owns, _ = spec
-        if st not in scopes:
-            errors[str(i)] = "이 기능에 허용되지 않는 범위입니다."
-            continue
-        if own not in ("ANY", "SELF") or (own == "SELF" and not owns):
-            errors[str(i)] = "본인/다른 사람 범위를 쓸 수 없는 기능입니다."
-            continue
-        if action in SELF_ONLY and own != "SELF":
-            errors[str(i)] = "다른 사람의 초안 열람은 부여할 수 없습니다(본인만)."
+        error = _check_item(action, st, own)
+        if error:
+            errors[str(i)] = error
             continue
         if st == "SYSTEM":
             sid = None

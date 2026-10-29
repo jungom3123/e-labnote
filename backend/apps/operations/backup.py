@@ -206,10 +206,19 @@ def restore_backup(source) -> dict:
     with transaction.atomic(), connection.constraint_checks_disabled():
         from apps.projects.models import Project
 
+        from apps.authorization.models import Role, RoleAssignment, RoleGrant
+
         Project.objects.filter(is_common=True).delete()  # 마이그레이션이 새로 만든 공통 업무 행 → 백업의 원래 행으로 대체
         with open(source / "db.json", encoding="utf-8") as f:
-            for obj in serializers.deserialize("json", f):
-                obj.save()
+            objs = list(serializers.deserialize("json", f))
+        # 백업에 역할이 있으면 이관이 만든 시작 역할을 백업 것으로 대체한다(권한 줄 ID가 달라 겹치거나 지운 줄이 남는다).
+        # 역할이 없는 구버전 백업은 시작 역할을 그대로 쓴다.
+        if any(o.object._meta.label_lower == "authorization.role" for o in objs):
+            RoleAssignment.objects.all().delete()
+            RoleGrant.objects.all().delete()
+            Role.objects.all().delete()
+        for obj in objs:
+            obj.save()
     connection.check_constraints()
     return {"restored_assets": len(manifest["assets"]), "search_documents": rebuild_all()}
 
