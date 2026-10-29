@@ -155,7 +155,7 @@ class HomeLayout(models.Model):
   - 길이 상한: `order`·`hidden` 각각 레지스트리 크기 이하(중복 검사로 자연히 보장되므로 별도 문구 없음). 본문 그 밖의 키는 무시하지 않고 `"body": "알 수 없는 항목: foo"` 422 (알림 설정과 같은 엄격성).
   - `hidden`이 `order`의 부분집합일 필요는 없다(어차피 둘 다 레지스트리 검사). 전부 숨겨도 허용(홈에 "표시할 화면이 없습니다. 화면 설정에서 켜세요." 안내, 9장).
 - **설계 제안** 감사기록 **없음**. 이유: 권한·데이터 공개·알림 수신에 영향이 없는 순수 화면 배치다. 알림 설정은 "승인·반려 알림을 끈 사실"이 검토 흐름 해명에 필요할 수 있어 기록하지만, 아이콘 순서는 해명 대상이 아니다. 대신 `updated_at`만 남긴다.
-- **설계 제안** REVIEW_ONLY 세션: GET 허용(홈이 REVIEW_ONLY에도 보이므로 저장된 숨김·순서를 적용해야 함), PUT은 `REVIEW_ONLY_WRITE_PATHS`에 넣지 않아 미들웨어에서 403 `MODE_RESTRICTED`. A-33의 "알림 설정은 PC 세션에서만 변경"과 같은 선이다. 홈의 `[화면 설정]` 버튼은 REVIEW_ONLY에서 숨긴다(두 구역 모두 저장 불가). 최종 여부는 O-18.
+- **설계 제안** REVIEW_ONLY 세션: GET 허용(홈이 REVIEW_ONLY에도 보이므로 저장된 숨김·순서를 적용해야 함), PUT은 `REVIEW_ONLY_WRITE_PATHS`에 넣지 않아 미들웨어에서 403 `MODE_RESTRICTED`. A-33의 "알림 설정은 PC 세션에서만 변경"과 같은 선이다. 홈의 `[화면 설정]` 버튼은 REVIEW_ONLY에서 숨긴다(두 구역 모두 저장 불가). **확정**(2026-10-29, O-18 해소).
 - `GET /me`·`/me/capabilities`는 바꾸지 않는다. 홈은 로그인 뒤 `/me/home-layout`·`/notifications`·`/notifications/summary`를 각각 읽는다(합치지 않음 — 알림 실패가 런처를 막지 않게).
 
 ## 8. 권한·보안
@@ -191,7 +191,7 @@ class HomeLayout(models.Model):
 
 | ID | 결정할 사항 | 임시 기준 | 결정 시점 |
 |---|---|---|---|
-| O-18 | REVIEW_ONLY(휴대폰) 세션이 홈 아이콘 설정을 **저장**할 수 있는가 | 읽기만 허용, 저장은 403 `MODE_RESTRICTED`, `[화면 설정]` 버튼 숨김(A-33과 같은 선). 허용으로 바꾸면 `REVIEW_ONLY_WRITE_PATHS`에 `me/home-layout` 한 줄 추가와 버튼 표시만 바뀐다 | T27 구현 전 |
+| O-18 | REVIEW_ONLY(휴대폰) 세션이 홈 아이콘 설정을 **저장**할 수 있는가 | 읽기만 허용, 저장은 403 `MODE_RESTRICTED`, `[화면 설정]` 버튼 숨김(A-33과 같은 선). 허용으로 바꾸면 `REVIEW_ONLY_WRITE_PATHS`에 `me/home-layout` 한 줄 추가와 버튼 표시만 바뀐다 → **확정 2026-10-29: 임시 기준대로 읽기만**(A-44에 함께 기록) | 해소 |
 
 ## 12. 문서 변경 목록 (T27에서 같은 변경으로 반영)
 
