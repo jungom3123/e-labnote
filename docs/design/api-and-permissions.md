@@ -1,6 +1,6 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.1(구현 전 계약) · 갱신: 2026-10-29 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md)
+> 상태: 설계 제안 v0.1(구현 전 계약) · 갱신: 2026-10-30 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md)
 
 아래 API는 아직 구현되지 않았다. OpenAPI는 구현 시 이 계약을 기준으로 생성·검증한다.
 
@@ -114,7 +114,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | GET | /projects/{id}/handover | `projects.manage`. 작성 중(DRAFT·RETURNED) 노트의 번호·작성자·담당자와 인계 후보(Approver가 아닌 Author)만. 초안 내용은 없다(A-29) |
 | GET / POST | /folders | 권한 있는 프로젝트를 담는 표시용 폴더 목록/생성 |
 | PATCH / DELETE | /folders/{id} | 이름·상위 폴더 변경/내용을 이동한 뒤 폴더만 삭제 |
-| GET / POST | /projects | 허용 프로젝트 목록/생성 |
+| GET / POST | /projects | 허용 프로젝트 목록/생성. 생성자는 그 프로젝트의 `projects.manage`·`projects.members.manage`·`permissions.manage`만 자동으로 받고 Author(`notes.create` 등)는 받지 않는다. Author·Approver는 Manager가 지정한다(A-47) |
 | GET / PATCH | /projects/{id} | 상세/정보 수정. expected_row_version |
 | POST | /projects/{id}/lifecycle | CLOSED/ARCHIVED/ACTIVE 전환, 사유·예상 버전 |
 | DELETE | /projects/{id} | 기록·참조 없는 빈 프로젝트만 삭제 |

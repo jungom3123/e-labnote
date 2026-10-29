@@ -1,7 +1,7 @@
 """T04 — 자료 범위 권한 (NFR-001, FR-009)."""
 import pytest
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, grant_author, meta
 
 pytestmark = pytest.mark.django_db
 
@@ -58,6 +58,7 @@ def test_project_scoped_experiments(admin, make_user):
     a = actor_for(admin)
     pa = create_project(a, ProjectInput("A", "A"), meta())
     pb = create_project(a, ProjectInput("B", "B"), meta())
+    grant_author(admin, pb)
     eb = cat().register_experiment(a, {"project_id": pb, "code": "E", "title": "B 실험"}, meta())
     member = make_user()
     PermissionGrant.objects.create(user=member, action="notes.read", scope_type="PROJECT", scope_id=pa)
@@ -80,6 +81,7 @@ def test_execution_cannot_use_lot_from_unreadable_collection(admin, make_user):
     mat = cat().register_material(a, {"collection_id": private, "code": "M", "name": "x"}, meta())
     lot = cat().register_lot(a, {"material_id": mat, "supplier_lot_code": "L1"}, meta())
     p = create_project(a, ProjectInput("P", "P"), meta())
+    grant_author(admin, p)
     exp = cat().register_experiment(a, {"project_id": p, "code": "E", "title": "t"}, meta())
     worker = make_user()
     PermissionGrant.objects.create(user=worker, action="notes.create", scope_type="PROJECT", scope_id=p)

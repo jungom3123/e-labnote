@@ -1,6 +1,11 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-10-29 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-10-30 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-10-30
+
+### 변경
+- **프로젝트 생성자는 Author를 자동으로 받지 않는다 (A-47):** 프로젝트를 만든 사람(실제로는 Manager)은 그 프로젝트의 관리 권한(`projects.manage`·`projects.members.manage`·`permissions.manage`)만 받는다. Author도 Approver처럼 Manager가 권한 화면에서 프로젝트마다 지정한다. **주의(사용자 영향):** Manager가 직접 노트를 쓰려면 새 프로젝트에서 자신을 Author로 지정해야 한다. 이미 만든 프로젝트의 기존 grant는 그대로 둔다(이관 없음).
 
 ## 2026-10-29
 

@@ -1,6 +1,6 @@
 # 홈 런처 화면·화면 계층 설계
 
-> 상태: 확정(사용자 결정 2026-10-29) + 설계 제안(기술 세부) · 갱신: 2026-10-29 · 관련 문서: [DESIGN.md](../../DESIGN.md), [기능 명세](../product/functional-spec.md), [API·권한](api-and-permissions.md), [구현 계획](../plans/implementation-plan.md)
+> 상태: 확정(사용자 결정 2026-10-29) + 설계 제안(기술 세부) · 갱신: 2026-10-30 · 관련 문서: [DESIGN.md](../../DESIGN.md), [기능 명세](../product/functional-spec.md), [API·권한](api-and-permissions.md), [구현 계획](../plans/implementation-plan.md)
 
 표기: 각 항목 앞에 **확정**(사용자 결정) 또는 **설계 제안**(구현용 초기안)을 적는다. 결정 필요 항목은 11장에 모았다. 이 문서는 다른 문서를 고치지 않는다. 필요한 문서 변경은 12장에 적었고 구현(T27)에서 함께 반영했다(2026-10-29, T27). 같은 날 **A-45**(숨김 제거, 순서 변경을 홈 편집 모드로, 4×3 그리드)를 반영했다. A-45로 바뀐 확정 문장은 지우지 않고 ~~취소선~~과 `(A-45로 대체)`로 표시했다. 같은 날 **A-46**(쓸 수 없는 화면 아이콘은 숨기지 않고 흐리게 + 자물쇠, 누르면 4초 안내, 검토 전용도 12개 표시)을 같은 방식(`(A-46으로 대체)`)으로 반영했다.
 
@@ -99,7 +99,7 @@
 | `audit` | 변경 이력 | `#/audit` | 흐림 | `audit.read` | `/audit-events` `authorize(audit.read)` | 시계 바늘 + 되감기 화살표 |
 | `operations` | 서버·백업 | `#/operations` | 흐림 | `operations.view` | `/operations/*` `authorize(operations.view)` | 서버 상자 2단 + 상태 점 |
 
-- **설계 제안**(A-46) 기본 묶음으로 보면: Author(프로젝트 범위)는 검토하기·템플릿·사용자·권한·변경 이력·서버·백업 5개가, Approver는 노트 쓰기·템플릿·사용자·권한·변경 이력·서버·백업 5개가, Manager(시스템 범위 + 모든 사용자 기본 `notes.read`)는 노트 쓰기·템플릿·검토하기 3개가 흐리다. 템플릿은 자료 모음(`catalog.read`)을 받은 사람만 열린다(모음을 만든 사람은 자동으로 받음). 따라서 기본 역할 묶음(Author·Approver·Manager)과 최초 관리자 모두 `catalog.read`를 받거나 모음을 직접 만들기 전까지는 템플릿이 흐리다. 프로젝트를 만든 사람은 그 프로젝트의 `permissions.manage`를 받으므로 사용자·권한이 열린다(서버 `GET /users`도 같은 기준). `can()`은 어느 범위든 그 기능 코드가 하나라도 있으면 참이다. 흐림은 편의일 뿐이고 서버 검사는 바꾸지 않는다(규칙 6).
+- **설계 제안**(A-46) 기본 묶음으로 보면: Author(프로젝트 범위)는 검토하기·템플릿·사용자·권한·변경 이력·서버·백업 5개가, Approver는 노트 쓰기·템플릿·사용자·권한·변경 이력·서버·백업 5개가, Manager(시스템 범위 + 모든 사용자 기본 `notes.read`)는 노트 쓰기·템플릿·검토하기 3개가 흐리다. 템플릿은 자료 모음(`catalog.read`)을 받은 사람만 열린다(모음을 만든 사람은 자동으로 받음). 따라서 기본 역할 묶음(Author·Approver·Manager)과 최초 관리자 모두 `catalog.read`를 받거나 모음을 직접 만들기 전까지는 템플릿이 흐리다. 프로젝트를 만든 사람은 그 프로젝트의 `permissions.manage`를 받으므로 사용자·권한이 열린다(서버 `GET /users`도 같은 기준). 생성자는 Author를 자동으로 받지 않으므로(A-47) 프로젝트를 만들어도 노트 쓰기는 Manager가 자신을 Author로 지정하기 전까지 흐리다. `can()`은 어느 범위든 그 기능 코드가 하나라도 있으면 참이다. 흐림은 편의일 뿐이고 서버 검사는 바꾸지 않는다(규칙 6).
 - **설계 제안** 프론트는 `frontend/src/features/home/registry.ts`에 `{ id, label, href, review?, needs?, badge? }`(`review`: 검토 전용 세션에서 열림, `needs`: 필요 권한)와 `blockOf(item, reviewOnly, can) → "mode" | "permission" | null`, `orderedItems(layout)`를, `frontend/src/features/home/icons.tsx`에 `id → <svg>`(자물쇠 포함)를 둔다. 서버는 `backend/apps/accounts/home_layout.py`에 `LAUNCHER_IDS = ("daily", "search", …)` 튜플(위 순서)을 둔다. 두 목록은 같아야 하며 어긋남은 e2e(AT-083)에서 전체 ID로 PUT해 잡는다.
 - **확정** 2단계 상단 줄의 "모든 화면" 팝오버와 홈 그리드는 같은 레지스트리·같은 ~~표시 조건~~ 흐림 조건(A-46)·같은 사용자 설정(~~숨김·~~순서)을 쓴다. 숨김은 A-45로 없앴다.
 - 아이콘 추가 규칙: 새 화면이 생기면 양쪽 레지스트리에 ID를 더한다. 저장된 사용자 순서에 없는 ID는 기본 순서대로 **뒤에** 붙으므로 새 아이콘은 자동으로 보인다(5.3).

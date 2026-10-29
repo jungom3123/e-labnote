@@ -3,7 +3,7 @@ import io
 
 import pytest
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, grant_author, meta
 from tests.integration.test_submission import complete_draft, decide, grant, open_review, submit
 
 pytestmark = pytest.mark.django_db
@@ -30,6 +30,7 @@ def world(make_user, settings, tmp_path):
     admin = make_user("admin", admin=True)
     a = create_project(actor_for(admin), ProjectInput("P-A", "합성"), meta())
     b = create_project(actor_for(admin), ProjectInput("P-B", "비공개 과제"), meta())
+    grant_author(admin, a)
     writer, reviewer, reader = make_user("writer"), make_user("reviewer"), make_user("reader")
     for p in (a, b):
         grant(writer, p, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "notes.amend")

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen } from "./helpers";
+import { apiCall, createProject, grantAuthorToSelf, loginAs, openScreen } from "./helpers";
 
 test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 종료할 수 있다", async ({ page }) => {
   await loginAs(page, E2E_USER);
@@ -51,6 +51,7 @@ test("배합번호 형식을 고르면 행 추가 시 번호가 이어서 발급
 
   const project = (await apiCall(page, "GET", "/projects")).json.data.find((p: { code: string }) => p.code === "FMT-1");
   expect(project.formulation_format).toBe("F");
+  await grantAuthorToSelf(page, project.id); // 배합번호 발급은 notes.create(Author)가 필요하고 생성자는 자동으로 받지 않는다(A-47)
   const codes = [];
 
   for (let i = 0; i < 2; i++) codes.push((await apiCall(page, "POST", `/projects/${project.id}/formulation-numbers`, {})).json.data.code);
@@ -65,7 +66,7 @@ test("배합번호 형식을 고르면 행 추가 시 번호가 이어서 발급
 test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Author에게 인계한다 (AT-051)", async ({ browser }) => {
   const admin = await (await browser.newContext()).newPage();
   await loginAs(admin, E2E_USER);
-  const projectId = (await apiCall(admin, "POST", "/projects", { code: "HO-1", name: "인계" })).json.data.id;
+  const projectId = (await createProject(admin, { code: "HO-1", name: "인계" })).json.data.id;
   const users = (await apiCall(admin, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(admin, "GET", `/users/${m.id}/permission-grants`)).json.data;

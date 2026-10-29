@@ -1,7 +1,7 @@
 """T10 — FR-012, FR-013 / AT-033, AT-034."""
 import pytest
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, grant_author, meta
 from tests.integration.test_submission import _attach, complete_draft, decide, grant, open_review, submit
 
 pytestmark = pytest.mark.django_db
@@ -29,6 +29,8 @@ def world(make_user, settings, tmp_path):
     admin = make_user("admin", admin=True)
     project = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
     other_project = create_project(actor_for(admin), ProjectInput("P-2", "분석"), meta())
+    grant_author(admin, project)
+    grant_author(admin, other_project)
     writer, reviewer, reader = make_user("writer"), make_user("reviewer"), make_user("reader")
     grant(writer, project, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "notes.amend", "comments.write")
     grant(reviewer, project, "notes.read", "notes.review", "comments.write")

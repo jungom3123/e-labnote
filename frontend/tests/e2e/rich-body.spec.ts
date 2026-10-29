@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, loginAs } from "./helpers";
+import { createProject, loginAs } from "./helpers";
 
 // T23 / AT-073: 제목·목록·아래/위첨자·표가 저장·다시 열기 후에도 유지된다.
 test("본문에 제목·첨자·목록·표를 넣고 저장하면 다시 열어도 유지된다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await apiCall(page, "POST", "/projects", { code: "RICH-1", name: "본문 서식" });
+  await createProject(page, { code: "RICH-1", name: "본문 서식" });
   await page.goto("/#/daily");
   await page.getByLabel("업무일").fill("2026-09-01");
   await page.getByRole("button", { name: "노트 추가" }).click();

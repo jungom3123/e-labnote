@@ -68,3 +68,37 @@ export async function openScreen(page: Page, label: string | RegExp) {
 
   await link.click({ force: (await link.getAttribute("aria-disabled")) === "true" });
 }
+
+const AUTHOR_GRANTS = [
+  ["notes.read", "ANY"], ["notes.create", "ANY"], ["notes.draft.read", "SELF"], ["notes.edit", "SELF"],
+  ["notes.submit", "SELF"], ["notes.amend", "ANY"], ["comments.write", "ANY"],
+];
+
+/** 생성자는 관리 권한만 받으므로(A-47) 노트를 쓰는 시험은 자신에게 Author를 명시적으로 준다. */
+export async function grantAuthorToSelf(page: Page, projectId: string) {
+  const me = (await apiCall(page, "GET", "/me")).json.data;
+  const g = (await apiCall(page, "GET", `/users/${me.id}/permission-grants`)).json.data;
+
+  const res = await apiCall(page, "PUT", `/users/${me.id}/permission-grants`, {
+    grants: [...g.grants, ...AUTHOR_GRANTS.map(([action, ownership]) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership }))],
+    expected_authz_epoch: g.authz_epoch, reason: "Author 지정",
+  });
+
+  expect(res.status).toBe(200);
+}
+
+/** 화면에서 만든 프로젝트(코드로 찾음)에 자신을 Author로 지정한다. */
+export async function grantAuthorByCode(page: Page, code: string) {
+  const project = (await apiCall(page, "GET", "/projects")).json.data.find((p: { code: string }) => p.code === code);
+
+  await grantAuthorToSelf(page, project.id);
+}
+
+/** API로 프로젝트를 만들고 자신을 Author로 지정한다. */
+export async function createProject(page: Page, body: JsonBody) {
+  const created = await apiCall(page, "POST", "/projects", body);
+
+  await grantAuthorToSelf(page, created.json.data.id);
+
+  return created;
+}

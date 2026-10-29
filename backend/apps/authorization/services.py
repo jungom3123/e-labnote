@@ -288,10 +288,9 @@ def replace_grants(
 
 # ---- 프로젝트 수명주기 연동 ----
 
-# 생성자는 그 프로젝트의 관리자이자 Author다. Approver는 Manager가 따로 지정한다(A-28, A-31).
+# 생성자는 그 프로젝트의 관리 권한만 받는다. Author·Approver는 Manager가 프로젝트마다 지정한다(A-28, A-31, A-47).
 PROJECT_CREATOR_PRESET = [
     ("projects.manage", "ANY"), ("projects.members.manage", "ANY"), ("permissions.manage", "ANY"),
-    *ROLE_PRESETS["AUTHOR"]["grants"],
 ]
 
 

@@ -3,7 +3,7 @@ import datetime as dt
 
 import pytest
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, grant_author, meta
 
 pytestmark = pytest.mark.django_db
 
@@ -34,7 +34,9 @@ def project(admin):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    return create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    p = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    grant_author(admin, p)
+    return p
 
 
 @pytest.fixture
@@ -42,7 +44,9 @@ def project2(admin):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    return create_project(actor_for(admin), ProjectInput("P-2", "분석"), meta())
+    p = create_project(actor_for(admin), ProjectInput("P-2", "분석"), meta())
+    grant_author(admin, p)
+    return p
 
 
 def test_project_alone_creates_draft(admin, project):

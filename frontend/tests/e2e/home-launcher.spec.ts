@@ -1,7 +1,7 @@
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
 
 // AT-082: 로그인하면 1단계 홈, 타일로 2단계 화면, 홈 버튼으로 돌아온다.
 test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async ({ browser }) => {
@@ -142,7 +142,7 @@ test("흐린 아이콘을 누르면 권한을 다시 읽고 이제 쓸 수 있�
 test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리된다", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
   await loginAs(writer, E2E_USER);
-  const projectId = (await apiCall(writer, "POST", "/projects", { code: "HL-1", name: "홈 알림" })).json.data.id;
+  const projectId = (await createProject(writer, { code: "HL-1", name: "홈 알림" })).json.data.id;
   const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
 

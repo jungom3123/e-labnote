@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, decideVia, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, decideVia, loginAs, openScreen, submitVia } from "./helpers";
 
 test("개정본·서명·변경 비교·의견 이력과 감사 조회", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -9,7 +9,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await loginAs(member, E2E_MEMBER);
 
   // 준비: v1 제출 → 반려 → v2 제출 → 승인 (API)
-  const projectId = (await apiCall(writer, "POST", "/projects", { code: "HIS-1", name: "이력" })).json.data.id;
+  const projectId = (await createProject(writer, { code: "HIS-1", name: "이력" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;

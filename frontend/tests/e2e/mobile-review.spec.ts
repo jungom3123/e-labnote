@@ -1,11 +1,11 @@
 import { devices, expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
 
 test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직접 API로도 막힌다", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
   await loginAs(writer, E2E_USER);
-  const projectId = (await apiCall(writer, "POST", "/projects", { code: "MOB-1", name: "모바일" })).json.data.id;
+  const projectId = (await createProject(writer, { code: "MOB-1", name: "모바일" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
