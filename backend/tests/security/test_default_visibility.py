@@ -53,8 +53,10 @@ def test_admin_can_revoke_default_read(world):
 
     view = complete_draft(world)
     submit(world, view)
+    from apps.authorization.models import PermissionGrant
+
     viewer = new_user(world.admin, "viewer")
-    put_grants(world.admin, viewer, [])
+    PermissionGrant.objects.create(user=viewer, action="notes.read", scope_type="SYSTEM", effect="DENY")
     with pytest.raises((PermissionDeniedError, NotFoundError)):
         list_revisions(actor_for(viewer), view.note_id)
 
@@ -91,11 +93,12 @@ def test_writer_and_reviewer_roles_cannot_overlap_in_a_project(world):
 
 
 def test_role_presets_match_roles():
-    from apps.authorization.policy import ROLE_PRESETS, WRITE_ACTIONS
+    from apps.authorization.policy import WRITE_ACTIONS
+    from apps.authorization.seed import SEED_ROLES
 
-    author = {a for a, _ in ROLE_PRESETS["AUTHOR"]["grants"]}
-    approver = {a for a, _ in ROLE_PRESETS["APPROVER"]["grants"]}
-    manager = {a for a, _ in ROLE_PRESETS["MANAGER"]["grants"]}
+    author = {a for a, _ in SEED_ROLES["AUTHOR"]["grants"]}
+    approver = {a for a, _ in SEED_ROLES["APPROVER"]["grants"]}
+    manager = {a for a, _ in SEED_ROLES["MANAGER"]["grants"]}
     assert WRITE_ACTIONS <= author and "notes.review" not in author
     assert "notes.review" in approver and not (WRITE_ACTIONS & approver)
     assert {"users.manage", "permissions.manage"} <= manager and not (manager & (WRITE_ACTIONS | {"notes.review"}))

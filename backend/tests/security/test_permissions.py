@@ -145,7 +145,12 @@ def test_last_system_admin_cannot_drop_own_management(make_user):
     from apps.authorization.services import replace_grants
     from apps.core.errors import DomainError
 
+    from apps.authorization.models import RoleAssignment
+
     admin = make_user(admin=True)
+    # 구 체크박스 API는 ALLOW 행만 바꾸므로 관리 권한을 역할 대신 ALLOW 행으로 둔다(Task 3에서 역할 기준으로 교체).
+    RoleAssignment.objects.filter(user=admin, role_id="MANAGER").delete()
+    give(admin, g("users.manage", "SYSTEM", None), g("permissions.manage", "SYSTEM", None))
     with pytest.raises(DomainError) as e:
         replace_grants(actor_for(admin), admin.id, [], actor_for(admin).authz_epoch, meta())
     assert code_of(e) == "STATE_CONFLICT"

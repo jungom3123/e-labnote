@@ -79,6 +79,16 @@ def _clear_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def ensure_roles(db):
+    """시작 역할은 0004 이관이 만든다. transaction=True 시험의 flush 뒤에는 다시 채운다."""
+    from apps.authorization.models import Role, RoleGrant
+    from apps.authorization.seed import seed_roles
+
+    if not Role.objects.exists():
+        seed_roles(Role, RoleGrant)
+
+
 def actor_for(user):
     from apps.core.contracts import ActorContext, SessionMode
 
@@ -89,13 +99,9 @@ def actor_for(user):
 def grant_author(user, project_id):
     """프로젝트 생성자는 Author를 자동으로 받지 않는다(A-47). 노트를 쓰는 시험은 Author 묶음을 명시적으로 준다.
     역할 분리 검사(A-28)를 거치지 않으므로 같은 사용자·프로젝트에 Approver를 주는 시험에는 쓰지 않는다."""
-    from apps.authorization.models import PermissionGrant
-    from apps.authorization.policy import ROLE_PRESETS
+    from apps.authorization.services import assign_role
 
-    for action, own in ROLE_PRESETS["AUTHOR"]["grants"]:
-        PermissionGrant.objects.get_or_create(
-            user=user, action=action, scope_type="PROJECT", scope_id=project_id, ownership=own
-        )
+    assign_role(user, "AUTHOR", project_id)
 
 
 def meta(key=None, reason="시험"):

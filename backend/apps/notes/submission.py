@@ -285,11 +285,11 @@ def get_revision(actor: ActorContext, note_id, revision_id) -> dict:
 def list_reviewers(actor: ActorContext, project_id) -> list:
     """제출 화면의 검토자 후보: 이 프로젝트 검토 권한이 있는 활성 사용자(본인 제외)."""
     from apps.accounts.models import User
-    from apps.authorization.models import PermissionGrant
+    from apps.authorization.services import project_holders
 
     authorize(actor, "notes.create", ResourceRef("project", project_id))
-    ids = PermissionGrant.objects.filter(action="notes.review", scope_type="PROJECT", scope_id=project_id).values_list("user_id", flat=True)
+    ids = project_holders("notes.review", project_id)
     return [
         {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name}
-        for u in User.objects.filter(id__in=list(ids), is_active=True).exclude(id=actor.user_id).order_by("login_name")
+        for u in User.objects.filter(id__in=ids, is_active=True).exclude(id=actor.user_id).order_by("login_name")
     ]

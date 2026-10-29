@@ -42,7 +42,7 @@ def test_revoking_default_catalog_read_hides_foreign_collections(make_user):
     kim, lee = make_user("kim"), make_user("lee")
     grant_default_user(lee)
     coll = cat().create_collection(actor_for(kim), {"scope": "PERSONAL", "name": "김 자료"}, meta())
-    PermissionGrant.objects.filter(user=lee, action="catalog.read", scope_type="SYSTEM").delete()
+    PermissionGrant.objects.create(user=lee, action="catalog.read", scope_type="SYSTEM", effect="DENY")
     assert cat().list_collections(actor_for(lee)) == []
     with pytest.raises(PermissionDeniedError):
         cat().list_materials(actor_for(lee), coll)

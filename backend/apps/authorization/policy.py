@@ -37,27 +37,8 @@ CATALOG = {
     "exports.archive_all": ({S}, False, "제한 자료 포함 보존용 내보내기"),
 }
 
-# 최초 관리자(createsuperuser) 기본 체크. exports.archive_all은 별도 명시 부여.
-BOOTSTRAP_ADMIN = ["users.manage", "permissions.manage", "operations.view", "audit.read", "projects.create"]
-
-# 로그인 사용자 기본 묶음(A-20, A-48): 모든 프로젝트의 제출 노트 열람 + 모든 자료 묶음 열람(원본 파일 제외).
-# 관리자가 인원별로 회수할 수 있다. 수정(catalog.manage·templates.manage)과 원본(assets.*)은 묶음별 grant가 따로 필요하다.
-DEFAULT_USER = [("notes.read", "SYSTEM"), ("catalog.read", "SYSTEM")]
-
 # 남의 초안 열람(ANY)은 부여하지 않는다(A-29). 담당 인계는 responsible_user로 처리한다(A-30).
 SELF_ONLY = {"notes.draft.read"}
 
 # Author 작성 계열과 Approver 검토는 같은 프로젝트에서 한 사람에게 함께 주지 않는다(A-28, A-31, D-24).
 WRITE_ACTIONS = {"notes.create", "notes.edit", "notes.submit", "notes.amend"}
-
-# 역할 묶음(A-31). Author·Approver는 프로젝트 범위, Manager는 시스템 범위. 묶음은 체크박스를 채우는 편의일 뿐이다.
-ROLE_PRESETS = {
-    "AUTHOR": {"label": "Author", "scope": "PROJECT", "grants": [
-        ("notes.read", "ANY"), ("notes.create", "ANY"), ("notes.draft.read", "SELF"), ("notes.edit", "SELF"),
-        ("notes.submit", "SELF"), ("notes.amend", "ANY"), ("comments.write", "ANY"),
-    ]},
-    "APPROVER": {"label": "Approver", "scope": "PROJECT", "grants": [
-        ("notes.read", "ANY"), ("notes.review", "ANY"), ("comments.write", "ANY"),
-    ]},
-    "MANAGER": {"label": "Manager", "scope": "SYSTEM", "grants": [(a, "ANY") for a in BOOTSTRAP_ADMIN]},
-}

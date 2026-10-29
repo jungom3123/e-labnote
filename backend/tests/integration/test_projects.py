@@ -157,15 +157,17 @@ def test_common_project_cannot_be_closed_or_deleted(admin):
         assert e.value.code == "STATE_CONFLICT"
 
 
-def test_empty_project_delete_is_audited_and_clears_grants(admin):
+def test_delete_removes_role_assignments(admin):
     from apps.audit.models import AuditEvent
-    from apps.authorization.models import PermissionGrant
+    from apps.authorization.models import PermissionGrant, RoleAssignment
     from apps.projects.models import Project
 
     pid = svc().create_project(actor_for(admin), inp(), meta())
+    RoleAssignment.objects.create(user=admin, role_id="AUTHOR", scope_id=pid)
     svc().delete_project(actor_for(admin), pid, meta(reason="잘못 생성"))
     assert not Project.objects.filter(id=pid).exists()
     assert not PermissionGrant.objects.filter(scope_type="PROJECT", scope_id=pid).exists()
+    assert not RoleAssignment.objects.filter(scope_id=pid).exists()
     assert AuditEvent.objects.filter(action="project.deleted", resource_id=pid, reason="잘못 생성").exists()
 
 

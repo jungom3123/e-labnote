@@ -24,7 +24,7 @@ def my_capabilities(request):
 def permission_grants(request, user_id):
     actor = actor_of(request)
     if request.method == "GET":
-        return ok({**services.manageable_grants(actor, user_id), "catalog": services.catalog(), "roles": services.role_presets()})
+        return ok({**services.manageable_grants(actor, user_id), "catalog": services.catalog(), "roles": []})
     data = body(request)
     reason = data.get("reason")
     epoch = data.get("expected_authz_epoch")

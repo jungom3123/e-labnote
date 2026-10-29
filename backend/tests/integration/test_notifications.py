@@ -109,7 +109,8 @@ def test_system_notifications_hidden_when_grant_revoked(api, make_user):
     from apps.authorization.models import PermissionGrant
 
     admin, _ = system_world(make_user, api)
-    PermissionGrant.objects.filter(user=admin, action__in=["users.manage", "operations.view"]).delete()
+    for action in ("users.manage", "operations.view"):  # Manager 역할에서 회수
+        PermissionGrant.objects.create(user=admin, action=action, scope_type="SYSTEM", effect="DENY")
     got = kinds(admin)
     assert set(got) == {"BACKUP_DUE", "PASSWORD_RESET_REQUESTED"}
     for n in got.values():
