@@ -293,3 +293,25 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
   input[type="checkbox"] { width: 24px; height: 24px; }
   summary { padding: 10px 0; }
 }
+
+/* 홈 런처 타일(home-launcher-spec 3.2) */
+.launcher { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-lg); }
+.launcher li + li { margin-top: 0; }
+.launcher-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md);
+  min-height: 112px; padding: var(--space-lg); text-align: center; text-decoration: none; color: var(--color-fg);
+  background: var(--color-canvas); border-radius: var(--radius-card); box-shadow: var(--shadow-low);
+}
+.launcher-tile:hover .launcher-label { color: var(--color-primary-stronger); }
+.launcher-tile:active { transform: scale(0.98); box-shadow: var(--shadow-pressed); }
+.launcher-tile[aria-current="page"] { box-shadow: var(--shadow-pressed); }
+.launcher-tile .badge { position: absolute; top: var(--space-md); right: var(--space-md); }
+.launcher-icon { width: 32px; height: 32px; flex: none; }
+.launcher-label { font-size: 16px; line-height: 24px; font-weight: 600; }
+.launcher-compact { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--space-md); }
+.launcher-compact .launcher-tile { min-height: 88px; padding: var(--space-md); }
+.launcher-compact .launcher-icon { width: 24px; height: 24px; }
+.launcher-compact .launcher-label { font-size: 14px; line-height: 21px; }
+@media (prefers-reduced-motion: reduce) {
+  .launcher-tile:active { transform: none; }
+}
