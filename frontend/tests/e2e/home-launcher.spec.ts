@@ -291,6 +291,28 @@ test("화면 설정에서 홈 아이콘 표시·순서와 알림 설정을 저�
   }
 });
 
+// 최종 검토: 모르는 ID가 와도 창이 죽지 않고(12행), 맨 위/아래로 옮긴 뒤 포커스가 반대 화살표로 간다.
+test("화면 설정은 모르는 ID를 건너뛰고 이동 후 포커스를 유지한다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.route("**/api/v1/me/home-layout", async (r) => {
+    if (r.request().method() !== "GET") return r.continue();
+    const body = await (await r.fetch()).json();
+
+    await r.fulfill({ json: { ...body, data: { ...body.data, order: [...body.data.order, "zzz"] } } });
+  });
+  await page.goto("/#/");
+  await page.getByRole("button", { name: "화면 설정" }).click();
+  const dialog = page.getByRole("dialog", { name: "화면 설정" });
+
+  await expect(dialog.getByRole("checkbox")).toHaveCount(12);
+  const second = dialog.getByRole("listitem").nth(1).getByRole("checkbox");
+  const label = ((await second.getAttribute("aria-label")) ?? "").replace(/ 표시$/, "");
+
+  await dialog.getByRole("button", { name: `${label} 위로` }).click();
+  await expect(dialog.getByRole("button", { name: `${label} 위로` })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: `${label} 아래로` })).toBeFocused();
+});
+
 test("서버가 저장을 거부하면 창 안에 메시지를 보이고 입력을 유지한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await page.route("**/api/v1/me/home-layout", (r) => r.request().method() === "PUT"
