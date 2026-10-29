@@ -155,7 +155,8 @@ def _plan_access(actor: ActorContext, target_user_id: UUID, data) -> _Plan:
     after = _expand(new.assignments, new.custom, table)
     _assert_roles_separate(after)
     # _covers는 SYSTEM 키를 먼저 인정하므로 그 아래 범위의 DENY는 효과가 없다. 저장해 놓고 안 듣는 일이 없게 거부한다.
-    if any(c[4] == "DENY" and c[1] != "SYSTEM" and _covers(after, c[0], "SYSTEM", None, c[3]) for c in wanted.custom):
+    # 이번에 새로 넣는 행만 본다. 이미 저장된 DENY는 나중에 SYSTEM 역할이 바뀌어 무효가 돼도 프로젝트 담당이 지울 수 없으니 막지 않는다.
+    if any(c[4] == "DENY" and c[1] != "SYSTEM" and _covers(after, c[0], "SYSTEM", None, c[3]) for c in add_custom):
         raise ValidationFailedError(fields={"custom": SYSTEM_DENY})
     return _Plan(current, wanted, new, add_assign, remove_assign, add_custom, remove_custom,
                  _expand(current.assignments, current.custom, table), after)

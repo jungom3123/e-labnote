@@ -443,6 +443,28 @@ def test_project_manager_cannot_remove_deny(make_user):
     ).exists()
 
 
+def test_existing_ineffective_deny_does_not_block_pm(make_user):
+    """저장된 프로젝트 DENY가 SYSTEM 역할 변경으로 무효가 돼도, 담당이 그대로 다시 보내면 422/403 없이 통과한다."""
+    from apps.authorization.models import PermissionGrant, Role
+    from apps.authorization.roles import replace_role
+    from apps.authorization.services import assign_role, grant_default_user, holds
+    from tests.conftest import meta
+
+    admin, pm, x = make_user(admin=True), make_user(), make_user()
+    assign_role(pm, "APPROVER", A)
+    give(pm, g("permissions.manage"))
+    grant_default_user(x)
+    only_catalog = [{"action": "catalog.read", "ownership": "ANY"}]
+    replace_role(actor_for(admin), "DEFAULT_USER", only_catalog, Role.objects.get(name="DEFAULT_USER").version, meta())
+    put_access(admin, x, access((A, ["APPROVER"], [c("notes.read", "DENY")]), system_roles=["DEFAULT_USER"]))
+    assert not holds(x.id, "notes.read", A)  # 이 시점엔 DENY가 듣는다
+    version = Role.objects.get(name="DEFAULT_USER").version
+    replace_role(actor_for(admin), "DEFAULT_USER", lines("DEFAULT_USER"), version, meta())
+    assert holds(x.id, "notes.read", A)  # 이제 프로젝트 DENY는 SYSTEM 허용에 가려진다
+    put_access(pm, x, access((A, ["APPROVER"], [c("notes.read", "DENY")])))
+    assert PermissionGrant.objects.filter(user=x, action="notes.read", scope_id=A, effect="DENY").exists()
+
+
 def test_access_put_conflict_on_person(make_user):
     """이미 Author인 사람에게 Custom으로 검토를 켜면 실제 권한 기준으로 막힌다(구 API 회귀 시험 이전)."""
     from apps.authorization.services import assign_role

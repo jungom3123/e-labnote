@@ -118,6 +118,21 @@ def test_cannot_deactivate_last_system_admin(api, make_user):
     assert admin.is_active is True
 
 
+def test_deactivating_non_admin_never_hits_admin_check(api, make_user):
+    """시스템에 전체 관리자가 없어도(구 데이터·복구) 관리자가 아닌 대상은 비활성화된다."""
+    from tests.security.test_permissions import g, give
+
+    clerk = make_user("clerk")
+    plain = make_user("plain")
+    give(clerk, g("users.manage", "SYSTEM", None))
+    a = api()
+    a.login("clerk")
+    res = a.post(f"/api/v1/users/{plain.id}/deactivate", {"reason": "x"}, key="k1")
+    assert res.status_code == 200
+    plain.refresh_from_db()
+    assert plain.is_active is False
+
+
 def test_command_requires_idempotency_key(api, make_user):
     make_user("admin", admin=True)
     target = make_user("kim")
