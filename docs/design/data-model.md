@@ -49,11 +49,22 @@ P1 ImportSnapshot ── 원본 버전·선택 범위·선택된 값
 | Folder | id, name, parent_id, display_order | 순환 금지. 권한 상속 없음 |
 | Project | id, code, name, folder_id, status, created_by, formulation_format | code 유일. ACTIVE/CLOSED/ARCHIVED. 파일 저장 경로와 독립. formulation_format: HASH/F/PROJECT_EXP 또는 미정, 첫 배합번호 발급 뒤 변경 불가(T22) |
 | ProjectMembership | project_id, user_id, active | 한 사용자·프로젝트 조합 유일. 비활성 이력은 감사기록에 보존 |
-| PermissionGrant | id, user_id, action, scope_type, scope_id, ownership_scope | 명시적 허용만 저장. 체크 해제는 허용 제거. 상태 불변 규칙은 별도 강제 |
+| Role | name(PK), label, scope_type, version, updated_at | 역할 정의(D-26). scope_type=PROJECT/SYSTEM. 시작 데이터 4개: `AUTHOR`·`APPROVER`(PROJECT), `MANAGER`·`DEFAULT_USER`(SYSTEM, 표시 이름 "기본 사용자"). version은 낙관적 잠금(`PUT /roles/{name}`의 expected_version). 추가·삭제·이름 변경 없음(A-49) |
+| RoleGrant | id, role_id, action, ownership | 역할의 권한 줄. unique(role, action). action은 `CATALOG`의 기능이고 역할의 scope_type을 허용해야 한다. 역할 편집은 줄 전체를 지우고 다시 만든다(이 행을 참조하는 FK 없음). 역할 삭제 시 CASCADE |
+| RoleAssignment | id, user_id, role_id, scope_id | 역할 지정. 시스템 역할이면 scope_id NULL, 프로젝트 역할이면 프로젝트 ID(모양이 어긋나면 422). unique(user, role, scope_id) + scope_id IS NULL일 때 unique(user, role) 부분 제약(NULL끼리는 같은 값으로 보지 않으므로). user·role은 PROTECT. 프로젝트 삭제 시 `revoke_scope`가 지운다 |
+| PermissionGrant | id, user_id, action, scope_type, scope_id, ownership, effect | Custom 권한(D-26). effect=ALLOW(더함)/DENY(뺌), 기본 ALLOW. unique(user, action, scope_type, scope_id, ownership, effect)(이름 `uniq_grant`). 같은 키에 ALLOW·DENY를 함께 두는 요청은 서비스가 422로 거부한다. 체크 해제는 행 삭제(변경 이력은 감사기록). 상태 불변 규칙은 별도 강제 |
 | ResponsibilityTransfer | id, object_type, object_id, from_user_id, to_user_id, reason, at | 작성자 ID를 변경하지 않고 현재 담당자를 인계 |
 | HomeLayout | user_id(PK), order, hidden, updated_at | 사용자 1:1(`apps.accounts`, D-25). `order`·`hidden`은 화면 ID 문자열 JSON 목록이며 허용 ID는 서버 레지스트리(`LAUNCHER_IDS`)가 정한다. 레지스트리 검증·정규화는 서비스가 하고 DB 제약은 아니다. 권한·표시 조건과 무관한 UI 설정이라 감사 대상이 아니다. 행이 없으면 기본 배치 |
 
-PermissionGrant의 scope_type은 SYSTEM/PROJECT/COLLECTION으로 제한한다. 소유 범위는 SELF/ANY이다. 잘못된 action·scope 조합은 저장 시 검증한다. 역할 프리셋을 적용하면 실제 체크박스 grant로 복사하며 숨은 다단계 상속을 만들지 않는다.
+PermissionGrant의 scope_type은 SYSTEM/PROJECT/COLLECTION으로 제한한다. 소유 범위는 SELF/ANY이다. 잘못된 action·scope 조합은 저장 시 검증한다. 역할은 복사하지 않고 지정으로 저장하며, 요청마다 서버가 실제 권한을 계산한다(D-26):
+
+```
+실제 권한 = ( ⋃ 지정된 역할의 RoleGrant를 (action, role.scope_type, assignment.scope_id, ownership)로 펼친 것
+             ∪ PermissionGrant[effect=ALLOW] )
+           − PermissionGrant[effect=DENY]
+```
+
+DENY는 같은 action·scope_type(정확히 일치)·scope_id의 키를 빼고, ownership `ANY`인 DENY는 `SELF` 키도 함께 뺀다. 비활성 사용자는 빈 집합이다(지정·Custom 행은 남긴다, 규칙 10). 역할은 한 단계뿐이며 숨은 다단계 상속을 만들지 않는다. 역할 정의를 바꾸면 그 역할의 지정 대상 전원의 `authz_epoch`가 오른다. 이관 `authorization/0004_roles`는 시작 역할을 만들고 활성 사용자 전원에 `DEFAULT_USER`를 지정하며, 기본 열람 SYSTEM 행(`notes.read`·`catalog.read`)은 지우고(없던 사람은 DENY 행으로 회수 상태 보존) 나머지 행은 ALLOW로 둔다. 되돌리기는 지원하지 않는다.
 
 ## 4. 자료 접근 범위와 기본 자료 모델
 
@@ -182,7 +193,7 @@ scan_state는 PENDING/CLEAN/QUARANTINED/FAILED이다. extraction status는 NOT_R
 
 | 엔터티 | 주요 필드 | 용도 |
 |---|---|---|
-| AuditEvent | id, actor_id, action, resource_type, resource_id, before_ref, after_ref, at, request_id, reason | 추가 전용. 본문 전체를 일반 로그에 복제하지 않음 |
+| AuditEvent | id, actor_id, action, resource_type, resource_id, before_ref, after_ref, at, request_id, reason | 추가 전용. 본문 전체를 일반 로그에 복제하지 않음. before_ref·after_ref는 길이 제한 없는 텍스트(이관 `audit/0002_widen_refs`, 역할 줄 전체를 자르지 않고 남기기 위함). `role.changed`의 resource_id는 `uuid5(NAMESPACE_URL, "eln:role:{name}")` |
 | IdempotencyRecord | actor_id, action, target_key, request_key, payload_hash, outcome_ref, created_at | 고유 조합으로 1회 처리. 결과 재사용 전 현재 권한 확인 |
 | BackgroundJob | id, type, input_ref, dedup_key, state, attempt_count, lease_until, next_attempt_at, output_ref, error_code | 재시도·중단 회복 |
 | SearchDocument | id, owner_type, owner_id, version_id, text, source_locator, indexed_at | 현재 권한으로 필터. 원본/노트 접근 범위 분리 |

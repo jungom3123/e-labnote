@@ -1,6 +1,6 @@
 # 권한 화면 개편: 역할 정의·역할 지정·Custom 설계
 
-> 상태: 설계 제안(사용자 구두 승인 2026-10-30, 결정 기록 반영 전) · 갱신: 2026-10-30 · 관련: [결정 기록](../../decisions/decision-log.md) A-08·A-20·A-28·A-31·A-47·A-48, [API·권한](../../design/api-and-permissions.md), [데이터 모델](../../design/data-model.md), [홈 런처 설계](../../design/home-launcher-spec.md) 4장
+> 상태: 확정(A-49, D-26, 2026-10-30) · 갱신: 2026-10-30 · 관련: [결정 기록](../../decisions/decision-log.md) A-08·A-20·A-28·A-31·A-47·A-48, [API·권한](../../design/api-and-permissions.md), [데이터 모델](../../design/data-model.md), [홈 런처 설계](../../design/home-launcher-spec.md) 4장
 
 ## 1. 목표
 

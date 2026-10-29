@@ -1,6 +1,6 @@
 # 구현 계획
 
-> 상태: 검토용 계획 v0.1 · 갱신: 2026-10-29 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-10-30 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
 
 아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
 
@@ -440,6 +440,15 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 커밋: `feat: per-user home launcher layout api`, `feat: home launcher and icon-only top bar`, `feat: screen settings dialog for home icons and notifications`, `docs: record home launcher decisions (A-44, FR-027, T27)`
 
 > **T27 작업 기록 (2026-10-29, SQLite):** 백엔드 `pytest -q` 330 passed·6 skipped, 프론트 typecheck 오류 없음·lint 오류 0, `npm run test:e2e` 54 passed. 하루 작성 주소가 `#/`에서 `#/daily`로 바뀌어 e2e의 메뉴 이동 도우미를 `openScreen`으로 바꾸고 `header-menu.spec.ts`를 `home-launcher.spec.ts`로 대체했다. 설계: [홈 런처 설계](../design/home-launcher-spec.md).
+
+### T28. 권한 화면 개편: 역할 정의·역할 지정·Custom
+
+- **요구사항:** FR-003, FR-006(A-49, D-26), AT-086~AT-089 · **선행:** T02, T27
+- [x] 시험: 실제 권한 계산(역할만·역할+ALLOW·역할−DENY·DENY가 ALLOW도 막음·DENY `ANY`가 `SELF`도 뺌·비활성 사용자 빈 집합); 역할 편집 즉시 반영(`authorize` 통과·지정 대상 `authz_epoch` 증가·`role.changed` 감사, 줄 전체 기록); 겸임 위반 3경로(역할 정의·역할 지정·Custom) 422와 문구; 위임(프로젝트 담당의 역할 편집 403·자기에게 없는 기능이 든 역할 지정 403·DENY 행 제거 403); 시스템 허용 아래 새 범위 DENY 422; 마지막 관리자 권한 제거·비활성화 409; 이관 `0004_roles`(역할 4개·전원 `DEFAULT_USER`·회수 상태 DENY 보존·나머지 ALLOW·epoch 증가); 복원이 백업의 역할로 교체되고 시퀀스 재설정; 구 API 404; REVIEW_ONLY 403. E2E AT-086~AT-089와 기존 권한 e2e를 새 화면 구조로 이전.
+- [x] 구현: `Role`·`RoleGrant`·`RoleAssignment`, `PermissionGrant.effect`, 이관 `authorization/0004_roles`·`audit/0002_widen_refs`(감사 before/after를 텍스트로). `CATALOG`에 설명·묶음, `POLICY_VERSION = "2026-10-30.2"`. `roles.py`(`GET /roles`·`PUT /roles/{name}`), `access.py`(`GET·PUT /users/{id}/access`·`POST /users/{id}/access/preview`), 구 `permission-grants`·`permissions/preview` 삭제. 마지막 관리자 불변식은 `MANAGER` 역할 행 잠금으로 직렬화. `restore_backup`은 백업에 역할이 있으면 역할 표를 교체하고 시퀀스를 재설정. 화면 SC-09 다시 그림(`PermissionsPage`·`AccessTable`·`RoleEditDialog`). 이관 확인 `ops/restore/roles_check.py`.
+- [x] 커밋: `feat: store roles in db and compute effective grants with allow/deny`, `fix: restore role presets from db, widen deny any, guard role assignment scope`, `feat: role definition api with immediate propagation`, `fix: keep full role audit lines and lock assignees during role edit`, `feat: user access api with role assignments and custom allow/deny`, `test: move e2e permission helpers to the access api`, `fix: harden access api after security review`, `feat: permission page with role summary, custom allow/deny and role editing`, `fix: scope deny check only on new rows; admin check only for admin targets`, `fix: guard permission page against stale user data and per-role dialog state`, `docs: record permission roles decisions (A-49, D-26, T28)`
+
+> **T28 작업 기록 (2026-10-30, SQLite):** 백엔드 `pytest -q` 375 passed·6 skipped, `makemigrations --check --dry-run` No changes detected, 프론트 typecheck 오류 없음·lint 오류 0(기존 경고 1건 `tests/e2e/helpers.ts:26`), `npm run test:e2e` 66 passed(3.8m), `bash ops/restore/test_upgrade.sh` 구버전 데이터 호환 시험 통과(2A에서 `roles_check.py`: 역할 4개·활성 사용자 2명 기본 사용자 역할·기존 Custom 행 유지). 보안 검토 수정 단계에서 `ELN_TEST_PG=1` 379 passed(이 문서 커밋에서는 다시 돌리지 않음). 행 잠금 경합 시험은 없다(SQLite는 `select_for_update`를 무시). 운영 메모: 구버전(역할 행 없는) 백업을 새 환경에 복원하면 시작 역할을 쓰고, 기본 열람은 이관 전의 SYSTEM ALLOW 행으로 남아 `DEFAULT_USER` 지정이 없다(실제 권한은 같지만 이후 `DEFAULT_USER` 역할 편집이 그 사용자들에게 닿지 않으므로, 필요하면 복원 뒤 권한 화면에서 기본 사용자 역할을 지정한다). 이미 겸임 상태인 (사용자, 프로젝트) 쌍이 있으면 그 역할의 상관없는 편집도 422로 막히니 문구에 나온 사람을 먼저 고친다. 시스템 역할이 기능을 새로 얻으면 같은 기능의 기존 프로젝트·묶음 DENY는 무효가 된다(저장 때 검사는 새 DENY만). 설계: [권한 화면 개편 설계](../superpowers/specs/2026-10-30-permission-roles-design.md).
 
 ## 8. 개발 순서와 병렬화 경계
 

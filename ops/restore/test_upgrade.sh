@@ -34,6 +34,7 @@ new migrate --noinput -v 0
 FINGERPRINT_OUT="$WORK/upgraded.json" new shell -c "$(cat "$HERE/fingerprint.py")"
 cmp "$WORK/before.json" "$WORK/upgraded.json" || { echo "FAIL: 마이그레이션 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
 new shell -c "$(cat "$HERE/read_check.py")"
+new shell -c "$(cat "$HERE/roles_check.py")"
 
 echo "== 2B. 복구 경로: 구버전 백업 세트를 현재 코드의 격리 새 환경에 복원"
 export SQLITE_PATH="$WORK/restored.sqlite3" ASSET_ROOT="$WORK/restored-assets"
@@ -43,4 +44,5 @@ new restore_verify --source "$WORK/backup" --evidence "$WORK/evidence.json"
 FINGERPRINT_OUT="$WORK/restored.json" new shell -c "$(cat "$HERE/fingerprint.py")"
 cmp "$WORK/before.json" "$WORK/restored.json" || { echo "FAIL: 복원 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
 new shell -c "$(cat "$HERE/read_check.py")"
+# roles_check.py는 2A만: 구 백업에는 역할 행이 없어 복원 경로는 이관(0004)이 아닌 시작 역할을 쓰고 DEFAULT_USER 지정이 없다.
 echo "구버전 데이터 호환 시험 통과"

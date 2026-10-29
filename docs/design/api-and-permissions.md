@@ -42,40 +42,42 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 
 ## 2. 권한 체계
 
-권한 판정은 **활성 사용자·세션 ∩ 세션 모드 ∩ 명시적 기능 grant ∩ 프로젝트/자료 범위 ∩ 소유 범위 ∩ 상태 불변 규칙**이다. 권한이 있다고 확정본 수정이나 비활성 계정 접근이 허용되는 것은 아니다.
+권한 판정은 **활성 사용자·세션 ∩ 세션 모드 ∩ 실제 권한(역할 ∪ Custom ALLOW − Custom DENY, D-26) ∩ 프로젝트/자료 범위 ∩ 소유 범위 ∩ 상태 불변 규칙**이다. 권한이 있다고 확정본 수정이나 비활성 계정 접근이 허용되는 것은 아니다.
 
-| 기능 코드 | 화면 체크박스 | 범위 |
-|---|---|---|
-| users.manage | 사용자 관리 | SYSTEM |
-| permissions.manage | 권한 지정 | SYSTEM 또는 관리 가능한 PROJECT |
-| operations.view | 운영 대시보드 | SYSTEM |
-| audit.read | 감사기록 열람 | SYSTEM/PROJECT |
-| projects.create | 프로젝트 생성 | SYSTEM |
-| projects.manage | 프로젝트 정보·종료·보관 | PROJECT |
-| projects.members.manage | 프로젝트 참여자 관리 | PROJECT |
-| templates.manage | 템플릿 관리 | COLLECTION |
-| catalog.read | 자료 열람 | SYSTEM/COLLECTION (로그인 사용자 기본 SYSTEM, A-48) |
-| catalog.manage | 자료 등록·개정 | COLLECTION |
-| notes.read | 노트 열람 | PROJECT |
-| notes.draft.read | 초안 열람 | PROJECT + SELF/ANY |
-| notes.create | 노트 작성 | PROJECT |
-| notes.edit | 작업 초안 수정 | PROJECT + SELF/ANY |
-| notes.submit | 제출 | PROJECT + SELF/담당 인계 확인 |
-| notes.amend | 새 정정 초안 작성 | PROJECT |
-| notes.archive | 노트 보관·초안 폐기 표시 | PROJECT |
-| notes.review | 검토·승인·반려 | PROJECT + 지정 검토 요청 |
-| comments.write | 의견 작성 | PROJECT + 노트 열람 가능 |
-| assets.upload | 원본 업로드 | COLLECTION/대상 PROJECT |
-| assets.read | 허용된 원본·미리보기 열람 | COLLECTION |
-| assets.download | 원본 다운로드 | COLLECTION |
-| assets.copy_out | 선택 자료를 대상 프로젝트에 공개 | 원본 COLLECTION |
-| notes.import | 노트에 선택 데이터 삽입 | 대상 PROJECT, P1 |
-| exports.create | 허용 범위 내보내기 | PROJECT |
-| exports.archive_all | 제한 자료 포함 보존용 내보내기 | SYSTEM, 별도 명시 부여 |
+`화면 이름`·`설명`은 서버 `CATALOG`(`backend/apps/authorization/policy.py`)의 문장 그대로이며 `GET /roles`·`GET /users/{id}/access`의 `catalog`로 화면에 내려간다. 권한 표의 행 묶음(`group`)은 노트 · 검토·의견 · 프로젝트 관리 · 시스템 관리 · 자료 묶음 · 내보내기 순이다(A-49).
 
-관련 표시용 부수 권한은 묶어서 안내하되, 클릭 하나로 시스템 관리·연구내용 열람·원본 다운로드를 무조건 함께 부여하지 않는다. 권한 관리자는 자신에게 위임된 범위를 넘어 다른 관리자 권한을 만들 수 없다. 마지막 활성 시스템 관리자의 권한 제거는 대체 관리자 없이는 막는 안을 사용한다.
+| 기능 코드 | 화면 이름 | 설명 | 범위 |
+|---|---|---|---|
+| users.manage | 사용자 관리 | 사용자 계정을 만들고 비활성화하며 암호 재설정 링크를 발급한다 | SYSTEM |
+| permissions.manage | 권한 지정 | 이 범위에서 다른 사람의 역할·권한을 바꾼다 | SYSTEM 또는 관리 가능한 PROJECT |
+| operations.view | 운영 대시보드 | 백업·복구 시험·작업 대기열 등 운영 상태를 본다 | SYSTEM |
+| audit.read | 감사기록 열람 | 이 범위에서 누가 언제 무엇을 바꿨는지 감사기록을 본다 | SYSTEM/PROJECT |
+| projects.create | 프로젝트 생성 | 새 프로젝트를 만들고 그 프로젝트의 관리 권한을 받는다 | SYSTEM |
+| projects.manage | 프로젝트 정보·종료·보관 | 프로젝트 이름·상태를 바꾸고 종료하거나 보관한다 | PROJECT |
+| projects.members.manage | 프로젝트 참여자 관리 | 프로젝트 참여자 목록에 사람을 넣거나 뺀다 | PROJECT |
+| templates.manage | 템플릿 관리 | 자료 묶음의 노트 템플릿을 만들고 고친다 | COLLECTION |
+| catalog.read | 자료 열람 | 자료 묶음의 템플릿·원료·로트·배합을 본다(원본 파일 제외) | SYSTEM/COLLECTION (로그인 사용자 기본 SYSTEM, A-48) |
+| catalog.manage | 자료 등록·개정 | 자료 묶음에 원료·로트·배합을 등록하고 개정한다 | COLLECTION |
+| notes.read | 제출 노트 열람 | 제출된 노트와 그 이력을 본다 | SYSTEM/PROJECT (로그인 사용자 기본 SYSTEM, A-20) |
+| notes.draft.read | 초안 열람(본인) | 자기 초안을 본다. 남의 초안은 줄 수 없다 | PROJECT + SELF/ANY |
+| notes.create | 노트 작성 | 이 프로젝트에 새 노트를 만든다 | PROJECT |
+| notes.edit | 작업 초안 수정 | 작업 중인 초안의 내용을 고친다 | PROJECT + SELF/ANY |
+| notes.submit | 제출 | 작성한 초안을 검토받도록 제출한다 | PROJECT + SELF/담당 인계 확인 |
+| notes.amend | 새 정정 초안 작성 | 제출된 노트를 고치는 새 정정 초안을 만든다 | PROJECT |
+| notes.archive | 노트 보관·초안 폐기 표시 | 노트를 보관하거나 초안에 폐기 표시를 한다 | PROJECT |
+| notes.review | 검토·승인·반려 | 제출된 노트를 검토하고 승인하거나 반려한다 | PROJECT + 지정 검토 요청 |
+| comments.write | 의견 작성 | 노트에 의견을 남기고 자기 의견을 고치거나 철회한다 | PROJECT + 노트 열람 가능 |
+| assets.upload | 원본 업로드 | 원본 파일을 올려 보존한다 | COLLECTION/대상 PROJECT |
+| assets.read | 허용된 원본·미리보기 열람 | 자료 묶음의 원본 정보와 미리보기를 본다 | COLLECTION |
+| assets.download | 원본 다운로드 | 자료 묶음의 원본 파일을 내려받는다 | COLLECTION |
+| assets.copy_out | 선택 자료를 대상 프로젝트에 공개 | 원본에서 고른 표·자료를 대상 프로젝트 노트에 공개한다 | 원본 COLLECTION |
+| notes.import | 노트에 선택 데이터 삽입 | (권한 카탈로그 밖, P1 미구현) | 대상 PROJECT, P1 |
+| exports.create | 허용 범위 내보내기 | 이 프로젝트에서 볼 수 있는 기록을 파일로 내보낸다 | PROJECT |
+| exports.archive_all | 제한 자료 포함 보존용 내보내기 | 제한 자료까지 포함한 전체 보존용 묶음을 내보낸다 | SYSTEM, 별도 명시 부여 |
 
-초안 공개(A-29 확정): 작성자만 열람한다. 다른 사람 초안 열람 체크박스는 두지 않는다(유일한 예외는 공식 담당 인계, A-30). 제출본은 로그인 사용자 전원에게 기본 공개하고(A-20) 관리자가 인원별로 줄일 수 있다. Author(작성 계열)와 Approver(`notes.review`) 권한은 같은 프로젝트에서 한 사람에게 함께 부여하지 않는다(D-24). 자기 검토는 기본 금지이며 최초 작성자 또는 실제 제출자의 자기 승인으로 처리되지 않게 한다.
+관련 표시용 부수 권한은 묶어서 안내하되, 클릭 하나로 시스템 관리·연구내용 열람·원본 다운로드를 무조건 함께 부여하지 않는다. 권한 관리자는 자신에게 위임된 범위를 넘어 다른 관리자 권한을 만들 수 없다. 마지막 활성 시스템 관리자의 권한 제거·비활성화는 대체 관리자 없이는 409로 막는다(D-26).
+
+초안 공개(A-29 확정): 작성자만 열람한다. 다른 사람 초안 열람 체크박스는 두지 않는다(유일한 예외는 공식 담당 인계, A-30). 제출본은 로그인 사용자 전원에게 기본 공개하고(A-20) 관리자가 인원별로 줄일 수 있다. Author(작성 계열)와 Approver(`notes.review`) 권한은 같은 프로젝트에서 한 사람에게 함께 부여하지 않는다(D-24). 이 검사는 역할 정의·역할 지정·Custom 저장 뒤의 실제 권한으로 한다(A-49, D-26). 자기 검토는 기본 금지이며 최초 작성자 또는 실제 제출자의 자기 승인으로 처리되지 않게 한다.
 
 ## 3. 상태·모드 가드
 
@@ -120,13 +122,16 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | POST | /projects/{id}/lifecycle | CLOSED/ARCHIVED/ACTIVE 전환, 사유·예상 버전 |
 | DELETE | /projects/{id} | 기록·참조 없는 빈 프로젝트만 삭제 |
 | GET / PUT | /projects/{id}/members | 참여자 조회/명시적 변경 집합과 예상 버전 |
-| GET / PUT | /users/{id}/permission-grants | 관리 범위 안의 체크박스 정책 조회/전체 교체, expected_authz_epoch |
-| POST | /permissions/preview | 대상 사용자·변경안의 실제 적용 결과 미리보기 |
+| GET | /roles | 시스템이든 프로젝트든 `permissions.manage` 보유자(REVIEW_ONLY 세션은 403 `MODE_RESTRICTED`). `{roles:[{name, label, scope_type, version, grants:[{action, ownership}]}], catalog:[{action, label, description, group, scope_types, ownership, self_only}]}` (A-49, D-26) |
+| PUT | /roles/{name} | 시스템 `permissions.manage`만. 본문 `{grants:[{action, ownership}], expected_version, reason}` + `Idempotency-Key`. 줄 전체 교체 후 그 역할의 지정 대상 전원 `authz_epoch` +1·감사 `role.changed`. 200 `{resource_id, version, replayed}`; 400 사유·`expected_version`·요청키 없음; 403 `PERMISSION_DENIED`(시스템 Manager 아님) 또는 `MODE_RESTRICTED`; 404 없는 역할; 409 `STATE_CONFLICT`(version 불일치, 또는 관리 기능을 빼서 활성 관리자가 0명이 됨); 422 `VALIDATION_FAILED` `fields.grants`(모르는 기능, 범위 밖 `이 역할의 범위에서 쓸 수 없는 기능입니다.`, 같은 기능 중복, 역할 자체 겸임 `작성 계열과 검토·승인·반려를 한 역할에 함께 넣을 수 없습니다.`, 지정 대상 겸임 `이 권한을 넣으면 {표시이름}이(가) {프로젝트 코드}에서 작성과 검토를 함께 갖게 됩니다.` + 2건 이상이면 ` (외 N건)`) |
+| GET | /users/{id}/access | `permissions.manage` 보유자(REVIEW_ONLY 403). `{user_id, authz_epoch, policy_version, system:{roles, custom}, projects:[{project_id, code, name, roles, custom}], collections:[{collection_id, name, custom}], effective:[{action, scope_type, scope_id, ownership}], catalog, roles, outside_scope_count}`. `custom` 항목은 `{action, ownership, effect}`. `projects`는 보이는 프로젝트 전부(지정이 없어도), 위임 범위 밖 행은 빠지고 `outside_scope_count`로만 센다. `effective`는 대상의 전체 실제 권한이며 프로젝트 담당에게도 거르지 않는다(D-26) |
+| PUT | /users/{id}/access | 본문 `{system:{roles, custom}, projects:[{project_id, roles, custom}], collections:[{collection_id, custom}], expected_authz_epoch, reason}` + `Idempotency-Key`. 전체 교체이되 **위임 범위 안의 행만** 지운다(`system`을 빼면 시스템 역할도 모두 뺀 것으로 본다). `custom.ownership` 생략 시 `ANY`, `effect`(`ALLOW`/`DENY`) 필수. 200 `{resource_id, version(새 authz_epoch), replayed}`; 400 사유·epoch·요청키 없음; 403 `PERMISSION_DENIED` `위임받은 범위 밖의 권한은 바꿀 수 없습니다.`(위임 밖 추가, 또는 시스템 담당이 아닌 사람의 DENY 행 제거) 또는 `MODE_RESTRICTED`; 404 사용자 없음; 409 `STATE_CONFLICT`(epoch 불일치·마지막 관리자); 422 `VALIDATION_FAILED`(형식은 `fields`에 `system.roles.0`·`projects.1.custom.2` 같은 경로별 문구, 같은 권한 ALLOW·DENY 동시 `같은 권한을 더하고 빼기를 함께 할 수 없습니다.`, 시스템 범위로 허용된 기능의 새 범위 DENY `fields.custom` `시스템 범위로 허용된 권한은 시스템 범위에서 빼세요.`, 겸임 `fields.grants` `같은 프로젝트에서 Author(작성)와 Approver(검토) 권한을 함께 줄 수 없습니다.`). 감사 `permission.changed`(before/after에 전체 지정·Custom 상태) |
+| POST | /users/{id}/access/preview | PUT과 같은 본문(epoch·사유 무시), 같은 검사. `{added, removed, effective}` — 모두 실제 권한 기준 `{action, scope_type, scope_id, ownership}`. 저장하지 않는다 |
 | GET / POST | /templates | 접근 가능한 템플릿 조회/생성 |
 | POST | /templates/{id}/versions | 새로운 불변 템플릿 버전 생성 |
 | POST | /templates/{id}/retire | 사용 중지 |
 
-정책 변경 PUT은 기존 정책 버전을 검사해 관리자끼리의 덮어쓰기를 막는다. 권한 변경은 변경 전후·행위자·사유를 감사기록에 남긴다. 복잡한 역할 상속 API는 제공하지 않는다.
+정책 변경 PUT은 기존 정책 버전을 검사해 관리자끼리의 덮어쓰기를 막는다. 권한 변경은 변경 전후·행위자·사유를 감사기록에 남긴다. 역할은 기본 권한 묶음 4개(`AUTHOR`·`APPROVER`·`MANAGER`·`DEFAULT_USER`)의 정의 편집만 지원하고 새 역할 추가·삭제·상속은 제공하지 않는다(A-49). 구 `GET/PUT /users/{id}/permission-grants`·`POST /permissions/preview`는 삭제됐다(404).
 
 ## 5. 노트·검토 API
 
@@ -286,7 +291,7 @@ Idempotency-Key는 사용자·동작·대상에 결합한다. 같은 키·같은
 
 ## 9. 감사 이벤트 최소 목록
 
-`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`.
+`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `role.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`.
 
 알림은 노트 외 대상도 가진다. 모든 항목에 `target_type`·`target_id`·`subject`가 있고, `BACKUP_DUE`(system, 마지막 유효 스냅샷이 24시간을 넘으면 `operations.view` 보유자에게 하루 1회, 서울 날짜 기준)와 `PASSWORD_RESET_REQUESTED`(user, `users.manage` 보유자)는 `group: "system"`이며 끌 수 없다. 재설정 요청의 `PROCESSED` 여부는 감사기록(`user.password_reset_link_issued`·`auth.password_set`)으로 판단한다.
 
