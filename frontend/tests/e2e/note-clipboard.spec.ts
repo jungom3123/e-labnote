@@ -1,13 +1,13 @@
 import { devices, expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
 
 // T24 / AT-075·AT-076: 링크는 여러 노트, 텍스트·이미지는 한 노트씩. 모바일은 링크만.
 test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지는 노트 하나씩 복사한다", async ({ browser }) => {
   const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await loginAs(page, E2E_USER);
-  const projectId = (await apiCall(page, "POST", "/projects", { code: "CLP-1", name: "복사" })).json.data.id;
+  const projectId = (await createProject(page, { code: "CLP-1", name: "복사" })).json.data.id;
   const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(page, "GET", `/users/${m.id}/permission-grants`)).json.data;
   await apiCall(page, "PUT", `/users/${m.id}/permission-grants`, {

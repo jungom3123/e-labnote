@@ -311,11 +311,19 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .launcher-tile[aria-current="page"] { box-shadow: var(--shadow-pressed); }
 .launcher-tile .badge { position: absolute; top: var(--space-md); right: var(--space-md); }
 .launcher-icon { width: 48px; height: 48px; flex: none; }
-.launcher-label { font-size: 20px; line-height: 29px; font-weight: 600; }
+/* 한국어 단어 중간에서 꺾지 않는다. 가운뎃점 뒤는 TileLabel의 <wbr>로 줄바꿈 자리를 준다(A-45) */
+.launcher-label { font-size: 20px; line-height: 29px; font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
 .launcher-compact { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--space-md); }
 .launcher-compact .launcher-tile { min-height: 88px; padding: var(--space-md); }
 .launcher-compact .launcher-icon { width: 24px; height: 24px; }
 .launcher-compact .launcher-label { font-size: 14px; line-height: 21px; }
+/* 쓸 수 없는 화면(A-46): DESIGN.md 비활성(그림자 없음 + graphite)에 얇은 구분선, 아이콘·라벨은 옅게, 오른쪽 위 자물쇠로 색 말고도 알린다 */
+.launcher-tile.dimmed { box-shadow: none; border: 1px solid var(--color-border); color: var(--color-caption); cursor: not-allowed; }
+.launcher-tile.dimmed > .launcher-icon, .launcher-tile.dimmed > .launcher-label { opacity: 0.75; } /* 바탕 대비 약 3.5:1(graphite 75%) */
+.launcher-tile.dimmed:hover .launcher-label { color: inherit; }
+.launcher-tile.dimmed:active { transform: none; box-shadow: none; }
+.launcher-lock { position: absolute; top: var(--space-md); right: var(--space-md); display: flex; }
+.launcher-lock .launcher-icon { width: 16px; height: 16px; }
 /* 순서 편집 모드(A-45): 점선 테두리로 편집 중임을 알리고, 집은 타일은 눌림 + reagent, 끄는 타일은 들어 올림(high) */
 .launcher-edit, .home-launcher > nav { display: flex; flex-direction: column; flex: 1; gap: var(--space-md); }
 .launcher-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
@@ -330,12 +338,24 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
   .launcher-tile:active { transform: none; }
 }
 
+/* 흐린 타일 안내(A-46): 화면 아래 가운데에 잠깐. 비어 있으면 면이 없다(알림 영역은 늘 남긴다) */
+.toast { position: fixed; left: 50%; bottom: var(--space-xl); transform: translateX(-50%); z-index: 30; margin: 0; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+.toast:not(:empty) {
+  padding: var(--space-md) var(--space-lg); background: var(--color-canvas); color: var(--color-fg); font-weight: 600;
+  border: 2px solid var(--color-primary-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-high);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast:not(:empty) { animation: toast-in 150ms ease-out; }
+}
+@keyframes toast-in { from { opacity: 0; } }
+
 /* 홈(SC-14): 머리줄 + 2열(런처 | 최근 알림), 767px 이하 1열 */
 .home-head .home-date { font-size: 16px; line-height: 24px; font-weight: 600; }
 .home-head .home-name { color: var(--color-body); font-size: 14px; }
 .home-head .home-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
 .page.home { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-xl); align-items: start; }
 .home-launcher { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.launcher-saved { margin: 0; }
 /* 홈 그리드(A-45): 데스크톱 4열 × 3행이 알림 패널 앞 영역을 채운다(행 최소 112px), 1023px 이하 3열, 767px 이하 2열 */
 .home-launcher .launcher {
   flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(112px, 1fr)); grid-auto-rows: minmax(112px, 1fr);
@@ -347,10 +367,9 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
   .page.home > .recent { align-self: start; }
 }
 @media (max-width: 1023px) {
-  /* 태블릿 폭: 3열 칸이 좁아 "사용자·권한"이 글자 중간에서 꺾이지 않게 알림 패널을 줄이고 라벨을 16px로 */
+  /* 태블릿 폭: 3열, 알림 패널 280px(설계 제안). 라벨은 20px 그대로 두고 띄어쓰기·가운뎃점 뒤에서만 줄을 바꾼다 */
   .page.home { grid-template-columns: minmax(0, 1fr) 280px; }
   .home-launcher .launcher { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; }
-  .home-launcher .launcher-label { font-size: 16px; line-height: 24px; }
 }
 .recent-list { list-style: none; padding: 0; display: grid; gap: var(--space-xs); }
 .recent-list li + li { margin-top: 0; }
@@ -361,7 +380,6 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 @media (max-width: 767px) {
   .page.home { grid-template-columns: minmax(0, 1fr); }
   .home-launcher .launcher { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(112px, auto); }
-  .home-launcher .launcher-label { font-size: 20px; line-height: 29px; } /* 휴대폰 2열 칸은 넓어 다시 20px */
 }
 
 /* 화면 설정 창(home-launcher-spec 6장): 화면 가운데에 띄우고 길면 안에서 스크롤 */

@@ -112,3 +112,12 @@ def test_handover_lets_new_experimenter_continue_but_not_a_reviewer(world, make_
     grant(heir, world.project, "notes.read", "notes.edit", "notes.submit", "notes.draft.read")
     transfer_responsibility(actor_for(world.admin), view.note_id, heir.id, meta(reason="퇴사"))
     assert get_note(actor_for(heir), view.note_id)["id"] == str(view.note_id)
+
+
+def test_new_user_reads_every_collection_by_default(world):
+    """A-48: 기본 묶음에 catalog.read(SYSTEM)가 들어 있어 남의 자료 묶음이 목록에 보인다."""
+    from apps.catalog.services import create_collection, list_collections
+
+    coll = create_collection(actor_for(world.admin), {"scope": "PERSONAL", "name": "관리자 자료"}, meta())
+    viewer = new_user(world.admin, "viewer")
+    assert [c["id"] for c in list_collections(actor_for(viewer))] == [str(coll)]

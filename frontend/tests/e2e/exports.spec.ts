@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, decideVia, loginAs, submitVia } from "./helpers";
+import { apiCall, createProject, decideVia, loginAs, submitVia } from "./helpers";
 
 test("특정 버전 링크로 같은 스냅샷을 열고, 권한 범위 안에서 내보내기를 만든다", async ({ browser }) => {
   const writer = await (await browser.newContext({ acceptDownloads: true })).newPage();
@@ -8,7 +8,7 @@ test("특정 버전 링크로 같은 스냅샷을 열고, 권한 범위 안에�
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
 
-  const projectId = (await apiCall(writer, "POST", "/projects", { code: "EXP-1", name: "내보내기" })).json.data.id;
+  const projectId = (await createProject(writer, { code: "EXP-1", name: "내보내기" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;

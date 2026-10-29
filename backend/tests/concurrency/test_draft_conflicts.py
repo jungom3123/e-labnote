@@ -4,7 +4,7 @@ import threading
 import pytest
 from django.db import connection
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, grant_author, meta
 
 pg_only = pytest.mark.skipif("connection.vendor != 'postgresql'", reason="실제 병렬 트랜잭션은 PostgreSQL에서만 의미 있다(ELN_TEST_PG=1)")
 
@@ -21,6 +21,7 @@ def make_note(admin):
     from apps.projects.services import create_project
 
     p = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    grant_author(admin, p)
     return notes().create_note(actor_for(admin), DraftCreateInput(project_id=p), meta())
 
 
@@ -161,6 +162,7 @@ def test_parallel_note_creation_numbers_never_collide(make_user):
     admin = make_user("admin", admin=True)
     a = actor_for(admin)
     p = create_project(a, ProjectInput("P-9", "번호"), meta())
+    grant_author(admin, p)
     results = _parallel(8, lambda i: notes().create_note(a, DraftCreateInput(project_id=p), meta()))
     assert all(r[0] == "ok" for r in results), results
     numbers = sorted(Note.objects.filter(project_id=p).values_list("display_number", flat=True))

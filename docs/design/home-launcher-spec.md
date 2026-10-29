@@ -1,8 +1,8 @@
 # 홈 런처 화면·화면 계층 설계
 
-> 상태: 확정(사용자 결정 2026-10-29) + 설계 제안(기술 세부) · 갱신: 2026-10-29 · 관련 문서: [DESIGN.md](../../DESIGN.md), [기능 명세](../product/functional-spec.md), [API·권한](api-and-permissions.md), [구현 계획](../plans/implementation-plan.md)
+> 상태: 확정(사용자 결정 2026-10-29) + 설계 제안(기술 세부) · 갱신: 2026-10-30 · 관련 문서: [DESIGN.md](../../DESIGN.md), [기능 명세](../product/functional-spec.md), [API·권한](api-and-permissions.md), [구현 계획](../plans/implementation-plan.md)
 
-표기: 각 항목 앞에 **확정**(사용자 결정) 또는 **설계 제안**(구현용 초기안)을 적는다. 결정 필요 항목은 11장에 모았다. 이 문서는 다른 문서를 고치지 않는다. 필요한 문서 변경은 12장에 적었고 구현(T27)에서 함께 반영했다(2026-10-29, T27). 같은 날 **A-45**(숨김 제거, 순서 변경을 홈 편집 모드로, 4×3 그리드)를 반영했다. A-45로 바뀐 확정 문장은 지우지 않고 ~~취소선~~과 `(A-45로 대체)`로 표시했다.
+표기: 각 항목 앞에 **확정**(사용자 결정) 또는 **설계 제안**(구현용 초기안)을 적는다. 결정 필요 항목은 11장에 모았다. 이 문서는 다른 문서를 고치지 않는다. 필요한 문서 변경은 12장에 적었고 구현(T27)에서 함께 반영했다(2026-10-29, T27). 같은 날 **A-45**(숨김 제거, 순서 변경을 홈 편집 모드로, 4×3 그리드)를 반영했다. A-45로 바뀐 확정 문장은 지우지 않고 ~~취소선~~과 `(A-45로 대체)`로 표시했다. 같은 날 **A-46**(쓸 수 없는 화면 아이콘은 숨기지 않고 흐리게 + 자물쇠, 누르면 4초 안내, 검토 전용도 12개 표시)을 같은 방식(`(A-46으로 대체)`)으로 반영했다.
 
 ## 1. 목적·범위
 
@@ -45,15 +45,17 @@
 - **확정** 왼쪽 위: 오늘 날짜 + `{display_name}님`. 오른쪽 위: `[화면 설정]` 버튼.
 - **설계 제안** 날짜는 `Intl.DateTimeFormat("ko-KR", { dateStyle: "full", timeZone: "Asia/Seoul" })`로 브라우저에서 만든다(표시용. 업무일·서버 기록시각과 무관, 규칙 8). 오른쪽 위에는 `[화면 설정]` 왼쪽으로 **연결 신호·로그아웃**도 둔다. 홈에는 2단계 상단 줄이 없으므로 로그아웃이 홈에 없으면 로그아웃할 곳이 없다. 로그아웃은 글자 버튼(지금 그대로).
 - **확정** 데스크톱 홈 그리드는 **4열 × 3행**이고 알림 패널 앞 영역을 채운다: 너비는 끝까지, 세 행은 머리줄 아래 남은 화면 높이를 나눠 가진다(행 최소 112px). 태블릿 폭은 3열, 휴대폰은 2열(A-45). "모든 화면" 팝오버는 지금 작은 크기 그대로.
-- **설계 제안** 본문은 2열 그리드 `minmax(0, 1fr) 360px`, 간격 24px. 왼쪽 런처는 `repeat(4, minmax(0, 1fr))` × `repeat(3, minmax(112px, 1fr))`, 간격 16px(A-45, 이전 `repeat(auto-fill, minmax(140px, 1fr))`). 768px 이상에서 `#root`를 세로 flex로 두어 홈 본문이 남은 높이를 채운다. 1023px 이하 3열(행 수는 내용대로, 알림 패널 280px, 라벨 16px — 좁은 칸에서 `사용자·권한`이 글자 중간에서 꺾이지 않게), 767px 이하 2열(행은 내용 높이, 최소 112px). 오른쪽 알림 패널은 `panel`(low, 16px 둥글기), 위쪽 정렬.
-- **확정** REVIEW_ONLY 세션은 홈 위에 지금의 "검토 전용 모드" 안내 띠를 그대로 보여 주고, 런처에는 노트 찾기·검토하기·알림만 남는다.
+- **설계 제안** 본문은 2열 그리드 `minmax(0, 1fr) 360px`, 간격 24px. 왼쪽 런처는 `repeat(4, minmax(0, 1fr))` × `repeat(3, minmax(112px, 1fr))`, 간격 16px(A-45, 이전 `repeat(auto-fill, minmax(140px, 1fr))`). 768px 이상에서 `#root`를 세로 flex로 두어 홈 본문이 남은 높이를 채운다. 1023px 이하 3열(행 수는 내용대로, 알림 패널 280px — 설계 제안, 확정 결정에는 없음), 767px 이하 2열(행은 내용 높이, 최소 112px). 오른쪽 알림 패널은 `panel`(low, 16px 둥글기), 위쪽 정렬.
+- **확정** REVIEW_ONLY 세션은 홈 위에 지금의 "검토 전용 모드" 안내 띠를 그대로 보여 주고, ~~런처에는 노트 찾기·검토하기·알림만 남는다.~~ (A-46으로 대체) 런처에는 12개가 모두 보이며 노트 찾기·검토하기·알림 밖의 화면은 흐린 타일(3.2)이다. 검토하기도 `notes.review`가 없으면 흐리고 누르면 권한 안내(`접근 권한이 없는 화면입니다.`)가 뜬다.
 
 ### 3.2 런처 타일 모양 (DESIGN.md 적용)
 
 - **확정** 참고 디자인의 색 유리 타일을 쓰지 않는다. 바탕과 같은 `porcelain` 돌출 면 위에 **잉크색 선 아이콘(SVG)**, 아래에 라벨.
-- **설계 제안** 타일은 `<a href>` 하나 = 보통 버튼 규칙: `porcelain` 면, `low` 그림자, 둥글기 14px(카드), 최소 높이 112px, 안쪽 여백 16px. `:active`는 `pressed` + `scale(0.98)`. 포커스는 2px `reagent` 외곽선, 2px 띄움. hover는 라벨 색만 `reagent-deep`. 아이콘은 48px(A-45, 이전 32px), `stroke: currentColor`(ink) 1.75px, `fill: none`, `aria-hidden="true"`. 라벨은 20/29/600(A-45, 이전 16/24/600) `ink`, 가운데 정렬, 두 줄까지 허용. 팝오버(`compact`)는 그대로 아이콘 24px·라벨 14px.
+- **설계 제안** 타일은 `<a href>` 하나 = 보통 버튼 규칙: `porcelain` 면, `low` 그림자, 둥글기 14px(카드), 최소 높이 112px, 안쪽 여백 16px. `:active`는 `pressed` + `scale(0.98)`. 포커스는 2px `reagent` 외곽선, 2px 띄움. hover는 라벨 색만 `reagent-deep`. 아이콘은 48px(A-45, 이전 32px), `stroke: currentColor`(ink) 1.75px, `fill: none`, `aria-hidden="true"`. 라벨은 20/29/600(A-45, 이전 16/24/600) `ink`, 가운데 정렬, 두 줄까지 허용. 태블릿·휴대폰 폭에서도 20px 그대로다. 좁은 칸에서 `사용자·권한`처럼 단어 중간에서 꺾이지 않게 `word-break: keep-all`로 두고 가운뎃점 뒤에 `<wbr>`로 줄바꿈 자리를 준다(이름 읽기에는 영향 없음). 그래도 넘치는 한 단어는 `overflow-wrap: anywhere`로 칸 안에 둔다. 팝오버(`compact`)는 그대로 아이콘 24px·라벨 14px.
 - **확정** 알림 타일 오른쪽 위에 안 읽은 수 배지(`badge info`, `aria-label="안 읽은 알림 N건"`). `/notifications/summary`의 `show_badge`가 false거나 0건이면 없음(기존 `UnreadBadge` 규칙).
 - **설계 제안** 그리드 컨테이너는 `<nav aria-label="모든 화면">` + `<ul>`. 타일에는 `aria-current`를 붙이지 않는다(홈에서는 어떤 타일도 현재 화면이 아님).
+- **확정**(A-46) 이 세션이 쓸 수 없는 화면(세션 모드 또는 권한, 4장)도 숨기지 않고 **흐린 타일**로 보인다: 아이콘·라벨을 옅게 하고 타일 오른쪽 위에 작은 자물쇠를 둔다(색만으로 상태를 알리지 않음). 누르면 이동하지 않고 화면 아래쪽에 안내가 약 4초 뜬다: 권한 때문이면 `접근 권한이 없는 화면입니다.`, 검토 전용 세션에서 모드 때문이면 `검토 전용 모드에서는 열 수 없는 화면입니다.`(둘 다 해당하면 모드 문구). 다시 누르면 안내를 바꾸고 시간을 새로 잰다.
+- **설계 제안**(A-46) 흐린 타일 = DESIGN.md 비활성 규칙(그림자 없음 + `graphite`) + 1px `--color-border` 구분선(그림자 없이도 타일 경계가 보이게), 아이콘·라벨 `opacity: 0.75`(바탕 대비 약 3.5:1), hover 색 바뀜·눌림 없음, `cursor: not-allowed`. 자물쇠는 16px 선 그림(`aria-hidden`), 위·오른쪽 8px. 새 색은 쓰지 않는다. 안내는 `porcelain` 면 + `high` 그림자 + 2px `reagent` 테두리(대화상자 규칙)로 화면 아래 가운데(아래 24px)에 띄우고, `prefers-reduced-motion: no-preference`일 때만 150ms 나타나기. 흐린 타일을 누르면 안내를 바로 띄우고, 권한 때문이면 뒤에서 `/me/capabilities`를 다시 읽어 그새 권한이 생겼으면(예: 프로젝트를 만들어 Author 묶음을 받음) 안내를 지우고 연다(그 사이 다른 흐린 타일을 눌렀으면 열지 않음). 권한은 화면을 옮길 때마다도 다시 읽고, 겹친 요청은 마지막 요청의 응답만 쓴다.
 
 ### 3.3 최근 알림 패널
 
@@ -75,30 +77,31 @@
 - **확정** 끌기 대안(WCAG 2.5.7, 키보드): (가) 타일을 눌러 집고(`aria-pressed="true"`, 눌림) 다른 타일을 누르면 집은 타일이 그 자리로 간다. 집은 타일을 다시 누르면 놓는다. (나) 키보드: 타일에 포커스 → Space로 집기 → ←→↑↓로 그리드 순서대로 옮기기 → Space로 놓기. 들고 있을 때 Esc는 집은 자리로 되돌린다. 옮길 때마다 `role="status"`로 "{라벨}을(를) {n}번째로 옮겼습니다"를 알린다.
 - **확정** `[완료]`는 `layout.save({order, hidden: []})`로 저장한다. 성공하면 편집 모드를 끝내고 `role="status"` "홈 아이콘 순서를 저장했습니다."를 보인다. 실패하면 편집 모드에 남아 `role="alert"`에 서버 메시지를 보인다(네트워크 오류는 "저장하지 못했습니다. 다시 시도하세요."). `[취소]`와 Esc(들고 있지 않을 때)는 버리고 끝낸다. `[기본 순서로]`는 초안만 기본 순서로 되돌린다(`[완료]` 전에는 저장하지 않음). 저장 중에는 버튼을 잠근다.
 - **확정** 편집 모드는 `[화면 설정]`이 있는 세션에만 있다(REVIEW_ONLY 없음, O-18). 들어가면 첫 타일로, 끝나면 `[화면 설정]`으로 포커스가 간다.
-- **설계 제안** 구현은 `frontend/src/features/home/LauncherEditor.tsx`. 편집 중 타일은 `<button aria-pressed>`(링크 아님). 6px 넘게 움직여야 끌기가 시작되고 그 아래는 누르기(집기)다. 칸 자리는 끌기를 시작할 때 `offsetLeft/Top`으로 한 번 재고(칸은 그대로, 내용만 바뀜) 포인터가 들어간 칸으로 초안을 바로 재배치한다. 타일 노드가 재배치되므로 포인터 캡처 대신 `window`에서 `pointermove`·`pointerup`·`pointercancel`을 듣고, `pointercancel`은 끌기 전 순서로 되돌린다. 비켜서는 움직임은 FLIP(`Element.animate`, 150ms). 점선은 2px `--color-control-border`, 집은 타일은 `pressed` + `reagent` 테두리, 끄는 타일은 `high` 그림자. 권한 때문에 안 보이는 항목은 `order` 안 제자리를 지킨다. 이 번들이 모르는 ID는 그리지도 저장하지도 않는다. 끌기 대안 안내 문장은 `hidden` 문단을 `aria-describedby`로 연결한다. 편집 중 `[화면 설정]`은 잠근다.
+- **설계 제안** 구현은 `frontend/src/features/home/LauncherEditor.tsx`. 편집 중 타일은 `<button aria-pressed>`(링크 아님). 6px 넘게 움직여야 끌기가 시작되고 그 아래는 누르기(집기)다. 칸 자리는 끌기를 시작할 때 `offsetLeft/Top`으로 한 번 재고(칸은 그대로, 내용만 바뀜) 포인터가 들어간 칸으로 초안을 바로 재배치한다. 타일 노드가 재배치되므로 포인터 캡처 대신 `window`에서 `pointermove`·`pointerup`·`pointercancel`·`blur`를 듣는다. 끌기는 한 번에 하나(주 포인터만, 끄는 중 두 번째 손가락은 무시)이고, `pointercancel`·Esc·창 전환(`blur`)·놓기 놓침(`pointermove`의 `buttons`에 왼쪽 버튼 없음)은 모두 한 취소 경로로 가서 끌기 전 순서로 되돌리고 들어 올린 모양을 없앤다. 끄는 중 Esc는 그 끌기만 취소하고 편집 모드와 그 전 초안은 남긴다. 끌기 끝에 따라오는 마우스 click은 집기로 치지 않지만, 키보드·화면 읽기 프로그램의 click(`detail` 0)은 늘 집기로 친다. 저장이 실패하면 포커스를 `[완료]`로 돌린다. 저장 안내 `role="status"`는 비어 있어도 늘 두어(편집 모드 밖) 바뀐 글이 읽힌다. 비켜서는 움직임은 FLIP(`Element.animate`, 150ms). 점선은 2px `--color-control-border`, 집은 타일은 `pressed` + `reagent` 테두리, 끄는 타일은 `high` 그림자. ~~권한 때문에 안 보이는 항목은 `order` 안 제자리를 지킨다.~~ (A-46으로 대체) 모든 항목이 보이며 흐린 타일도 흐린 모양 그대로 다른 타일과 똑같이 옮긴다(편집 중에는 안내를 띄우지 않음). 이 번들이 모르는 ID는 그리지도 저장하지도 않는다. 끌기 대안 안내 문장은 `hidden` 문단을 `aria-describedby`로 연결한다. 편집 중 `[화면 설정]`은 잠근다.
 - **설계 제안** 배치를 못 읽었으면(10장) `[홈 아이콘 순서 변경]`을 잠근다(기본값에서 시작한 순서로 저장된 배치를 덮어쓰지 않게).
 
 ## 4. 런처 항목 레지스트리
 
-**확정** 항목·주소·표시 조건은 현재 `HeaderMenu`와 같다. 라벨만 짧게 바꾼다. 기본 순서는 아래 표 순서.
+**확정** 항목·주소는 현재 `HeaderMenu`와 같다. 라벨만 짧게 바꾼다. 기본 순서는 아래 표 순서. ~~표시 조건~~ (A-46으로 대체) 12개는 언제나 보이고, 아래 두 조건 중 하나라도 걸리면 흐린 타일(3.2)이다. 필요 권한을 각 화면 주 API의 서버 검사에서 끌어낸다는 원칙은 **확정**(A-46)이고, 아래 표의 구체 대응(필요 권한·근거 열)은 구현자가 서버 코드를 읽고 정한 **설계 제안**이다.
 
-| ID | 라벨 | 주소 | 표시 조건(편의, 서버가 권한 재검사) | 아이콘(24×24 선 그림) |
-|---|---|---|---|---|
-| `daily` | 노트 쓰기 | `#/daily` | WORKSPACE만 | 펜촉이 놓인 종이 한 장 |
-| `search` | 노트 찾기 | `#/search` | 항상 | 돋보기 |
-| `templates` | 템플릿 | `#/templates` | WORKSPACE만 | 겹친 종이 두 장(뒤 장은 점선) |
-| `reviews` | 검토하기 | `#/reviews` | 항상 | 체크 표시가 있는 클립보드 |
-| `notifications` | 알림 | `#/notifications` | 항상. 배지 있음 | 종(bell) |
-| `projects` | 프로젝트 | `#/projects` | WORKSPACE만 | 서류 폴더 |
-| `catalog` | 실험·원료 | `#/catalog` | WORKSPACE만 | 삼각 플라스크 |
-| `formulations` | 배합표 | `#/formulations` | WORKSPACE만 | 3×3 격자 표 |
-| `analytics` | 측정 결과 | `#/analytics` | WORKSPACE만 | 세로 막대 3개 + 밑줄 |
-| `permissions` | 사용자·권한 | `#/permissions` | WORKSPACE이고 `permissions.manage` 또는 `users.manage` | 사람 실루엣 + 작은 열쇠 |
-| `audit` | 변경 이력 | `#/audit` | WORKSPACE이고 `audit.read` | 시계 바늘 + 되감기 화살표 |
-| `operations` | 서버·백업 | `#/operations` | WORKSPACE이고 `operations.view` | 서버 상자 2단 + 상태 점 |
+| ID | 라벨 | 주소 | 검토 전용 세션 | 필요 권한(**설계 제안**, 어느 범위든 하나) | 근거(그 화면 주 API의 서버 검사) | 아이콘(24×24 선 그림) |
+|---|---|---|---|---|---|---|
+| `daily` | 노트 쓰기 | `#/daily` | 흐림 | `notes.create` | 노트 생성 `authorize(notes.create)` | 펜촉이 놓인 종이 한 장 |
+| `search` | 노트 찾기 | `#/search` | 열림 | 없음(로그인 사용자) | `/search`는 거부 없이 `notes.read`·`notes.draft.read`·`assets.read` 범위로 거름 | 돋보기 |
+| `templates` | 템플릿 | `#/templates` | 흐림 | `catalog.read` | `/collections`는 `catalog.read` 범위로 거르고(기본 SYSTEM 범위라 모든 묶음, A-48) `/templates`는 `authorize(catalog.read)` — 없으면 화면이 빔 | 겹친 종이 두 장(뒤 장은 점선) |
+| `reviews` | 검토하기 | `#/reviews` | 열림 | `notes.review` | `/reviews`는 `notes.review`가 있는 요청만 돌려줌 | 체크 표시가 있는 클립보드 |
+| `notifications` | 알림 | `#/notifications` | 열림. 배지 있음 | 없음 | 본인 알림, 항목마다 권한 재검사 | 종(bell) |
+| `projects` | 프로젝트 | `#/projects` | 흐림 | 없음 | `/projects`는 거부 없이 보이는 프로젝트로 거름(생성 버튼만 `projects.create`) | 서류 폴더 |
+| `catalog` | 실험·원료 | `#/catalog` | 흐림 | `catalog.read` 또는 `notes.read` | 자료 모음은 `catalog.read`로 거르고 실험 목록은 `authorize(notes.read)` | 삼각 플라스크 |
+| `formulations` | 배합표 | `#/formulations` | 흐림 | `notes.read` | `/projects/{id}/formulation-table` `authorize(notes.read)` | 3×3 격자 표 |
+| `analytics` | 측정 결과 | `#/analytics` | 흐림 | `notes.read` | `/analytics/*` `authorize(notes.read)` | 세로 막대 3개 + 밑줄 |
+| `permissions` | 사용자·권한 | `#/permissions` | 흐림 | `permissions.manage` 또는 `users.manage` | `GET /users`는 둘 중 하나가 없으면 403 | 사람 실루엣 + 작은 열쇠 |
+| `audit` | 변경 이력 | `#/audit` | 흐림 | `audit.read` | `/audit-events` `authorize(audit.read)` | 시계 바늘 + 되감기 화살표 |
+| `operations` | 서버·백업 | `#/operations` | 흐림 | `operations.view` | `/operations/*` `authorize(operations.view)` | 서버 상자 2단 + 상태 점 |
 
-- **설계 제안** 프론트는 `frontend/src/features/home/registry.ts`에 `{ id, label, href, show(reviewOnly, can), badge? }`를, `frontend/src/features/home/icons.tsx`에 `id → <svg>`를 둔다. 서버는 `backend/apps/accounts/home_layout.py`에 `LAUNCHER_IDS = ("daily", "search", …)` 튜플(위 순서)을 둔다. 두 목록은 같아야 하며 어긋남은 e2e(AT-083)에서 전체 ID로 PUT해 잡는다.
-- **확정** 2단계 상단 줄의 "모든 화면" 팝오버와 홈 그리드는 같은 레지스트리·같은 표시 조건·같은 사용자 설정(~~숨김·~~순서)을 쓴다. 숨김은 A-45로 없앴다.
+- **설계 제안**(A-46) 기본 묶음으로 보면: Author(프로젝트 범위)는 검토하기·사용자·권한·변경 이력·서버·백업 4개가, Approver는 노트 쓰기·사용자·권한·변경 이력·서버·백업 4개가, Manager(시스템 범위 + 모든 사용자 기본 `notes.read`)는 노트 쓰기·검토하기 2개가 흐리다. 템플릿은 모든 로그인 사용자가 기본으로 받는 `catalog.read`(A-48, 이전에는 모든 역할에서 흐렸음)로 열린다. 관리자가 `catalog.read`를 회수한 사람만 흐리다. 만들기·고치기는 묶음별 `templates.manage`가 따로 필요하고 서버가 거부한다. 프로젝트를 만든 사람은 그 프로젝트의 `permissions.manage`를 받으므로 사용자·권한이 열린다(서버 `GET /users`도 같은 기준). 생성자는 Author를 자동으로 받지 않으므로(A-47) 프로젝트를 만들어도 노트 쓰기는 Manager가 자신을 Author로 지정하기 전까지 흐리다. `can()`은 어느 범위든 그 기능 코드가 하나라도 있으면 참이다. 흐림은 편의일 뿐이고 서버 검사는 바꾸지 않는다(규칙 6).
+- **설계 제안** 프론트는 `frontend/src/features/home/registry.ts`에 `{ id, label, href, review?, needs?, badge? }`(`review`: 검토 전용 세션에서 열림, `needs`: 필요 권한)와 `blockOf(item, reviewOnly, can) → "mode" | "permission" | null`, `orderedItems(layout)`를, `frontend/src/features/home/icons.tsx`에 `id → <svg>`(자물쇠 포함)를 둔다. 서버는 `backend/apps/accounts/home_layout.py`에 `LAUNCHER_IDS = ("daily", "search", …)` 튜플(위 순서)을 둔다. 두 목록은 같아야 하며 어긋남은 e2e(AT-083)에서 전체 ID로 PUT해 잡는다.
+- **확정** 2단계 상단 줄의 "모든 화면" 팝오버와 홈 그리드는 같은 레지스트리·같은 ~~표시 조건~~ 흐림 조건(A-46)·같은 사용자 설정(~~숨김·~~순서)을 쓴다. 숨김은 A-45로 없앴다.
 - 아이콘 추가 규칙: 새 화면이 생기면 양쪽 레지스트리에 ID를 더한다. 저장된 사용자 순서에 없는 ID는 기본 순서대로 **뒤에** 붙으므로 새 아이콘은 자동으로 보인다(5.3).
 
 ## 5. 2단계 화면 상단 줄
@@ -119,6 +122,8 @@
 
 - **확정** 홈과 같은 런처 그리드를 작은 팝오버로 연다(~~숨김·~~순서 설정 반영, 숨김은 A-45로 없앰). Esc·바깥 클릭·이동으로 닫히고 포커스는 트리거로 돌아간다.
 - **설계 제안** `<nav id="all-screens" aria-label="모든 화면">`를 트리거 바로 뒤(DOM 순서)에 두어 Tab이 버튼 → 첫 항목으로 간다. 열림·닫힘·Esc·바깥 클릭·focusout 처리는 지금 `HeaderMenu`의 `useEffect` 코드를 옮겨 쓴다. 위치는 트리거 아래 왼쪽 정렬, 폭 `min(100vw - 32px, 560px)`, 타일은 홈과 같은 컴포넌트에 `compact` 변형(최소 높이 88px, 아이콘 24px, 라벨 14px). 면은 헤더 아래 메뉴 규칙대로 **아래 그림자만**(`0 6px 12px shadow-dark`), 아래 모서리 16px. 현재 화면 항목은 `aria-current="page"` + `pressed`. 640px 이하에서는 전체 너비로 붙는다(DESIGN.md 기존 메뉴 규칙과 동일). DESIGN.md의 "떠 있는 카드로 만들지 않는다"는 문장은 이 팝오버를 예외로 한 줄 보완한다(12장).
+- **확정**(A-46) 팝오버도 홈과 똑같이 쓸 수 없는 화면을 흐린 타일로 보이고, 누르면 같은 안내를 띄운다. 흐린 타일을 눌렀을 때는 팝오버를 닫지 않는다(다른 화면을 바로 고를 수 있게).
+- **설계 제안**(A-46) 홈 그리드와 팝오버는 배치(`/me/home-layout`)와 권한(`/me/capabilities`)을 **둘 다** 읽은 뒤에 그린다(열림 → 흐림으로 깜빡이지 않게). 권한을 못 읽으면 아무 권한도 없는 것으로 보고 흐리게 그린다(그리드를 숨기지 않음).
 
 ## 6. 화면 설정 창
 
@@ -173,7 +178,7 @@ class HomeLayout(models.Model):
 
 ## 8. 권한·보안
 
-- 순서는 **권한을 주지도 빼지도 않는다**. 런처에 없는 화면의 주소를 직접 열면 지금과 똑같이 서버가 권한을 검사한다. 표시 조건(4장)은 프론트 편의이며, 보이는 집합 = `show(reviewOnly, can)`이다(A-45 전에는 `&& !hidden.includes(id)`, 이제 `hidden`은 무시).
+- 순서는 **권한을 주지도 빼지도 않는다**. 런처에 없는 화면의 주소를 직접 열면 지금과 똑같이 서버가 권한을 검사한다. ~~표시 조건(4장)은 프론트 편의이며, 보이는 집합 = `show(reviewOnly, can)`이다(A-45 전에는 `&& !hidden.includes(id)`, 이제 `hidden`은 무시).~~ (A-46으로 대체) 12개는 언제나 보이고 흐림(4장 `blockOf`)은 프론트 편의다. 흐린 타일의 `href`는 그대로라 주소를 직접 열 수 있지만 서버가 매 요청 권한·세션 모드를 검사한다(규칙 6).
 - 서버는 레지스트리 밖 ID를 저장하지 않는다(임의 문자열 저장 방지). 저장 값은 사용자 본인만 읽고 쓴다(`actor.user_id`로만 조회, 다른 사용자 ID를 받는 경로 없음).
 - 알림 패널은 서버가 권한을 다시 검사한 결과(`accessible`)만 쓴다. 접근 불가 항목은 제목·번호·링크를 만들지 않는다(규칙 6·7). 클라이언트에 알림 내용을 저장하지 않는다(A-40).
 - 변경 요청은 세션 CSRF 검사·`Idempotency-Key` 헤더 요구를 그대로 따른다.
@@ -182,6 +187,7 @@ class HomeLayout(models.Model):
 
 - 모든 아이콘 전용 버튼: `aria-label`(= 레지스트리 라벨 또는 "홈"/"모든 화면"/"알림"), 44×44px 이상, 2px `reagent` 포커스 링(2px 띄움), 툴팁은 포커스에서도 보임. 아이콘 SVG는 `aria-hidden="true" focusable="false"`.
 - 런처 타일은 링크(`<a>`)라 Enter로 이동, 라벨은 보이는 글자이므로 `aria-label` 중복 금지.
+- 흐린 타일(A-46): 링크 그대로 두어 Tab으로 닿고 이름(보이는 라벨)이 그대로 읽힌다. `aria-disabled="true"`로 쓸 수 없음을 알리고, 자물쇠(`aria-hidden`)와 옅은 모양으로 색 말고도 구분한다. 누르거나 Enter를 누르면 이동 대신 안내를 띄운다. 안내 영역은 늘 DOM에 있는 `role="status"`(`aria-live="polite"`)라 바뀐 글이 읽히고, 비어 있을 때는 면이 없다. 같은 글을 다시 띄우면 다시 읽히지 않을 수 있다(시간만 새로 잼).
 - 편집 모드(3.5, A-45): 타일은 `<button aria-pressed>`이고 이동하지 않는다. 끌기에는 누르기 두 번(집기 → 놓을 자리)과 키보드(Space·화살표·Space, Esc 되돌리기) 대안이 있다(WCAG 2.5.7). 대안 안내는 `aria-describedby`로 읽힌다. 옮길 때마다 `role="status"`, 저장 실패는 `role="alert"`. 들어갈 때 첫 타일, 끝날 때 `[화면 설정]`으로 포커스. 누름 영역은 타일 전체(112px 이상).
 - 팝오버: 트리거 `aria-expanded`/`aria-controls`, Esc 닫기 + 포커스 복귀, focusout으로 닫기, 바깥 클릭 닫기(기존 HeaderMenu 코드 재사용).
 - 화면 설정 창: `role="dialog" aria-modal="true" aria-label="화면 설정"`, 열림 포커스 이동·Esc 닫기·포커스 복귀. ~~순서 버튼은 `disabled`를 끝 줄에만 주고 결과를 `role="status"`로 알린다.~~ (A-45로 대체: 창에 순서 버튼 없음, 편집 모드에서 알림) 체크박스는 라벨 전체(44px)가 누름 영역(DESIGN.md).
@@ -200,6 +206,8 @@ class HomeLayout(models.Model):
 | PUT 422 | 편집 모드 그리드 아래 `role="alert"`에 `message` + `fields` 값 연결(알림 설정과 같은 방식). 편집 모드와 초안 순서 유지(A-45) |
 | PUT 403 `MODE_RESTRICTED`/`CSRF_FAILED`, 네트워크 오류 | 같은 자리에 서버 `message` 표시, 네트워크 오류는 `저장하지 못했습니다. 다시 시도하세요.` 편집 모드와 초안 유지 |
 | REVIEW_ONLY에서 작성·관리 주소 직접 열기 | 본문 `이 화면은 검토 전용 모드에서 열 수 없습니다.` |
+| 흐린 타일 누르기(A-46) | 이동하지 않고 화면 아래 안내 약 4초: `접근 권한이 없는 화면입니다.` 또는 검토 전용 세션이면 `검토 전용 모드에서는 열 수 없는 화면입니다.` |
+| `GET /me/capabilities` 실패(A-46) | 권한이 없는 것으로 보고 필요 권한이 있는 타일을 흐리게 그린다(그리드는 그대로). 나중에 다시 읽기가 실패하면 마지막으로 읽은 값을 둔다 |
 
 ## 11. 결정 필요
 
@@ -250,13 +258,13 @@ class HomeLayout(models.Model):
   - `header-menu.spec.ts` **삭제**, 내용은 `home-launcher.spec.ts`로 대체(배지 시험 포함).
   - `note-copy.spec.ts:36` `goto("/#/")`로 하루 작성을 기대 → `/#/daily`.
   - `reflow.spec.ts:6` `ROUTES`에 `"#/daily"` 추가(`"#/"`는 홈으로 남김).
-  - `mobile-review.spec.ts:29-33`, `permissions.spec.ts:36`, `operations.spec.ts:28`: "분류 버튼 없음" 단언 → 홈 그리드에 해당 링크(`노트 쓰기`·`사용자·권한`·`서버·백업`) `toHaveCount(0)`.
+  - `mobile-review.spec.ts:29-33`, `permissions.spec.ts:36`, `operations.spec.ts:28`: "분류 버튼 없음" 단언 → 홈 그리드에 해당 링크(`노트 쓰기`·`사용자·권한`·`서버·백업`) `toHaveCount(0)`. (A-46으로 대체) 링크는 있고 `aria-disabled="true"`, 누르면 안내·주소 그대로. 흐린 타일은 Playwright가 사용 불가로 보아 기다리므로 `click({ force: true })`로 누르고, `openScreen`도 방금 받은 권한으로 아직 흐린 타일을 누를 수 있게 `force`로 누른다.
   - `templates.spec.ts:13,16`·`operations.spec.ts:8`은 화면 안 h1·버튼이라 그대로.
   - `notifications.spec.ts:38` "다른 화면으로 가면 배지를 다시 읽는다" → 종 배지로 확인.
 
 ### 13.3 새 E2E — `frontend/tests/e2e/home-launcher.spec.ts` (설계 제안)
 
-1. **홈 그리드·계층**(AT-082): 로그인 → `#/`에 날짜·`…님`·`[화면 설정]`·12개 링크(E2E_USER는 관리자). 타일 클릭 → `#/analytics`, 상단 줄 제목 "측정 결과", 홈 버튼 → `#/`. 휴대폰 컨텍스트(REVIEW_ONLY)는 링크 3개만, `[화면 설정]` 없음.
+1. **홈 그리드·계층**(AT-082): 로그인 → `#/`에 날짜·`…님`·`[화면 설정]`·12개 링크(E2E_USER는 관리자). 타일 클릭 → `#/analytics`, 상단 줄 제목 "측정 결과", 홈 버튼 → `#/`. 휴대폰 컨텍스트(REVIEW_ONLY)는 ~~링크 3개만~~ (A-46으로 대체) 링크 12개, 노트 쓰기는 `aria-disabled`이고 누르면 모드 안내, `[화면 설정]` 없음. 권한 없는 사용자의 흐린 타일(홈·팝오버, 안내 4초 뒤 사라짐), 권한 읽기 실패, 누를 때 권한 다시 읽기 시험 추가.
 2. **최근 알림 패널**(AT-085): 검토 요청 1건 만든 뒤 수신자 홈에 굵은 항목 1개, 클릭 → `#/notes/…/revisions/…`, 돌아오면 굵기 해제. `[모두 보기]` → `#/notifications`. `/notifications`를 `route`로 500 응답시키면 alert + 다시 시도.
 3. **모든 화면 팝오버**(AT-084): 2단계에서 버튼 → `aria-expanded=true`, Tab이 첫 타일로, Esc → 닫히고 버튼 포커스, 바깥 클릭 닫힘, 타일 클릭 이동 후 닫힘, 현재 화면 타일 `aria-current="page"`.
 4. **아이콘 전용 상단 줄 접근성**(AT-084): `getByRole("link", {name: "홈"})`, `("button", {name: "모든 화면"})`, `("link", {name: "알림"})` 존재, 각 bounding box 44px 이상, 포커스 때 `role="tooltip"` 보임, `#/notifications`에서 종에 `aria-current="page"`.

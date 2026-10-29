@@ -31,10 +31,13 @@ test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다",
   await expect(page.getByRole("checkbox", { name: "노트 열람" })).toBeChecked();
 });
 
-test("권한이 없는 사용자는 권한 관리 메뉴가 없고 API도 거부된다", async ({ page }) => {
+test("권한이 없는 사용자는 권한 관리 메뉴가 흐리게 막혀 있고 API도 거부된다", async ({ page }) => {
   await loginAs(page, E2E_MEMBER);
-  await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "노트 찾기" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "사용자·권한" })).toHaveCount(0);
+  const menu = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "사용자·권한" });
+  await expect(menu).toHaveAttribute("aria-disabled", "true");
+  await menu.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await expect(page.getByText("접근 권한이 없는 화면입니다.")).toBeVisible();
+  await expect(page).toHaveURL(/\/(#\/)?$/);
   const status = await page.evaluate(async () => (await fetch("/api/v1/users")).status);
   expect(status).toBe(403);
 });

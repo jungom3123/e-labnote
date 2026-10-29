@@ -86,6 +86,18 @@ def actor_for(user):
     return ActorContext(user_id=user.id, session_id="test", mode=SessionMode.WORKSPACE, authz_epoch=user.authz_epoch)
 
 
+def grant_author(user, project_id):
+    """프로젝트 생성자는 Author를 자동으로 받지 않는다(A-47). 노트를 쓰는 시험은 Author 묶음을 명시적으로 준다.
+    역할 분리 검사(A-28)를 거치지 않으므로 같은 사용자·프로젝트에 Approver를 주는 시험에는 쓰지 않는다."""
+    from apps.authorization.models import PermissionGrant
+    from apps.authorization.policy import ROLE_PRESETS
+
+    for action, own in ROLE_PRESETS["AUTHOR"]["grants"]:
+        PermissionGrant.objects.get_or_create(
+            user=user, action=action, scope_type="PROJECT", scope_id=project_id, ownership=own
+        )
+
+
 def meta(key=None, reason="시험"):
     from apps.core.contracts import CommandMeta
 

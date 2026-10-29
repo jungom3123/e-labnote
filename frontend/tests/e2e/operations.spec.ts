@@ -25,8 +25,11 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
 
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
-  await expect(member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "노트 찾기" })).toBeVisible();
-  await expect(member.getByRole("link", { name: "서버·백업" })).toHaveCount(0);
+  const ops = member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
+  await expect(ops).toHaveAttribute("aria-disabled", "true");
+  await ops.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await expect(member.getByText("접근 권한이 없는 화면입니다.")).toBeVisible();
+  await expect(member).toHaveURL(/\/(#\/)?$/);
 });
 
 // 새 e2e DB에는 SUCCESS 백업 세트가 없어 worker 첫 루프에서 알림이 생긴다.

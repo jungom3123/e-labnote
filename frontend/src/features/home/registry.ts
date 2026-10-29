@@ -9,34 +9,40 @@ export type LauncherItem = {
   id: LauncherId;
   label: string;
   href: string;
-  show: (reviewOnly: boolean, can: (action: string) => boolean) => boolean;
+  review?: true; // 검토 전용(휴대폰) 세션에서도 열 수 있다
+  needs?: string[]; // 이 중 하나라도 있으면(어느 범위든) 쓸 수 있다. 없으면 로그인 사용자 모두
   badge?: true;
 };
 
 // 순서는 서버 LAUNCHER_IDS(backend/apps/accounts/home_layout.py)와 같아야 한다.
-// 표시 조건은 편의일 뿐 권한은 서버가 검사한다.
+// needs는 각 화면의 주 API가 서버에서 검사하는 기능 코드(home-launcher-spec 4장). 흐리게 보이는 것은 편의일 뿐 권한은 서버가 검사한다.
 export const LAUNCHER: readonly LauncherItem[] = [
-  { id: "daily", label: "노트 쓰기", href: "#/daily", show: (r) => !r },
-  { id: "search", label: "노트 찾기", href: "#/search", show: () => true },
-  { id: "templates", label: "템플릿", href: "#/templates", show: (r) => !r },
-  { id: "reviews", label: "검토하기", href: "#/reviews", show: () => true },
-  { id: "notifications", label: "알림", href: "#/notifications", show: () => true, badge: true },
-  { id: "projects", label: "프로젝트", href: "#/projects", show: (r) => !r },
-  { id: "catalog", label: "실험·원료", href: "#/catalog", show: (r) => !r },
-  { id: "formulations", label: "배합표", href: "#/formulations", show: (r) => !r },
-  { id: "analytics", label: "측정 결과", href: "#/analytics", show: (r) => !r },
-  { id: "permissions", label: "사용자·권한", href: "#/permissions", show: (r, can) => !r && (can("permissions.manage") || can("users.manage")) },
-  { id: "audit", label: "변경 이력", href: "#/audit", show: (r, can) => !r && can("audit.read") },
-  { id: "operations", label: "서버·백업", href: "#/operations", show: (r, can) => !r && can("operations.view") },
+  { id: "daily", label: "노트 쓰기", href: "#/daily", needs: ["notes.create"] },
+  { id: "search", label: "노트 찾기", href: "#/search", review: true },
+  { id: "templates", label: "템플릿", href: "#/templates", needs: ["catalog.read"] },
+  { id: "reviews", label: "검토하기", href: "#/reviews", review: true, needs: ["notes.review"] },
+  { id: "notifications", label: "알림", href: "#/notifications", review: true, badge: true },
+  { id: "projects", label: "프로젝트", href: "#/projects" },
+  { id: "catalog", label: "실험·원료", href: "#/catalog", needs: ["catalog.read", "notes.read"] },
+  { id: "formulations", label: "배합표", href: "#/formulations", needs: ["notes.read"] },
+  { id: "analytics", label: "측정 결과", href: "#/analytics", needs: ["notes.read"] },
+  { id: "permissions", label: "사용자·권한", href: "#/permissions", needs: ["permissions.manage", "users.manage"] },
+  { id: "audit", label: "변경 이력", href: "#/audit", needs: ["audit.read"] },
+  { id: "operations", label: "서버·백업", href: "#/operations", needs: ["operations.view"] },
 ];
 
 export const DEFAULT_LAYOUT: Layout = { order: LAUNCHER.map((i) => i.id), hidden: [] };
 
-/** layout.order 순서대로, 표시 조건을 만족하는 항목만. 예전에 저장된 hidden은 무시한다(A-45). */
-export function visibleItems(layout: Layout, reviewOnly: boolean, can: (action: string) => boolean): LauncherItem[] {
-  return layout.order.flatMap((id) => {
-    const item = LAUNCHER.find((i) => i.id === id);
+/** 이 세션이 쓸 수 없는 이유. 세션 모드가 먼저다(A-46). */
+export type Block = "mode" | "permission" | null;
 
-    return item && item.show(reviewOnly, can) ? [item] : [];
-  });
+export function blockOf(item: LauncherItem, reviewOnly: boolean, can: (action: string) => boolean): Block {
+  if (reviewOnly && !item.review) return "mode";
+
+  return item.needs && !item.needs.some(can) ? "permission" : null;
+}
+
+/** layout.order 순서대로 모든 항목. 이 번들이 모르는 ID는 건너뛰고, 예전에 저장된 hidden은 무시한다(A-45). */
+export function orderedItems(layout: Layout): LauncherItem[] {
+  return layout.order.flatMap((id) => LAUNCHER.filter((i) => i.id === id));
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen } from "./helpers";
+import { createProject, loginAs, openScreen } from "./helpers";
 
 const PASTE = [
   "일시\t구분\tNMP\tLFP\t5% PVA\t분산제 종류",
@@ -11,7 +11,7 @@ const PASTE = [
 // T16 / AT-071·AT-072·AT-057: 붙여넣기 이관 → 행 (+) → 노트에 행·열 선택 삽입
 test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고른 행·열만 노트 표로 불러온다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await apiCall(page, "POST", "/projects", { code: "TBL-1", name: "배합표", formulation_format: "F" });
+  await createProject(page, { code: "TBL-1", name: "배합표", formulation_format: "F" });
 
   await openScreen(page, "배합표");
   await page.getByLabel("프로젝트").selectOption({ label: "TBL-1 · 배합표" });

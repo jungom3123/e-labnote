@@ -1,11 +1,11 @@
 import { devices, expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
 
 test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직접 API로도 막힌다", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
   await loginAs(writer, E2E_USER);
-  const projectId = (await apiCall(writer, "POST", "/projects", { code: "MOB-1", name: "모바일" })).json.data.id;
+  const projectId = (await createProject(writer, { code: "MOB-1", name: "모바일" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
@@ -25,12 +25,15 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
   await loginAs(phone, E2E_MEMBER);
   await expect(phone.getByRole("status", { name: "세션 모드" })).toContainText("검토 전용");
-  // 검토 전용: 홈 그리드에 쓰기·자료·관리 화면이 없다
+  // 검토 전용(A-46): 쓰기·자료·관리 화면은 흐리게 막혀 있고 누르면 안내만 한다
   const grid = phone.getByRole("navigation", { name: "모든 화면" });
-  await expect(grid.getByRole("link", { name: "노트 찾기" })).toBeVisible();
-  await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveCount(0);
-  await expect(grid.getByRole("link", { name: "프로젝트" })).toHaveCount(0);
-  await expect(grid.getByRole("link", { name: "사용자·권한" })).toHaveCount(0);
+  await expect(grid.getByRole("link")).toHaveCount(12);
+  await expect(grid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+
+  for (const name of ["노트 쓰기", "프로젝트", "사용자·권한"]) await expect(grid.getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");
+  await grid.getByRole("link", { name: "프로젝트" }).click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.")).toBeVisible();
+  await expect(phone).toHaveURL(/\/(#\/)?$/);
 
   await openScreen(phone, "검토하기");
   await phone.getByRole("button", { name: /MOB-1-0001 v1/ }).click();

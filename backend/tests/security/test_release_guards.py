@@ -4,7 +4,7 @@ import logging
 import pytest
 from django.urls import get_resolver
 
-from tests.conftest import TEST_PASSWORD, actor_for, meta
+from tests.conftest import TEST_PASSWORD, actor_for, grant_author, meta
 
 pytestmark = pytest.mark.django_db
 
@@ -55,6 +55,7 @@ def test_logs_do_not_contain_passwords_tokens_or_note_body(api, make_user, caplo
     a.login("admin")
     a.post("/api/v1/auth/reauthenticate", {"password": TEST_PASSWORD})
     p = create_project(actor_for(admin), ProjectInput("P", "p"), meta())
+    grant_author(admin, p)
     v = create_note(actor_for(admin), DraftCreateInput(project_id=p), meta())
     save_draft(actor_for(admin), v.note_id, {"result_summary": "기밀 연구 본문 문장"}, v.etag, meta())
     text = caplog.text + "".join(str(r.args) for r in caplog.records)
@@ -71,6 +72,7 @@ def test_audit_events_never_store_body_text(make_user):
 
     admin = make_user("admin", admin=True)
     p = create_project(actor_for(admin), ProjectInput("P", "p"), meta())
+    grant_author(admin, p)
     v = create_note(actor_for(admin), DraftCreateInput(project_id=p), meta())
     save_draft(actor_for(admin), v.note_id, {"result_summary": "감사기록에 남으면 안 되는 본문"}, v.etag, meta())
     for e in AuditEvent.objects.all():

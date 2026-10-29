@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 
 // T17 / AT-065: 첨부 추출 결과를 위치와 함께 보고, 확인한 줄만 본문에 넣는다.
 test("첨부 텍스트의 추출 결과를 확인하고 고른 줄만 출처와 함께 본문에 넣는다", async ({ page }) => {
@@ -16,7 +16,7 @@ test("첨부 텍스트의 추출 결과를 확인하고 고른 줄만 출처와 
   const collections = (await apiCall(page, "GET", "/collections")).json.data;
   const coll = collections.find((c: { name: string }) => c.name === "추출함");
   const asset = (await apiCall(page, "GET", `/assets?collection_id=${coll.id}`)).json.data[0];
-  await apiCall(page, "POST", "/projects", { code: "EXT-1", name: "추출" });
+  await createProject(page, { code: "EXT-1", name: "추출" });
   await openScreen(page, "노트 쓰기");
   await page.getByLabel("업무일").fill("2026-09-15");
   await page.getByRole("button", { name: "노트 추가" }).click();

@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, grant_author, meta
 
 pytestmark = pytest.mark.django_db
 
@@ -24,7 +24,9 @@ def project(admin):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    return create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    p = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    grant_author(admin, p)
+    return p
 
 
 @pytest.fixture
@@ -45,6 +47,7 @@ def test_experiment_code_unique_per_project_and_leading_zero_kept(admin, project
     with pytest.raises(ValidationFailedError):
         cat().register_experiment(a, {"project_id": project, "code": "0012", "title": "중복"}, meta())
     other = create_project(a, ProjectInput("P-2", "다른"), meta())
+    grant_author(admin, other)
     cat().register_experiment(a, {"project_id": other, "code": "0012", "title": "다른 프로젝트"}, meta())
     codes = [x["code"] for x in cat().list_experiments(a, project)]
     assert codes == ["0012", "12"]

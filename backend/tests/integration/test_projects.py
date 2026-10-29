@@ -48,13 +48,17 @@ def test_create_project_requires_grant_and_unique_code(admin, make_user):
     assert detail["code"] == "P-001" and detail["status"] == "ACTIVE"
 
 
-def test_creator_receives_explicit_manager_grants(admin):
+def test_creator_receives_management_grants_but_not_author(admin):
     from apps.authorization.services import allowed_scope
 
     pid = svc().create_project(actor_for(admin), inp(), meta())
-    for action in ("projects.manage", "projects.members.manage", "notes.read", "notes.create"):
+    for action in ("projects.manage", "projects.members.manage", "permissions.manage"):
         assert pid in allowed_scope(actor_for(admin), action).any_ids
-    assert pid in allowed_scope(actor_for(admin), "notes.edit").self_ids
+    # Author는 Manager가 프로젝트마다 지정한다(A-47). 생성자에게 자동으로 주지 않는다.
+    from apps.authorization.models import PermissionGrant
+
+    held = PermissionGrant.objects.filter(user=admin, scope_type="PROJECT", scope_id=pid).values_list("action", flat=True)
+    assert set(held) == {"projects.manage", "projects.members.manage", "permissions.manage"}
 
 
 def test_create_is_idempotent(admin):
