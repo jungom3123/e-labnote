@@ -4,7 +4,7 @@ import importlib
 import pytest
 
 from tests.conftest import actor_for
-from tests.security.test_permissions import A, B, g, give, proj
+from tests.security.test_permissions import A, B, c, g, give, proj
 
 pytestmark = pytest.mark.django_db
 
@@ -130,17 +130,6 @@ def test_migration_0004_from_legacy_grants(make_user):
     for u, epoch in ((a, 1), (b, 1), (c, 0)):
         u.refresh_from_db()
         assert u.authz_epoch == epoch
-
-
-def test_old_grant_api_still_separates_role_author_from_review(make_user):
-    from apps.authorization.services import assign_role, replace_grants
-    from apps.core.errors import ValidationFailedError
-    from tests.conftest import meta
-
-    admin, u = make_user(admin=True), make_user()
-    assign_role(u, "AUTHOR", A)
-    with pytest.raises(ValidationFailedError):
-        replace_grants(actor_for(admin), u.id, [g("notes.review")], actor_for(u).authz_epoch, meta())
 
 
 def test_deny_any_also_removes_self_key(make_user):
@@ -351,5 +340,205 @@ def test_roles_blocked_in_review_only_session(make_user):
     with pytest.raises(ModeRestrictedError):
         replace_role(phone, "AUTHOR", lines("AUTHOR"), 1, meta())
     a, _ = mobile_login("boss", mode="REVIEW_ONLY")
-    res = a.get("/api/v1/roles")
-    assert res.status_code == 403 and res.json()["error"]["code"] == "MODE_RESTRICTED"
+    for res in (a.get("/api/v1/roles"), a.get(f"/api/v1/users/{admin.id}/access")):
+        assert res.status_code == 403 and res.json()["error"]["code"] == "MODE_RESTRICTED"
+
+
+# ---- Task 3: 한 사람의 역할 지정·Custom API (설계 §5.1 사람 단위, §5.2, §5.3, §6) ----
+
+PERSON_CONFLICT = "같은 프로젝트에서 Author(작성)와 Approver(검토) 권한을 함께 줄 수 없습니다."
+OUTSIDE = "위임받은 범위 밖의 권한은 바꿀 수 없습니다."
+
+
+def access(*projects, system_roles=(), system_custom=()):
+    """projects: (프로젝트 ID, 역할 이름 목록, Custom 목록) 묶음."""
+    return {
+        "system": {"roles": list(system_roles), "custom": list(system_custom)},
+        "projects": [{"project_id": str(pid), "roles": list(rs), "custom": list(cs)} for pid, rs, cs in projects],
+    }
+
+
+def put_access(manager, target, data):
+    from apps.authorization.access import replace_access
+    from tests.conftest import meta
+
+    return replace_access(actor_for(manager), target.id, data, actor_for(target).authz_epoch, meta())
+
+
+def test_access_get_shape(api, make_user):
+    from apps.authorization.services import grant_default_user
+    from apps.projects.models import Project
+
+    make_user("boss", admin=True)
+    kim = make_user("kim")
+    grant_default_user(kim)
+    a = api()
+    a.login("boss")
+    res = a.get(f"/api/v1/users/{kim.id}/access")
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["user_id"] == str(kim.id) and data["authz_epoch"] == 0 and data["policy_version"]
+    assert data["system"] == {"roles": ["DEFAULT_USER"], "custom": []}
+    common = Project.objects.get(is_common=True)
+    assert {"project_id": str(common.id), "code": common.code, "name": "공통 업무", "roles": [], "custom": []} in data["projects"]
+    assert {"action": "notes.read", "scope_type": "SYSTEM", "scope_id": None, "ownership": "ANY"} in data["effective"]
+    assert data["catalog"] and {r["name"] for r in data["roles"]} == {"AUTHOR", "APPROVER", "MANAGER", "DEFAULT_USER"}
+    assert data["collections"] == [] and data["outside_scope_count"] == 0
+
+
+def test_access_put_assigns_role_and_custom(make_user):
+    from apps.audit.models import AuditEvent
+    from apps.authorization.models import RoleAssignment
+    from apps.authorization.services import authorize, grant_default_user
+
+    admin, kim = make_user(admin=True), make_user()
+    grant_default_user(kim)
+    before = actor_for(kim).authz_epoch
+    r = put_access(admin, kim, access((A, ["AUTHOR"], [c("exports.create")]), system_roles=["DEFAULT_USER"]))
+    assert RoleAssignment.objects.filter(user=kim, role_id="AUTHOR", scope_id=A).exists()
+    authorize(actor_for(kim), "exports.create", proj(A))
+    assert actor_for(kim).authz_epoch == before + 1 == r.version
+    after = AuditEvent.objects.get(action="permission.changed", resource_id=kim.id).after_ref
+    assert after == f"authz_epoch:{before + 1} roles:AUTHOR@{A},DEFAULT_USER@SYSTEM +2 -0"
+
+
+def test_access_put_conflict_on_person(make_user):
+    """이미 Author인 사람에게 Custom으로 검토를 켜면 실제 권한 기준으로 막힌다(구 API 회귀 시험 이전)."""
+    from apps.authorization.services import assign_role
+    from apps.core.errors import ValidationFailedError
+
+    admin, kim = make_user(admin=True), make_user()
+    assign_role(kim, "AUTHOR", A)
+    with pytest.raises(ValidationFailedError) as e:
+        put_access(admin, kim, access((A, ["AUTHOR"], [c("notes.review")])))
+    assert e.value.fields["grants"] == PERSON_CONFLICT
+
+
+def test_access_put_conflict_two_roles(make_user):
+    from apps.core.errors import ValidationFailedError
+
+    admin, kim = make_user(admin=True), make_user()
+    with pytest.raises(ValidationFailedError) as e:
+        put_access(admin, kim, access((A, ["AUTHOR", "APPROVER"], [])))
+    assert e.value.fields["grants"] == PERSON_CONFLICT
+
+
+def test_allow_and_deny_same_key_rejected(make_user):
+    from apps.core.errors import ValidationFailedError
+
+    admin, kim = make_user(admin=True), make_user()
+    with pytest.raises(ValidationFailedError):
+        put_access(admin, kim, access((A, [], [c("notes.read"), c("notes.read", "DENY")])))
+
+
+def test_access_rejects_bad_roles_and_shapes(make_user):
+    from apps.core.errors import ValidationFailedError
+
+    admin, kim = make_user(admin=True), make_user()
+    for bad in (
+        access((A, ["NOPE"], [])),                                   # 없는 역할
+        access((A, ["MANAGER"], [])),                                # 시스템 역할을 프로젝트에
+        access(system_roles=["AUTHOR"]),                             # 프로젝트 역할을 시스템에
+        access((A, [], [c("notes.read", "MAYBE")])),                 # effect 오류
+        {"projects": [{"project_id": "not-a-uuid", "roles": [], "custom": []}]},
+        {"collections": [{"collection_id": str(B), "custom": [c("notes.read")]}]},  # 묶음 범위가 아닌 기능
+        {"projects": "x"},
+    ):
+        with pytest.raises(ValidationFailedError):
+            put_access(admin, kim, bad)
+
+
+def test_deny_outlives_role_change(make_user):
+    from apps.authorization.roles import replace_role
+    from apps.authorization.services import authorize
+    from apps.core.errors import PermissionDeniedError
+    from tests.conftest import meta
+
+    admin, kim = make_user(admin=True), make_user()
+    put_access(admin, kim, access((A, ["APPROVER"], [c("exports.create", "DENY")])))
+    replace_role(actor_for(admin), "APPROVER", lines("APPROVER", "exports.create"), 1, meta())
+    with pytest.raises(PermissionDeniedError):
+        authorize(actor_for(kim), "exports.create", proj(A))
+    authorize(actor_for(kim), "notes.review", proj(A))
+
+
+def test_project_manager_delegation_for_roles(make_user):
+    from apps.authorization.services import assign_role
+    from apps.core.errors import PermissionDeniedError
+
+    mgr, kim = make_user(), make_user()
+    give(mgr, g("permissions.manage"), g("notes.read"))
+    with pytest.raises(PermissionDeniedError) as e:
+        put_access(mgr, kim, access((A, ["AUTHOR"], [])))  # notes.create 미보유
+    assert e.value.message == OUTSIDE
+    assign_role(mgr, "AUTHOR", A)
+    put_access(mgr, kim, access((A, ["AUTHOR"], [])))
+    for bad in (
+        access((A, ["APPROVER"], [])),                          # notes.review 미보유
+        access((A, ["AUTHOR"], []), system_roles=["MANAGER"]),  # 시스템 역할
+        access((B, ["AUTHOR"], []), (A, ["AUTHOR"], [])),       # 관리하지 않는 프로젝트
+    ):
+        with pytest.raises(PermissionDeniedError):
+            put_access(mgr, kim, bad)
+
+
+def test_outside_scope_rows_untouched(make_user):
+    from apps.authorization.access import user_access
+    from apps.authorization.models import PermissionGrant, RoleAssignment
+    from apps.authorization.services import assign_role
+
+    mgr, kim = make_user(), make_user()
+    give(mgr, g("permissions.manage"), g("notes.read"))
+    assign_role(kim, "AUTHOR", B)
+    give(kim, g("notes.read", scope_id=B))
+    put_access(mgr, kim, {"system": {"roles": [], "custom": []}, "projects": []})
+    assert RoleAssignment.objects.filter(user=kim, role_id="AUTHOR", scope_id=B).exists()
+    assert PermissionGrant.objects.filter(user=kim, scope_id=B).count() == 1
+    assert user_access(actor_for(mgr), kim.id)["outside_scope_count"] == 2
+
+
+def test_access_epoch_conflict(make_user):
+    from apps.authorization.access import replace_access
+    from apps.core.errors import DomainError
+    from tests.conftest import meta
+    from tests.security.test_permissions import code_of
+
+    admin, kim = make_user(admin=True), make_user()
+    with pytest.raises(DomainError) as e:
+        replace_access(actor_for(admin), kim.id, access(), 99, meta())
+    assert code_of(e) == "STATE_CONFLICT"
+
+
+def test_preview_access_diff_is_effective_based(make_user):
+    from apps.authorization.access import preview_access
+    from apps.authorization.models import RoleAssignment
+    from apps.authorization.services import grant_default_user
+
+    admin, kim = make_user(admin=True), make_user()
+    grant_default_user(kim)
+    r = preview_access(actor_for(admin), kim.id, access((A, ["AUTHOR"], []), system_roles=["DEFAULT_USER"]))
+    assert {"action": "notes.create", "scope_type": "PROJECT", "scope_id": str(A), "ownership": "ANY"} in r["added"]
+    assert r["removed"] == []
+    assert {"action": "catalog.read", "scope_type": "SYSTEM", "scope_id": None, "ownership": "ANY"} in r["effective"]
+    assert not RoleAssignment.objects.filter(user=kim, role_id="AUTHOR").exists()
+
+
+def test_old_permission_api_is_gone(api, make_user):
+    kim = make_user("boss", admin=True)
+    a = api()
+    a.login("boss")
+    assert a.get(f"/api/v1/users/{kim.id}/permission-grants").status_code == 404
+    assert a.post("/api/v1/permissions/preview", {"user_id": str(kim.id), "grants": []}).status_code == 404
+
+
+def test_access_api_put_and_preview(api, make_user):
+    make_user("boss", admin=True)
+    kim = make_user("kim")
+    a = api()
+    a.login("boss")
+    path = f"/api/v1/users/{kim.id}/access"
+    body = access((A, ["AUTHOR"], []))
+    preview = a.post(f"{path}/preview", body)
+    assert preview.status_code == 200 and preview.json()["data"]["removed"] == []
+    res = a.put(path, {**body, "expected_authz_epoch": 0, "reason": "합류"}, key="k1")
+    assert res.json() == {"data": {"resource_id": str(kim.id), "version": 1, "replayed": False}, "meta": {}}

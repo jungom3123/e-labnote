@@ -3,19 +3,21 @@ import pytest
 
 from tests.conftest import actor_for, meta
 from tests.integration.test_submission import complete_draft, grant, submit, world  # noqa: F401
+from tests.security.test_permissions import c
 
 pytestmark = pytest.mark.django_db
 
 
-def g(action, scope_id, ownership="ANY", scope_type="PROJECT"):
-    return {"action": action, "scope_type": scope_type, "scope_id": str(scope_id) if scope_id else None, "ownership": ownership}
-
-
-def put_grants(admin, user, grants):
-    from apps.authorization.services import replace_grants
+def put_access(admin, user, project_id, *custom, system_custom=()):
+    """기본 사용자 역할은 그대로 두고 한 프로젝트의 Custom만 바꾼다."""
+    from apps.authorization.access import replace_access
 
     user.refresh_from_db()
-    return replace_grants(actor_for(admin), user.id, grants, user.authz_epoch, meta())
+    data = {
+        "system": {"roles": ["DEFAULT_USER"], "custom": list(system_custom)},
+        "projects": [{"project_id": str(project_id), "roles": [], "custom": list(custom)}],
+    }
+    return replace_access(actor_for(admin), user.id, data, user.authz_epoch, meta())
 
 
 def new_user(admin, login):
@@ -53,10 +55,8 @@ def test_admin_can_revoke_default_read(world):
 
     view = complete_draft(world)
     submit(world, view)
-    from apps.authorization.models import PermissionGrant
-
     viewer = new_user(world.admin, "viewer")
-    PermissionGrant.objects.create(user=viewer, action="notes.read", scope_type="SYSTEM", effect="DENY")
+    put_access(world.admin, viewer, world.project, system_custom=[c("notes.read", "DENY")])
     with pytest.raises((PermissionDeniedError, NotFoundError)):
         list_revisions(actor_for(viewer), view.note_id)
 
@@ -79,8 +79,8 @@ def test_others_draft_read_cannot_be_granted(world):
 
     viewer = new_user(world.admin, "viewer")
     with pytest.raises(ValidationFailedError):
-        put_grants(world.admin, viewer, [g("notes.draft.read", world.project, "ANY")])
-    put_grants(world.admin, viewer, [g("notes.draft.read", world.project, "SELF")])
+        put_access(world.admin, viewer, world.project, c("notes.draft.read", ownership="ANY"))
+    put_access(world.admin, viewer, world.project, c("notes.draft.read", ownership="SELF"))
 
 
 def test_writer_and_reviewer_roles_cannot_overlap_in_a_project(world):
@@ -88,11 +88,11 @@ def test_writer_and_reviewer_roles_cannot_overlap_in_a_project(world):
 
     user = new_user(world.admin, "both")
     with pytest.raises(ValidationFailedError):
-        put_grants(world.admin, user, [g("notes.create", world.project), g("notes.review", world.project)])
-    put_grants(world.admin, user, [g("notes.create", world.project)])
+        put_access(world.admin, user, world.project, c("notes.create"), c("notes.review"))
+    put_access(world.admin, user, world.project, c("notes.create"))
 
 
-def test_role_presets_match_roles():
+def test_seed_roles_separate_write_and_review():
     from apps.authorization.policy import WRITE_ACTIONS
     from apps.authorization.seed import SEED_ROLES
 

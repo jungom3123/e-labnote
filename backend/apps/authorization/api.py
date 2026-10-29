@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from apps.authorization import services
+from apps.authorization import access, services
 from apps.authorization.roles import list_roles, replace_role, require_role_viewer
 from apps.core.auth import actor_of, command_meta
 from apps.core.errors import DomainError
@@ -22,10 +22,10 @@ def my_capabilities(request):
 
 
 @api_view(["GET", "PUT"])
-def permission_grants(request, user_id):
+def user_access(request, user_id):
     actor = actor_of(request)
     if request.method == "GET":
-        return ok({**services.manageable_grants(actor, user_id), "catalog": services.catalog(), "roles": services.role_presets()})
+        return ok(access.user_access(actor, user_id))
     data = body(request)
     reason = data.get("reason")
     epoch = data.get("expected_authz_epoch")
@@ -34,20 +34,13 @@ def permission_grants(request, user_id):
     if not isinstance(epoch, int) or isinstance(epoch, bool):
         raise DomainError("expected_authz_epoch가 필요합니다.")
     meta = command_meta(request, reason=reason.strip())
-    r = services.replace_grants(actor, user_id, data.get("grants"), epoch, meta)
+    r = access.replace_access(actor, user_id, data, epoch, meta)
     return ok({"resource_id": str(r.resource_id), "version": r.version, "replayed": r.replayed})
 
 
 @api_view(["POST"])
-def preview(request):
-    data = body(request)
-    try:
-        from uuid import UUID
-
-        user_id = UUID(str(data.get("user_id")))
-    except ValueError:
-        raise DomainError(fields={"user_id": "대상 사용자를 선택하세요."})
-    return ok(services.preview_grants(actor_of(request), user_id, data.get("grants")))
+def user_access_preview(request, user_id):
+    return ok(access.preview_access(actor_of(request), user_id, body(request)))
 
 
 @api_view(["GET"])
@@ -72,8 +65,8 @@ def role_detail(request, name):
 
 urlpatterns = [
     path("me/capabilities", my_capabilities),
-    path("users/<uuid:user_id>/permission-grants", permission_grants),
-    path("permissions/preview", preview),
+    path("users/<uuid:user_id>/access", user_access),
+    path("users/<uuid:user_id>/access/preview", user_access_preview),
     path("roles", roles),
     path("roles/<str:name>", role_detail),
 ]

@@ -8,11 +8,8 @@ from apps.audit.services import append_event
 from apps.authorization.mode_policy import enforce_session_mode
 from apps.authorization.models import PermissionGrant, Role, RoleAssignment
 from apps.authorization.policy import CATALOG, POLICY_VERSION, SELF_ONLY, SYSTEM, WRITE_ACTIONS
-from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
-from apps.core.errors import (
-    NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError,
-)
-from apps.core.idempotency import run_once
+from apps.core.contracts import ActorContext, CommandMeta, ResourceRef
+from apps.core.errors import PermissionDeniedError, StateConflictError, ValidationFailedError
 
 # (action, scope_type, scope_id 문자열 또는 None, ownership)
 Key = tuple
@@ -31,23 +28,50 @@ def _role_ref(name: str) -> ResourceRef:
     return ResourceRef("role", uuid5(NAMESPACE_URL, f"eln:role:{name}"))
 
 
+def _role_table(role_lines: Optional[dict] = None) -> dict:
+    """{역할 이름: (scope_type, [(action, ownership)])}. role_lines로 일부 역할의 권한 줄을 메모리에서 바꿔 볼 수 있다."""
+    table = {r.name: (r.scope_type, [(g.action, g.ownership) for g in r.grants.all()])
+             for r in Role.objects.prefetch_related("grants")}
+    for name, rows in (role_lines or {}).items():
+        table[name] = (table[name][0], rows)
+    return table
+
+
+def _expand(assignments: Iterable, custom: Iterable, table: dict) -> set:
+    """역할 지정 {(역할 이름, scope_id)}와 Custom {(action, scope_type, scope_id, ownership, effect)} → 실제 권한.
+    (역할 권한 줄 ∪ ALLOW) − DENY. DENY ANY는 같은 범위의 SELF도 뺀다. 범위 종류는 정확히 같아야 한다(설계 §5)."""
+    held, denied = set(), set()
+    for name, sid in assignments:
+        scope_type, rows = table[name]
+        held |= {(action, scope_type, sid, own) for action, own in rows}
+    for action, scope_type, sid, own, effect in custom:
+        k = (action, scope_type, sid, own)
+        if effect == "ALLOW":
+            held.add(k)
+        else:
+            denied |= {k[:3] + ("ANY",), k[:3] + ("SELF",)} if own == "ANY" else {k}
+    return held - denied
+
+
+def _rows_of(user_ids: Iterable, active_only: bool = True) -> dict:
+    """{user_id: (역할 지정 집합, Custom 집합)} — 저장된 행 그대로."""
+    users = {"user__is_active": True} if active_only else {}
+    rows = defaultdict(lambda: (set(), set()))
+    for uid, role, sid in RoleAssignment.objects.filter(user_id__in=user_ids, **users).values_list("user_id", "role_id", "scope_id"):
+        rows[uid][0].add((role, str(sid) if sid else None))
+    for g in PermissionGrant.objects.filter(user_id__in=user_ids, **users):
+        rows[g.user_id][1].add(_key(g) + (g.effect,))
+    return rows
+
+
 def _grants_of(user_ids: Iterable, role_lines: Optional[dict] = None) -> dict:
     """실제 권한 = (지정된 역할의 권한 줄 ∪ ALLOW) − DENY. 활성 사용자만 키가 있다(행이 없는 사용자는 빠진다).
     role_lines={역할 이름: [(action, ownership)]}를 주면 그 역할은 저장 전 새 권한 줄로 계산한다(역할 편집 검사용)."""
-    allow, deny = defaultdict(set), defaultdict(set)
-    role_lines = role_lines or {}
-    for a in (RoleAssignment.objects.filter(user_id__in=user_ids, user__is_active=True)
-              .select_related("role").prefetch_related("role__grants")):
-        sid = str(a.scope_id) if a.scope_id else None
-        rows = role_lines[a.role_id] if a.role_id in role_lines else [(rg.action, rg.ownership) for rg in a.role.grants.all()]
-        allow[a.user_id] |= {(action, a.role.scope_type, sid, own) for action, own in rows}
-    for g in PermissionGrant.objects.filter(user_id__in=user_ids, user__is_active=True):
-        if g.effect == "ALLOW":
-            allow[g.user_id].add(_key(g))
-        else:  # DENY ANY는 같은 범위의 SELF도 뺀다. 범위 종류는 정확히 같아야 한다(설계 §5).
-            k = _key(g)
-            deny[g.user_id] |= {k[:3] + ("ANY",), k[:3] + ("SELF",)} if k[3] == "ANY" else {k}
-    return {uid: held - deny[uid] for uid, held in allow.items()}
+    rows = _rows_of(user_ids)
+    if not rows:
+        return {}
+    table = _role_table(role_lines)
+    return {uid: _expand(assignments, custom, table) for uid, (assignments, custom) in rows.items()}
 
 
 def _active_grants(user_id) -> set:
@@ -132,15 +156,6 @@ def assign_role(user, name: str, scope_id: Optional[UUID]) -> None:
     RoleAssignment.objects.get_or_create(user=user, role=role, scope_id=scope_id)
 
 
-def role_presets() -> list:
-    """구 체크박스 화면의 묶음 버튼용(Task 3에서 역할 API로 교체)."""
-    return [
-        {"role": r.name, "label": r.label, "scope": r.scope_type,
-         "grants": [{"action": g.action, "ownership": g.ownership} for g in r.grants.all()]}
-        for r in Role.objects.prefetch_related("grants").order_by("name")
-    ]
-
-
 def grant_default_user(user) -> None:
     """로그인 사용자 기본 묶음(A-20, A-48). 회수는 DENY 행으로 한다."""
     assign_role(user, "DEFAULT_USER", None)
@@ -190,32 +205,6 @@ def _check_item(action, scope_type, ownership, scope_error="이 기능에 허용
     return None
 
 
-def _normalize(grants) -> set:
-    if not isinstance(grants, list):
-        raise ValidationFailedError(fields={"grants": "목록이어야 합니다."})
-    out, errors = set(), {}
-    for i, g in enumerate(grants):
-        g = g if isinstance(g, dict) else {}
-        action, st, own = g.get("action"), g.get("scope_type"), g.get("ownership", "ANY")
-        sid = g.get("scope_id")
-        error = _check_item(action, st, own)
-        if error:
-            errors[str(i)] = error
-            continue
-        if st == "SYSTEM":
-            sid = None
-        else:
-            try:
-                sid = str(UUID(str(sid)))
-            except ValueError:
-                errors[str(i)] = "범위 ID가 올바르지 않습니다."
-                continue
-        out.add((action, st, sid, own))
-    if errors:
-        raise ValidationFailedError(fields=errors)
-    return out
-
-
 def _can_delegate(manager: set, k: Key) -> bool:
     """위임 범위: 시스템 권한 관리자는 전체, 프로젝트 권한 관리자는 그 프로젝트에서 본인이 가진 기능만(관리자 권한 제외)."""
     if ("permissions.manage", "SYSTEM", None, "ANY") in manager:
@@ -234,53 +223,8 @@ def _require_any_manager(manager: set) -> None:
         raise PermissionDeniedError()
 
 
-def _plan(actor: ActorContext, target_user_id: UUID, grants) -> tuple:
-    from apps.accounts.models import User
-
-    enforce_session_mode(actor, "permissions.manage")
-    manager = _active_grants(actor.user_id)
-    _require_any_manager(manager)
-    wanted = _normalize(grants)
-    if not User.objects.filter(id=target_user_id).exists():
-        raise NotFoundError()
-    current = {_key(g) for g in PermissionGrant.objects.filter(user_id=target_user_id, effect="ALLOW")}
-    managed_current = {k for k in current if _can_delegate(manager, k)}
-    to_add = wanted - current
-    to_remove = managed_current - wanted
-    if any(not _can_delegate(manager, k) for k in to_add | to_remove):
-        raise PermissionDeniedError("위임받은 범위 밖의 권한은 바꿀 수 없습니다.")
-    effective = (current - to_remove) | to_add
-    # 역할에서 온 권한도 겸임 검사에 넣는다(A-28). shortcut: ALLOW와 역할이 겹친 키를 뺄 때는 놓친다, Task 3에서 실제 권한 기준으로 교체.
-    _assert_roles_separate(effective | (_active_grants(target_user_id) - to_remove))
-    return manager, current, to_add, to_remove, effective
-
-
 def _sorted(keys) -> list:
     return [_as_dict(k) for k in sorted(keys, key=str)]
-
-
-def manageable_grants(actor: ActorContext, target_user_id: UUID) -> dict:
-    from apps.accounts.models import User
-
-    manager = _active_grants(actor.user_id)
-    _require_any_manager(manager)
-    user = User.objects.filter(id=target_user_id).first()
-    if user is None:
-        raise NotFoundError()
-    current = {_key(g) for g in PermissionGrant.objects.filter(user_id=target_user_id, effect="ALLOW")}
-    return {
-        "user_id": str(user.id),
-        "authz_epoch": user.authz_epoch,
-        "policy_version": POLICY_VERSION,
-        "grants": _sorted(k for k in current if _can_delegate(manager, k)),
-        "outside_scope_count": sum(1 for k in current if not _can_delegate(manager, k)),
-    }
-
-
-def preview_grants(actor: ActorContext, target_user_id: UUID, grants) -> dict:
-    """저장하지 않고 실제 적용 결과를 돌려준다."""
-    _, _, to_add, to_remove, effective = _plan(actor, target_user_id, grants)
-    return {"added": _sorted(to_add), "removed": _sorted(to_remove), "effective": _sorted(effective)}
 
 
 ADMIN_PAIR = [("users.manage", "SYSTEM", None, "ANY"), ("permissions.manage", "SYSTEM", None, "ANY")]
@@ -289,40 +233,6 @@ ADMIN_PAIR = [("users.manage", "SYSTEM", None, "ANY"), ("permissions.manage", "S
 def _assert_admin_remains() -> None:
     if not any(all(k in held for k in ADMIN_PAIR) for held in _all_active_grants().values()):
         raise StateConflictError("마지막 시스템 관리자의 관리 권한은 대체 관리자 없이 제거할 수 없습니다.")
-
-
-def replace_grants(
-    actor: ActorContext, target_user_id: UUID, grants: list, expected_epoch: int, meta: CommandMeta
-) -> MutationResult:
-    """관리 범위 안의 grant를 통째로 교체한다. 범위 밖 grant는 그대로 둔다."""
-    from apps.accounts.models import User
-
-    _plan(actor, target_user_id, grants)  # 권한·검증 오류를 요청키 기록 전에 확인
-
-    def apply():
-        user = User.objects.select_for_update().get(id=target_user_id)
-        if user.authz_epoch != expected_epoch:
-            raise StateConflictError()
-        _, _, to_add, to_remove, _ = _plan(actor, target_user_id, grants)
-        for k in to_remove:
-            PermissionGrant.objects.filter(
-                user=user, action=k[0], scope_type=k[1], scope_id=k[2], ownership=k[3], effect="ALLOW"
-            ).delete()
-        for k in to_add:
-            PermissionGrant.objects.create(user=user, action=k[0], scope_type=k[1], scope_id=k[2], ownership=k[3])
-        if to_remove & set(ADMIN_PAIR):
-            _assert_admin_remains()
-        old = user.authz_epoch
-        user.authz_epoch += 1
-        user.save(update_fields=["authz_epoch"])
-        append_event(
-            actor, "permission.changed", ResourceRef("user", user.id), meta,
-            before_ref=f"authz_epoch:{old}", after_ref=f"authz_epoch:{user.authz_epoch} +{len(to_add)} -{len(to_remove)}",
-        )
-        return user.id, user.authz_epoch
-
-    payload = {"grants": sorted(map(str, _normalize(grants))), "expected": expected_epoch, "reason": meta.reason}
-    return run_once(actor, "permissions.replace", str(target_user_id), meta, payload, apply)
 
 
 # ---- 프로젝트 수명주기 연동 ----

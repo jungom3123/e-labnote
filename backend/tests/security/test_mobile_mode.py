@@ -54,7 +54,10 @@ def test_review_only_blocks_writes_even_via_direct_api(world):
         a.post("/api/v1/notes", {"project_id": str(world.project)}, key="2"),
         a.post(f"/api/v1/notes/{v.note_id}/lifecycle", {"action": "VOID", "reason": "x"}, key="3"),
         a.post("/api/v1/projects", {"code": "M", "name": "m"}, key="4"),
-        a.put(f"/api/v1/users/{world.writer.id}/permission-grants", {"grants": [], "expected_authz_epoch": 0, "reason": "x"}, key="5"),
+        a.put(
+            f"/api/v1/users/{world.writer.id}/access",
+            {"system": {"roles": [], "custom": []}, "projects": [], "expected_authz_epoch": 0, "reason": "x"}, key="5",
+        ),
         a.post("/api/v1/exports", {"scope_type": "NOTE", "scope_id": str(v.note_id)}, key="6"),
         a.post("/api/v1/assets/uploads", {"collection_id": str(world.project), "filename": "a.txt", "byte_size": 1}, key="7"),
         a.post(f"/api/v1/notes/{v.note_id}/restore-checkpoint", {"checkpoint_id": str(v.note_id), "expected_version": 1}, key="8"),
