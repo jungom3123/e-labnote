@@ -1,4 +1,5 @@
-"""시작 역할(A-20·A-31·A-48). 이관(0004_roles)과 시험 준비가 같은 값을 쓴다. 이관 뒤 역할은 DB가 원본이다."""
+"""시작 역할(A-20·A-31·A-48). 시험 준비(conftest)가 쓴다. 이관 0004_roles는 같은 값을 자기 파일에 고정해 둔다.
+이관 뒤 역할은 DB가 원본이다."""
 
 _MANAGER = ["users.manage", "permissions.manage", "operations.view", "audit.read", "projects.create"]
 

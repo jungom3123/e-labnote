@@ -11,7 +11,7 @@ from apps.authorization.policy import POLICY_VERSION
 from apps.authorization.roles import list_roles
 from apps.authorization.services import (
     ADMIN_PAIR, _active_grants, _assert_admin_remains, _assert_roles_separate, _can_delegate, _check_item, _covers, _expand,
-    _lock_admin_invariant, _require_any_manager, _role_table, _rows_of, _sorted, catalog, visible_project_ids,
+    _lock_admin_invariant, _require_any_manager, _role_table, _rows_of, _sorted, catalog,
 )
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
@@ -174,11 +174,14 @@ def _custom_dict(c) -> dict:
 
 
 def user_access(actor: ActorContext, target_user_id: UUID) -> dict:
-    """권한 화면 조회. 위임 범위 안 행만 보여 주고 나머지는 개수만 센다."""
+    """권한 화면 조회. 위임 범위 안 행만 보여 주고 나머지는 개수만 센다.
+
+    시스템 담당이 아니면 projects는 본인이 permissions.manage를 가진 프로젝트만, collections는 빈 목록이다
+    (자료 묶음 행은 시스템 담당만 위임할 수 있다). effective는 대상의 실제 권한 전체를 그대로 보여 준다(O-20)."""
     from apps.catalog.models import Collection
     from apps.projects.models import Project
 
-    user, _, current, delegable_assign, delegable_custom, _ = _context(actor, target_user_id)
+    user, _, current, delegable_assign, delegable_custom, manager = _context(actor, target_user_id)
     assign = {a for a in current.assignments if delegable_assign(a)}
     custom = {c for c in current.custom if delegable_custom(c)}
 
@@ -188,8 +191,10 @@ def user_access(actor: ActorContext, target_user_id: UUID) -> dict:
     def custom_at(scope_type, sid):
         return [_custom_dict(c) for c in sorted(custom) if c[1] == scope_type and c[2] == sid]
 
-    every, ids = visible_project_ids(actor)
-    projects = Project.objects.all() if every else Project.objects.filter(id__in=ids)
+    # 모든 사용자가 SYSTEM notes.read를 가져 목록 범위(visible_project_ids)는 전체가 되므로, 위임할 수 있는 프로젝트로 좁힌다
+    system = SYSTEM_MANAGER in manager
+    managed = {k[2] for k in manager if k[:2] == ("permissions.manage", "PROJECT") and k[3] == "ANY"}
+    projects = Project.objects.all() if system else Project.objects.filter(id__in=managed)
     return {
         "user_id": str(user.id),
         "authz_epoch": user.authz_epoch,
@@ -202,7 +207,7 @@ def user_access(actor: ActorContext, target_user_id: UUID) -> dict:
         ],
         "collections": [
             {"collection_id": str(x.id), "name": x.name, "custom": custom_at("COLLECTION", str(x.id))}
-            for x in Collection.objects.order_by("name")
+            for x in (Collection.objects.order_by("name") if system else [])
         ],
         "effective": _sorted(_active_grants(user.id)),
         "catalog": catalog(),

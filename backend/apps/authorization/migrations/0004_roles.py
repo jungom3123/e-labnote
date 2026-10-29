@@ -11,18 +11,42 @@ from django.db.models import F
 
 DEFAULT_ACTIONS = ("notes.read", "catalog.read")
 
+_MANAGER = ["users.manage", "permissions.manage", "operations.view", "audit.read", "projects.create"]
+
+# 이관 시점의 시작 역할을 고정한 사본. apps.authorization.seed가 나중에 바뀌어도 이 이관의 결과는 같아야 한다.
+# 지금은 seed.SEED_ROLES와 같다(test_migration_seed_matches_live_seed가 어긋남을 잡는다).
+SEED_ROLES = {
+    "AUTHOR": {"label": "Author", "scope_type": "PROJECT", "grants": [
+        ("notes.read", "ANY"), ("notes.create", "ANY"), ("notes.draft.read", "SELF"), ("notes.edit", "SELF"),
+        ("notes.submit", "SELF"), ("notes.amend", "ANY"), ("comments.write", "ANY"),
+    ]},
+    "APPROVER": {"label": "Approver", "scope_type": "PROJECT", "grants": [
+        ("notes.read", "ANY"), ("notes.review", "ANY"), ("comments.write", "ANY"),
+    ]},
+    "MANAGER": {"label": "Manager", "scope_type": "SYSTEM", "grants": [(a, "ANY") for a in _MANAGER]},
+    "DEFAULT_USER": {"label": "기본 사용자", "scope_type": "SYSTEM", "grants": [
+        ("notes.read", "ANY"), ("catalog.read", "ANY"),
+    ]},
+}
+
 
 def forward(apps, schema_editor):
-    from apps.authorization.seed import seed_roles
-
     User = apps.get_model("accounts", "User")
     Grant = apps.get_model("authorization", "PermissionGrant")
     Role = apps.get_model("authorization", "Role")
-    seed_roles(Role, apps.get_model("authorization", "RoleGrant"))
+    RoleGrant = apps.get_model("authorization", "RoleGrant")
+    for name, spec in SEED_ROLES.items():  # 없는 역할만 만든다(멱등)
+        role, created = Role.objects.get_or_create(name=name, defaults={"label": spec["label"], "scope_type": spec["scope_type"]})
+        if created:
+            for action, own in spec["grants"]:
+                RoleGrant.objects.create(role=role, action=action, ownership=own)
     Assignment = apps.get_model("authorization", "RoleAssignment")
-    users = list(User.objects.filter(is_active=True).values_list("id", flat=True))
-    for user_id in users:
-        Assignment.objects.get_or_create(user_id=user_id, role_id="DEFAULT_USER", scope_id=None)
+    migrated = []
+    for user_id in User.objects.filter(is_active=True).values_list("id", flat=True):
+        _, created = Assignment.objects.get_or_create(user_id=user_id, role_id="DEFAULT_USER", scope_id=None)
+        if not created:  # 이미 옮긴 사용자: 다시 돌려도 ALLOW가 없다고 DENY를 걸지 않는다
+            continue
+        migrated.append(user_id)
         for action in DEFAULT_ACTIONS:
             rows = Grant.objects.filter(
                 user_id=user_id, action=action, scope_type="SYSTEM", scope_id=None, ownership="ANY", effect="ALLOW"
@@ -31,7 +55,7 @@ def forward(apps, schema_editor):
                 Grant.objects.get_or_create(
                     user_id=user_id, action=action, scope_type="SYSTEM", scope_id=None, ownership="ANY", effect="DENY"
                 )
-    User.objects.filter(id__in=users).update(authz_epoch=F("authz_epoch") + 1)
+    User.objects.filter(id__in=migrated).update(authz_epoch=F("authz_epoch") + 1)
 
 
 class Migration(migrations.Migration):

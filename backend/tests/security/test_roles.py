@@ -113,7 +113,9 @@ def test_migration_0004_from_legacy_grants(make_user):
     give(a, g("notes.read", "SYSTEM", None), g("catalog.read", "SYSTEM", None), g("notes.review"))
     give(b, g("catalog.read", "SYSTEM", None))
 
-    importlib.import_module("apps.authorization.migrations.0004_roles").forward(django.apps.apps, None)
+    migration = importlib.import_module("apps.authorization.migrations.0004_roles")
+    migration.forward(django.apps.apps, None)
+    migration.forward(django.apps.apps, None)  # 다시 돌려도 이미 옮긴 사용자에게 DENY를 걸지 않는다
 
     assert Role.objects.count() == 4
     assert set(RoleAssignment.objects.filter(role_id="DEFAULT_USER").values_list("user_id", flat=True)) == {a.id, b.id}
@@ -130,6 +132,13 @@ def test_migration_0004_from_legacy_grants(make_user):
     for u, epoch in ((a, 1), (b, 1), (c, 0)):
         u.refresh_from_db()
         assert u.authz_epoch == epoch
+
+
+def test_migration_seed_matches_live_seed():
+    """0004에 고정한 시작 역할이 시험 준비용 seed와 어긋나지 않게 한다."""
+    from apps.authorization import seed
+
+    assert importlib.import_module("apps.authorization.migrations.0004_roles").SEED_ROLES == seed.SEED_ROLES
 
 
 def test_deny_any_also_removes_self_key(make_user):
@@ -463,6 +472,35 @@ def test_existing_ineffective_deny_does_not_block_pm(make_user):
     assert holds(x.id, "notes.read", A)  # 이제 프로젝트 DENY는 SYSTEM 허용에 가려진다
     put_access(pm, x, access((A, ["APPROVER"], [c("notes.read", "DENY")])))
     assert PermissionGrant.objects.filter(user=x, action="notes.read", scope_id=A, effect="DENY").exists()
+
+
+def test_project_manager_view_and_put_keep_system_rows(make_user):
+    """프로젝트 담당은 자기 프로젝트만 보고(자료 묶음 없음), 그 PUT은 시스템 범위 역할·Custom을 지우지 않는다(F1)."""
+    from apps.authorization.access import user_access
+    from apps.authorization.models import PermissionGrant, RoleAssignment
+    from apps.authorization.services import assign_role, grant_default_user
+    from apps.projects.contracts import ProjectInput
+    from apps.projects.services import create_project
+    from tests.conftest import meta
+
+    admin, pm, x = make_user(admin=True), make_user(), make_user()
+    mine = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    create_project(actor_for(admin), ProjectInput("P-2", "다른"), meta())
+    assign_role(pm, "APPROVER", mine)
+    give(pm, g("permissions.manage", scope_id=mine))
+    grant_default_user(x)
+    put_access(admin, x, access(system_roles=["DEFAULT_USER"], system_custom=[c("exports.archive_all")]))
+
+    view = user_access(actor_for(pm), x.id)
+    assert [p["project_id"] for p in view["projects"]] == [str(mine)]
+    assert view["system"] == {"roles": [], "custom": []} and view["collections"] == []
+    assert view["outside_scope_count"] == 2
+    assert len(user_access(actor_for(admin), x.id)["projects"]) > 1
+
+    put_access(pm, x, access((mine, ["APPROVER"], [])))
+    assert RoleAssignment.objects.filter(user=x, role_id="DEFAULT_USER", scope_id=None).exists()
+    assert PermissionGrant.objects.filter(user=x, action="exports.archive_all", scope_type="SYSTEM", effect="ALLOW").exists()
+    assert RoleAssignment.objects.filter(user=x, role_id="APPROVER", scope_id=mine).exists()
 
 
 def test_access_put_conflict_on_person(make_user):

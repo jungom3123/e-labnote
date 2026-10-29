@@ -456,7 +456,7 @@ def test_restore_replaces_seeded_roles_with_backup_roles(env):
     """새 환경의 이관이 만든 시작 역할 대신 백업의 (편집된) 역할이 남아야 한다. 겹치는 권한 줄도 없어야 한다."""
     from django.core.management import call_command
 
-    from apps.authorization.models import Role, RoleGrant
+    from apps.authorization.models import Role, RoleAssignment, RoleGrant
     from apps.authorization.roles import replace_role
     from apps.authorization.seed import SEED_ROLES, seed_roles
     from apps.operations.backup import restore_backup
@@ -476,5 +476,6 @@ def test_restore_replaces_seeded_roles_with_backup_roles(env):
     from apps.accounts.services import create_user
 
     admin = User.objects.get(login_name="admin")
+    assert RoleAssignment.objects.filter(user=admin, role_id="MANAGER", scope_id=None).exists()
     create_user(actor_for(admin), "after-restore", "복원 뒤", meta())
     replace_role(actor_for(admin), "AUTHOR", edited, 2, meta())

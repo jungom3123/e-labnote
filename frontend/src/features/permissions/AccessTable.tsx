@@ -12,6 +12,7 @@ type Props = {
   onCustom: (action: string, next: Custom | null) => void;
   canEditRoles: boolean;
   onEditRole: (role: RoleDef) => void;
+  readOnly?: boolean; // 시스템 범위를 시스템 Manager가 아닌 담당이 볼 때(저장하면 서버가 403)
 };
 
 const TRI = { NONE: "없음", ALLOW: "더함", DENY: "뺌" };
@@ -69,12 +70,12 @@ export function AccessTable(p: Props) {
                   <td aria-label={`${c.label} 요약: ${on ? "허용" : "없음"}`}>{on ? "✓" : ""}</td>
                   <td>
                     <span className="tri-cell">
-                      <button type="button" className="tri" aria-label={`${c.label} Custom: ${TRI[cur?.effect ?? "NONE"]}`} onClick={() => p.onCustom(c.action, nextCustom(c, cur))}>
+                      <button type="button" className="tri" aria-label={`${c.label} Custom: ${TRI[cur?.effect ?? "NONE"]}`} disabled={p.readOnly} onClick={() => p.onCustom(c.action, nextCustom(c, cur))}>
                         {cur?.effect === "ALLOW" ? "✓" : cur?.effect === "DENY" ? "✕" : ""}
                       </button>
                       {dup && <small>중복</small>}
                       {cur?.effect === "ALLOW" && c.ownership && !c.self_only && (
-                        <select aria-label={`${c.label} 범위`} value={cur.ownership} onChange={(e) => /* SAFETY: 선택지는 ANY·SELF 두 개뿐이다. */ p.onCustom(c.action, { ...cur, ownership: e.target.value as Ownership })}>
+                        <select aria-label={`${c.label} 범위`} value={cur.ownership} disabled={p.readOnly} onChange={(e) => /* SAFETY: 선택지는 ANY·SELF 두 개뿐이다. */ p.onCustom(c.action, { ...cur, ownership: e.target.value as Ownership })}>
                           <option value="ANY">다른 사람 포함</option>
                           <option value="SELF">본인</option>
                         </select>

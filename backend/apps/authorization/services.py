@@ -264,7 +264,7 @@ COLLECTION_CREATOR_PRESET = [
 
 
 def grant_preset(actor: ActorContext, scope_type: str, scope_id: UUID, preset: list, meta: CommandMeta) -> None:
-    """역할 프리셋을 실제 체크박스 grant로 복사한다(숨은 상속 없음)."""
+    """생성자에게 그 범위의 Custom ALLOW 행을 만든다(A-47, D-26). 역할 지정이 아니므로 역할을 고쳐도 바뀌지 않는다."""
     for action, own in preset:
         PermissionGrant.objects.get_or_create(
             user_id=actor.user_id, action=action, scope_type=scope_type, scope_id=scope_id, ownership=own

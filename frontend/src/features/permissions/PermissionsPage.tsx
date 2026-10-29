@@ -217,7 +217,7 @@ export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
                     {systemRoles.map((r) => (
                       <label key={r.name} className="role-check">
                         <input
-                          type="checkbox" aria-label={`${r.label} 역할`} checked={draft.system.roles.includes(r.name)}
+                          type="checkbox" aria-label={`${r.label} 역할`} checked={draft.system.roles.includes(r.name)} disabled={!canEditRoles}
                           onChange={(e) => editScope(null, (s) => ({ ...s, roles: e.target.checked ? [...s.roles, r.name] : s.roles.filter((x) => x !== r.name) }))}
                         /> {r.label}
                       </label>
@@ -245,13 +245,14 @@ export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
               </tbody>
             </table>
 
+            {!canEditRoles && <p>시스템 범위는 시스템 Manager만 바꿀 수 있습니다.</p>}
             {access.outside_scope_count > 0 && <p>관리 범위 밖 권한 {access.outside_scope_count}건은 표시·변경하지 않습니다.</p>}
 
             <AccessTable
               scopeType={sid ? "PROJECT" : "SYSTEM"} scopeId={sid}
               title={sid ? access.projects.find((x) => x.project_id === sid)?.code ?? "" : "시스템"}
               catalog={access.catalog} effective={effective} custom={scope.custom} roles={access.roles} assigned={scope.roles}
-              onCustom={setCustom} canEditRoles={canEditRoles} onEditRole={setEditing}
+              onCustom={setCustom} canEditRoles={canEditRoles} onEditRole={setEditing} readOnly={!sid && !canEditRoles}
             />
 
             <div className="access-save">
@@ -272,7 +273,8 @@ export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
             )}
             <div><button type="button" className="primary" onClick={save} disabled={!reason.trim()}>저장</button></div>
 
-            <details>
+            {/* 자료 묶음 행은 시스템 담당만 위임할 수 있다(서버도 이 목록을 비워 보낸다) */}
+            {canEditRoles && <details>
               <summary>자료 묶음 권한</summary>
               <label>
                 자료 묶음
@@ -290,7 +292,7 @@ export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
                   /> {c.label}
                 </label>
               ))}
-            </details>
+            </details>}
           </section>
         )}
       </div>
