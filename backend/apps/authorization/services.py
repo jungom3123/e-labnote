@@ -230,6 +230,12 @@ def _sorted(keys) -> list:
 ADMIN_PAIR = [("users.manage", "SYSTEM", None, "ANY"), ("permissions.manage", "SYSTEM", None, "ANY")]
 
 
+def _lock_admin_invariant() -> None:
+    """불변식 '시스템 관리자(ADMIN_PAIR 보유 활성 사용자)는 한 명 이상'을 지키는 쓰기는 이 고정 행을 먼저 잠근다.
+    잠금 순서는 항상 MANAGER 역할 행 → 나머지 행. 두 관리자를 동시에 빼는 요청이 _assert_admin_remains를 함께 통과하지 않는다."""
+    list(Role.objects.select_for_update().filter(name="MANAGER"))
+
+
 def _assert_admin_remains() -> None:
     if not any(all(k in held for k in ADMIN_PAIR) for held in _all_active_grants().values()):
         raise StateConflictError("마지막 시스템 관리자의 관리 권한은 대체 관리자 없이 제거할 수 없습니다.")

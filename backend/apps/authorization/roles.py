@@ -4,8 +4,8 @@ from apps.authorization.mode_policy import enforce_session_mode
 from apps.authorization.models import Role, RoleAssignment, RoleGrant
 from apps.authorization.policy import WRITE_ACTIONS
 from apps.authorization.services import (
-    ADMIN_PAIR, _active_grants, _assert_admin_remains, _bump_epoch, _check_item, _grants_of, _require_any_manager,
-    _role_ref,
+    ADMIN_PAIR, _active_grants, _assert_admin_remains, _bump_epoch, _check_item, _grants_of, _lock_admin_invariant,
+    _require_any_manager, _role_ref,
 )
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
@@ -90,6 +90,7 @@ def replace_role(actor: ActorContext, name: str, grants: list, expected_version:
     new = _lines(role, grants)
 
     def apply():
+        _lock_admin_invariant()  # name이 MANAGER여도 같은 트랜잭션의 재잠금이라 문제없다.
         role = Role.objects.select_for_update().get(name=name)
         if role.version != expected_version:
             raise StateConflictError()

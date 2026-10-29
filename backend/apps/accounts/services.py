@@ -138,6 +138,9 @@ def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> Mu
         raise DomainError("본인 계정은 비활성화할 수 없습니다.")
 
     def apply():
+        from apps.authorization.services import _assert_admin_remains, _lock_admin_invariant
+
+        _lock_admin_invariant()
         user = User.objects.select_for_update().filter(id=user_id).first()
         if user is None:
             raise NotFoundError()
@@ -145,6 +148,7 @@ def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> Mu
             user.is_active = False
             user.authz_epoch += 1  # 다음 요청부터 기존 세션 거부(ModelBackend가 is_active 확인)
             user.save(update_fields=["is_active", "authz_epoch"])
+            _assert_admin_remains()  # 마지막 시스템 관리자를 비활성화하면 409로 되돌린다.
             append_event(actor, "user.deactivated", _user_ref(user.id), meta)
         return user.id, user.authz_epoch
 

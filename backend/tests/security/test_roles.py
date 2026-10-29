@@ -393,13 +393,54 @@ def test_access_put_assigns_role_and_custom(make_user):
 
     admin, kim = make_user(admin=True), make_user()
     grant_default_user(kim)
+    give(kim, g("exports.create", scope_id=B))  # 요청에 없으니 지워진다
     before = actor_for(kim).authz_epoch
     r = put_access(admin, kim, access((A, ["AUTHOR"], [c("exports.create")]), system_roles=["DEFAULT_USER"]))
     assert RoleAssignment.objects.filter(user=kim, role_id="AUTHOR", scope_id=A).exists()
     authorize(actor_for(kim), "exports.create", proj(A))
     assert actor_for(kim).authz_epoch == before + 1 == r.version
-    after = AuditEvent.objects.get(action="permission.changed", resource_id=kim.id).after_ref
-    assert after == f"authz_epoch:{before + 1} roles:AUTHOR@{A},DEFAULT_USER@SYSTEM +2 -0"
+    event = AuditEvent.objects.get(action="permission.changed", resource_id=kim.id)
+    assert event.before_ref == f"authz_epoch:{before} roles:DEFAULT_USER@SYSTEM custom:exports.create:PROJECT:{B}:ANY:ALLOW"
+    assert event.after_ref == (
+        f"authz_epoch:{before + 1} roles:AUTHOR@{A},DEFAULT_USER@SYSTEM custom:exports.create:PROJECT:{A}:ANY:ALLOW +2 -1"
+    )
+
+
+def test_scope_deny_rejected_when_system_grant_remains(make_user):
+    """시스템 범위로 허용된 기능을 프로젝트 범위 DENY로 빼면 효과가 없으므로 저장 시 거부한다."""
+    from apps.authorization.access import preview_access
+    from apps.authorization.services import grant_default_user, holds
+    from apps.core.errors import ValidationFailedError
+
+    admin, kim = make_user(admin=True), make_user()
+    grant_default_user(kim)
+    scoped = access((A, [], [c("notes.read", "DENY")]), system_roles=["DEFAULT_USER"])
+    for call in (lambda: put_access(admin, kim, scoped), lambda: preview_access(actor_for(admin), kim.id, scoped)):
+        with pytest.raises(ValidationFailedError) as e:
+            call()
+        assert e.value.fields["custom"] == "시스템 범위로 허용된 권한은 시스템 범위에서 빼세요."
+    assert holds(kim.id, "notes.read", A)
+    put_access(admin, kim, access(system_roles=["DEFAULT_USER"], system_custom=[c("notes.read", "DENY")]))
+    assert not holds(kim.id, "notes.read", A)
+
+
+def test_project_manager_cannot_remove_deny(make_user):
+    """Manager가 건 DENY는 프로젝트 담당의 전체 교체로 사라지지 않는다. 빠뜨리면 403, 그대로 보내면 통과."""
+    from apps.authorization.models import PermissionGrant
+    from apps.authorization.services import assign_role
+    from apps.core.errors import PermissionDeniedError
+
+    admin, pm, x = make_user(admin=True), make_user(), make_user()
+    assign_role(pm, "APPROVER", A)
+    give(pm, g("permissions.manage"))
+    put_access(admin, x, access((A, [], [c("comments.write", "DENY")])))
+    with pytest.raises(PermissionDeniedError) as e:
+        put_access(pm, x, access((A, ["APPROVER"], [])))
+    assert e.value.message == OUTSIDE
+    put_access(pm, x, access((A, ["APPROVER"], [c("comments.write", "DENY")])))
+    assert PermissionGrant.objects.filter(
+        user=x, action="comments.write", scope_type="PROJECT", scope_id=A, effect="DENY"
+    ).exists()
 
 
 def test_access_put_conflict_on_person(make_user):

@@ -102,6 +102,22 @@ def test_deactivate_is_idempotent_and_rejects_mismatched_retry(api, make_user):
     assert error_code(clash) == "IDEMPOTENCY_MISMATCH"
 
 
+def test_cannot_deactivate_last_system_admin(api, make_user):
+    """본인 비활성화는 따로 막혀 있으므로, 사용자 관리만 가진 담당이 유일한 시스템 관리자를 비활성화하려는 경우로 시험한다."""
+    from tests.security.test_permissions import g, give
+
+    admin = make_user("admin", admin=True)
+    ops = make_user("ops")
+    give(ops, g("users.manage", "SYSTEM", None))
+    a = api()
+    a.login("ops")
+    res = a.post(f"/api/v1/users/{admin.id}/deactivate", {"reason": "x"}, key="k1")
+    assert res.status_code == 409
+    assert error_code(res) == "STATE_CONFLICT"
+    admin.refresh_from_db()
+    assert admin.is_active is True
+
+
 def test_command_requires_idempotency_key(api, make_user):
     make_user("admin", admin=True)
     target = make_user("kim")

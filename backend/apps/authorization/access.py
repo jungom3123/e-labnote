@@ -10,14 +10,16 @@ from apps.authorization.models import PermissionGrant, Role, RoleAssignment
 from apps.authorization.policy import POLICY_VERSION
 from apps.authorization.roles import list_roles
 from apps.authorization.services import (
-    ADMIN_PAIR, _active_grants, _assert_admin_remains, _assert_roles_separate, _can_delegate, _check_item, _expand,
-    _require_any_manager, _role_table, _rows_of, _sorted, catalog, visible_project_ids,
+    ADMIN_PAIR, _active_grants, _assert_admin_remains, _assert_roles_separate, _can_delegate, _check_item, _covers, _expand,
+    _lock_admin_invariant, _require_any_manager, _role_table, _rows_of, _sorted, catalog, visible_project_ids,
 )
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
 
 OUTSIDE = "위임받은 범위 밖의 권한은 바꿀 수 없습니다."
+SYSTEM_DENY = "시스템 범위로 허용된 권한은 시스템 범위에서 빼세요."
+SYSTEM_MANAGER = ("permissions.manage", "SYSTEM", None, "ANY")
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,7 @@ def _can_delegate_role(manager: set, role: Role, scope_id) -> bool:
 
 @dataclass
 class _Plan:
+    current: AccessSpec
     wanted: AccessSpec
     new: AccessSpec
     add_assign: set
@@ -127,18 +130,22 @@ def _context(actor: ActorContext, target_user_id: UUID):
     def delegable_custom(c):
         return _can_delegate(manager, c[:4])
 
-    return user, roles, AccessSpec(frozenset(assignments), frozenset(custom)), delegable_assign, delegable_custom
+    return user, roles, AccessSpec(frozenset(assignments), frozenset(custom)), delegable_assign, delegable_custom, manager
 
 
 def _plan_access(actor: ActorContext, target_user_id: UUID, data) -> _Plan:
     """위임 범위 안 행끼리 비교해 바꿀 행을 정하고, 저장 뒤 실제 권한으로 겸임을 검사한다."""
-    _, roles, current, delegable_assign, delegable_custom = _context(actor, target_user_id)
+    _, roles, current, delegable_assign, delegable_custom, manager = _context(actor, target_user_id)
     wanted = _normalize_access(data, roles)
     add_assign = set(wanted.assignments - current.assignments)
     remove_assign = {a for a in current.assignments - wanted.assignments if delegable_assign(a)}
     add_custom = set(wanted.custom - current.custom)
     remove_custom = {c for c in current.custom - wanted.custom if delegable_custom(c)}
     if not all(map(delegable_assign, add_assign)) or not all(map(delegable_custom, add_custom)):
+        raise PermissionDeniedError(OUTSIDE)
+    # DENY 행은 시스템 담당만 지울 수 있다. 프로젝트 담당에게도 보이므로(GET) 조용히 남기지 않고, 빠뜨리면 403으로 알린다.
+    # 전체 교체라 화면이 받은 행을 그대로 돌려보내면 통과하고, 지우려 할 때만 막힌다(Manager가 건 DENY가 사라지지 않음).
+    if SYSTEM_MANAGER not in manager and any(c[4] == "DENY" for c in remove_custom):
         raise PermissionDeniedError(OUTSIDE)
     new = AccessSpec(
         frozenset((current.assignments - remove_assign) | add_assign),
@@ -147,8 +154,18 @@ def _plan_access(actor: ActorContext, target_user_id: UUID, data) -> _Plan:
     table = _role_table()
     after = _expand(new.assignments, new.custom, table)
     _assert_roles_separate(after)
-    return _Plan(wanted, new, add_assign, remove_assign, add_custom, remove_custom,
+    # _covers는 SYSTEM 키를 먼저 인정하므로 그 아래 범위의 DENY는 효과가 없다. 저장해 놓고 안 듣는 일이 없게 거부한다.
+    if any(c[4] == "DENY" and c[1] != "SYSTEM" and _covers(after, c[0], "SYSTEM", None, c[3]) for c in wanted.custom):
+        raise ValidationFailedError(fields={"custom": SYSTEM_DENY})
+    return _Plan(current, wanted, new, add_assign, remove_assign, add_custom, remove_custom,
                  _expand(current.assignments, current.custom, table), after)
+
+
+def _state_ref(epoch: int, spec: AccessSpec) -> str:
+    """감사기록용 전체 상태(위임 범위 밖 행 포함). 이 줄만으로 변경 전후를 되살릴 수 있어야 한다."""
+    roles = ",".join(sorted(f"{name}@{sid or 'SYSTEM'}" for name, sid in spec.assignments))
+    custom = ",".join(sorted(f"{a}:{st}:{sid or '-'}:{own}:{effect}" for a, st, sid, own, effect in spec.custom))
+    return f"authz_epoch:{epoch} roles:{roles} custom:{custom}"
 
 
 def _custom_dict(c) -> dict:
@@ -160,7 +177,7 @@ def user_access(actor: ActorContext, target_user_id: UUID) -> dict:
     from apps.catalog.models import Collection
     from apps.projects.models import Project
 
-    user, _, current, delegable_assign, delegable_custom = _context(actor, target_user_id)
+    user, _, current, delegable_assign, delegable_custom, _ = _context(actor, target_user_id)
     assign = {a for a in current.assignments if delegable_assign(a)}
     custom = {c for c in current.custom if delegable_custom(c)}
 
@@ -208,6 +225,7 @@ def replace_access(
     wanted = _plan_access(actor, target_user_id, data).wanted  # 권한·검증 오류를 요청키 기록 전에 확인
 
     def apply():
+        _lock_admin_invariant()
         # 역할 편집도 지정 대상 사용자 행을 잠그므로 이 잠금으로 겸임 검사가 엇갈리지 않는다.
         user = User.objects.select_for_update().get(id=target_user_id)
         if user.authz_epoch != expected_epoch:
@@ -230,12 +248,11 @@ def replace_access(
         old = user.authz_epoch
         user.authz_epoch += 1
         user.save(update_fields=["authz_epoch"])
-        assigned = ",".join(sorted(f"{name}@{sid or 'SYSTEM'}" for name, sid in p.new.assignments))
         added = len(p.add_assign) + len(p.add_custom)
         removed = len(p.remove_assign) + len(p.remove_custom)
         append_event(
-            actor, "permission.changed", ResourceRef("user", user.id), meta, before_ref=f"authz_epoch:{old}",
-            after_ref=f"authz_epoch:{user.authz_epoch} roles:{assigned} +{added} -{removed}",
+            actor, "permission.changed", ResourceRef("user", user.id), meta, before_ref=_state_ref(old, p.current),
+            after_ref=f"{_state_ref(user.authz_epoch, p.new)} +{added} -{removed}",
         )
         return user.id, user.authz_epoch
 

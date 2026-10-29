@@ -471,3 +471,10 @@ def test_restore_replaces_seeded_roles_with_backup_roles(env):
     got = list(RoleGrant.objects.filter(role_id="AUTHOR").values_list("action", "ownership"))
     assert sorted(got) == sorted((x["action"], x["ownership"]) for x in edited)
     assert Role.objects.get(name="AUTHOR").version == 2
+    # 명시 PK로 복원한 뒤 자동 증가 시퀀스가 맞아야 새 행(역할 지정·요청키 기록)이 들어간다(PostgreSQL 회귀).
+    from apps.accounts.models import User
+    from apps.accounts.services import create_user
+
+    admin = User.objects.get(login_name="admin")
+    create_user(actor_for(admin), "after-restore", "복원 뒤", meta())
+    replace_role(actor_for(admin), "AUTHOR", edited, 2, meta())

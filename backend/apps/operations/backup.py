@@ -13,6 +13,7 @@ from pathlib import Path
 
 from django.apps import apps
 from django.core import serializers
+from django.core.management.color import no_style
 from django.db import connection, transaction
 from django.db.migrations.recorder import MigrationRecorder
 from django.utils import timezone
@@ -219,6 +220,10 @@ def restore_backup(source) -> dict:
             Role.objects.all().delete()
         for obj in objs:
             obj.save()
+        # 명시 PK로 넣었으므로 자동 증가 시퀀스를 최댓값 뒤로 맞춘다(PostgreSQL. SQLite는 빈 목록).
+        with connection.cursor() as cursor:
+            for sql in connection.ops.sequence_reset_sql(no_style(), list(_models())):
+                cursor.execute(sql)
     connection.check_constraints()
     return {"restored_assets": len(manifest["assets"]), "search_documents": rebuild_all()}
 
