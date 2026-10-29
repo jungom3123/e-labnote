@@ -74,6 +74,47 @@ test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내�
   await expect(grid).toBeVisible();
 });
 
+// 검토 전용 세션에서 검토 권한이 없으면 검토하기는 권한 안내. 새로 누르면 안내를 바꾸고 4초를 다시 잰다
+test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다", async ({ browser }) => {
+  const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
+  const noGrants = { json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } };
+
+  await phone.route("**/api/v1/me/capabilities", (r) => r.fulfill(noGrants));
+  await loginAs(phone, E2E_MEMBER);
+  const grid = phone.getByRole("navigation", { name: "모든 화면" });
+  const mode = phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.");
+  const denied = phone.getByText("접근 권한이 없는 화면입니다.");
+
+  await expect(grid.getByRole("link", { name: "검토하기" })).toHaveAttribute("aria-disabled", "true");
+  await grid.getByRole("link", { name: "노트 쓰기" }).click({ force: true });
+  await expect(mode).toBeVisible();
+  await phone.waitForTimeout(3000);
+  await grid.getByRole("link", { name: "검토하기" }).click({ force: true });
+  await expect(denied).toBeVisible();
+  await expect(mode).toHaveCount(0);
+  await phone.waitForTimeout(2000); // 첫 누르기에서 5초, 둘째에서 2초
+  await expect(denied).toBeVisible();
+  await expect(denied).toBeHidden({ timeout: 3000 }); // 둘째에서 약 4초
+  await expect(phone).toHaveURL(/\/(#\/)?$/);
+});
+
+// 안내는 권한 다시 읽기를 기다리지 않고 바로 뜬다
+test("흐린 타일 안내는 권한 다시 읽기가 느려도 바로 뜬다", async ({ page }) => {
+  let calls = 0;
+
+  await page.route("**/api/v1/me/capabilities", async (r) => {
+    if (calls++ > 0) await new Promise((done) => setTimeout(done, 3000));
+
+    await r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } });
+  });
+  await loginAs(page, E2E_USER);
+  const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "측정 결과" });
+
+  await expect(analytics).toHaveAttribute("aria-disabled", "true");
+  await analytics.click({ force: true });
+  await expect(page.getByText("접근 권한이 없는 화면입니다.")).toBeVisible({ timeout: 1000 });
+});
+
 test("권한을 못 읽으면 권한이 필요한 아이콘을 흐리게 보인다", async ({ page }) => {
   await page.route("**/api/v1/me/capabilities", (r) => r.abort());
   await loginAs(page, E2E_USER);
@@ -551,6 +592,22 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
   } finally {
     await restoreDefaults(page);
   }
+});
+
+// A-46: 편집 모드에서는 흐린 타일도 다른 타일과 똑같이 집고, 안내를 띄우지 않는다
+test("편집 모드에서 흐린 타일을 누르면 안내 없이 집는다", async ({ page }) => {
+  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } }));
+  await loginAs(page, E2E_USER);
+
+  const edit = await enterEdit(page);
+  const admin = edit.getByRole("button", { name: "사용자·권한" });
+
+  await expect(admin).toHaveClass(/dimmed/);
+  await admin.click();
+  await expect(admin).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("접근 권한이 없는 화면입니다.")).toHaveCount(0);
+  await edit.getByRole("button", { name: "취소" }).click();
+  await expect(edit).toHaveCount(0);
 });
 
 // A-45: 숨김 기능 제거. 예전에 저장된 hidden 값은 무시하고, 저장은 항상 hidden: [].

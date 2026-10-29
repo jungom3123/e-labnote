@@ -62,6 +62,9 @@ export async function openScreen(page: Page, label: string | RegExp) {
 
   if (await button.isVisible()) await button.click();
 
-  // 방금 받은 권한(프로젝트 생성 등)으로 아직 흐린 타일일 수 있다. 앱이 누를 때 권한을 다시 읽어 열므로 force로 누른다(A-46)
-  await grid.getByRole("link", { name: label }).click({ force: true });
+  // 방금 받은 권한(프로젝트 생성 등)으로 아직 흐린 타일일 수 있다. 앱이 누를 때 권한을 다시 읽어 열므로
+  // 흐린 타일만 force로 누른다(aria-disabled는 Playwright가 사용 불가로 보아 기다림, A-46)
+  const link = grid.getByRole("link", { name: label });
+
+  await link.click({ force: (await link.getAttribute("aria-disabled")) === "true" });
 }

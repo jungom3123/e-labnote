@@ -319,7 +319,7 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .launcher-compact .launcher-label { font-size: 14px; line-height: 21px; }
 /* 쓸 수 없는 화면(A-46): DESIGN.md 비활성(그림자 없음 + graphite)에 얇은 구분선, 아이콘·라벨은 옅게, 오른쪽 위 자물쇠로 색 말고도 알린다 */
 .launcher-tile.dimmed { box-shadow: none; border: 1px solid var(--color-border); color: var(--color-caption); cursor: not-allowed; }
-.launcher-tile.dimmed > .launcher-icon, .launcher-tile.dimmed > .launcher-label { opacity: 0.55; }
+.launcher-tile.dimmed > .launcher-icon, .launcher-tile.dimmed > .launcher-label { opacity: 0.75; } /* 바탕 대비 약 3.5:1(graphite 75%) */
 .launcher-tile.dimmed:hover .launcher-label { color: inherit; }
 .launcher-tile.dimmed:active { transform: none; box-shadow: none; }
 .launcher-lock { position: absolute; top: var(--space-md); right: var(--space-md); display: flex; }

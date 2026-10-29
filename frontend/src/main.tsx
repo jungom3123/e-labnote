@@ -65,23 +65,29 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const [caps, setCaps] = useState<Caps | null | undefined>(undefined);
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef<number>();
+  const capsSeq = useRef(0); // 겹친 다시 읽기에서 늦게 온 옛 응답이 새 값을 덮지 않게
+  const noticeSeq = useRef(0); // 안내를 띄운 마지막 누르기
   const [badge, setBadge] = useState<{ unread: number; show_badge: boolean } | null>(null);
   // 홈 그리드와 "모든 화면" 팝오버가 같은 배치를 쓰도록 한 번만 읽는다
   const layout = useHomeLayout();
 
   // 권한은 프로젝트·자료 생성 등으로 늘 수 있어 화면을 옮길 때마다 다시 읽는다. 다시 읽기가 실패하면 마지막 값을 둔다
-  const loadCaps = () => api.get<Caps>("/me/capabilities").then(
-    (c) => {
-      setCaps(c);
+  const loadCaps = () => {
+    const n = ++capsSeq.current;
 
-      return c;
-    },
-    () => {
-      setCaps((c) => c ?? null);
+    return api.get<Caps>("/me/capabilities").then(
+      (c) => {
+        if (n === capsSeq.current) setCaps(c);
 
-      return null;
-    },
-  );
+        return c;
+      },
+      () => {
+        if (n === capsSeq.current) setCaps((c) => c ?? null);
+
+        return null;
+      },
+    );
+  };
 
   useEffect(() => { loadCaps(); }, [hash]);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
@@ -98,19 +104,23 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const ready = !layout.loading && caps !== undefined;
   const block = (i: LauncherItem) => blockOf(i, reviewOnly, can);
 
-  /** 흐린 타일을 누르면(A-46): 권한을 다시 읽어 그새 생겼으면 열고, 아니면 4초 안내. 새로 누르면 안내를 바꾸고 시간을 다시 잰다. */
+  /**
+   * 흐린 타일을 누르면(A-46) 바로 4초 안내. 새로 누르면 안내를 바꾸고 시간을 다시 잰다.
+   * 권한 때문이면 뒤에서 권한을 다시 읽어, 그새 생겼고 그 뒤 다른 타일을 누르지 않았으면 안내를 지우고 연다.
+   */
   async function onBlocked(i: LauncherItem) {
-    const why = block(i) === "mode" ? "mode" : blockOf(i, reviewOnly, canWith(await loadCaps()));
-
-    if (!why) {
-      location.hash = i.href;
-
-      return;
-    }
+    const why = block(i);
+    const n = ++noticeSeq.current;
 
     clearTimeout(noticeTimer.current);
     setNotice(why === "mode" ? "검토 전용 모드에서는 열 수 없는 화면입니다." : "접근 권한이 없는 화면입니다.");
     noticeTimer.current = window.setTimeout(() => setNotice(""), 4000);
+
+    if (why !== "permission" || blockOf(i, reviewOnly, canWith(await loadCaps())) || n !== noticeSeq.current) return;
+
+    clearTimeout(noticeTimer.current);
+    setNotice("");
+    location.hash = i.href;
   }
 
   return (
