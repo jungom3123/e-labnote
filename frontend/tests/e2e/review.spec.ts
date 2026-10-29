@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openMenu } from "./helpers";
+import { apiCall, loginAs, openScreen } from "./helpers";
 
 const DAY = "2026-08-01";
 
@@ -25,7 +25,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   expect(put.status).toBe(200);
 
   // 작성
-  await writerPage.reload();
+  await writerPage.goto("/#/daily");
   await writerPage.getByLabel("업무일").fill(DAY);
   await writerPage.getByRole("button", { name: "노트 추가" }).click();
   await writerPage.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: "REV-1 · 검토 흐름" });
@@ -52,7 +52,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   // 검토
   const reviewerPage = await (await browser.newContext()).newPage();
   await loginAs(reviewerPage, E2E_MEMBER);
-  await openMenu(reviewerPage, "검토", "검토하기");
+  await openScreen(reviewerPage, "검토하기");
   await reviewerPage.getByRole("button", { name: /REV-1-0001 v1/ }).click();
   const review = reviewerPage.getByRole("region", { name: "검토 대상" });
   await expect(review).toContainText("점도 측정 결과");
@@ -67,13 +67,13 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await writerPage.getByLabel("업무일").fill(DAY);
   const finalCard = writerPage.getByRole("article", { name: /REV-1-0001/ });
   await expect(finalCard).toContainText("확정 v1");
-  await openMenu(writerPage, "검토", "알림 보기");
+  await openScreen(writerPage, "알림");
   const group = writerPage.getByRole("region", { name: "REV-1-0001 알림" });
   await expect(group).toContainText("REV-1-0001 · 점도 측정 결과");
   await expect(group).toContainText("승인 · v1");
   await group.getByRole("button", { name: "이 묶음 읽음" }).click();
   await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
-  await openMenu(writerPage, "기록", "노트 쓰기");
+  await openScreen(writerPage, "노트 쓰기");
   await writerPage.getByLabel("업무일").fill(DAY);
   await finalCard.getByLabel("정정 사유").fill("단위 표기 정정");
   await finalCard.getByRole("button", { name: "정정 시작" }).click();

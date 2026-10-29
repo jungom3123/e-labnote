@@ -1,6 +1,6 @@
 # 구현 계획
 
-> 상태: 검토용 계획 v0.1 · 갱신: 2026-10-18 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-10-29 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
 
 아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
 
@@ -431,6 +431,15 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 > **T24 작업 기록 (2026-10-19, SQLite):** RED — `tests/security/test_clipboard.py` 7건 실패 확인. GREEN — 7 passed, 전체 `pytest -q` 275 passed·6 skipped, `npm run test:e2e` 30 passed. 구현: `POST /notes/clipboard {note_ids, format: TEXT|IMAGE, revision_id?}`. `note_ids`가 정확히 1개가 아니면 422. 내용은 지정 개정본 또는 최신 확정·제출본(볼 수 없으면 본인·인계받은 초안)에서 서버가 만들고, 첨부는 파일 이름만 넣는다(볼 수 없는 원본 이름은 기존 가림 규칙). 복사할 때마다 `note.copied_out` 감사기록. 검토 전용(모바일) 세션은 서비스·미들웨어 모두에서 403(`MODE_RESTRICTED`). 이미지는 서버가 준 줄을 브라우저 캔버스로 PNG로 그려 `ClipboardItem`에 넣는다(추가 라이브러리 없음). 링크 복사는 서버 호출 없이 브라우저에서 여러 노트 URL을 줄바꿈으로 복사하며 모바일에서도 된다(링크는 권한을 주지 않음). 화면: 검색 결과 체크박스 + ‘선택한 노트 링크 복사’, 노트 이력 화면 ‘텍스트 복사’·‘이미지 복사’. **한계(D-20):** 화면 캡처·노트 하나씩 반복 복사는 막지 못하며 감사기록으로 추적만 한다. 같은 작업 중 T20의 일괄 읽음 경로가 모바일 허용 목록에 빠진 문제를 찾아 별도 커밋으로 고쳤다.
 
 > **출시 차단 보강 (2026-10-20):** 증빙의 ‘부분’ 항목 중 코드로 메울 수 있는 것을 보강했다. AT-051 — `GET /projects/{id}/handover`(`list_handover`, 관리 권한·초안 내용 없음)와 프로젝트 상세 ‘담당 인계’ 화면. AT-055 — `ops/restore/test_upgrade.sh`(MVP 커밋 데이터의 마이그레이션·복원 호환, CI 포함). AT-056 — T23으로 이미 충족, 증빙만 갱신. 운영 환경이 필요한 AT-045·053은 남는다.
+
+### T27. 홈 런처·화면 계층
+
+- **요구사항:** FR-027, FR-020(A-44, D-25), AT-082~AT-085 · **선행:** T14, T20
+- [x] 시험: 사용자별 배치 저장·기본값·정규화(일부 순서만 보내면 나머지가 기본 순서로 뒤에 붙음)·알 수 없는 ID/중복/잘못된 본문 422·숨김이 `/me/capabilities`를 바꾸지 않음·감사기록 없음; 휴대폰(REVIEW_ONLY) GET 허용·PUT 403 `MODE_RESTRICTED`; 비로그인 403·`Idempotency-Key` 없으면 400. E2E: 홈 계층·권한별 타일, 최근 알림 패널, ‘모든 화면’ 팝오버 키보드·포커스, 아이콘 전용 상단 줄 접근성, 화면 설정 저장·복원(전체 레지스트리 ID로 PUT 200).
+- [x] 구현: `accounts.HomeLayout`·`home_layout.py`(레지스트리·정규화)·`GET·PUT /me/home-layout`. 프론트 홈(`#/`), 하루 작성 `#/daily`로 이동, `TopBar`·`AllScreensPopover`·`IconButton`, 화면 설정 창, 알림 설정 공용 컴포넌트 추출, `HeaderMenu` 삭제.
+- [x] 커밋: `feat: per-user home launcher layout api`, `feat: home launcher and icon-only top bar`, `feat: screen settings dialog for home icons and notifications`, `docs: record home launcher decisions (A-44, FR-027, T27)`
+
+> **T27 작업 기록 (2026-10-29, SQLite):** 백엔드 `pytest -q` 330 passed·6 skipped, 프론트 typecheck 오류 없음·lint 오류 0, `npm run test:e2e` 54 passed. 하루 작성 주소가 `#/`에서 `#/daily`로 바뀌어 e2e의 메뉴 이동 도우미를 `openScreen`으로 바꾸고 `header-menu.spec.ts`를 `home-launcher.spec.ts`로 대체했다. 설계: [홈 런처 설계](../design/home-launcher-spec.md).
 
 ## 8. 개발 순서와 병렬화 경계
 

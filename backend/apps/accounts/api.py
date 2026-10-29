@@ -5,6 +5,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.accounts import home_layout as layout
 from apps.accounts import services
 from apps.core.auth import CsrfSessionAuthentication, actor_of, command_meta
 from apps.core.contracts import CommandMeta, LoginInput
@@ -125,6 +126,13 @@ def password_reset_complete(request):
     return Response(status=204)
 
 
+@api_view(["GET", "PUT"])
+def home_layout(request):
+    if request.method == "GET":
+        return ok(layout.get_layout(actor_of(request)))
+    return ok(layout.set_layout(actor_of(request), request.data, command_meta(request)))
+
+
 urlpatterns = [
     path("auth/csrf", csrf),
     path("auth/login", login),
@@ -133,6 +141,7 @@ urlpatterns = [
     path("auth/password-reset/request", password_reset_request),
     path("auth/password-reset/complete", password_reset_complete),
     path("me", me),
+    path("me/home-layout", home_layout),
     path("users", users),
     path("users/<uuid:user_id>/deactivate", deactivate),
     path("users/<uuid:user_id>/password-reset-link", password_reset_link),

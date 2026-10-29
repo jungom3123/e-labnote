@@ -324,3 +324,15 @@ def test_reset_request_notifies_only_those_who_can_issue(api, make_user):
     a.post("/api/v1/auth/password-reset/request", {"login_name": "kim"})
     recipients = set(Notification.objects.filter(kind="PASSWORD_RESET_REQUESTED").values_list("recipient_id", flat=True))
     assert recipients == {admin.id}
+
+
+def test_home_layout_requires_login_and_request_key(api, make_user):
+    make_user("kim")
+    anon = api()
+    got = anon.get("/api/v1/me/home-layout")
+    assert got.status_code == 403 and error_code(got) == "AUTHENTICATION_REQUIRED"
+    put = anon.put("/api/v1/me/home-layout", {"order": [], "hidden": []}, key="k1")
+    assert put.status_code == 403 and error_code(put) == "AUTHENTICATION_REQUIRED"
+    anon.login("kim")
+    res = anon.put("/api/v1/me/home-layout", {"order": [], "hidden": []})
+    assert res.status_code == 400 and error_code(res) == "INVALID_REQUEST"

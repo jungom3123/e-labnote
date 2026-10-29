@@ -1,6 +1,6 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.1(구현 전 계약) · 갱신: 2026-10-19 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md)
+> 상태: 설계 제안 v0.1(구현 전 계약) · 갱신: 2026-10-29 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md)
 
 아래 API는 아직 구현되지 않았다. OpenAPI는 구현 시 이 계약을 기준으로 생성·검증한다.
 
@@ -87,6 +87,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | 보관·관리 | 별도 권한 | 별도 권한 | 복원 등 별도 권한 | 불가 |
 | 다운로드·내보내기 | 별도 권한 | 별도 권한 | 별도 권한 | MVP 기본 불가 |
 | P1 불러오기·복제 | 편집 가능한 초안/새 노트 | 불가 | 불가 | 불가 |
+| 개인 화면 설정 저장(`PUT /me/home-layout`) | 해당 없음 | 해당 없음 | 해당 없음 | 불가(403 `MODE_RESTRICTED`). 읽기(GET)는 허용 |
 
 모바일 세션 한도는 서버 세션 속성으로 검사하며 임의 요청 헤더 하나로 WORKSPACE로 바꾸지 않는다. 실제 기기 인증까지 제공하는 것은 아니며 관련 미정 사항은 [결정 문서](../decisions/decision-log.md)를 따른다.
 
@@ -102,6 +103,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | POST | /auth/reauthenticate | 현재 사용자 재인증, auth_event_id 발급 |
 | GET | /me | 사용자·세션 모드·만료 정보 |
 | GET | /me/capabilities | 프로젝트/자료별 허용 동작, 정책 버전 |
+| GET·PUT | /me/home-layout | 홈 런처 아이콘 순서·숨김(A-44, D-25). A-45 뒤 프론트는 `hidden`을 무시하고 항상 `[]`로 저장한다(서버 계약은 그대로). GET은 로그인한 누구나(REVIEW_ONLY 포함), `{order, hidden}`이며 `order`에는 레지스트리 전체 ID가 항상 들어 있다(`no-store`). PUT은 CSRF + `Idempotency-Key`, 본문 `{order, hidden}` 전체 교체. 알 수 없는 ID·중복·알 수 없는 키는 422 `VALIDATION_FAILED`. 감사기록 없음. 권한을 바꾸지 않는다 |
 | GET / POST | /users | 사용자 목록/초기 계정·초대 발급 |
 | POST | /users/{id}/deactivate | reason, Idempotency-Key. 계정 비활성화·세션 회수·감사기록 |
 | POST | /auth/password-reset/request | 계정 존재 여부를 드러내지 않는 재설정 요청. 항상 202·빈 본문. IP당 `LOGIN_RATE_LIMIT`(기본 15분 5회)으로 제한하며 초과 시 429 `RATE_LIMITED`. 활성 계정이면 `users.manage` 보유자에게 `PASSWORD_RESET_REQUESTED` 알림(사용자·날짜별 1건) (A-39) |

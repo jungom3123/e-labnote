@@ -1,0 +1,58 @@
+import { useEffect, useState } from "react";
+import { LauncherIcon } from "../home/icons";
+import { LauncherGrid, type Unread } from "../home/LauncherGrid";
+import type { LauncherItem } from "../home/registry";
+import { IconButton } from "./IconButton";
+
+// items가 null이면 홈 배치를 아직 읽는 중이라 펼치지 않는다(숨긴 아이콘이 잠깐 보이지 않게)
+type Props = { hash: string; items: LauncherItem[] | null; badge: Unread | null };
+
+/** 상단 줄의 "모든 화면" 버튼과, 눌렀을 때 바로 뒤에 펼쳐지는 홈과 같은 런처 그리드. 호버로는 열지 않는다. */
+export function AllScreensPopover({ hash, items, badge }: Props) {
+  const [open, setOpen] = useState(false);
+
+  // 화면을 옮기면 닫는다
+  useEffect(() => setOpen(false), [hash]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+
+      setOpen(false);
+      document.querySelector<HTMLElement>('[aria-controls="all-screens"]')?.focus();
+    };
+
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest("[data-menu]")) setOpen(false);
+    };
+
+    // 키보드로 팝오버 밖으로 나가면 닫는다(열린 면이 포커스 받은 본문을 가리지 않게)
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest("[data-menu]")) setOpen(false);
+    };
+
+    addEventListener("keydown", onKey);
+    addEventListener("mousedown", onDown);
+    addEventListener("focusin", onFocus);
+
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("mousedown", onDown);
+      removeEventListener("focusin", onFocus);
+    };
+  }, [open]);
+
+  // 팝오버를 버튼 바로 뒤에 둬서 Tab이 버튼 → 첫 타일 순서로 간다
+  return (
+    <span data-menu className="all-screens-anchor">
+      <IconButton label="모든 화면" icon={<LauncherIcon id="grid" />} expanded={open} controls="all-screens" onClick={() => setOpen(!open)} />
+      {open && items && (
+        <div id="all-screens" className="all-screens" onClick={(e) => { if (e.target instanceof Element && e.target.closest("a")) setOpen(false); }}>
+          <LauncherGrid items={items} current={hash} compact badge={badge} />
+        </div>
+      )}
+    </span>
+  );
+}

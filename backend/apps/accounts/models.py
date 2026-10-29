@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
 
@@ -46,3 +47,12 @@ class AuthenticationEvent(models.Model):
     kind = models.CharField(max_length=10)  # REAUTH
     session_key = models.CharField(max_length=64)
     occurred_at = models.DateTimeField(auto_now_add=True)
+
+
+class HomeLayout(models.Model):
+    """홈 런처 아이콘 순서·숨김(사용자별 UI 설정). 권한·표시 조건과 무관하다."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.PROTECT, related_name="+")
+    order = models.JSONField(default=list)  # 레지스트리 ID 문자열 목록
+    hidden = models.JSONField(default=list)  # 레지스트리 ID 문자열 목록
+    updated_at = models.DateTimeField(auto_now=True)

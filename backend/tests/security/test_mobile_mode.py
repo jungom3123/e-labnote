@@ -117,3 +117,14 @@ def test_review_only_can_mark_notifications_read_in_bulk(world):
     r, _ = mobile_login("reviewer", ua=IPHONE)
     res = r.post("/api/v1/notifications/read", {})
     assert res.status_code == 200 and res.json()["data"]["updated"] == 1
+
+
+def test_review_only_reads_but_cannot_save_home_layout(world):
+    import uuid
+
+    a, mode = mobile_login("writer", ua=IPHONE)
+    assert mode == "REVIEW_ONLY"
+    assert a.get("/api/v1/me/home-layout").status_code == 200
+    res = a.put("/api/v1/me/home-layout", {"order": [], "hidden": []}, key=uuid.uuid4().hex)
+    assert res.status_code == 403
+    assert res.json()["error"]["code"] == "MODE_RESTRICTED"

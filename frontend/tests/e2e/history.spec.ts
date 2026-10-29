@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, decideVia, loginAs, openMenu, submitVia } from "./helpers";
+import { apiCall, decideVia, loginAs, openScreen, submitVia } from "./helpers";
 
 test("개정본·서명·변경 비교·의견 이력과 감사 조회", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -68,7 +68,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await expect(comments).toContainText("2: 재측정 일정을 남겨 주세요.");
 
   // 관리자: 감사 조회
-  await openMenu(writer, "관리", "변경 이력 보기");
+  await openScreen(writer, "변경 이력");
   await writer.getByLabel("감사 범위").selectOption({ label: "HIS-1 · 이력" });
   await expect(writer.getByRole("table", { name: "감사 이벤트" })).toContainText("note.submitted");
   await expect(writer.getByRole("table", { name: "감사 이벤트" })).toContainText("review.returned");

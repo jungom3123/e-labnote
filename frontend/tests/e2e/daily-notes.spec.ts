@@ -1,9 +1,9 @@
 import { expect, Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { loginAs, openMenu } from "./helpers";
+import { loginAs, openScreen } from "./helpers";
 
 async function createProject(page: Page, code: string, name: string) {
-  await openMenu(page, "자료", "프로젝트 관리하기");
+  await openScreen(page, "프로젝트");
   await page.getByLabel("프로젝트 코드").fill(code);
   await page.getByLabel("프로젝트 이름").fill(name);
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
@@ -25,7 +25,7 @@ test("여러 프로젝트 카드를 독립 저장하고 닫기·날짜 이동·�
   await createProject(page, "DAY-1", "하루 작성 1");
   await createProject(page, "DAY-2", "하루 작성 2");
 
-  await openMenu(page, "기록", "노트 쓰기");
+  await openScreen(page, "노트 쓰기");
   await page.getByLabel("업무일").fill("2026-10-18");
 
   const a = await addCard(page, "DAY-1 · 하루 작성 1", "합성 결과 정리");

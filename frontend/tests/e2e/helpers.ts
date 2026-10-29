@@ -53,8 +53,14 @@ export async function decideVia(page: Page, prefix: string, decision: "APPROVE" 
   expect(res.status).toBe(200);
 }
 
-/** 헤더 분류 버튼을 눌러 메뉴를 펼치고 항목 링크를 누른다. 이동하면 메뉴는 저절로 닫힌다. */
-export async function openMenu(page: Page, category: string, item: string | RegExp) {
-  await page.getByRole("button", { name: new RegExp(`^${category}`) }).click();
-  await page.getByRole("navigation", { name: `${category} 메뉴` }).getByRole("link", { name: item }).click();
+/** 화면 이동: 2단계면 "모든 화면" 팝오버를 열고, 홈이면 홈 그리드에서 바로 링크를 누른다. */
+export async function openScreen(page: Page, label: string | RegExp) {
+  const button = page.getByRole("button", { name: "모든 화면" });
+  const grid = page.getByRole("navigation", { name: "모든 화면" });
+
+  await button.or(grid).first().waitFor();
+
+  if (await button.isVisible()) await button.click();
+
+  await grid.getByRole("link", { name: label }).click();
 }
