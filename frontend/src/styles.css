@@ -316,6 +316,13 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .launcher-compact .launcher-tile { min-height: 88px; padding: var(--space-md); }
 .launcher-compact .launcher-icon { width: 24px; height: 24px; }
 .launcher-compact .launcher-label { font-size: 14px; line-height: 21px; }
+/* 쓸 수 없는 화면(A-46): DESIGN.md 비활성(그림자 없음 + graphite)에 얇은 구분선, 아이콘·라벨은 옅게, 오른쪽 위 자물쇠로 색 말고도 알린다 */
+.launcher-tile.dimmed { box-shadow: none; border: 1px solid var(--color-border); color: var(--color-caption); cursor: not-allowed; }
+.launcher-tile.dimmed > .launcher-icon, .launcher-tile.dimmed > .launcher-label { opacity: 0.55; }
+.launcher-tile.dimmed:hover .launcher-label { color: inherit; }
+.launcher-tile.dimmed:active { transform: none; box-shadow: none; }
+.launcher-lock { position: absolute; top: var(--space-md); right: var(--space-md); display: flex; }
+.launcher-lock .launcher-icon { width: 16px; height: 16px; }
 /* 순서 편집 모드(A-45): 점선 테두리로 편집 중임을 알리고, 집은 타일은 눌림 + reagent, 끄는 타일은 들어 올림(high) */
 .launcher-edit, .home-launcher > nav { display: flex; flex-direction: column; flex: 1; gap: var(--space-md); }
 .launcher-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
@@ -329,6 +336,17 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 @media (prefers-reduced-motion: reduce) {
   .launcher-tile:active { transform: none; }
 }
+
+/* 흐린 타일 안내(A-46): 화면 아래 가운데에 잠깐. 비어 있으면 면이 없다(알림 영역은 늘 남긴다) */
+.toast { position: fixed; left: 50%; bottom: var(--space-xl); transform: translateX(-50%); z-index: 30; margin: 0; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+.toast:not(:empty) {
+  padding: var(--space-md) var(--space-lg); background: var(--color-canvas); color: var(--color-fg); font-weight: 600;
+  border: 2px solid var(--color-primary-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-high);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast:not(:empty) { animation: toast-in 150ms ease-out; }
+}
+@keyframes toast-in { from { opacity: 0; } }
 
 /* 홈(SC-14): 머리줄 + 2열(런처 | 최근 알림), 767px 이하 1열 */
 .home-head .home-date { font-size: 16px; line-height: 24px; font-weight: 600; }

@@ -2,11 +2,14 @@ import { useId } from "react";
 import { ConnectionSignal } from "../connection/ConnectionSignal";
 import { LauncherIcon } from "../home/icons";
 import { UnreadBadge, type Unread } from "../home/LauncherGrid";
-import { LAUNCHER, type LauncherItem } from "../home/registry";
+import { LAUNCHER, type Block, type LauncherItem } from "../home/registry";
 import { AllScreensPopover } from "./AllScreensPopover";
 import { IconButton } from "./IconButton";
 
-type Props = { title: string; hash: string; items: LauncherItem[] | null; badge: Unread | null; userName: string; onLogout: () => void };
+type Props = {
+  title: string; hash: string; items: LauncherItem[] | null; badge: Unread | null; userName: string; onLogout: () => void;
+  block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void;
+};
 
 /** 2단계 화면 제목: 레지스트리 라벨, 노트 열람·이력은 "노트 열람". */
 export function screenTitle(hash: string) {
@@ -14,14 +17,14 @@ export function screenTitle(hash: string) {
 }
 
 /** 2단계 화면 상단 줄. 이동은 아이콘만, 로그아웃은 일부러 글자 버튼. */
-export function TopBar({ title, hash, items, badge, userName, onLogout }: Props) {
+export function TopBar({ title, hash, items, badge, userName, onLogout, block, onBlocked }: Props) {
   // 이름은 "알림"으로 두고 안 읽은 수는 설명으로 읽어 준다
   const badgeId = useId();
 
   return (
     <header className="app-header">
       <IconButton label="홈" icon={<LauncherIcon id="home" />} href="#/" />
-      <AllScreensPopover hash={hash} items={items} badge={badge} />
+      <AllScreensPopover hash={hash} items={items} badge={badge} block={block} onBlocked={onBlocked} />
       <span className="screen-title">{title}</span>
       <IconButton label="알림" icon={<LauncherIcon id="notifications" />} href="#/notifications" current={hash === "#/notifications"} describedBy={badgeId}>
         <UnreadBadge badge={badge} id={badgeId} />

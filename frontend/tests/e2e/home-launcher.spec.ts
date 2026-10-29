@@ -23,15 +23,78 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await expect(page).toHaveURL(/#\/$/);
   await expect(grid.getByRole("link")).toHaveCount(12);
 
-  // 검토 전용(휴대폰) 세션: 노트 찾기·검토하기·알림만, 화면 설정 없음
+  // 검토 전용(휴대폰) 세션(A-46): 12개가 모두 보이고 작성·자료·관리 화면은 흐리게, 누르면 안내만. 화면 설정 없음
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
   await loginAs(phone, E2E_MEMBER);
   const phoneGrid = phone.getByRole("navigation", { name: "모든 화면" });
-  await expect(phoneGrid.getByRole("link")).toHaveText(["노트 찾기", "검토하기", /^알림/]);
+  await expect(phoneGrid.getByRole("link")).toHaveCount(12);
+  await expect(phoneGrid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+  const write = phoneGrid.getByRole("link", { name: "노트 쓰기" });
+  await expect(write).toHaveAttribute("aria-disabled", "true");
+  await write.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.")).toBeVisible();
+  await expect(phone).toHaveURL(/\/(#\/)?$/);
   await expect(phone.getByRole("button", { name: "화면 설정" })).toHaveCount(0);
 
   await phone.goto("/#/daily");
   await expect(phone.getByText("이 화면은 검토 전용 모드에서 열 수 없습니다.")).toBeVisible();
+});
+
+// A-46: 쓸 수 없는 화면 아이콘은 숨기지 않고 흐리게 + 자물쇠, 누르면 이동 대신 4초 안내. 팝오버도 같다.
+test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내가 잠깐 뜬다", async ({ page }) => {
+  await loginAs(page, E2E_MEMBER); // 관리 권한이 없는 사용자
+  const grid = page.getByRole("navigation", { name: "모든 화면" });
+  const toast = page.getByText("접근 권한이 없는 화면입니다.");
+
+  await expect(grid.getByRole("link")).toHaveCount(12);
+  const admin = grid.getByRole("link", { name: "사용자·권한" });
+
+  await expect(admin).toHaveAttribute("aria-disabled", "true");
+  await expect(admin.locator(".launcher-lock")).toBeVisible();
+  await expect(grid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+
+  await admin.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await expect(toast).toBeVisible();
+  await expect(page).toHaveURL(/\/(#\/)?$/);
+  await expect(toast).toBeHidden({ timeout: 6000 });
+
+  // 쓸 수 있는 아이콘은 그대로 연다
+  await grid.getByRole("link", { name: "노트 찾기" }).click();
+  await expect(page).toHaveURL(/#\/search$/);
+
+  // 팝오버도 같고, Enter로 눌러도 이동하지 않으며 팝오버는 열린 채다
+  await page.getByRole("button", { name: "모든 화면" }).click();
+  const ops = grid.getByRole("link", { name: "서버·백업" });
+
+  await expect(ops).toHaveAttribute("aria-disabled", "true");
+  await ops.focus();
+  await page.keyboard.press("Enter");
+  await expect(toast).toBeVisible();
+  await expect(page).toHaveURL(/#\/search$/);
+  await expect(grid).toBeVisible();
+});
+
+test("권한을 못 읽으면 권한이 필요한 아이콘을 흐리게 보인다", async ({ page }) => {
+  await page.route("**/api/v1/me/capabilities", (r) => r.abort());
+  await loginAs(page, E2E_USER);
+  const grid = page.getByRole("navigation", { name: "모든 화면" });
+
+  await expect(grid.getByRole("link")).toHaveCount(12);
+  await expect(grid.getByRole("link", { name: "측정 결과" })).toHaveAttribute("aria-disabled", "true");
+  await expect(grid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+});
+
+// 권한은 로그인 때 한 번 읽으므로, 흐린 아이콘을 누르면 다시 읽어 그새 받은 권한(예: 프로젝트 생성)이면 연다
+test("흐린 아이콘을 누르면 권한을 다시 읽고 이제 쓸 수 있으면 연다", async ({ page }) => {
+  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } }));
+  await loginAs(page, E2E_USER);
+  const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "측정 결과" });
+
+  await expect(analytics).toHaveAttribute("aria-disabled", "true");
+  await page.unroute("**/api/v1/me/capabilities");
+  await analytics.click({ force: true });
+  await expect(page).toHaveURL(/#\/analytics$/);
+  await expect(page.getByText("접근 권한이 없는 화면입니다.")).toHaveCount(0);
 });
 
 // AT-085: 최근 알림 5건, 안 읽은 항목 굵게, 누르면 대상 개정본으로.

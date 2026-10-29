@@ -1,27 +1,28 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ApiError } from "../../api/client";
 import { LauncherIcon } from "./icons";
-import { DEFAULT_LAYOUT, LAUNCHER, visibleItems, type Layout, type LauncherId } from "./registry";
+import { LockMark } from "./LauncherGrid";
+import { DEFAULT_LAYOUT, LAUNCHER, orderedItems, type Block, type Layout, type LauncherId, type LauncherItem } from "./registry";
 
-type Props = { layout: Layout; can: (a: string) => boolean; onSave: (l: Layout) => Promise<Layout>; onExit: (message: string) => void };
+type Props = { layout: Layout; block: (i: LauncherItem) => Block; onSave: (l: Layout) => Promise<Layout>; onExit: (message: string) => void };
 
 const label = (id: LauncherId) => LAUNCHER.find((i) => i.id === id)!.label;
 
-/** 보이는 항목 사이에서 id를 보이는 순서 to번째로 옮긴다. 권한 때문에 안 보이는 항목은 order 안 제자리에 둔다. */
-function moveTo(order: LauncherId[], shown: LauncherId[], id: LauncherId, to: number): LauncherId[] {
-  const next = shown.filter((x) => x !== id);
-  let k = 0;
+/** id를 to번째로 옮긴다. */
+function moveTo(order: LauncherId[], id: LauncherId, to: number): LauncherId[] {
+  const next = order.filter((x) => x !== id);
 
   next.splice(to, 0, id);
 
-  return order.map((x) => (shown.includes(x) ? next[k++] : x));
+  return next;
 }
 
 /**
  * 홈 그리드 편집 모드(A-45). 끌기(마우스·터치, Pointer Events), 눌러 집고 놓을 자리 누르기, 키보드(Space 집기·화살표·Space 놓기)로
  * 순서를 바꾸고 [완료]로 저장한다. 타일은 이동하지 않는다. 숨김은 없으므로 저장은 항상 hidden: [].
+ * 쓸 수 없는 화면도 흐리게 보이며 다른 타일과 똑같이 옮길 수 있다(A-46).
  */
-export function LauncherEditor({ layout, can, onSave, onExit }: Props) {
+export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
   // 이 번들이 모르는 ID(오래된 탭 등)는 그리지도 저장하지도 않는다(서버는 PUT에서 알 수 없는 ID를 거부한다)
   const [order, setOrder] = useState(() => layout.order.filter((id) => LAUNCHER.some((i) => i.id === id)));
   const [picked, setPicked] = useState<{ id: LauncherId; origin: LauncherId[] } | null>(null);
@@ -35,11 +36,10 @@ export function LauncherEditor({ layout, can, onSave, onExit }: Props) {
   const stopDrag = useRef<() => void>();
   const spots = useRef(new Map<string, { x: number; y: number }>());
 
-  const shownOf = (o: LauncherId[]) => visibleItems({ order: o, hidden: [] }, false, can).map((i) => i.id);
   const update = (next: LauncherId[]) => { current.current = next; setOrder(next); setError(""); };
 
   function place(id: LauncherId, to: number) {
-    const next = moveTo(current.current, shownOf(current.current), id, to);
+    const next = moveTo(current.current, id, to);
 
     update(next);
     setMoved(`${label(id)}을(를) ${to + 1}번째로 옮겼습니다`);
@@ -111,11 +111,11 @@ export function LauncherEditor({ layout, can, onSave, onExit }: Props) {
 
       const box = ul.getBoundingClientRect();
       const p = { x: m.clientX - box.left, y: m.clientY - box.top };
-      const ids = shownOf(current.current);
+      const ids = current.current;
       const hit = slots.findIndex((s, n) => n < ids.length && p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h);
       const to = hit < 0 ? ids.indexOf(id) : hit;
 
-      if (to !== ids.indexOf(id)) update(moveTo(current.current, ids, id, to));
+      if (to !== ids.indexOf(id)) update(moveTo(ids, id, to));
 
       setLift({ id, x: p.x - grab.x - slots[to].x, y: p.y - grab.y - slots[to].y });
     };
@@ -130,7 +130,7 @@ export function LauncherEditor({ layout, can, onSave, onExit }: Props) {
       setLift(null);
 
       if (u.type === "pointercancel") update(origin);
-      else place(id, shownOf(current.current).indexOf(id));
+      else place(id, current.current.indexOf(id));
     };
 
     // 타일 노드가 끌기 중 다시 배치되므로 포인터 캡처 대신 창에서 듣는다
@@ -155,7 +155,7 @@ export function LauncherEditor({ layout, can, onSave, onExit }: Props) {
       return;
     }
 
-    if (picked && picked.id !== id) place(picked.id, shownOf(current.current).indexOf(id));
+    if (picked && picked.id !== id) place(picked.id, current.current.indexOf(id));
 
     setPicked(picked ? null : { id, origin: current.current });
   }
@@ -169,9 +169,9 @@ export function LauncherEditor({ layout, can, onSave, onExit }: Props) {
     if (!by) return;
 
     e.preventDefault();
-    const to = shownOf(current.current).indexOf(id) + by;
+    const to = current.current.indexOf(id) + by;
 
-    if (to >= 0 && to < shownOf(current.current).length) place(id, to);
+    if (to >= 0 && to < current.current.length) place(id, to);
   }
 
   async function save() {
@@ -198,13 +198,14 @@ export function LauncherEditor({ layout, can, onSave, onExit }: Props) {
       {/* 끌기 대안 안내(WCAG 2.5.7). hidden이어도 aria-describedby로 읽힌다 */}
       <p id="launcher-edit-keys" hidden>눌러서 집은 뒤 놓을 자리의 아이콘을 누르세요. 키보드는 Space로 집고 화살표로 옮긴 뒤 Space로 놓습니다. Esc는 집은 자리로 되돌립니다.</p>
       <ul className="launcher launcher-editing" ref={list}>
-        {visibleItems({ order, hidden: [] }, false, can).map((i) => (
+        {orderedItems({ order, hidden: [] }).map((i) => (
           <li key={i.id} data-id={i.id}>
-            <button type="button" className={lift?.id === i.id ? "launcher-tile lifted" : "launcher-tile"} aria-pressed={picked?.id === i.id}
+            <button type="button" className={["launcher-tile", block(i) && "dimmed", lift?.id === i.id && "lifted"].filter(Boolean).join(" ")} aria-pressed={picked?.id === i.id}
               aria-describedby="launcher-edit-keys" disabled={busy} style={lift?.id === i.id ? { transform: `translate(${lift.x}px, ${lift.y}px)` } : undefined}
               onPointerDown={(e) => down(e, i.id)} onClick={() => tap(i.id)} onKeyDown={(e) => key(e, i.id)}>
               <LauncherIcon id={i.id} />
               <span className="launcher-label">{i.label}</span>
+              {block(i) && <LockMark />}
             </button>
           </li>
         ))}

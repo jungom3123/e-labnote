@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { LauncherIcon } from "../home/icons";
 import { LauncherGrid, type Unread } from "../home/LauncherGrid";
-import type { LauncherItem } from "../home/registry";
+import type { Block, LauncherItem } from "../home/registry";
 import { IconButton } from "./IconButton";
 
-// items가 null이면 홈 배치를 아직 읽는 중이라 펼치지 않는다(숨긴 아이콘이 잠깐 보이지 않게)
-type Props = { hash: string; items: LauncherItem[] | null; badge: Unread | null };
+// items가 null이면 홈 배치·권한을 아직 읽는 중이라 펼치지 않는다(순서·흐림이 바뀌며 깜빡이지 않게)
+type Props = { hash: string; items: LauncherItem[] | null; badge: Unread | null; block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void };
 
 /** 상단 줄의 "모든 화면" 버튼과, 눌렀을 때 바로 뒤에 펼쳐지는 홈과 같은 런처 그리드. 호버로는 열지 않는다. */
-export function AllScreensPopover({ hash, items, badge }: Props) {
+export function AllScreensPopover({ hash, items, badge, block, onBlocked }: Props) {
   const [open, setOpen] = useState(false);
 
   // 화면을 옮기면 닫는다
@@ -49,8 +49,9 @@ export function AllScreensPopover({ hash, items, badge }: Props) {
     <span data-menu className="all-screens-anchor">
       <IconButton label="모든 화면" icon={<LauncherIcon id="grid" />} expanded={open} controls="all-screens" onClick={() => setOpen(!open)} />
       {open && items && (
-        <div id="all-screens" className="all-screens" onClick={(e) => { if (e.target instanceof Element && e.target.closest("a")) setOpen(false); }}>
-          <LauncherGrid items={items} current={hash} compact badge={badge} />
+        <div id="all-screens" className="all-screens" onClick={(e) => { if (!e.defaultPrevented && e.target instanceof Element && e.target.closest("a")) setOpen(false); }}>
+          {/* 흐린 타일을 누르면(defaultPrevented) 안내만 하고 팝오버는 열어 둔다 */}
+          <LauncherGrid items={items} current={hash} compact badge={badge} block={block} onBlocked={onBlocked} />
         </div>
       )}
     </span>

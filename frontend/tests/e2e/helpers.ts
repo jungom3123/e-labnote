@@ -62,5 +62,6 @@ export async function openScreen(page: Page, label: string | RegExp) {
 
   if (await button.isVisible()) await button.click();
 
-  await grid.getByRole("link", { name: label }).click();
+  // 방금 받은 권한(프로젝트 생성 등)으로 아직 흐린 타일일 수 있다. 앱이 누를 때 권한을 다시 읽어 열므로 force로 누른다(A-46)
+  await grid.getByRole("link", { name: label }).click({ force: true });
 }
