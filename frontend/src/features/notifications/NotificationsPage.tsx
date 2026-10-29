@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
+import { NotificationSettings, type Prefs } from "./NotificationSettings";
 
 type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; title: string | null; display_number: string | null;
@@ -8,11 +9,8 @@ type Item = {
   target_type: string; target_id: string | null; subject: string | null;
 };
 
-type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
-
 export const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려", BACKUP_DUE: "백업할 때가 됐습니다", PASSWORD_RESET_REQUESTED: "암호 재설정 요청" }));
 const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", INFO: "안내", UNKNOWN: "" }));
-const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인 알림"], ["REVIEW_RETURNED", "반려 알림"]];
 
 /** 앱 내 알림: 노트별 묶음 또는 시간순, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
 export function NotificationsPage() {
@@ -38,7 +36,12 @@ export function NotificationsPage() {
         안 읽은 알림 {unread}건{" "}
         {unread > 0 && <button onClick={() => markRead()}>모두 읽음</button>}
       </p>
-      {prefs && <Settings prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); }} />}
+      {prefs && (
+        <details className="panel">
+          <summary>알림 설정</summary>
+          <NotificationSettings primary prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); }} />
+        </details>
+      )}
       {[...groups.entries()].map(([key, list]) => {
         const head = list[0];
         const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
@@ -96,61 +99,5 @@ function ResetRequest({ n, onDone }: { n: Item; onDone: () => void }) {
       {link && <ResetLinkBox link={link} />}
       {error && <p role="alert">{error}</p>}
     </div>
-  );
-}
-
-function Settings({ prefs, onSaved }: { prefs: Prefs; onSaved: (p: Prefs) => void }) {
-  const [draft, setDraft] = useState(prefs);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState("");
-  const set = (patch: Partial<Prefs>) => { setDraft({ ...draft, ...patch }); setDone(""); };
-
-  async function save() {
-    setError("");
-
-    try {
-      onSaved(await api.put<Prefs>("/notifications/preferences", draft, newRequestKey()));
-      setDone("알림 설정을 저장했습니다.");
-    } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
-    }
-  }
-
-  return (
-    <details className="panel">
-      <summary>알림 설정</summary>
-      <fieldset>
-        <legend>받을 알림</legend>
-        <label style={{ display: "block" }}><input type="checkbox" checked disabled /> 검토 요청 알림(끌 수 없음)</label>
-        {MUTABLE.map(([kind, label]) => (
-          <label key={kind} style={{ display: "block" }}>
-            <input type="checkbox" checked={!draft.muted_kinds.includes(kind)}
-              onChange={(e) => set({ muted_kinds: e.target.checked ? draft.muted_kinds.filter((k) => k !== kind) : [...draft.muted_kinds, kind] })} /> {label}
-          </label>
-        ))}
-      </fieldset>
-      <label style={{ display: "block" }}>
-        <input type="checkbox" checked={draft.auto_read_processed} onChange={(e) => set({ auto_read_processed: e.target.checked })} /> 이미 처리됐거나 이전 버전이 된 검토 요청은 읽은 것으로 보기
-      </label>
-      <label>
-        읽은 알림 숨기기
-        <select value={draft.hide_read_after_days ?? ""} onChange={(e) => set({ hide_read_after_days: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">숨기지 않음</option><option value="7">7일 뒤</option><option value="30">30일 뒤</option><option value="90">90일 뒤</option>
-        </select>
-      </label>
-      <label>
-        보기 방식
-        <select value={draft.grouping} onChange={(e) => /* SAFETY: 선택지는 Prefs["grouping"] 값(NOTE·TIME)뿐이다. */ set({ grouping: e.target.value as Prefs["grouping"] })}>
-          <option value="NOTE">노트별 묶음</option><option value="TIME">시간순</option>
-        </select>
-      </label>
-      <label style={{ display: "block" }}>
-        <input type="checkbox" checked={draft.show_unread_badge} onChange={(e) => set({ show_unread_badge: e.target.checked })} /> 메뉴에 안 읽은 알림 수 표시
-      </label>
-      <small className="caption">숨긴 알림도 기록은 지우지 않습니다. 이메일·메신저로는 보내지 않습니다.</small>
-      <button className="primary" onClick={save}>설정 저장</button>
-      {done && <p role="status">{done}</p>}
-      {error && <p role="alert">{error}</p>}
-    </details>
   );
 }

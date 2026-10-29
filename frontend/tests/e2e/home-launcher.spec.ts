@@ -1,4 +1,5 @@
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, type Page, test } from "@playwright/test";
+import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
 
@@ -196,4 +197,123 @@ test("접근할 수 없는 알림은 링크 없이 보인다", async ({ page }) 
   await expect(panel.getByRole("listitem")).toHaveText(/접근할 수 없는 기록/);
   await expect(panel.getByRole("listitem").getByRole("link")).toHaveCount(0);
   await expect(panel.getByRole("link", { name: "모두 보기" })).toBeVisible();
+});
+
+const ALL_IDS = LAUNCHER.map((i) => i.id);
+
+/** 저장된 배치를 기본값으로 되돌린다(다른 시험에 영향 없게). */
+const restoreDefaults = (page: Page) => apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: [] });
+
+// AT-083: 화면 설정 창에서 홈 아이콘 숨김·순서를 저장하고, 알림 설정은 같은 값을 알림 화면과 공유한다.
+test("화면 설정에서 홈 아이콘 표시·순서와 알림 설정을 저장한다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  expect((await restoreDefaults(page)).status).toBe(200);
+  await page.goto("/#/");
+
+  const open = page.getByRole("button", { name: "화면 설정" });
+  const dialog = page.getByRole("dialog", { name: "화면 설정" });
+  const grid = page.getByRole("navigation", { name: "모든 화면" });
+
+  await open.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "홈 아이콘" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "노트 쓰기 위로" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "서버·백업 아래로" })).toBeDisabled();
+
+  await dialog.getByRole("checkbox", { name: "변경 이력 표시" }).uncheck();
+  await dialog.getByRole("button", { name: "측정 결과 위로" }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "옮겼습니다" })).toHaveText("측정 결과을(를) 8번째로 옮겼습니다");
+  await dialog.getByRole("button", { name: "측정 결과 위로" }).click();
+
+  await dialog.getByRole("button", { name: "홈 아이콘 저장" }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "저장했습니다" })).toHaveText("홈 아이콘 설정을 저장했습니다.");
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+
+  await page.reload();
+  await expect(grid.getByRole("link", { name: "변경 이력" })).toHaveCount(0);
+  await expect(grid.getByRole("link")).toHaveCount(11);
+  await expect(grid.getByRole("link").nth(6)).toHaveText("측정 결과");
+
+  // 팝오버도 같은 순서
+  await page.goto("/#/search");
+  await page.getByRole("button", { name: "모든 화면" }).click();
+  await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link").nth(6)).toHaveText("측정 결과");
+
+  // 기본값으로 되돌리기
+  await page.goto("/#/");
+  await open.click();
+  await expect(dialog.getByRole("checkbox", { name: "변경 이력 표시" })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "기본값으로" }).click();
+  await dialog.getByRole("button", { name: "홈 아이콘 저장" }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "저장했습니다" })).toBeVisible();
+  await dialog.getByRole("button", { name: "닫기" }).click();
+  await expect(grid.getByRole("link")).toHaveCount(12);
+  await expect(grid.getByRole("link").nth(8)).toHaveText("측정 결과");
+
+  // 프론트 레지스트리의 모든 ID를 서버가 받는다
+  expect((await restoreDefaults(page)).status).toBe(200);
+
+  // 알림 구역: 배지 표시를 끄고 저장 → 알림 화면 설정도 같은 값
+  await open.click();
+  const badge = dialog.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" });
+  await expect(badge).toBeChecked();
+  await badge.uncheck();
+  await dialog.getByRole("button", { name: "설정 저장" }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "알림 설정을 저장했습니다." })).toBeVisible();
+  await expect(dialog.locator("button.primary")).toHaveText(["홈 아이콘 저장"]);
+  await dialog.getByRole("button", { name: "닫기" }).click();
+
+  await page.goto("/#/notifications");
+  await page.getByText("알림 설정", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "설정 저장" })).toHaveClass(/primary/);
+  await expect(page.getByRole("link", { name: "알림", exact: true }).getByLabel(/안 읽은 알림/)).toHaveCount(0);
+
+  // 원복
+  await page.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" }).check();
+  await page.getByRole("button", { name: "설정 저장" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "알림 설정을 저장했습니다." })).toBeVisible();
+});
+
+test("서버가 저장을 거부하면 창 안에 메시지를 보이고 입력을 유지한다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.route("**/api/v1/me/home-layout", (r) => r.request().method() === "PUT"
+    ? r.fulfill({ status: 422, json: { error: { code: "VALIDATION_FAILED", message: "홈 배치가 올바르지 않습니다.", fields: { order: "알 수 없는 화면 xyz" } } } })
+    : r.continue());
+  await page.goto("/#/");
+  await page.getByRole("button", { name: "화면 설정" }).click();
+  const dialog = page.getByRole("dialog", { name: "화면 설정" });
+
+  await dialog.getByRole("checkbox", { name: "프로젝트 표시" }).uncheck();
+  await dialog.getByRole("button", { name: "홈 아이콘 저장" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("홈 배치가 올바르지 않습니다. 알 수 없는 화면 xyz");
+  await expect(dialog.getByRole("checkbox", { name: "프로젝트 표시" })).not.toBeChecked();
+});
+
+// spec 10: 배치를 못 읽으면 기본 배치 + 안내 띠, 저장은 막는다(덮어쓰기 방지).
+test("layout load failure", async ({ page }) => {
+  await page.route("**/api/v1/me/home-layout", (r) => r.abort());
+  await loginAs(page, E2E_USER);
+
+  await expect(page.getByText("화면 설정을 불러오지 못해 기본 배치로 보여 줍니다.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link")).toHaveCount(12);
+  await page.getByRole("button", { name: "화면 설정" }).click();
+  await expect(page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 저장" })).toBeDisabled();
+});
+
+// spec 10: 전부 숨기면 안내 문구, [화면 설정]은 그대로.
+test("all hidden", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  try {
+    expect((await apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: ALL_IDS })).status).toBe(200);
+    await page.reload();
+    await expect(page.getByText("표시할 화면이 없습니다. 화면 설정에서 켜세요.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "화면 설정" })).toBeVisible();
+  } finally {
+    await restoreDefaults(page);
+  }
 });
