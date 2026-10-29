@@ -1,6 +1,11 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-10-28 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-10-29 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-10-29
+
+### 변경
+- **뉴모피즘 디자인 (Porcelain Spot Plate):** `DESIGN.MD`(Toss TDS 참고)를 새 `DESIGN.md`로 바꿨다. 다른 프로젝트에 옮겨 쓸 수 있게 토큰(YAML 머리말)·대비표·높이 단계·컴포넌트 규칙·복사용 `:root` 블록을 담았다. 화면은 `styles.css`만 바꿔 자기 반응판(스폿 플레이트) 콘셉트의 뉴모피즘을 적용했다. 바탕 #e3e7ea 한 색, 강조색은 파랑 #1f5fb0 하나, 입력칸·본문 편집기·막대는 오목한 홈(inset), 그림자 높이 3단계(헤더·패널 < 카드 < 주요 버튼·대화상자), 역할별 둥글기. 글자 대비 AA·입력 경계 3:1·포커스 링·44px 터치 영역 유지. 남은 약점: 위험 버튼 면이 바탕과 거의 같고 글자색으로만 구분된다.
 
 ## 2026-10-28
 
