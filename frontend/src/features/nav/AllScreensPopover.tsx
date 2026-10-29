@@ -4,7 +4,8 @@ import { LauncherGrid, type Unread } from "../home/LauncherGrid";
 import type { LauncherItem } from "../home/registry";
 import { IconButton } from "./IconButton";
 
-type Props = { hash: string; items: LauncherItem[]; badge: Unread | null };
+// items가 null이면 홈 배치를 아직 읽는 중이라 펼치지 않는다(숨긴 아이콘이 잠깐 보이지 않게)
+type Props = { hash: string; items: LauncherItem[] | null; badge: Unread | null };
 
 /** 상단 줄의 "모든 화면" 버튼과, 눌렀을 때 바로 뒤에 펼쳐지는 홈과 같은 런처 그리드. 호버로는 열지 않는다. */
 export function AllScreensPopover({ hash, items, badge }: Props) {
@@ -47,7 +48,7 @@ export function AllScreensPopover({ hash, items, badge }: Props) {
   return (
     <span data-menu className="all-screens-anchor">
       <IconButton label="모든 화면" icon={<LauncherIcon id="grid" />} expanded={open} controls="all-screens" onClick={() => setOpen(!open)} />
-      {open && (
+      {open && items && (
         <div id="all-screens" className="all-screens" onClick={(e) => { if (e.target instanceof Element && e.target.closest("a")) setOpen(false); }}>
           <LauncherGrid items={items} current={hash} compact badge={badge} />
         </div>

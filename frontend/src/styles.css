@@ -181,7 +181,7 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .icon-button:not([aria-expanded="true"]):hover > .tooltip:not(.quiet),
 .icon-button:not([aria-expanded="true"]):focus-visible > .tooltip:not(.quiet) { display: block; }
 .all-screens-anchor { display: contents; }
-.app-header .screen-title { font-size: 16px; line-height: 24px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header .screen-title { flex: 1 1 auto; font-size: 16px; line-height: 24px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* "모든 화면" 팝오버: 헤더 바로 아래 트리거 쪽에 붙는 작은 면. 위쪽 하이라이트가 헤더 글자를 덮지 않도록 아래쪽 음영만 쓴다 */
 .all-screens {

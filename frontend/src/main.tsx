@@ -79,7 +79,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
   return (
     <>
-      {!home && <TopBar title={screenTitle(hash)} hash={hash} items={layout.loading ? [] : visibleItems(layout.layout, reviewOnly, can)} badge={badge} userName={me.display_name} onLogout={onLogout} />}
+      {!home && <TopBar title={screenTitle(hash)} hash={hash} items={layout.loading ? null : visibleItems(layout.layout, reviewOnly, can)} badge={badge} userName={me.display_name} onLogout={onLogout} />}
       {reviewOnly && (
         <p role="status" aria-label="세션 모드" className="notice info" style={{ borderRadius: 0 }}>
           검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.

@@ -18,11 +18,13 @@ function when(iso: string) {
 
 /** 누르면 갈 곳. 접근할 수 없는 기록은 링크를 만들지 않는다. */
 function target(n: Item) {
+  if (!n.accessible) return null;
+
   if (n.kind === "BACKUP_DUE") return "#/operations";
 
   if (n.kind === "PASSWORD_RESET_REQUESTED") return "#/notifications";
 
-  if (n.target_type === "note_revision" && n.accessible && n.note_id && n.target_id) return `#/notes/${n.note_id}/revisions/${n.target_id}`;
+  if (n.target_type === "note_revision" && n.note_id && n.target_id) return `#/notes/${n.note_id}/revisions/${n.target_id}`;
 
   return null;
 }

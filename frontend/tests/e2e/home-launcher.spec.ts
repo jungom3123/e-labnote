@@ -109,6 +109,18 @@ test("모든 화면 팝오버는 Esc·바깥 클릭·이동으로 닫힌다", as
   await page.mouse.click(10, 600); // 팝오버 바깥
   await expect(pop).toHaveCount(0);
 
+  // 버튼을 다시 누르면 닫힌다
+  await button.click();
+  await expect(pop).toBeVisible();
+  await button.click();
+  await expect(pop).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+
+  // 포커스가 팝오버 밖으로 나가면 닫힌다
+  await button.click();
+  await page.getByRole("button", { name: "로그아웃" }).focus();
+  await expect(pop).toHaveCount(0);
+
   await button.click();
   await pop.getByRole("link", { name: "측정 결과" }).click();
   await expect(page).toHaveURL(/#\/analytics$/);
@@ -150,8 +162,38 @@ test("상단 줄 아이콘 버튼은 이름·44px·툴팁을 갖는다", async (
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
 
+  // 상단 줄은 왼쪽(홈·모든 화면·제목)과 오른쪽(알림·이름·로그아웃·신호)으로 나뉜다
+  const title = (await page.locator(".app-header .screen-title").boundingBox())!;
+  expect((await bell.boundingBox())!.x).toBeGreaterThan(title.x + 200);
+
   await expect(bell).not.toHaveAttribute("aria-current", "page");
   await bell.click();
   await expect(page).toHaveURL(/#\/notifications$/);
   await expect(bell).toHaveAttribute("aria-current", "page");
+});
+
+test("상단 줄 종에 안 읽은 알림 수가 보이고 설명으로 읽힌다", async ({ page }) => {
+  await page.route("**/api/v1/notifications/summary", (r) => r.fulfill({ json: { data: { unread: 3, show_badge: true } } }));
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/search");
+  const bell = page.getByRole("link", { name: "알림", exact: true });
+  await expect(bell.getByLabel("안 읽은 알림 3건")).toBeVisible();
+  await expect(bell).toHaveAccessibleDescription(/안 읽은 알림 3건/);
+
+  // 배지를 끈 설정이면 보이지 않는다
+  await page.route("**/api/v1/notifications/summary", (r) => r.fulfill({ json: { data: { unread: 3, show_badge: false } } }));
+  await openScreen(page, "측정 결과");
+  await expect(bell.getByLabel(/안 읽은 알림/)).toHaveCount(0);
+});
+
+// spec 3.3·8: 접근할 수 없는 알림은 시스템 알림이라도 글자만(링크 없음).
+test("접근할 수 없는 알림은 링크 없이 보인다", async ({ page }) => {
+  await page.route("**/api/v1/notifications", (r) => r.fulfill({ json: { data: [
+    { id: "00000000-0000-4000-8000-000000000001", kind: "BACKUP_DUE", read: false, accessible: false, display_number: null, note_id: null, revision_no: null, created_at: "2026-10-29T01:00:00+00:00", target_type: "system", target_id: null },
+  ] } }));
+  await loginAs(page, E2E_USER);
+  const panel = page.getByRole("region", { name: "최근 알림" });
+  await expect(panel.getByRole("listitem")).toHaveText(/접근할 수 없는 기록/);
+  await expect(panel.getByRole("listitem").getByRole("link")).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: "모두 보기" })).toBeVisible();
 });

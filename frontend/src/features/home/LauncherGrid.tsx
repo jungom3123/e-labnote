@@ -3,10 +3,10 @@ import type { LauncherItem } from "./registry";
 
 export type Unread = { unread: number; show_badge: boolean };
 
-export function UnreadBadge({ badge }: { badge: Unread | null }) {
+export function UnreadBadge({ badge, id }: { badge: Unread | null; id?: string }) {
   if (!badge?.show_badge || badge.unread <= 0) return null;
 
-  return <span className="badge info" aria-label={`안 읽은 알림 ${badge.unread}건`}> {badge.unread}</span>;
+  return <span id={id} className="badge info" aria-label={`안 읽은 알림 ${badge.unread}건`}> {badge.unread}</span>;
 }
 
 type Props = { items: LauncherItem[]; current?: string; compact?: boolean; badge: Unread | null };

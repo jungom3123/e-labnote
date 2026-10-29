@@ -2,18 +2,18 @@ import { useId, useState, type JSX, type ReactNode } from "react";
 
 type Props = {
   label: string; icon: JSX.Element; href?: string; current?: boolean; expanded?: boolean; controls?: string;
-  onClick?: () => void; children?: ReactNode;
+  onClick?: () => void; children?: ReactNode; describedBy?: string;
 };
 
 /** 아이콘만 있는 이동·열기 버튼. 이름은 aria-label, 툴팁은 hover·키보드 포커스에서 보이고 Esc로 닫힌다. */
-export function IconButton({ label, icon, href, current, expanded, controls, onClick, children }: Props) {
+export function IconButton({ label, icon, href, current, expanded, controls, onClick, children, describedBy }: Props) {
   const tip = useId();
   const [quiet, setQuiet] = useState(false);
 
   const common = {
     className: "icon-button",
     "aria-label": label,
-    "aria-describedby": tip,
+    "aria-describedby": describedBy ? `${tip} ${describedBy}` : tip,
     onClick,
     onKeyDown: (e: { key: string }) => { if (e.key === "Escape") setQuiet(true); },
     onBlur: () => setQuiet(false),
