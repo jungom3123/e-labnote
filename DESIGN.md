@@ -183,7 +183,7 @@ shadows:
 
 - 헤더는 `low` 그림자를 주고 위에 고정한다. 메뉴 버튼은 투명하고, 현재 위치는 `reagent` 글자, 펼친 상태는 `pressed`다.
 - 펼친 메뉴는 헤더 바로 아래 전체 너비로 붙는다. 떠 있는 카드로 만들지 않는다. 예외는 ‘모든 화면’ 팝오버 하나로, 트리거 아래 작은 면(폭 `min(100vw - 32px, 560px)`, 아래 그림자만, 아래 모서리 16px)으로 열고 640px 이하에서는 전체 너비로 붙는다.
-- 런처 타일(홈·팝오버): `porcelain` 면 + `low` 그림자, 둥글기 14px, 최소 높이 112px(팝오버 88px), 잉크색 선 아이콘(32px, 팝오버 24px, `stroke: currentColor` 1.75px, `fill: none`)과 16/600 라벨이다. 색을 채운 아이콘 타일·그라데이션은 쓰지 않는다. `:active`는 `pressed`, hover는 라벨 색만 `reagent-deep`이다.
+- 런처 타일(홈·팝오버): `porcelain` 면 + `low` 그림자, 둥글기 14px, 최소 높이 112px(팝오버 88px), 잉크색 선 아이콘(48px, 팝오버 24px, `stroke: currentColor` 1.75px, `fill: none`)과 20/600 라벨(팝오버 14/600)이다. 데스크톱 홈은 4열 × 3행이 알림 패널 앞 영역을 채운다. 순서 편집 모드의 타일은 2px 점선 `control-border` 테두리, 집은 타일은 `pressed` + `reagent` 테두리, 끄는 타일은 `high`다. 색을 채운 아이콘 타일·그라데이션은 쓰지 않는다. `:active`는 `pressed`, hover는 라벨 색만 `reagent-deep`이다.
 
 ### 표·지표
 
