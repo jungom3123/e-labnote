@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-10-18 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-10-29 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -51,6 +51,7 @@ P1 ImportSnapshot ── 원본 버전·선택 범위·선택된 값
 | ProjectMembership | project_id, user_id, active | 한 사용자·프로젝트 조합 유일. 비활성 이력은 감사기록에 보존 |
 | PermissionGrant | id, user_id, action, scope_type, scope_id, ownership_scope | 명시적 허용만 저장. 체크 해제는 허용 제거. 상태 불변 규칙은 별도 강제 |
 | ResponsibilityTransfer | id, object_type, object_id, from_user_id, to_user_id, reason, at | 작성자 ID를 변경하지 않고 현재 담당자를 인계 |
+| HomeLayout | user_id(PK), order, hidden, updated_at | 사용자 1:1(`apps.accounts`, D-25). `order`·`hidden`은 화면 ID 문자열 JSON 목록이며 허용 ID는 서버 레지스트리(`LAUNCHER_IDS`)가 정한다. 레지스트리 검증·정규화는 서비스가 하고 DB 제약은 아니다. 권한·표시 조건과 무관한 UI 설정이라 감사 대상이 아니다. 행이 없으면 기본 배치 |
 
 PermissionGrant의 scope_type은 SYSTEM/PROJECT/COLLECTION으로 제한한다. 소유 범위는 SELF/ANY이다. 잘못된 action·scope 조합은 저장 시 검증한다. 역할 프리셋을 적용하면 실제 체크박스 grant로 복사하며 숨은 다단계 상속을 만들지 않는다.
 
