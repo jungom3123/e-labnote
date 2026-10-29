@@ -57,9 +57,8 @@ def test_creator_receives_management_grants_but_not_author(admin):
     # Author는 Manager가 프로젝트마다 지정한다(A-47). 생성자에게 자동으로 주지 않는다.
     from apps.authorization.models import PermissionGrant
 
-    author_actions = {"notes.create", "notes.edit", "notes.submit", "notes.amend", "notes.draft.read"}
-    held = PermissionGrant.objects.filter(user=admin, scope_type="PROJECT", scope_id=pid, action__in=author_actions)
-    assert not held.exists()
+    held = PermissionGrant.objects.filter(user=admin, scope_type="PROJECT", scope_id=pid).values_list("action", flat=True)
+    assert set(held) == {"projects.manage", "projects.members.manage", "permissions.manage"}
 
 
 def test_create_is_idempotent(admin):
