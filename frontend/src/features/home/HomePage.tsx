@@ -29,7 +29,7 @@ export function HomePage({ me, reviewOnly, can, badge, onLogout, layout }: Props
         <span className="home-actions">
           <ConnectionSignal />
           <button onClick={onLogout}>로그아웃</button>
-          {!reviewOnly && <button type="button" ref={trigger} onClick={() => setSettings(true)}>화면 설정</button>}
+          {!reviewOnly && <button type="button" ref={trigger} disabled={layout.loading} onClick={() => setSettings(true)}>화면 설정</button>}
         </span>
       </header>
       {layout.failed && <p className="notice info" style={{ borderRadius: 0 }}>화면 설정을 불러오지 못해 기본 배치로 보여 줍니다.</p>}
