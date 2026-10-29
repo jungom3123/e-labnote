@@ -1,114 +1,134 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
-import { listProjects, Project } from "../projects/api";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
-
-type ScopeType = "SYSTEM" | "PROJECT" | "COLLECTION";
-
-type Grant = { action: string; scope_type: ScopeType; scope_id: string | null; ownership: "ANY" | "SELF" };
-
-type CatalogItem = { action: string; label: string; scope_types: ScopeType[]; ownership: boolean; self_only: boolean };
-
-type RolePreset = { role: string; label: string; scope: ScopeType; grants: { action: string; ownership: "ANY" | "SELF" }[] };
+import { AccessTable } from "./AccessTable";
+import { Access, AccessBody, Custom, errorText, getAccess, Grant, Preview, previewAccess, putAccess, RoleDef, ScopeAccess } from "./api";
+import { RoleEditDialog } from "./RoleEditDialog";
 
 type UserRow = { id: string; login_name: string; display_name: string; is_active: boolean };
 
-type GrantState = { authz_epoch: number; grants: Grant[]; catalog: CatalogItem[]; roles: RolePreset[]; outside_scope_count: number };
+const CONFLICT = "다른 관리자가 먼저 변경했습니다. 최신 내용을 다시 불러왔으니 확인 후 저장하세요.";
 
-type Preview = { added: Grant[]; removed: Grant[]; effective: Grant[] };
+// PUT은 전체 교체라 받은 system·모든 프로젝트·모든 묶음을 그대로 담아 시작한다
+const bodyOf = (a: Access): AccessBody => ({
+  system: a.system,
+  projects: a.projects.map(({ project_id, roles, custom }) => ({ project_id, roles, custom })),
+  collections: a.collections.map(({ collection_id, custom }) => ({ collection_id, custom })),
+});
 
-const SCOPE_LABEL: Record<ScopeType, string> = { SYSTEM: "시스템", PROJECT: "프로젝트", COLLECTION: "자료실" };
+const counts = (custom: Custom[]) =>
+  `+${custom.filter((c) => c.effect === "ALLOW").length} −${custom.filter((c) => c.effect === "DENY").length}`;
 
-const errorText = (cause: unknown) =>
-  cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause);
-
-const keyOf = (g: Grant) => `${g.action}|${g.scope_type}|${g.scope_id ?? ""}|${g.ownership}`;
-
+/** SC-09 사용자·권한(설계 §7): 사용자 목록 · 역할 요약 · 범위별 권한 표 · Custom · 역할 편집. */
 export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [userId, setUserId] = useState("");
-  const [state, setState] = useState<GrantState | null>(null);
-  const [draft, setDraft] = useState<Grant[]>([]);
-  const [scopeType, setScopeType] = useState<ScopeType>("SYSTEM");
-  const [scopeId, setScopeId] = useState("");
+  const [access, setAccess] = useState<Access | null>(null);
+  const [draft, setDraft] = useState<AccessBody | null>(null);
+  const [scopeId, setScopeId] = useState<string | null>(null); // null = 시스템
+  const [collectionId, setCollectionId] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saveKey, setSaveKey] = useState(newRequestKey);
-  const [projects, setProjects] = useState<Project[]>([]);
   const [resetLink, setResetLink] = useState<ResetLink | null>(null);
   const [issuing, setIssuing] = useState(false);
+  const [canEditRoles, setCanEditRoles] = useState(false);
+  const [editing, setEditing] = useState<RoleDef | null>(null);
 
   useEffect(() => {
-    api.get<UserRow[]>("/users").then(setUsers, (e) => setError(e.message));
-    listProjects().then(setProjects, () => setProjects([]));
+    api.get<UserRow[]>("/users").then(setUsers, (e) => setError(errorText(e)));
+    // 역할 편집은 시스템 범위 권한 지정 담당만(서버가 다시 검사한다)
+    api.get<{ grants: Grant[] }>("/me/capabilities").then(
+      (c) => setCanEditRoles(c.grants.some((g) => g.action === "permissions.manage" && g.scope_type === "SYSTEM")),
+      () => setCanEditRoles(false),
+    );
   }, []);
 
-  async function load(id: string) {
+  async function load(id: string, keepScope = false) {
     setUserId(id);
     setPreview(null);
     setResetLink(null);
     setMessage("");
     setError("");
 
-    if (!id) return setState(null);
-    const s = await api.get<GrantState>(`/users/${id}/permission-grants`);
-    setState(s);
-    setDraft(s.grants);
+    if (!keepScope) {
+      setScopeId(null);
+      setCollectionId("");
+    }
+
+    try {
+      const a = await getAccess(id);
+
+      setAccess(a);
+      setDraft(bodyOf(a));
+    } catch (e) {
+      setAccess(null);
+      setDraft(null);
+      setError(errorText(e));
+    }
   }
 
-  const labelOf = useMemo(() => new Map(state?.catalog.map((c) => [c.action, c.label]) ?? []), [state]);
-  const currentScopeId = scopeType === "SYSTEM" ? null : scopeId.trim().toLowerCase();
-  const inScope = (g: Grant) => g.scope_type === scopeType && g.scope_id === currentScopeId;
+  const effective = useMemo(() => new Set(access?.effective.map((g) => `${g.action}|${g.scope_type}|${g.scope_id ?? ""}`)), [access]);
+
+  function update(change: (d: AccessBody) => AccessBody) {
+    setPreview(null);
+    setMessage("");
+    setDraft((d) => d && change(d));
+  }
+
+  const editScope = (sid: string | null, change: (s: ScopeAccess) => ScopeAccess) =>
+    update((d) => (sid ? { ...d, projects: d.projects.map((p) => (p.project_id === sid ? { ...p, ...change(p) } : p)) } : { ...d, system: change(d.system) }));
+
+  const setCustom = (action: string, next: Custom | null) =>
+    editScope(scopeId, (s) => ({ ...s, custom: [...s.custom.filter((c) => c.action !== action), ...(next ? [next] : [])] }));
+
+  const setCollection = (action: string, on: boolean) =>
+    update((d) => ({
+      ...d,
+      collections: d.collections.map((c) => (c.collection_id === collectionId
+        ? { ...c, custom: [...c.custom.filter((x) => x.action !== action), ...(on ? [{ action, ownership: "ANY" as const, effect: "ALLOW" as const }] : [])] }
+        : c)),
+    }));
+
+  const scopeName = (g: Grant) =>
+    g.scope_type === "SYSTEM" ? "시스템"
+      : g.scope_type === "PROJECT" ? access?.projects.find((p) => p.project_id === g.scope_id)?.code ?? g.scope_id
+        : access?.collections.find((c) => c.collection_id === g.scope_id)?.name ?? g.scope_id;
 
   const describe = (g: Grant) =>
-    `${labelOf.get(g.action) ?? g.action}${g.ownership === "SELF" ? " · 본인" : ""} (${SCOPE_LABEL[g.scope_type]}${g.scope_id ? ` ${g.scope_id}` : ""})`;
-
-  function setGrant(action: string, ownership: "ANY" | "SELF" | null) {
-    setPreview(null);
-    setDraft((d) => {
-      const rest = d.filter((g) => !(g.action === action && inScope(g)));
-
-      return ownership ? [...rest, { action, scope_type: scopeType, scope_id: currentScopeId, ownership }] : rest;
-    });
-  }
-
-  // 역할 묶음(A-31): 프로젝트에서는 노트·의견 권한을 Author/Approver 묶음으로 바꾸고(둘은 함께 가질 수 없음),
-  // 시스템에서는 Manager 묶음의 관리 권한을 더한다.
-  function applyRole(role: RolePreset) {
-    setPreview(null);
-    setDraft((d) => [
-      ...d.filter((g) => !(inScope(g) && (role.scope === "PROJECT" ? /^(notes|comments)\./.test(g.action) : role.grants.some((r) => r.action === g.action)))),
-      ...role.grants.map((r) => ({ action: r.action, scope_type: scopeType, scope_id: currentScopeId, ownership: r.ownership })),
-    ]);
-  }
+    `${access?.catalog.find((c) => c.action === g.action)?.label ?? g.action}${g.ownership === "SELF" ? " · 본인" : ""} (${scopeName(g)})`;
 
   async function runPreview() {
+    if (!draft) return;
     setError("");
 
     try {
-      setPreview(await api.post<Preview>("/permissions/preview", { user_id: userId, grants: draft }));
+      setPreview(await previewAccess(userId, draft));
     } catch (e) {
       setError(errorText(e));
     }
   }
 
   async function save() {
-    if (!state) return;
+    if (!access || !draft) return;
     setError("");
+    setMessage("");
 
     try {
-      await api.put(`/users/${userId}/permission-grants`, { grants: draft, expected_authz_epoch: state.authz_epoch, reason }, saveKey);
+      await putAccess(userId, { ...draft, expected_authz_epoch: access.authz_epoch, reason }, saveKey);
       setSaveKey(newRequestKey());
-      await load(userId);
+      await load(userId, true);
       setReason("");
       setMessage("저장했습니다.");
     } catch (e) {
+      // 서버가 답한 실패는 다음 시도에 새 요청키를 쓴다. 응답을 못 받았으면 같은 키로 다시 보낸다
+      if (e instanceof ApiError) setSaveKey(newRequestKey());
+
       if (e instanceof ApiError && e.code === "STATE_CONFLICT") {
-        setSaveKey(newRequestKey());
-        await load(userId);
-        setError("다른 관리자가 먼저 변경했습니다. 최신 내용을 다시 불러왔으니 확인 후 저장하세요.");
+        await load(userId, true);
+        setError(CONFLICT);
       } else setError(errorText(e));
     }
   }
@@ -127,105 +147,131 @@ export function PermissionsPage({ canIssueReset }: { canIssueReset: boolean }) {
     }
   }
 
-  const scopeReady = scopeType === "SYSTEM" || /^[0-9a-f-]{36}$/i.test(scopeId.trim());
+  const user = users.find((u) => u.id === userId);
+  const scope = draft && (scopeId ? draft.projects.find((p) => p.project_id === scopeId) : draft.system);
+  const systemRoles = access?.roles.filter((r) => r.scope_type === "SYSTEM") ?? [];
+  const projectRoles = access?.roles.filter((r) => r.scope_type === "PROJECT") ?? [];
+  const collection = draft?.collections.find((c) => c.collection_id === collectionId);
 
   return (
     <main className="page">
       <h1>사용자·권한 설정하기</h1>
-      <label>
-        대상 사용자
-        <select value={userId} onChange={(e) => load(e.target.value)} disabled={issuing} style={{ display: "block" }}>
-          <option value="">선택</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id} disabled={!u.is_active}>
-              {u.display_name} ({u.login_name}){u.is_active ? "" : " · 비활성"}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="access-layout">
+        <nav aria-label="사용자">
+          <ul>
+            {users.map((u) => (
+              <li key={u.id}>
+                <button type="button" aria-current={u.id === userId} disabled={issuing || !u.is_active} onClick={() => load(u.id)}>
+                  {u.display_name} ({u.login_name}){u.is_active ? "" : " · 비활성"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
-      {state && (
-        <>
-          {canIssueReset && users.find((u) => u.id === userId)?.is_active && (
-            <section aria-label="암호 재설정 링크" className="panel quiet">
-              <div><button type="button" onClick={issueLink} disabled={issuing}>재설정 링크 발급</button></div>
-              {resetLink && <ResetLinkBox link={resetLink} />}
-            </section>
-          )}
-          <div style={{ display: "flex", gap: 12 }}>
-            <label>
-              범위
-              <select value={scopeType} onChange={(e) => /* SAFETY: 선택지는 SCOPE_LABEL의 ScopeType 키로만 만든다. */ setScopeType(e.target.value as ScopeType)} style={{ display: "block" }}>
-                {/* SAFETY: SCOPE_LABEL은 Record<ScopeType, string>이라 키가 모두 ScopeType이다. */ (Object.keys(SCOPE_LABEL) as ScopeType[]).map((s) => (
-                  <option key={s} value={s}>{SCOPE_LABEL[s]}</option>
-                ))}
-              </select>
-            </label>
-            {scopeType === "PROJECT" && (
+        {user && access && draft && scope && (
+          <section aria-label="권한 설정" className="access-detail">
+            <h2>{user.display_name} ({user.login_name})</h2>
+            {canIssueReset && user.is_active && (
+              <section aria-label="암호 재설정 링크" className="panel quiet">
+                <div><button type="button" onClick={issueLink} disabled={issuing}>재설정 링크 발급</button></div>
+                {resetLink && <ResetLinkBox link={resetLink} />}
+              </section>
+            )}
+
+            <table aria-label="역할 요약" className="access-table">
+              <thead>
+                <tr><th scope="col">범위</th><th scope="col">역할</th><th scope="col">Custom</th></tr>
+              </thead>
+              <tbody>
+                <tr aria-selected={scopeId === null} onClick={() => setScopeId(null)}>
+                  <th scope="row"><button type="button" className="text">시스템</button></th>
+                  <td>
+                    {systemRoles.map((r) => (
+                      <label key={r.name} className="role-check">
+                        <input
+                          type="checkbox" aria-label={`${r.label} 역할`} checked={draft.system.roles.includes(r.name)}
+                          onChange={(e) => editScope(null, (s) => ({ ...s, roles: e.target.checked ? [...s.roles, r.name] : s.roles.filter((x) => x !== r.name) }))}
+                        /> {r.label}
+                      </label>
+                    ))}
+                  </td>
+                  <td>{counts(draft.system.custom)}</td>
+                </tr>
+                {draft.projects.map((p) => {
+                  const info = access.projects.find((x) => x.project_id === p.project_id);
+
+                  return (
+                    <tr key={p.project_id} aria-selected={scopeId === p.project_id} onClick={() => setScopeId(p.project_id)}>
+                      <th scope="row"><button type="button" className="text">{info?.code}</button> <small>{info?.name}</small></th>
+                      <td>
+                        {/* Author·Approver 겸임은 서버가 거부하므로 한 프로젝트에 역할 하나만 고른다 */}
+                        <select aria-label={`${info?.code} 역할`} value={p.roles[0] ?? ""} onChange={(e) => editScope(p.project_id, (s) => ({ ...s, roles: e.target.value ? [e.target.value] : [] }))}>
+                          <option value="">없음</option>
+                          {projectRoles.map((r) => <option key={r.name} value={r.name}>{r.label}</option>)}
+                        </select>
+                      </td>
+                      <td>{counts(p.custom)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {access.outside_scope_count > 0 && <p>관리 범위 밖 권한 {access.outside_scope_count}건은 표시·변경하지 않습니다.</p>}
+
+            <AccessTable
+              scopeType={scopeId ? "PROJECT" : "SYSTEM"} scopeId={scopeId}
+              title={scopeId ? access.projects.find((x) => x.project_id === scopeId)?.code ?? "" : "시스템"}
+              catalog={access.catalog} effective={effective} custom={scope.custom} roles={access.roles} assigned={scope.roles}
+              onCustom={setCustom} canEditRoles={canEditRoles} onEditRole={setEditing}
+            />
+
+            <div className="access-save">
               <label>
-                프로젝트
-                <select aria-label="프로젝트" value={scopeId} onChange={(e) => setScopeId(e.target.value)} style={{ display: "block" }}>
+                변경 사유
+                <input value={reason} onChange={(e) => setReason(e.target.value)} style={{ display: "block", width: "100%" }} />
+              </label>
+              <button type="button" onClick={runPreview}>미리보기</button>
+            </div>
+            {preview && (
+              <section aria-label="적용 결과" className="panel quiet">
+                <strong>추가 {preview.added.length}건 · 제거 {preview.removed.length}건</strong>
+                <ul>
+                  {preview.added.map((g) => <li key={`+${g.action}|${g.scope_type}|${g.scope_id}|${g.ownership}`}>+ {describe(g)}</li>)}
+                  {preview.removed.map((g) => <li key={`-${g.action}|${g.scope_type}|${g.scope_id}|${g.ownership}`}>- {describe(g)}</li>)}
+                </ul>
+              </section>
+            )}
+            <div><button type="button" className="primary" onClick={save} disabled={!reason.trim()}>저장</button></div>
+
+            <details>
+              <summary>자료 묶음 권한</summary>
+              <label>
+                자료 묶음
+                <select aria-label="자료 묶음" value={collectionId} onChange={(e) => setCollectionId(e.target.value)} style={{ display: "block" }}>
                   <option value="">선택</option>
-                  {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+                  {access.collections.map((c) => <option key={c.collection_id} value={c.collection_id}>{c.name}</option>)}
                 </select>
               </label>
-            )}
-            {scopeType === "COLLECTION" && (
-              <label>
-                자료실 ID
-                <input value={scopeId} onChange={(e) => setScopeId(e.target.value)} style={{ display: "block", width: 320 }} />
-              </label>
-            )}
-          </div>
-          {state.outside_scope_count > 0 && <p>관리 범위 밖 권한 {state.outside_scope_count}건은 표시·변경하지 않습니다.</p>}
-
-          {scopeReady && (
-            <fieldset>
-              <legend>{SCOPE_LABEL[scopeType]} 권한</legend>
-              {state.roles.some((r) => r.scope === scopeType) && (
-                <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                  {state.roles.filter((r) => r.scope === scopeType).map((r) => (
-                    <button key={r.role} type="button" onClick={() => applyRole(r)}>{r.label} 묶음 적용</button>
-                  ))}
-                </div>
-              )}
-              {state.catalog.filter((c) => c.scope_types.includes(scopeType)).map((c) => {
-                const g = draft.find((x) => x.action === c.action && inScope(x));
-
-                return (
-                  <div key={c.action} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <label>
-                      <input type="checkbox" checked={!!g} onChange={(e) => setGrant(c.action, e.target.checked ? (c.self_only ? "SELF" : "ANY") : null)} /> {c.label}
-                      {c.self_only && " (본인만)"}
-                    </label>
-                    {c.ownership && !c.self_only && g && (
-                      <select aria-label={`${c.label} 범위`} value={g.ownership} onChange={(e) => /* SAFETY: 선택지는 ANY·SELF 두 개뿐이다. */ setGrant(c.action, e.target.value as "ANY" | "SELF")}>
-                        <option value="ANY">다른 사람 포함</option>
-                        <option value="SELF">본인</option>
-                      </select>
-                    )}
-                  </div>
-                );
-              })}
-            </fieldset>
-          )}
-
-          <button onClick={runPreview}>적용 결과 미리보기</button>
-          {preview && (
-            <section aria-label="적용 결과" className="panel quiet">
-              <strong>추가 {preview.added.length}건 · 제거 {preview.removed.length}건</strong>
-              <ul>
-                {preview.added.map((g) => <li key={keyOf(g)}>+ {describe(g)}</li>)}
-                {preview.removed.map((g) => <li key={keyOf(g)}>- {describe(g)}</li>)}
-              </ul>
-            </section>
-          )}
-          <label>
-            변경 사유
-            <input value={reason} onChange={(e) => setReason(e.target.value)} style={{ display: "block", width: "100%" }} />
-          </label>
-          <button className="primary" onClick={save} disabled={!reason.trim()}>저장</button>
-        </>
+              {collection && access.catalog.filter((c) => c.scope_types.includes("COLLECTION")).map((c) => (
+                <label key={c.action} className="role-check">
+                  <input
+                    type="checkbox" aria-label={c.label}
+                    checked={collection.custom.some((x) => x.action === c.action && x.effect === "ALLOW")}
+                    onChange={(e) => setCollection(c.action, e.target.checked)}
+                  /> {c.label}
+                </label>
+              ))}
+            </details>
+          </section>
+        )}
+      </div>
+      {editing && access && (
+        <RoleEditDialog
+          role={editing} catalog={access.catalog} onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(userId, true); }}
+        />
       )}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}

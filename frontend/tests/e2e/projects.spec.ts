@@ -32,11 +32,13 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 종�
 
 test("권한 화면에서 프로젝트를 목록으로 고른다", async ({ page }) => {
   await loginAs(page, E2E_USER);
+  await createProject(page, { code: "PRJ-LIST", name: "목록 확인" });
   await openScreen(page, "사용자·권한");
-  await page.getByLabel("대상 사용자").selectOption({ index: 1 });
-  await page.getByLabel("범위").selectOption("PROJECT");
-  await page.getByLabel("프로젝트", { exact: true }).selectOption({ label: "COMMON · 공통 업무" });
-  await expect(page.getByRole("checkbox", { name: "노트 열람" })).toBeVisible();
+  await page.getByRole("navigation", { name: "사용자", exact: true }).getByRole("button", { name: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` }).click();
+  // 프로젝트는 ID 입력이 아니라 역할 요약 표의 한 줄로 보인다
+  const summary = page.getByRole("table", { name: "역할 요약" });
+  await expect(summary.getByRole("row", { name: /PRJ-LIST/ })).toBeVisible();
+  await expect(summary.getByLabel("PRJ-LIST 역할")).toHaveValue("");
 });
 
 test("배합번호 형식을 고르면 행 추가 시 번호가 이어서 발급되고, 발급 뒤에는 형식을 바꿀 수 없다", async ({ page }) => {

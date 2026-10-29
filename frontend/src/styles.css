@@ -387,3 +387,27 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .settings-section { display: grid; gap: var(--space-md); }
 .settings-section h2:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+
+/* ---- 사용자·권한(SC-09, 설계 §7) ---- */
+.access-layout { display: grid; grid-template-columns: 220px 1fr; gap: var(--space-xl); align-items: start; }
+.access-layout > * { min-width: 0; }
+.access-layout nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
+.access-layout nav button { width: 100%; min-height: 44px; text-align: left; box-shadow: none; }
+.access-layout nav button[aria-current="true"] { color: var(--color-primary-strong); box-shadow: var(--shadow-pressed); }
+.access-detail { display: grid; gap: var(--space-lg); }
+.access-table th[scope="row"] { font-weight: 600; }
+.access-table th[scope="row"] small { display: block; font-weight: 400; }
+.access-table th[scope="rowgroup"] { padding-top: var(--space-lg); color: var(--color-fg); }
+.access-table th[scope="col"] button { margin-left: var(--space-sm); }
+.access-table tr[aria-selected] { cursor: pointer; }
+.access-table tr[aria-selected="true"] { background: var(--color-surface); }
+.access-table tr[aria-selected="true"] th button { color: var(--color-primary-strong); }
+.tri-cell, .role-edit-row, .access-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.access-save label { flex: 1 1 240px; }
+.tri { width: 44px; height: 44px; min-height: 44px; padding: 0; }
+.role-check { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; margin-right: var(--space-lg); }
+.role-on { color: var(--color-body); }
+.role-off { color: var(--color-control-border); } /* 흐린 ✓도 바탕 대비 3.57:1(DESIGN.md control-border, 3:1 이상) */
+@media (max-width: 767px) {
+  .access-layout { grid-template-columns: 1fr; }
+}
