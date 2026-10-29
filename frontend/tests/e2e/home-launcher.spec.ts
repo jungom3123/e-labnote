@@ -287,6 +287,29 @@ async function enterEdit(page: Page) {
 
 const tiles = (edit: Locator) => edit.getByRole("list").getByRole("button");
 
+/** 라벨이 줄을 바꾼 자리 바로 앞 글자들(단어 중간에서 꺾이지 않았는지 보려고). */
+const breaksIn = (label: Locator) => label.evaluate((el) => {
+  const out: string[] = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let prev: { ch: string; top: number } | null = null;
+
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    for (let k = 0; k < n.textContent!.length; k++) {
+      const r = document.createRange();
+
+      r.setStart(n, k);
+      r.setEnd(n, k + 1);
+      const top = Math.round(r.getBoundingClientRect().top);
+
+      if (prev && top > prev.top + 2) out.push(prev.ch);
+
+      prev = { ch: n.textContent![k], top };
+    }
+  }
+
+  return out;
+});
+
 /** 첫 줄에 놓인 타일 수 = 열 수. */
 async function columns(links: Locator) {
   const ys = await links.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -317,6 +340,19 @@ test("홈 그리드는 데스크톱 4열로 영역을 채우고 좁으면 3열·
   expect(last.y + last.height).toBeLessThanOrEqual(800);
   await expect(links.first().locator("svg")).toHaveCSS("width", "48px");
   await expect(links.first().locator(".launcher-label")).toHaveCSS("font-size", "20px");
+
+  // 태블릿 폭도 라벨 20px(A-45). 좁은 칸에서는 띄어쓰기·가운뎃점 뒤에서만 줄을 바꾸고 넘치지 않는다
+  for (const width of [1023, 900, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => columns(links)).toBe(3);
+
+    for (const label of await links.locator(".launcher-label").all()) {
+      await expect(label).toHaveCSS("font-size", "20px");
+
+      for (const ch of await breaksIn(label)) expect(["·", " "]).toContain(ch);
+      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  }
 
   await page.setViewportSize({ width: 900, height: 800 });
   await expect.poll(() => columns(links)).toBe(3);
@@ -354,6 +390,23 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     // 끌기가 끝난 뒤에 생기는 클릭이 타일을 집지 않는다
     await expect(edit.getByRole("button", { name: "측정 결과" })).toHaveAttribute("aria-pressed", "false");
 
+    // 그리드 밖으로 끌었다 놓아도 제자리에 남고, 끌기 뒤 키보드 Space는 타일을 집는다
+    const first = (await edit.getByRole("button", { name: "측정 결과" }).boundingBox())!;
+    const box = (await edit.getByRole("list").boundingBox())!;
+
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + first.width / 2, box.y - 20, { steps: 8 }); // 그리드 위(다른 칸을 지나지 않게)
+    await page.mouse.up();
+    await expect(tiles(edit).first()).toHaveText("측정 결과");
+    await edit.getByRole("button", { name: "노트 찾기" }).focus();
+    await page.keyboard.press("Space");
+    await expect(edit.getByRole("button", { name: "노트 찾기" })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Space");
+    await expect(edit.getByRole("button", { name: "노트 찾기" })).toHaveAttribute("aria-pressed", "false");
+
+    // 저장 안내 영역은 미리 있어야 읽힌다
+    await expect(page.locator(".home-launcher > [role=status]")).toHaveCount(1);
     const put = page.waitForRequest((r) => r.url().endsWith("/me/home-layout") && r.method() === "PUT");
 
     await edit.getByRole("button", { name: "완료" }).click();
@@ -446,6 +499,55 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     await pick("노트 찾기").click();
     await edit.getByRole("button", { name: "기본 순서로" }).click();
     await expect(tiles(edit)).toHaveText(LABELS);
+  } finally {
+    await restoreDefaults(page);
+  }
+});
+
+// 끌기 중 Esc·창 전환(blur)은 그 끌기만 취소한다(편집 모드와 그 전 초안은 남김)
+test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await loginAs(page, E2E_USER);
+
+  try {
+    expect((await restoreDefaults(page)).status).toBe(200);
+    await page.reload();
+
+    const edit = await enterEdit(page);
+    const pick = (label: string) => edit.getByRole("button", { name: label });
+
+    // 초안에 먼저 한 번 옮겨 둔다(Esc가 이 초안까지 버리면 안 된다)
+    await pick("변경 이력").click();
+    await pick("노트 찾기").click();
+    await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
+    const draft = await tiles(edit).allTextContents();
+
+    for (const abort of ["Escape", "blur"]) {
+      await page.waitForFunction(() => document.getAnimations().length === 0); // 비켜서는 움직임이 끝난 자리에서 잰다
+
+      const from = (await pick("측정 결과").boundingBox())!;
+      const to = (await pick("노트 쓰기").boundingBox())!;
+
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+      await expect(tiles(edit).first()).toHaveText("측정 결과");
+
+      if (abort === "Escape") await page.keyboard.press("Escape");
+      else await page.evaluate(() => dispatchEvent(new Event("blur")));
+
+      await expect(tiles(edit)).toHaveText(draft);
+      await expect(edit).toBeVisible();
+      await expect(edit.locator(".lifted")).toHaveCount(0);
+      await page.mouse.up();
+      await expect(tiles(edit)).toHaveText(draft);
+      await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "false");
+    }
+
+    // 취소 뒤에는 click이 따라오지 않아 끌기 표시가 남을 수 있다. 키보드 Space(click detail 0)는 그래도 집는다
+    await pick("노트 찾기").focus();
+    await page.keyboard.press("Space");
+    await expect(pick("노트 찾기")).toHaveAttribute("aria-pressed", "true");
   } finally {
     await restoreDefaults(page);
   }
@@ -557,6 +659,7 @@ test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순�
   await edit.getByRole("button", { name: "노트 쓰기" }).click();
   await edit.getByRole("button", { name: "완료" }).click();
   await expect(edit.getByRole("alert")).toHaveText("홈 배치가 올바르지 않습니다. 알 수 없는 화면 xyz");
+  await expect(edit.getByRole("button", { name: "완료" })).toBeFocused();
   await expect(tiles(edit).first()).toHaveText("프로젝트");
 
   // 네트워크 오류는 한국어 안내

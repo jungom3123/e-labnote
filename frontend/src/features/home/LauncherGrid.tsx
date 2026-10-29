@@ -14,6 +14,11 @@ type Props = {
   block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void;
 };
 
+/** 타일 라벨. 가운뎃점 뒤에 줄바꿈 자리(<wbr>)를 줘 keep-all에서도 "사용자·/권한"으로만 꺾인다. 이름은 그대로 읽힌다. */
+export function TileLabel({ text }: { text: string }) {
+  return <span className="launcher-label">{text.split("·").flatMap((part, k) => (k ? ["·", <wbr key={k} />, part] : [part]))}</span>;
+}
+
 /** 쓸 수 없는 화면에 붙이는 자물쇠(색만으로 상태를 알리지 않게). 장식이라 읽지 않는다. */
 export function LockMark() {
   return <span className="launcher-lock"><LauncherIcon id="lock" /></span>;
@@ -33,7 +38,7 @@ export function LauncherGrid({ items, current, compact, badge, block, onBlocked 
               <a className={blocked ? "launcher-tile dimmed" : "launcher-tile"} href={i.href} aria-current={i.href === current ? "page" : undefined}
                 aria-disabled={blocked || undefined} onClick={blocked ? (e) => { e.preventDefault(); onBlocked(i); } : undefined}>
                 <LauncherIcon id={i.id} />
-                <span className="launcher-label">{i.label}</span>
+                <TileLabel text={i.label} />
                 {i.badge && <UnreadBadge badge={badge} />}
                 {blocked && <LockMark />}
               </a>

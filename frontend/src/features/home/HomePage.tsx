@@ -55,7 +55,8 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
           ) : (
             ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} />
           )}
-          {saved && <p role="status">{saved}</p>}
+          {/* 늘 두어야 저장 안내가 읽힌다 */}
+          <p role="status" className="launcher-saved">{saved}</p>
         </div>
         <RecentNotifications />
       </main>
