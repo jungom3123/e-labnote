@@ -1,6 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openMenu, submitVia } from "./helpers";
+import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
 
 // T24 / AT-075·AT-076: 링크는 여러 노트, 텍스트·이미지는 한 노트씩. 모바일은 링크만.
 test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지는 노트 하나씩 복사한다", async ({ browser }) => {
@@ -28,7 +28,7 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지는 �
     ids.push(c.note_id);
   }
 
-  await openMenu(page, "기록", "노트 찾기");
+  await openScreen(page, "노트 찾기");
   await page.getByLabel("검색어").fill("클립보드");
   await page.getByRole("button", { name: "검색" }).click();
   await page.getByRole("checkbox", { name: "CLP-1-0001 링크 선택" }).check();

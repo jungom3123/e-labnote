@@ -10,7 +10,7 @@ type Item = {
 
 type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
 
-const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려", BACKUP_DUE: "백업할 때가 됐습니다", PASSWORD_RESET_REQUESTED: "암호 재설정 요청" }));
+export const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려", BACKUP_DUE: "백업할 때가 됐습니다", PASSWORD_RESET_REQUESTED: "암호 재설정 요청" }));
 const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", INFO: "안내", UNKNOWN: "" }));
 const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인 알림"], ["REVIEW_RETURNED", "반려 알림"]];
 

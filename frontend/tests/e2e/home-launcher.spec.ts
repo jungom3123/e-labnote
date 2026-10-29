@@ -1,0 +1,157 @@
+import { devices, expect, test } from "@playwright/test";
+import { E2E_MEMBER, E2E_USER } from "./e2e-user";
+import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
+
+// AT-082: 로그인하면 1단계 홈, 타일로 2단계 화면, 홈 버튼으로 돌아온다.
+test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await loginAs(page, E2E_USER);
+  await expect(page).toHaveURL(/\/(#\/)?$/);
+  await expect(page.getByText(`${E2E_USER.display}님`)).toBeVisible();
+  await expect(page.getByText(/\d{4}년 \d{1,2}월 \d{1,2}일 .요일/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "화면 설정" })).toBeVisible();
+
+  const grid = page.getByRole("navigation", { name: "모든 화면" });
+  await expect(grid.getByRole("link")).toHaveCount(12); // E2E_USER는 관리자
+  await expect(grid.getByRole("link", { name: "측정 결과" })).not.toHaveAttribute("aria-current", /.*/);
+
+  await grid.getByRole("link", { name: "측정 결과" }).click();
+  await expect(page).toHaveURL(/#\/analytics$/);
+  await expect(page.locator(".app-header .screen-title")).toHaveText("측정 결과");
+  await page.getByRole("link", { name: "홈", exact: true }).click();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(grid.getByRole("link")).toHaveCount(12);
+
+  // 검토 전용(휴대폰) 세션: 노트 찾기·검토하기·알림만, 화면 설정 없음
+  const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
+  await loginAs(phone, E2E_MEMBER);
+  const phoneGrid = phone.getByRole("navigation", { name: "모든 화면" });
+  await expect(phoneGrid.getByRole("link")).toHaveText(["노트 찾기", "검토하기", /^알림/]);
+  await expect(phone.getByRole("button", { name: "화면 설정" })).toHaveCount(0);
+
+  await phone.goto("/#/daily");
+  await expect(phone.getByText("이 화면은 검토 전용 모드에서 열 수 없습니다.")).toBeVisible();
+});
+
+// AT-085: 최근 알림 5건, 안 읽은 항목 굵게, 누르면 대상 개정본으로.
+test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리된다", async ({ browser }) => {
+  const writer = await (await browser.newContext()).newPage();
+  await loginAs(writer, E2E_USER);
+  const projectId = (await apiCall(writer, "POST", "/projects", { code: "HL-1", name: "홈 알림" })).json.data.id;
+  const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
+  const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
+
+  await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
+    grants: [...g.grants, ...["notes.review", "notes.read"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
+    expected_authz_epoch: g.authz_epoch, reason: "홈 알림 시험",
+  });
+
+  const c = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-07" })).json.data;
+
+  const s = (await apiCall(writer, "PATCH", `/notes/${c.note_id}/draft`, {
+    __ifMatch: c.etag, title: "홈 알림 노트", result_summary: "결과",
+    primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT", primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
+  })).json.data;
+
+  await submitVia(writer, c.note_id, s.draft_version, m.id, E2E_USER.password);
+
+  const member = await (await browser.newContext()).newPage();
+  await loginAs(member, E2E_MEMBER);
+  const panel = member.getByRole("region", { name: "최근 알림" });
+  const item = panel.getByRole("link", { name: /검토 요청 · HL-1-0001 · v1/ });
+  await expect(item).toHaveCSS("font-weight", "700");
+  expect(await panel.getByRole("listitem").count()).toBeLessThanOrEqual(5);
+
+  const read = member.waitForResponse((r) => r.url().endsWith("/read") && r.request().method() === "POST");
+  await item.click();
+  expect((await read).status()).toBe(204);
+  await expect(member).toHaveURL(new RegExp(`#/notes/${c.note_id}/revisions/[0-9a-f-]+$`));
+  // 화면이 실제로 바뀐 뒤 돌아가야 홈이 다시 마운트되어 알림을 다시 읽는다
+  await expect(member.locator(".app-header .screen-title")).toHaveText("노트 열람");
+  await member.goBack();
+  await expect(item).not.toHaveCSS("font-weight", "700");
+
+  await panel.getByRole("link", { name: "모두 보기" }).click();
+  await expect(member).toHaveURL(/#\/notifications$/);
+  await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
+
+  await member.route("**/api/v1/notifications", (r) => r.fulfill({ status: 500, json: { error: { code: "X", message: "x" } } }));
+  await member.goto("/#/");
+  await expect(panel.getByRole("alert")).toHaveText("알림을 불러오지 못했습니다.");
+  await member.unroute("**/api/v1/notifications");
+  await panel.getByRole("button", { name: "다시 시도" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(item).toBeVisible();
+  // 런처는 알림 실패와 무관하게 보인다
+  await expect(member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "노트 찾기" })).toBeVisible();
+});
+
+// AT-084: 모든 화면 팝오버 열기·닫기·포커스·현재 화면 표시.
+test("모든 화면 팝오버는 Esc·바깥 클릭·이동으로 닫힌다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/search");
+  const button = page.getByRole("button", { name: "모든 화면" });
+  const pop = page.getByRole("navigation", { name: "모든 화면" });
+
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(pop).toHaveCount(0);
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(pop.getByRole("link", { name: "노트 찾기" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Tab");
+  await expect(pop.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(pop).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await page.mouse.click(10, 600); // 팝오버 바깥
+  await expect(pop).toHaveCount(0);
+
+  await button.click();
+  await pop.getByRole("link", { name: "측정 결과" }).click();
+  await expect(page).toHaveURL(/#\/analytics$/);
+  await expect(pop).toHaveCount(0);
+});
+
+test("팝오버는 주소가 바뀌면(뒤로 가기) 닫힌다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/search");
+  await openScreen(page, "측정 결과");
+  await expect(page).toHaveURL(/#\/analytics$/);
+
+  await page.getByRole("button", { name: "모든 화면" }).click();
+  await expect(page.getByRole("navigation", { name: "모든 화면" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/search$/);
+  await expect(page.getByRole("navigation", { name: "모든 화면" })).toHaveCount(0);
+});
+
+// AT-084: 아이콘 전용 상단 줄 — 이름·44px·툴팁·현재 화면.
+test("상단 줄 아이콘 버튼은 이름·44px·툴팁을 갖는다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/search");
+
+  const home = page.getByRole("link", { name: "홈", exact: true });
+  const all = page.getByRole("button", { name: "모든 화면" });
+  const bell = page.getByRole("link", { name: "알림", exact: true });
+
+  for (const target of [home, all, bell]) {
+    const box = (await target.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.keyboard.press("Tab"); // 첫 Tab은 홈 버튼
+  await expect(home).toBeFocused();
+  await expect(page.getByRole("tooltip", { name: "홈" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+  await expect(bell).not.toHaveAttribute("aria-current", "page");
+  await bell.click();
+  await expect(page).toHaveURL(/#\/notifications$/);
+  await expect(bell).toHaveAttribute("aria-current", "page");
+});

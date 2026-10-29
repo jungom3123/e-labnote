@@ -1,6 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openMenu, submitVia } from "./helpers";
+import { apiCall, loginAs, openScreen, submitVia } from "./helpers";
 
 test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직접 API로도 막힌다", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -25,14 +25,14 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
   await loginAs(phone, E2E_MEMBER);
   await expect(phone.getByRole("status", { name: "세션 모드" })).toContainText("검토 전용");
-  // 검토 전용: 쓰기·자료·관리 메뉴가 없다
-  await expect(phone.getByRole("button", { name: "자료" })).toHaveCount(0);
-  await expect(phone.getByRole("button", { name: "관리" })).toHaveCount(0);
-  await phone.getByRole("button", { name: "기록" }).click();
-  await expect(phone.getByRole("link", { name: "노트 쓰기" })).toHaveCount(0);
-  await expect(phone.getByRole("link", { name: "노트 찾기" })).toBeVisible();
+  // 검토 전용: 홈 그리드에 쓰기·자료·관리 화면이 없다
+  const grid = phone.getByRole("navigation", { name: "모든 화면" });
+  await expect(grid.getByRole("link", { name: "노트 찾기" })).toBeVisible();
+  await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveCount(0);
+  await expect(grid.getByRole("link", { name: "프로젝트" })).toHaveCount(0);
+  await expect(grid.getByRole("link", { name: "사용자·권한" })).toHaveCount(0);
 
-  await openMenu(phone, "검토", "검토하기");
+  await openScreen(phone, "검토하기");
   await phone.getByRole("button", { name: /MOB-1-0001 v1/ }).click();
   const review = phone.getByRole("region", { name: "검토 대상" });
   await expect(review).toContainText("모바일 검토 대상");

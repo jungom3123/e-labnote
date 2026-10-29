@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { loginAs, openMenu } from "./helpers";
+import { loginAs, openScreen } from "./helpers";
 
 
 test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await openMenu(page, "관리", "사용자·권한 설정하기");
+  await openScreen(page, "사용자·권한");
   await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await page.getByLabel("범위").selectOption("PROJECT");
   await page.getByLabel("프로젝트", { exact: true }).selectOption({ label: "COMMON · 공통 업무" });
@@ -24,7 +24,7 @@ test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다",
 
   // 다시 불러와도 서버에 저장된 체크 상태가 보인다
   await page.reload();
-  await openMenu(page, "관리", "사용자·권한 설정하기");
+  await openScreen(page, "사용자·권한");
   await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await page.getByLabel("범위").selectOption("PROJECT");
   await page.getByLabel("프로젝트", { exact: true }).selectOption({ label: "COMMON · 공통 업무" });
@@ -33,14 +33,15 @@ test("관리자가 프로젝트 범위 권한을 미리보기 후 저장한다",
 
 test("권한이 없는 사용자는 권한 관리 메뉴가 없고 API도 거부된다", async ({ page }) => {
   await loginAs(page, E2E_MEMBER);
-  await expect(page.getByRole("button", { name: "관리" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "노트 찾기" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "사용자·권한" })).toHaveCount(0);
   const status = await page.evaluate(async () => (await fetch("/api/v1/users")).status);
   expect(status).toBe(403);
 });
 
 test("Author 묶음과 검토 권한을 같은 프로젝트에 함께 주면 서버가 거부한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await openMenu(page, "관리", "사용자·권한 설정하기");
+  await openScreen(page, "사용자·권한");
   await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await page.getByLabel("범위").selectOption("PROJECT");
   await page.getByLabel("프로젝트", { exact: true }).selectOption({ label: "COMMON · 공통 업무" });
@@ -54,7 +55,7 @@ test("Author 묶음과 검토 권한을 같은 프로젝트에 함께 주면 서
 
 test("시스템 범위에서는 Manager 묶음, 프로젝트 범위에서는 Author·Approver 묶음을 고른다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await openMenu(page, "관리", "사용자·권한 설정하기");
+  await openScreen(page, "사용자·권한");
   await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await page.getByLabel("범위").selectOption("SYSTEM");
   await page.getByRole("button", { name: "Manager 묶음 적용" }).click();
