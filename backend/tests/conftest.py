@@ -80,8 +80,12 @@ def _clear_cache():
 
 
 @pytest.fixture(autouse=True)
-def ensure_roles(db):
-    """시작 역할은 0004 이관이 만든다. transaction=True 시험의 flush 뒤에는 다시 채운다."""
+def ensure_roles(request):
+    """시작 역할은 0004 이관이 만든다. transaction=True 시험의 flush 뒤에는 다시 채운다.
+    django_db 표시가 없는 시험은 DB 접근 금지를 유지한다."""
+    if request.node.get_closest_marker("django_db") is None:
+        return
+    request.getfixturevalue("db")
     from apps.authorization.models import Role, RoleGrant
     from apps.authorization.seed import seed_roles
 

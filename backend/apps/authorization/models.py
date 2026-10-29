@@ -33,7 +33,13 @@ class RoleAssignment(models.Model):
     scope_id = models.UUIDField(null=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["user", "role", "scope_id"], name="uniq_role_assignment")]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "role", "scope_id"], name="uniq_role_assignment"),
+            # NULL은 서로 다른 값으로 취급되므로 시스템 역할 중복은 부분 제약으로 막는다.
+            models.UniqueConstraint(
+                fields=["user", "role"], condition=models.Q(scope_id__isnull=True), name="uniq_role_assignment_system"
+            ),
+        ]
 
 
 class PermissionGrant(models.Model):

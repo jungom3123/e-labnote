@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from apps.audit.services import append_event
 from apps.authorization.mode_policy import enforce_session_mode
-from apps.authorization.models import PermissionGrant, RoleAssignment
+from apps.authorization.models import PermissionGrant, Role, RoleAssignment
 from apps.authorization.policy import CATALOG, POLICY_VERSION, SELF_ONLY, SYSTEM, WRITE_ACTIONS
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
 from apps.core.errors import (
@@ -39,7 +39,11 @@ def _grants_of(user_ids: Iterable) -> dict:
         sid = str(a.scope_id) if a.scope_id else None
         allow[a.user_id] |= {(rg.action, a.role.scope_type, sid, rg.ownership) for rg in a.role.grants.all()}
     for g in PermissionGrant.objects.filter(user_id__in=user_ids, user__is_active=True):
-        (allow if g.effect == "ALLOW" else deny)[g.user_id].add(_key(g))
+        if g.effect == "ALLOW":
+            allow[g.user_id].add(_key(g))
+        else:  # DENY ANY는 같은 범위의 SELF도 뺀다. 범위 종류는 정확히 같아야 한다(설계 §5).
+            k = _key(g)
+            deny[g.user_id] |= {k[:3] + ("ANY",), k[:3] + ("SELF",)} if k[3] == "ANY" else {k}
     return {uid: held - deny[uid] for uid, held in allow.items()}
 
 
@@ -118,7 +122,19 @@ def catalog() -> list:
 
 
 def assign_role(user, name: str, scope_id: Optional[UUID]) -> None:
-    RoleAssignment.objects.get_or_create(user=user, role_id=name, scope_id=scope_id)
+    role = Role.objects.get(name=name)
+    if (role.scope_type == "SYSTEM") != (scope_id is None):
+        raise ValidationFailedError(fields={"scope_id": "이 역할의 범위와 맞지 않습니다."})
+    RoleAssignment.objects.get_or_create(user=user, role=role, scope_id=scope_id)
+
+
+def role_presets() -> list:
+    """구 체크박스 화면의 묶음 버튼용(Task 3에서 역할 API로 교체)."""
+    return [
+        {"role": r.name, "label": r.label, "scope": r.scope_type,
+         "grants": [{"action": g.action, "ownership": g.ownership} for g in r.grants.all()]}
+        for r in Role.objects.prefetch_related("grants").order_by("name")
+    ]
 
 
 def grant_default_user(user) -> None:
@@ -145,7 +161,7 @@ def holds(user_id, action: str, project_id) -> bool:
 
 def system_grant_holders(action: str) -> list:
     """시스템 범위로 action을 가진 활성 사용자. 운영·사용자 관리 알림 수신자 선정용."""
-    return [uid for uid, held in _all_active_grants().items() if any(k[0] == action and k[1] == "SYSTEM" for k in held)]
+    return [uid for uid, held in _all_active_grants().items() if any(k[0] == action and k[1] == "SYSTEM" and k[2] is None for k in held)]
 
 
 def project_holders(action: str, project_id) -> list:

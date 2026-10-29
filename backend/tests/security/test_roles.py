@@ -125,6 +125,8 @@ def test_migration_0004_from_legacy_grants(make_user):
         user=b, action="notes.read", scope_type="SYSTEM", scope_id=None, ownership="ANY", effect="DENY"
     ).exists()
     assert PermissionGrant.objects.get(user=a, action="notes.review").effect == "ALLOW"
+    assert not PermissionGrant.objects.filter(user=a, effect="DENY").exists()
+    assert not PermissionGrant.objects.filter(user=b, action="catalog.read", effect="DENY").exists()
     for u, epoch in ((a, 1), (b, 1), (c, 0)):
         u.refresh_from_db()
         assert u.authz_epoch == epoch
@@ -139,3 +141,22 @@ def test_old_grant_api_still_separates_role_author_from_review(make_user):
     assign_role(u, "AUTHOR", A)
     with pytest.raises(ValidationFailedError):
         replace_grants(actor_for(admin), u.id, [g("notes.review")], actor_for(u).authz_epoch, meta())
+
+
+def test_deny_any_also_removes_self_key(make_user):
+    from apps.authorization.services import assign_role, authorize
+    from apps.core.errors import PermissionDeniedError
+
+    u = make_user()
+    assign_role(u, "AUTHOR", A)  # notes.edit SELF
+    deny(u, "notes.edit")  # ANY
+    with pytest.raises(PermissionDeniedError):
+        authorize(actor_for(u), "notes.edit", proj(A), owner_id=u.id)
+
+
+def test_assign_role_rejects_wrong_scope_shape(make_user):
+    from apps.authorization.services import assign_role
+    from apps.core.errors import ValidationFailedError
+
+    with pytest.raises(ValidationFailedError):
+        assign_role(make_user(), "AUTHOR", None)

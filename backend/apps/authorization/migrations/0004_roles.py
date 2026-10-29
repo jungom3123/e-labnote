@@ -105,6 +105,10 @@ class Migration(migrations.Migration):
             constraint=models.UniqueConstraint(fields=('user', 'role', 'scope_id'), name='uniq_role_assignment'),
         ),
         migrations.AddConstraint(
+            model_name='roleassignment',
+            constraint=models.UniqueConstraint(condition=models.Q(('scope_id__isnull', True)), fields=('user', 'role'), name='uniq_role_assignment_system'),
+        ),
+        migrations.AddConstraint(
             model_name='rolegrant',
             constraint=models.UniqueConstraint(fields=('role', 'action'), name='uniq_role_grant'),
         ),

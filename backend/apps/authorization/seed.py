@@ -20,6 +20,7 @@ SEED_ROLES = {
 
 
 def seed_roles(Role, RoleGrant) -> None:
+    # 계약: 0004의 과거 모델에는 name·label·scope_type·action·ownership만 있으므로 이 필드만 쓴다.
     """없는 역할·권한 줄만 만든다(멱등). 이미 있는 역할은 손대지 않는다."""
     for name, spec in SEED_ROLES.items():
         role, created = Role.objects.get_or_create(
