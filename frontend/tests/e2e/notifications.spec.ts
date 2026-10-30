@@ -39,6 +39,26 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
   expect(muted.status).toBe(422);
 });
 
+// 회귀: 알림이 없는(또는 아직 못 읽은) 상태에서 시간순으로 바꿔 저장해도 화면이 비지 않는다.
+test("알림이 없는 사용자가 시간순 보기로 저장해도 알림 화면이 남는다", async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await loginAs(admin, E2E_USER);
+  const fresh = { login: "e2e-ntf-empty", display: "알림없음", password: "synthetic-E2E-empty-2026" };
+  const setup = (await apiCall(admin, "POST", "/users", { login_name: fresh.login, display_name: fresh.display })).json.data.setup;
+  const done = await apiCall(admin, "POST", "/auth/password-reset/complete", { uid: setup.uid, token: setup.token, new_password: fresh.password });
+  expect(done.status).toBe(204);
+
+  const page = await (await browser.newContext()).newPage();
+  await loginAs(page, fresh);
+  await openScreen(page, "알림");
+  await page.getByText("알림 설정", { exact: true }).click();
+  await page.getByLabel("보기 방식").selectOption("TIME");
+  await page.getByRole("button", { name: "설정 저장" }).click();
+  await expect(page.getByText("알림 설정을 저장했습니다.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "알림 보기" })).toBeVisible();
+  await expect(page.getByText("안 읽은 알림 0건")).toBeVisible();
+});
+
 test("암호 재설정 요청 알림에서 바로 링크를 발급한다", async ({ browser }) => {
   const member = await (await browser.newContext()).newPage();
   await member.goto("/");

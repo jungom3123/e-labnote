@@ -25,7 +25,8 @@ export function NotificationsPage() {
 
   const groups = new Map<string, Item[]>();
 
-  if (prefs?.grouping === "TIME") groups.set("time", items);
+  // 빈 묶음은 만들지 않는다(알림이 없거나 아직 못 읽었을 때 시간순으로 바꾸면 첫 항목을 읽다 화면이 비었다)
+  if (prefs?.grouping === "TIME") { if (items.length) groups.set("time", items); }
   else for (const n of items) groups.set(n.group, [...(groups.get(n.group) ?? []), n]);
   const unread = items.filter((n) => !n.read).length;
 
