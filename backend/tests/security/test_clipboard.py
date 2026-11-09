@@ -84,5 +84,4 @@ def test_specific_revision_and_permission(world, make_user):
     other = complete_draft(world)
     with pytest.raises((NotFoundError, ValidationFailedError)):
         clip(world.reviewer, [other.note_id], revision_id=str(rev.id))  # 다른 노트의 개정본
-    with pytest.raises(NotFoundError):
-        clip(make_user("outsider"), [v.note_id])
+    assert clip(make_user("outsider"), [v.note_id])["revision_no"] == 1  # 제출본은 로그인 사용자 모두 열람

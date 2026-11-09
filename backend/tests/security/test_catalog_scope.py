@@ -1,7 +1,6 @@
-"""T04 — 자료 범위 권한 (NFR-001, FR-009)."""
+"""T04·T35 — 자료 권한: 누구나 열람·새로 등록, 수정은 만든 사람만, PROJECT 묶음은 그 프로젝트 Author (NFR-001, FR-009 / AT-093)."""
 import pytest
 
-from apps.authorization.services import grant_default_user
 from tests.conftest import actor_for, grant_author, meta
 
 pytestmark = pytest.mark.django_db
@@ -18,70 +17,62 @@ def admin(make_user):
     return make_user("admin", admin=True)
 
 
-def test_personal_collection_is_readable_but_only_owner_edits(make_user):
-    """A-48: 자료 묶음은 누구나 읽지만 수정은 관리 grant 보유자만, 원본 파일은 별도 grant."""
+def test_foreign_personal_collection_is_readable_and_open_to_new_entries(make_user):
     from apps.assets.services import list_assets
-    from apps.core.errors import PermissionDeniedError
 
     kim, lee = make_user("kim"), make_user("lee")
-    grant_default_user(lee)
     coll = cat().create_collection(actor_for(kim), {"scope": "PERSONAL", "name": "김 자료"}, meta())
     cat().register_material(actor_for(kim), {"collection_id": coll, "code": "M-1", "name": "공개 원료"}, meta())
     assert [c["id"] for c in cat().list_collections(actor_for(lee))] == [str(coll)]
     assert [m["code"] for m in cat().list_materials(actor_for(lee), coll)] == ["M-1"]
-    with pytest.raises(PermissionDeniedError):
-        cat().register_material(actor_for(lee), {"collection_id": coll, "code": "M-2", "name": "x"}, meta())
-    with pytest.raises(PermissionDeniedError):  # 원본 보존 != 원본 공개
-        list_assets(actor_for(lee), coll)
+    cat().register_material(actor_for(lee), {"collection_id": coll, "code": "M-2", "name": "남이 추가"}, meta())
+    assert list_assets(actor_for(lee), coll) == []  # 원본 목록도 열람 가능
 
 
-def test_revoking_default_catalog_read_hides_foreign_collections(make_user):
-    from apps.authorization.models import PermissionGrant
-    from apps.core.errors import PermissionDeniedError
-
-    kim, lee = make_user("kim"), make_user("lee")
-    grant_default_user(lee)
-    coll = cat().create_collection(actor_for(kim), {"scope": "PERSONAL", "name": "김 자료"}, meta())
-    PermissionGrant.objects.filter(user=lee, action="catalog.read", scope_type="SYSTEM").delete()
-    assert cat().list_collections(actor_for(lee)) == []
-    with pytest.raises(PermissionDeniedError):
-        cat().list_materials(actor_for(lee), coll)
-
-
-def test_fresh_user_lists_foreign_templates_but_cannot_create(make_user):
+def test_foreign_templates_can_be_created_but_only_creator_changes_versions(make_user):
     from apps.core.errors import PermissionDeniedError
     from apps.templates import services as tpl
 
     kim, lee = make_user("kim"), make_user("lee")
-    grant_default_user(lee)
     coll = cat().create_collection(actor_for(kim), {"scope": "PERSONAL", "name": "김 양식"}, meta())
     tid = tpl.create_template(actor_for(kim), {"collection_id": coll, "name": "김 템플릿"}, meta())
+    tpl.create_template_version(actor_for(kim), tid, {"field_schema": [], "initial_body": {}}, meta())
     assert [t["id"] for t in tpl.list_templates(actor_for(lee), coll)] == [str(tid)]
-    with pytest.raises(PermissionDeniedError):
-        tpl.create_template(actor_for(lee), {"collection_id": coll, "name": "x"}, meta())
+    assert tpl.create_template(actor_for(lee), {"collection_id": coll, "name": "남의 묶음에 새 템플릿"}, meta())
+    for call in (
+        lambda: tpl.create_template_version(actor_for(lee), tid, {"field_schema": [], "initial_body": {}}, meta()),
+        lambda: tpl.retire_template(actor_for(lee), tid, meta()),
+        lambda: tpl.set_default_template(actor_for(lee), tid, meta()),
+    ):
+        with pytest.raises(PermissionDeniedError):
+            call()
+    tpl.set_default_template(actor_for(kim), tid, meta())
 
 
-def test_read_grant_does_not_allow_manage(admin, make_user):
-    from apps.authorization.models import PermissionGrant
+def test_formulation_versions_and_document_versions(make_user):
     from apps.core.errors import PermissionDeniedError
 
-    coll = cat().create_collection(actor_for(admin), {"scope": "LAB", "name": "실험실 공용"}, meta())
-    reader = make_user()
-    PermissionGrant.objects.create(user=reader, action="catalog.read", scope_type="COLLECTION", scope_id=coll)
-    assert cat().list_materials(actor_for(reader), coll) == []
-    with pytest.raises(PermissionDeniedError):
-        cat().register_material(actor_for(reader), {"collection_id": coll, "code": "M", "name": "x"}, meta())
+    kim, lee = make_user("kim"), make_user("lee")
+    coll = cat().create_collection(actor_for(kim), {"scope": "PERSONAL", "name": "김 자료"}, meta())
+    fid = cat().register_formulation(actor_for(kim), {"collection_id": coll, "code": "F-1", "name": "배합"}, meta())
+    cat().create_formulation_version(actor_for(kim), fid, {"registration_status": "REFERENCE_ONLY"}, meta())
+    with pytest.raises(PermissionDeniedError):  # 남이 만든 배합의 새 버전은 불가
+        cat().create_formulation_version(actor_for(lee), fid, {"registration_status": "REFERENCE_ONLY"}, meta())
+    cat().create_formulation_version(actor_for(kim), fid, {"registration_status": "REFERENCE_ONLY"}, meta())
+    # 문서 새 버전은 생성자 필드가 없어 누구나(9장 ③)
+    did = cat().register_document(actor_for(kim), {"collection_id": coll, "type": "COA", "title": "COA"}, meta())
+    cat().add_document_version(actor_for(lee), did, {"revision_code": "A"}, meta())
 
 
-def test_lab_collection_requires_system_permission_manager(make_user):
+def test_lab_collection_requires_manager(make_user):
     from apps.core.errors import PermissionDeniedError
 
     with pytest.raises(PermissionDeniedError):
         cat().create_collection(actor_for(make_user()), {"scope": "LAB", "name": "x"}, meta())
+    cat().create_collection(actor_for(make_user(admin=True)), {"scope": "LAB", "name": "실험실"}, meta())
 
 
-def test_project_scoped_experiments(admin, make_user):
-    from apps.authorization.models import PermissionGrant
+def test_project_scoped_collection_and_experiments_need_that_projects_author(admin, make_user):
     from apps.core.errors import PermissionDeniedError
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
@@ -89,33 +80,20 @@ def test_project_scoped_experiments(admin, make_user):
     a = actor_for(admin)
     pa = create_project(a, ProjectInput("A", "A"), meta())
     pb = create_project(a, ProjectInput("B", "B"), meta())
-    grant_author(admin, pb)
     eb = cat().register_experiment(a, {"project_id": pb, "code": "E", "title": "B 실험"}, meta())
     member = make_user()
-    PermissionGrant.objects.create(user=member, action="notes.read", scope_type="PROJECT", scope_id=pa)
+    grant_author(member, pa)
+    assert [e["id"] for e in cat().list_experiments(actor_for(member), pb)] == [str(eb)]  # 열람은 누구나
+    assert cat().get_experiment(actor_for(member), eb)
+    with pytest.raises(PermissionDeniedError):  # 다른 프로젝트 Author는 등록 불가
+        cat().register_experiment(actor_for(member), {"project_id": pb, "code": "E2", "title": "x"}, meta())
+    cat().register_experiment(actor_for(member), {"project_id": pa, "code": "E3", "title": "내 프로젝트"}, meta())
+    # PROJECT 범위 묶음: 프로젝트 생성자·Manager만 만들고, 안에는 그 프로젝트 Author만 등록
     with pytest.raises(PermissionDeniedError):
-        cat().list_experiments(actor_for(member), pb)
+        cat().create_collection(actor_for(member), {"scope": "PROJECT", "project_id": pa, "name": "남의"}, meta())
+    coll = cat().create_collection(a, {"scope": "PROJECT", "project_id": pa, "name": "A 배합표"}, meta())
+    cat().register_material(actor_for(member), {"collection_id": coll, "code": "PM", "name": "x"}, meta())
+    outsider = make_user()
     with pytest.raises(PermissionDeniedError):
-        cat().get_experiment(actor_for(member), eb)
-    with pytest.raises(PermissionDeniedError):  # 열람만으로 등록 불가
-        cat().register_experiment(actor_for(member), {"project_id": pa, "code": "E2", "title": "x"}, meta())
-
-
-def test_execution_cannot_use_lot_from_unreadable_collection(admin, make_user):
-    from apps.authorization.models import PermissionGrant
-    from apps.core.errors import PermissionDeniedError
-    from apps.projects.contracts import ProjectInput
-    from apps.projects.services import create_project
-
-    a = actor_for(admin)
-    private = cat().create_collection(a, {"scope": "PERSONAL", "name": "관리자 자료"}, meta())
-    mat = cat().register_material(a, {"collection_id": private, "code": "M", "name": "x"}, meta())
-    lot = cat().register_lot(a, {"material_id": mat, "supplier_lot_code": "L1"}, meta())
-    p = create_project(a, ProjectInput("P", "P"), meta())
-    grant_author(admin, p)
-    exp = cat().register_experiment(a, {"project_id": p, "code": "E", "title": "t"}, meta())
-    worker = make_user()
-    PermissionGrant.objects.create(user=worker, action="notes.create", scope_type="PROJECT", scope_id=p)
-    with pytest.raises(PermissionDeniedError):
-        cat().record_execution(actor_for(worker), {"experiment_id": exp, "executed_date": "2026-10-02", "materials": [
-            {"material_lot_id": str(lot), "actual_value": "1", "unit": "g"}]}, meta())
+        cat().register_material(actor_for(outsider), {"collection_id": coll, "code": "PM2", "name": "x"}, meta())
+    assert cat().list_materials(actor_for(outsider), coll)  # 열람은 누구나

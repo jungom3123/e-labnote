@@ -1,6 +1,17 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-10-30 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-11-10 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-11-10
+
+### 변경
+- **권한 최소화 (T35, A-52~A-55):** 기능 코드 24개 × 범위 3종 × 본인/타인 체크박스 권한을 **역할 3개(Manager·Approver·프로젝트별 Author) + 만든 사람 검사**로 바꿨다. 로그인한 사람은 남의 작성 초안만 빼고 전부 본다 — 제출본·개정본·자료·템플릿·**원본 파일 열람·다운로드**·**변경 이력**(O-19 임시 기준). 작성은 그 프로젝트 Author, 수정·제출·정정은 담당자 본인, 승인·반려는 시스템 Approver(프로젝트 무관, 자기 승인 금지, Author 겸임 가능), 역할 지정·계정 추가·비활성화·재설정 링크·담당 인계·프로젝트 보관·운영 화면은 Manager. 프로젝트는 로그인한 누구나 만들고 만든 사람이 자동으로 Author가 되며 정보 수정도 한다. 자료·템플릿은 누구나 새로 만들고 기존 항목의 새 버전·사용 중지는 만든 사람만(배합표는 그 프로젝트 Author). 서버는 여전히 매 요청을 검사한다(규칙 6). 설계: [T35 명세](docs/design/t35-minimal-permissions-spec.md).
+- **API:** `GET /me/capabilities`가 `grants` 대신 `roles: {manager, approver, author_project_ids}`를 돌려준다(정책 버전 `2026-11-10.1`). 역할 관리는 `GET /roles`, `PUT /users/{id}/roles`(Manager, 사유 필수, epoch 충돌 409, 마지막 Manager 해제 409). **삭제:** `GET·PUT /users/{id}/permission-grants`, `POST /permissions/preview`, `GET·PUT /projects/{id}/members`(404). `POST /exports`의 `mode: "ARCHIVE"`는 422. 개정본·복사·내보내기의 첨부 파일명 가림(‘접근 제한 원본’)과 내보내기 `restrictions`가 없어졌다.
+- **화면:** 사용자·권한 화면이 사용자별 Manager/Approver 토글 + 프로젝트별 Author 체크 목록으로 바뀌었다(재설정 링크 유지). 홈 런처는 열람 화면(템플릿·실험·원료·배합표·측정 결과·변경 이력)을 항상 열고, `노트 쓰기`는 Author 프로젝트가 없으면, `검토하기`는 Approver가 아니면, `사용자·권한`·`서버·백업`은 Manager가 아니면 흐리게 보인다. 프로젝트 생성 폼은 모두에게 보이고 참여자 관리·원본 ‘권한 없음’ 안내는 없어졌다.
+- **마이그레이션 `authorization/0004_roles`:** `notes.create`→Author, `notes.review`→Approver, `users.manage`+`permissions.manage`→Manager, 프로젝트 `created_by`→Author로 옮기고 나머지 grant 행을 **지운다**(되돌릴 수 없음, 적용 전 백업 필수). 모든 사용자의 `authz_epoch`가 올라 열린 세션은 다음 요청부터 새 규칙을 받는다. 적용 뒤 활성 Manager가 0명이면 `createsuperuser`로 만든다. **주의(사용자 영향):** 옛 자료 묶음·원본·내보내기 권한은 이관하지 않는다(모두 열람으로 바뀌어 의미가 없음). 시험 결과는 [구현 계획](docs/plans/implementation-plan.md)의 T35 작업 기록.
+
+### 결정 반영(문서)
+- A-52~A-55 비고를 "T35 구현(2026-11-10)"으로, O-19를 임시 기준 적용으로 갱신했다. 구현 중 만난 애매한 점의 임시 기준을 D-26~D-30(설계 제안)·O-23~O-25(결정 필요)로 기록했다. AT-086~AT-093을 추가하고 AT-074·AT-080은 대체됨으로 표시했다.
 
 ## 2026-10-30
 

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, decideVia, loginAs, submitVia } from "./helpers";
+import { apiCall, createProject, decideVia, loginAs, setRoles, submitVia } from "./helpers";
 
 // T18 / AT-066: 확정 노트를 바탕으로 새 노트를 만들면 새 번호이고 결과·검토 상태는 비어 있다.
 test("확정 노트를 새 실험으로 복제하면 새 노트 번호가 생기고 결과는 비어 있다", async ({ browser }) => {
@@ -11,11 +11,7 @@ test("확정 노트를 새 실험으로 복제하면 새 노트 번호가 생기
 
   const projectId = (await createProject(writer, { code: "CPY-1", name: "복제" })).json.data.id;
   const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
-  await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, ...["notes.review", "notes.read"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
-    expected_authz_epoch: g.authz_epoch, reason: "복제 시험",
-  });
+  await setRoles(writer, E2E_MEMBER.login, { approver: true });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-02" })).json.data;
 
   const saved = (await apiCall(writer, "PATCH", `/notes/${created.note_id}/draft`, {

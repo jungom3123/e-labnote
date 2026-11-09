@@ -12,7 +12,7 @@ from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflict
 from apps.core.idempotency import run_once
 from apps.core.validation import get_or_404
 from apps.notes.models import Note, NoteRevision
-from apps.notes.services import can_view_note, can_view_revision
+from apps.notes.services import _can, can_view_note, can_view_revision
 
 MAX_TEXT = 5000
 
@@ -24,9 +24,16 @@ def _text(text) -> str:
     return t
 
 
+def _can_see(actor, note: Note) -> bool:
+    """제출된 적 없는 노트의 의견은 초안 소유자(작성자·담당자)만 본다."""
+    if note.latest_submitted_revision_id is None:
+        return _can(actor, "notes.draft.read", note, (note.responsible_user_id, note.author_user_id))
+    return can_view_note(actor, note)
+
+
 def _visible_note(actor, note_id) -> Note:
     note = Note.objects.filter(id=note_id).select_related("project").first()
-    if note is None or not can_view_note(actor, note):
+    if note is None or not _can_see(actor, note):
         raise NotFoundError()
     return note
 
@@ -54,7 +61,7 @@ def add_comment(actor: ActorContext, note_id, data: CommentInput, meta: CommandM
 
 def _own_comment(actor, comment_id) -> Comment:
     c = Comment.objects.filter(id=comment_id).select_related("note").first()
-    if c is None or not can_view_note(actor, c.note):
+    if c is None or not _can_see(actor, c.note):
         raise NotFoundError()
     if c.author_id != actor.user_id:
         raise PermissionDeniedError("본인 의견만 바꿀 수 있습니다.")
@@ -108,7 +115,7 @@ def list_comments(actor: ActorContext, note_id) -> list:
 
 def comment_history(actor: ActorContext, comment_id) -> list:
     c = get_or_404(Comment, comment_id, "comment_id")
-    if not can_view_note(actor, c.note):
+    if not _can_see(actor, c.note):
         raise NotFoundError()
     return [{"version": r.version_no, "text": r.text, "actor_id": str(r.actor_id), "at": r.at.isoformat()}
             for r in c.revisions.order_by("version_no")]

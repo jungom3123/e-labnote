@@ -10,7 +10,7 @@ import pytest
 from django.db import connection
 
 from tests.concurrency.test_draft_conflicts import pg_only
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, grant_author, meta
 
 USERS, ROUNDS = 10, 15
 
@@ -18,7 +18,6 @@ USERS, ROUNDS = 10, 15
 @pg_only
 @pytest.mark.django_db(transaction=True)
 def test_ten_concurrent_users_save_and_search(make_user, capsys):
-    from apps.authorization.models import PermissionGrant
     from apps.notes.contracts import DraftCreateInput
     from apps.notes.services import create_note, save_draft
     from apps.projects.contracts import ProjectInput
@@ -31,8 +30,7 @@ def test_ten_concurrent_users_save_and_search(make_user, capsys):
     users = []
     for i in range(USERS):
         u = make_user(f"u{i}")
-        for a, own in (("notes.create", "ANY"), ("notes.edit", "SELF"), ("notes.draft.read", "SELF"), ("notes.read", "ANY")):
-            PermissionGrant.objects.create(user=u, action=a, scope_type="PROJECT", scope_id=project, ownership=own)
+        grant_author(u, project)
         users.append(u)
 
     saves, searches, errors = [], [], []

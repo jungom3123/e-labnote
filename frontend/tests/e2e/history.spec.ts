@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, decideVia, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, decideVia, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
 test("개정본·서명·변경 비교·의견 이력과 감사 조회", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -12,11 +12,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   const projectId = (await createProject(writer, { code: "HIS-1", name: "이력" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
-  await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, ...["notes.review", "notes.read", "comments.write"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
-    expected_authz_epoch: g.authz_epoch, reason: "이력 시험",
-  });
+  await setRoles(writer, E2E_MEMBER.login, { approver: true });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-01" })).json.data;
   const noteId = created.note_id;
 

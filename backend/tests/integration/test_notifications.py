@@ -67,14 +67,14 @@ def test_cannot_mark_someone_elses_notifications(world):
     assert items(world.reviewer)[0]["read"] is False
 
 
-def test_revoked_access_hides_title_and_groups_as_restricted(world):
+def test_note_notification_stays_readable_after_role_removed(world):
+    """A-52: 제출본은 로그인 사용자 모두 열람하므로 Approver를 잃어도 알림 제목은 그대로다."""
     from apps.authorization.models import PermissionGrant
 
     submit(world, complete_draft(world))
     PermissionGrant.objects.filter(user=world.reviewer).delete()
     n = items(world.reviewer)[0]
-    assert n["accessible"] is False and n["title"] is None and n["display_number"] is None
-    assert n["group"] == "restricted" and n["state"] == "UNKNOWN"
+    assert n["accessible"] is True and n["title"] is not None and n["display_number"] is not None
 
 
 # ---- T25·T26: 노트가 아닌 대상(시스템·사용자) 알림 ----
@@ -105,11 +105,11 @@ def test_reset_request_notification_becomes_processed_after_issue(api, make_user
     assert n["state"] == "PROCESSED" and n["read"] is True  # auto_read_processed 기본값
 
 
-def test_system_notifications_hidden_when_grant_revoked(api, make_user):
+def test_system_notifications_hidden_when_manager_role_removed(api, make_user):
     from apps.authorization.models import PermissionGrant
 
     admin, _ = system_world(make_user, api)
-    PermissionGrant.objects.filter(user=admin, action__in=["users.manage", "operations.view"]).delete()
+    PermissionGrant.objects.filter(user=admin, action="role.manager").delete()
     got = kinds(admin)
     assert set(got) == {"BACKUP_DUE", "PASSWORD_RESET_REQUESTED"}
     for n in got.values():
@@ -127,7 +127,7 @@ def test_system_kinds_cannot_be_muted(make_user):
 
 
 def test_lost_access_hides_system_target_id(make_user):
-    """users.manage를 잃은 사람에게는 누가 재설정을 요청했는지(사용자 id)도 보이지 않는다."""
+    """Manager를 잃은 사람에게는 누가 재설정을 요청했는지(사용자 id)도 보이지 않는다."""
     from apps.authorization.models import PermissionGrant
     from apps.notifications.services import list_notifications, notify
 

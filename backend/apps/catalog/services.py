@@ -5,7 +5,7 @@ from django.db import IntegrityError, transaction
 
 from apps.audit.services import append_event
 from apps.authorization.policy import SYSTEM
-from apps.authorization.services import COLLECTION_CREATOR_PRESET, allowed_scope, authorize, grant_preset
+from apps.authorization.services import authorize
 from apps.catalog.models import (
     Collection, DocumentLotLink, ExecutionMaterial, ExecutionRecord, Experiment, Formulation,
     FormulationComponent, FormulationVersion, Material, MaterialLot, MeasurementResult, Sample,
@@ -28,9 +28,21 @@ def _unique_create(model, fields_msg, **kw):
 
 # ---- 권한 헬퍼 ----
 
+def _coll_target(coll: Collection) -> ResourceRef:
+    """PROJECT 범위 묶음은 그 프로젝트(Author 검사), 나머지는 묶음 자체(만든 사람 검사)."""
+    return ResourceRef("project", coll.project_id) if coll.scope == "PROJECT" else ResourceRef("collection", coll.id)
+
+
+def creator_of(created_action: str, resource_id):
+    """자료(템플릿·배합)의 소유자 = 등록 감사기록(추가 전용)의 행위자. 버전이 없어도 정해지고 바뀌지 않는다."""
+    from apps.audit.models import AuditEvent
+
+    return AuditEvent.objects.filter(action=created_action, resource_id=resource_id).values_list("actor_id", flat=True).first()
+
+
 def _collection(actor, coll_id, action) -> Collection:
     coll = _get(Collection, coll_id, "collection_id")
-    authorize(actor, action, ResourceRef("collection", coll.id))
+    authorize(actor, action, _coll_target(coll))
     return coll
 
 
@@ -62,7 +74,7 @@ def create_collection(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
         kw["owner_user_id"] = actor.user_id
     elif scope == "PROJECT":
         project = _get(Project, data.get("project_id"), "project_id")
-        authorize(actor, "projects.manage", ResourceRef("project", project.id))
+        authorize(actor, "projects.update", ResourceRef("project", project.id), owner_id=project.created_by_id)
         kw["project"] = project
     elif scope == "LAB":
         authorize(actor, "permissions.manage", SYSTEM)
@@ -72,15 +84,13 @@ def create_collection(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
     def apply():
         coll = Collection.objects.create(**kw)
         _audit(actor, "collection.created", "collection", coll.id, meta)
-        grant_preset(actor, "COLLECTION", coll.id, COLLECTION_CREATOR_PRESET, meta)
         return coll.id, 0
 
     return run_once(actor, "collections.create", "-", meta, {"scope": scope, "name": name, "p": str(data.get("project_id"))}, apply).resource_id
 
 
 def list_collections(actor: ActorContext) -> list:
-    scope = allowed_scope(actor, "catalog.read")
-    rows = Collection.objects.all() if scope.system else Collection.objects.filter(id__in=scope.any_ids)
+    rows = Collection.objects.all()
     return [
         {"id": str(c.id), "scope": c.scope, "name": c.name, "project_id": str(c.project_id) if c.project_id else None}
         for c in rows.order_by("scope", "name")
@@ -169,7 +179,7 @@ def list_materials(actor: ActorContext, collection_id) -> list:
 
 def register_lot(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     material = _get(Material, data.get("material_id"), "material_id")
-    authorize(actor, "catalog.manage", ResourceRef("collection", material.collection_id))
+    authorize(actor, "catalog.manage", _coll_target(material.collection))
     code = norm_code(data.get("supplier_lot_code"), "supplier_lot_code")
     received = date_or_none(data.get("received_date"), "received_date")
     notes = text(data.get("notes"), "notes", required=False, max_len=2000)
@@ -196,10 +206,9 @@ def list_lots(actor: ActorContext, material_id) -> list:
 
 
 def trace_lot(actor: ActorContext, lot_id) -> dict:
-    """로트 ↔ 문서(COA 등) ↔ 실험 수행. 열람 권한 없는 프로젝트의 수행 기록은 제외한다."""
+    """로트 ↔ 문서(COA 등) ↔ 실험 수행."""
     lot = _get(MaterialLot, lot_id, "lot_id")
     authorize(actor, "catalog.read", ResourceRef("collection", lot.material.collection_id))
-    read = allowed_scope(actor, "notes.read")
     docs = [
         {"document_version_id": str(link.document_version_id), "type": link.document_version.document.type,
          "revision_code": link.document_version.revision_code}
@@ -209,7 +218,6 @@ def trace_lot(actor: ActorContext, lot_id) -> dict:
         {"execution_id": str(em.execution_id), "experiment_code": em.execution.experiment.code,
          "executed_date": em.execution.executed_date.isoformat()}
         for em in lot.executions.select_related("execution__experiment")
-        if read.system or em.execution.experiment.project_id in read.any_ids
     ]
     return {"id": str(lot.id), "material_code": lot.material.code, "supplier_lot_code": lot.supplier_lot_code,
             "documents": docs, "executions": executions}
@@ -240,7 +248,7 @@ def list_formulations(actor: ActorContext, collection_id) -> list:
 
 def create_formulation_version(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta) -> VersionRef:
     f = _get(Formulation, formulation_id, "formulation_id")
-    authorize(actor, "catalog.manage", ResourceRef("collection", f.collection_id))
+    authorize(actor, "catalog.manage", _coll_target(f.collection), owner_id=creator_of("formulation.registered", f.id))
     status = data.get("registration_status")
     components = data.get("components") or []
     if status not in ("REFERENCE_ONLY", "STRUCTURED"):
@@ -317,7 +325,7 @@ def register_document(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
 
 def add_document_version(actor: ActorContext, document_id, data: dict, meta: CommandMeta) -> UUID:
     doc = _get(SourceDocument, document_id, "document_id")
-    authorize(actor, "catalog.manage", ResourceRef("collection", doc.collection_id))
+    authorize(actor, "catalog.manage", _coll_target(doc.collection))
     revision = text(data.get("revision_code"), "revision_code", max_len=50)
     issued = date_or_none(data.get("issued_date"), "issued_date")
     lots = [_get(MaterialLot, x, "lot_ids") for x in (data.get("lot_ids") or [])]

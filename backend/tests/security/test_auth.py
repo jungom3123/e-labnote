@@ -297,29 +297,24 @@ def test_reset_link_audit_has_no_token(api, make_user):
         assert data["token"] not in value and data["uid"] not in value
 
 
-def test_reset_link_needs_permissions_manage_too(api, make_user):
-    """users.manage만으로는 남의 계정(더 높은 권한 포함)을 가져갈 링크를 만들 수 없다. 권한을 바꿀 수 있는 사람만 발급한다."""
-    from apps.authorization.models import PermissionGrant
-
+def test_reset_link_is_manager_only(api, make_user):
+    """링크는 그 사람이 되는 수단이다. Manager만 발급한다(역할이 없는 사용자는 403)."""
     make_user("admin", admin=True)
     kim = make_user("kim")
     clerk = make_user("clerk")
-    PermissionGrant.objects.create(user=clerk, action="users.manage", scope_type="SYSTEM")
     a = api()
     a.login("clerk")
     res = issue_link(a, kim)
     assert res.status_code == 403 and error_code(res) == "PERMISSION_DENIED"
 
 
-def test_reset_request_notifies_only_those_who_can_issue(api, make_user):
-    """링크를 발급할 수 없는 사람(users.manage만)은 처리할 수 없는 알림을 받지 않는다."""
-    from apps.authorization.models import PermissionGrant
+def test_reset_request_notifies_only_managers(api, make_user):
+    """링크를 발급할 수 없는 사람은 처리할 수 없는 알림을 받지 않는다."""
     from apps.notifications.models import Notification
 
     admin = make_user("admin", admin=True)
     make_user("kim")
-    clerk = make_user("clerk")
-    PermissionGrant.objects.create(user=clerk, action="users.manage", scope_type="SYSTEM")
+    make_user("clerk")
     a = api()
     a.post("/api/v1/auth/password-reset/request", {"login_name": "kim"})
     recipients = set(Notification.objects.filter(kind="PASSWORD_RESET_REQUESTED").values_list("recipient_id", flat=True))

@@ -24,11 +24,13 @@ def reviews():
 
 
 def grant(user, project, *actions):
+    """옛 기능 코드 목록을 역할로 옮긴다: 작성 계열 → Author(프로젝트), notes.review → Approver(시스템)."""
     from apps.authorization.models import PermissionGrant
 
-    for a in actions:
-        own = "SELF" if a in ("notes.edit", "notes.submit", "notes.draft.read") else "ANY"
-        PermissionGrant.objects.create(user=user, action=a, scope_type="PROJECT", scope_id=project, ownership=own)
+    if {"notes.create", "notes.edit", "notes.submit", "notes.amend"} & set(actions):
+        PermissionGrant.objects.get_or_create(user=user, action="role.author", scope_type="PROJECT", scope_id=project, ownership="ANY")
+    if "notes.review" in actions:
+        PermissionGrant.objects.get_or_create(user=user, action="role.approver", scope_type="SYSTEM", ownership="ANY")
 
 
 def reauth(user):
@@ -391,15 +393,14 @@ def test_review_inbox_and_notifications(world, make_user):
     n = notif.list_notifications(actor_for(world.reviewer))
     assert [x["kind"] for x in n] == ["REVIEW_REQUESTED"] and n[0]["title"] == "업무 결과 기록"
 
-    # 권한이 사라지면 제목을 보여주지 않는다
+    # Approver 역할이 사라지면 검토함에서 빠진다(제출본은 모두 열람 가능하므로 알림 제목은 그대로)
     from apps.authorization.models import PermissionGrant
 
     PermissionGrant.objects.filter(user=world.reviewer).delete()
     assert reviews().list_my_reviews(actor_for(world.reviewer)) == []
-    hidden = notif.list_notifications(actor_for(world.reviewer))
-    assert hidden[0]["title"] is None and hidden[0]["accessible"] is False
+    assert notif.list_notifications(actor_for(world.reviewer))[0]["accessible"] is True
 
-    PermissionGrant.objects.create(user=world.reviewer, action="notes.review", scope_type="PROJECT", scope_id=world.project)
+    PermissionGrant.objects.create(user=world.reviewer, action="role.approver", scope_type="SYSTEM")
     decide(world, open_review(rev.id).id, rev.id, decision="RETURN", reason="보완")
     assert reviews().list_my_reviews(actor_for(world.reviewer)) == []  # 처리한 요청은 검토함에서 빠진다
     writer_notes = notif.list_notifications(actor_for(world.writer))

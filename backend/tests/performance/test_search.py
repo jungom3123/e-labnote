@@ -19,7 +19,6 @@ WORDS = ["점도", "경화", "합성", "분석", "시료", "결과", "온도", "
 
 @pytest.fixture
 def corpus(make_user):
-    from apps.authorization.models import PermissionGrant
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
     from apps.search.models import SearchDocument
@@ -27,7 +26,6 @@ def corpus(make_user):
     admin = make_user("admin", admin=True)
     project = create_project(actor_for(admin), ProjectInput("PERF", "성능"), meta())
     reader = make_user("reader")
-    PermissionGrant.objects.create(user=reader, action="notes.read", scope_type="PROJECT", scope_id=project)
     docs = []
     for i in range(N):
         w = WORDS[i % len(WORDS)]

@@ -22,13 +22,14 @@ import { OperationsPage } from "./features/operations/OperationsPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { HomePage } from "./features/home/HomePage";
 import { useHomeLayout } from "./features/home/layout";
-import { blockOf, LAUNCHER, orderedItems, type LauncherItem } from "./features/home/registry";
+import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
 import { screenTitle, TopBar } from "./features/nav/TopBar";
 
-type Caps = { grants: { action: string }[] };
+type Caps = { policy_version: string; authz_epoch: number; roles: Roles };
 
 // 메뉴 표시는 편의일 뿐, 실제 권한·세션 모드는 서버가 매 요청 검사한다. 권한을 못 읽었으면(null) 아무 권한도 없는 것으로 본다.
-const canWith = (caps: Caps | null | undefined) => (a: string) => !!caps?.grants.some((g) => g.action === a);
+const NO_ROLES: Roles = { manager: false, approver: false, author_project_ids: [] };
+const rolesOf = (caps: Caps | null | undefined): Roles => caps?.roles ?? NO_ROLES;
 
 function useHash() {
   const [hash, setHash] = useState(location.hash);
@@ -96,13 +97,12 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
   }, [hash]);
 
-  const can = canWith(caps);
   const reviewOnly = me.mode === "REVIEW_ONLY";
   const home = hash === "" || hash === "#/";
   // 검토 전용 세션이 작성·관리 주소를 직접 열면 안내만 한다(편의, 서버가 다시 거부)
   const blocked = reviewOnly && LAUNCHER.some((i) => i.href === hash && !i.review);
   const ready = !layout.loading && caps !== undefined;
-  const block = (i: LauncherItem) => blockOf(i, reviewOnly, can);
+  const block = (i: LauncherItem) => blockOf(i, reviewOnly, rolesOf(caps));
 
   /**
    * 흐린 타일을 누르면(A-46) 바로 4초 안내. 새로 누르면 안내를 바꾸고 시간을 다시 잰다.
@@ -116,7 +116,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     setNotice(why === "mode" ? "검토 전용 모드에서는 열 수 없는 화면입니다." : "접근 권한이 없는 화면입니다.");
     noticeTimer.current = window.setTimeout(() => setNotice(""), 4000);
 
-    if (why !== "permission" || blockOf(i, reviewOnly, canWith(await loadCaps())) || n !== noticeSeq.current) return;
+    if (why !== "permission" || blockOf(i, reviewOnly, rolesOf(await loadCaps())) || n !== noticeSeq.current) return;
 
     clearTimeout(noticeTimer.current);
     setNotice("");
@@ -144,10 +144,10 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
       {!reviewOnly && (
         <>
           {hash === "#/daily" && <DailyWorkspace userId={me.id} />}
-          {hash === "#/permissions" && <PermissionsPage canIssueReset={can("users.manage") && can("permissions.manage")} />}
+          {hash === "#/permissions" && <PermissionsPage />}
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}
-          {hash === "#/projects" && <ProjectsPage canCreate={can("projects.create")} />}
+          {hash === "#/projects" && <ProjectsPage isManager={rolesOf(caps).manager} />}
           {hash === "#/formulations" && <FormulationTablePage />}
           {hash === "#/analytics" && <AnalyticsPage />}
           {hash === "#/catalog" && <CatalogPage />}

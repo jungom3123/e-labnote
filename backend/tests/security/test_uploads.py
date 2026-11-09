@@ -168,9 +168,7 @@ def test_structural_only_scan_is_labelled(admin, coll):
     assert scan.state == "CLEAN" and scan.engine == "structural-v1"
 
 
-def test_download_requires_permission_and_safe_headers(api, admin, coll, make_user):
-    from apps.authorization.models import PermissionGrant
-
+def test_download_is_open_to_logged_in_users_with_safe_headers(api, admin, coll, make_user):
     _, res = upload(admin, coll, "결과.txt", b"hello")
     work()
     a = api()
@@ -183,18 +181,11 @@ def test_download_requires_permission_and_safe_headers(api, admin, coll, make_us
     assert r["X-Content-Type-Options"] == "nosniff"
     assert "no-store" in r["Cache-Control"]
 
-    reader = make_user("reader")
-    PermissionGrant.objects.create(user=reader, action="assets.read", scope_type="COLLECTION", scope_id=coll)
+    make_user("reader")  # A-55: 원본도 역할 없는 로그인 사용자가 열람·다운로드한다
     b = api()
     b.login("reader")
     assert b.get(f"/api/v1/assets/{res['asset_id']}/versions/{res['version_id']}").status_code == 200
-    denied = b.get(f"/api/v1/assets/{res['asset_id']}/versions/{res['version_id']}/download")
-    assert denied.status_code == 403
-
-    stranger = make_user("stranger")
-    c = api()
-    c.login("stranger")
-    assert c.get(f"/api/v1/assets/{res['asset_id']}/versions/{res['version_id']}").status_code == 403
+    assert b.get(f"/api/v1/assets/{res['asset_id']}/versions/{res['version_id']}/download").status_code == 200
 
 
 def test_download_is_audited(admin, coll):

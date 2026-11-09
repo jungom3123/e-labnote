@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from apps.accounts.services import verify_reauth
 from apps.audit.services import append_event
-from apps.authorization.services import authorize
+from apps.authorization.services import authorize, role_holders
 from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, ResourceRef, VersionRef
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
 from apps.core.idempotency import payload_hash, run_once
@@ -109,7 +109,7 @@ def _check_reviewer(note: Note, reviewer_id, submitter_id):
     try:
         authorize(AC(reviewer.id, "", SessionMode.WORKSPACE, reviewer.authz_epoch), "notes.review", _project_ref(note))
     except PermissionDeniedError:
-        raise ValidationFailedError(fields={"reviewer_id": "이 프로젝트의 검토 권한이 있는 사용자를 지정하세요."})
+        raise ValidationFailedError(fields={"reviewer_id": "검토 권한(Approver)이 있는 활성 사용자를 지정하세요."})
     return reviewer
 
 
@@ -205,7 +205,8 @@ def start_amendment(actor: ActorContext, note_id, base_revision_id, meta: Comman
     if not reason:
         raise ValidationFailedError(fields={"reason": "정정 사유를 입력하세요."})
     note = get_or_404(Note, note_id, "note_id")
-    authorize(actor, "notes.amend", _project_ref(note))
+    if not _can(actor, "notes.amend", note, (note.responsible_user_id,)):
+        raise PermissionDeniedError()
     if str(note.latest_finalized_revision_id) != str(base_revision_id):
         raise StateConflictError("최신 확정본을 기준으로만 정정할 수 있습니다.")
     view = _reopen(actor, note_id, "FINALIZED", lambda n: n.latest_finalized_revision_id, meta, "note.amendment_started", reason)
@@ -215,42 +216,10 @@ def start_amendment(actor: ActorContext, note_id, base_revision_id, meta: Comman
 # ---- 개정본 조회 ----
 
 def can_view_revision(actor: ActorContext, rev: NoteRevision) -> bool:
-    note = rev.note
-    if _can(actor, "notes.read", note, (None,)):
-        return True
-    if _can(actor, "notes.draft.read", note, (note.responsible_user_id, note.author_user_id)):
-        return True
-    review = getattr(rev, "review", None)
-    return bool(review and review.reviewer_id == actor.user_id and _can(actor, "notes.review", note, (None,)))
+    return _can(actor, "notes.read", rev.note, (None,))
 
 
-RESTRICTED_NAME = "접근 제한 원본"
-
-
-def redact_snapshot(actor: ActorContext, snapshot: dict) -> dict:
-    """원본 묶음 열람 권한이 없는 첨부의 파일명을 가린다(원본 보존 ≠ 공개). 지문·캡션은 노트 기록의 일부로 둔다."""
-    from apps.assets.models import AssetVersion
-
-    out = dict(snapshot)
-    atts = []
-    for a in snapshot.get("attachments", []):
-        av = AssetVersion.objects.filter(id=a["asset_version_id"]).select_related("asset").first()
-        readable = av is not None and _can_collection(actor, "assets.read", av.asset.collection_id)
-        # 볼 수 있는 첨부는 원래 값 그대로 둔다(스냅샷 지문과 일치)
-        atts.append(a if readable else {**a, "filename": RESTRICTED_NAME, "restricted": True})
-    out["attachments"] = atts
-    return out
-
-
-def _can_collection(actor, action, collection_id) -> bool:
-    try:
-        authorize(actor, action, ResourceRef("collection", collection_id))
-        return True
-    except PermissionDeniedError:
-        return False
-
-
-def _revision_view(rev: NoteRevision, full=True, actor=None) -> dict:
+def _revision_view(rev: NoteRevision, full=True) -> dict:
     review = getattr(rev, "review", None)
     out = {
         "id": str(rev.id), "revision_no": rev.revision_no, "snapshot_hash": rev.snapshot_hash,
@@ -263,7 +232,7 @@ def _revision_view(rev: NoteRevision, full=True, actor=None) -> dict:
         ],
     }
     if full:
-        out["snapshot"] = redact_snapshot(actor, rev.snapshot_json) if actor else rev.snapshot_json
+        out["snapshot"] = rev.snapshot_json
     return out
 
 
@@ -279,16 +248,15 @@ def get_revision(actor: ActorContext, note_id, revision_id) -> dict:
     rev = NoteRevision.objects.filter(id=revision_id, note_id=note_id).select_related("note").first()
     if rev is None or not can_view_revision(actor, rev):
         raise NotFoundError()
-    return _revision_view(rev, actor=actor)
+    return _revision_view(rev)
 
 
 def list_reviewers(actor: ActorContext, project_id) -> list:
-    """제출 화면의 검토자 후보: 이 프로젝트 검토 권한이 있는 활성 사용자(본인 제외)."""
+    """제출 화면의 검토자 후보: 활성 Approver 전원(본인 제외, 프로젝트 무관)."""
     from apps.accounts.models import User
-    from apps.authorization.models import PermissionGrant
 
     authorize(actor, "notes.create", ResourceRef("project", project_id))
-    ids = PermissionGrant.objects.filter(action="notes.review", scope_type="PROJECT", scope_id=project_id).values_list("user_id", flat=True)
+    ids = role_holders("role.approver")
     return [
         {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name}
         for u in User.objects.filter(id__in=list(ids), is_active=True).exclude(id=actor.user_id).order_by("login_name")

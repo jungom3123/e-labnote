@@ -1,7 +1,6 @@
 """권한 기반 검색 (FR-014). 결과·전체 개수·자동완성 모두 같은 현재 권한 필터를 거친다. 벡터 DB 없음."""
 from django.db.models import Case, IntegerField, Q, Value, When
 
-from apps.authorization.services import allowed_scope
 from apps.core.contracts import ActorContext
 from apps.core.errors import ValidationFailedError
 from apps.core.validation import date_or_none
@@ -13,19 +12,9 @@ MAX_LIMIT = 100
 
 
 def visible_documents(actor: ActorContext):
-    me = actor.user_id
-    read = allowed_scope(actor, "notes.read")
-    drafts = allowed_scope(actor, "notes.draft.read")
-    assets = allowed_scope(actor, "assets.read").any_ids
-    mine = Q(author_id=me) | Q(responsible_id=me)
-    own_scope = Q(project_id__in=drafts.self_ids | drafts.any_ids) & mine
-    return SearchDocument.objects.filter(
-        (Q(kind="NOTE") if read.system else Q(kind="NOTE", project_id__in=read.any_ids))
-        | Q(kind="NOTE") & own_scope
-        | Q(kind="DRAFT", project_id__in=drafts.any_ids)
-        | Q(kind="DRAFT") & own_scope
-        | Q(kind="ASSET", collection_id__in=assets)
-    )
+    """제출 노트·원본은 전체, 초안은 본인(작성자 또는 담당자) 것만."""
+    mine = Q(author_id=actor.user_id) | Q(responsible_id=actor.user_id)
+    return SearchDocument.objects.filter(Q(kind__in=["NOTE", "ASSET"]) | (Q(kind="DRAFT") & mine))
 
 
 def _snippet(text: str, q: str, width: int = 60) -> str:

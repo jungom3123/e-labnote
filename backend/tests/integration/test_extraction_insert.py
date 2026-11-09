@@ -18,10 +18,6 @@ def env(world):
     from apps.notes.services import create_note
 
     coll = create_collection(actor_for(world.admin), {"scope": "PERSONAL", "name": "원본"}, meta())
-    from apps.authorization.models import PermissionGrant
-
-    for a in ("assets.upload", "assets.read"):
-        PermissionGrant.objects.create(user=world.writer, action=a, scope_type="COLLECTION", scope_id=coll, ownership="ANY")
     note = create_note(actor_for(world.writer), DraftCreateInput(project_id=world.project, work_date=dt.date(2026, 10, 2)), meta())
     return type("E", (), {"world": world, "coll": coll, "note": note})
 

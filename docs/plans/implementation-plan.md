@@ -1,6 +1,6 @@
 # 구현 계획
 
-> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-09 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-10 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
 
 아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
 
@@ -134,7 +134,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 검증: `cd backend && pytest tests/security/test_permissions.py -q`
 - [x] 커밋: `feat: add scoped per-user permissions`
 
-> **T02 작업 기록 (2026-10-19, SQLite):** RED — `apps.authorization` 미존재로 19건 실패 확인. GREEN — `pytest tests -q` 29 passed(T01 회귀 포함), `npm run test:e2e` 4 passed. 설계 제안으로 정한 위임 규칙: `permissions.manage`(SYSTEM)는 전체, `permissions.manage`(PROJECT P)는 P에서 본인이 가진 기능만 부여·회수하며 관리자 권한은 만들 수 없다. 전체 교체는 요청자의 관리 범위 안 grant에만 적용하고 범위 밖 grant는 보존한다. 마지막 활성 시스템 관리자(`users.manage`+`permissions.manage` SYSTEM)의 관리 권한 제거는 409로 막는다. T01 임시 필드 `is_system_admin`은 제거하고 `createsuperuser`가 SYSTEM grant를 부여한다. P1 `notes.import`는 T16 전까지 카탈로그에 넣지 않는다. 권한 화면의 프로젝트 범위는 T03 전이라 ID 입력으로 두고, T03에서 프로젝트 선택으로 바꾼다.
+> **T02 작업 기록 (2026-10-19, SQLite):** RED — `apps.authorization` 미존재로 19건 실패 확인. GREEN — `pytest tests -q` 29 passed(T01 회귀 포함), `npm run test:e2e` 4 passed. 설계 제안으로 정한 위임 규칙: `permissions.manage`(SYSTEM)는 전체, `permissions.manage`(PROJECT P)는 P에서 본인이 가진 기능만 부여·회수하며 관리자 권한은 만들 수 없다. 전체 교체는 요청자의 관리 범위 안 grant에만 적용하고 범위 밖 grant는 보존한다. 마지막 활성 시스템 관리자(`users.manage`+`permissions.manage` SYSTEM)의 관리 권한 제거는 409로 막는다. T01 임시 필드 `is_system_admin`은 제거하고 `createsuperuser`가 SYSTEM grant를 부여한다. P1 `notes.import`는 T16 전까지 카탈로그에 넣지 않는다. 권한 화면의 프로젝트 범위는 T03 전이라 ID 입력으로 두고, T03에서 프로젝트 선택으로 바꾼다. **T35(2026-11-10)로 기능 코드 체크박스·미리보기·위임 규칙은 역할 3개 모델로 대체됐다.**
 
 ### T03. 프로젝트·폴더·공통 업무
 
@@ -148,7 +148,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 검증: `cd backend && pytest tests/integration/test_projects.py -q`
 - [x] 커밋: `feat: add project lifecycle and folder navigation`
 
-> **T03 작업 기록 (2026-10-19, SQLite):** RED — `apps.projects` 미존재로 14건 실패 확인. GREEN — `pytest tests -q` 43 passed, `npm run test:e2e` 6 passed. 이연한 시험 2건: ‘기록이 있는 프로젝트 삭제 거부’는 기록 테이블이 Project를 PROTECT로 참조해 DB가 거부하는 구조로 구현했고 첫 기록 테이블(실험)이 생기는 T04에서 시험한다. ‘미처리 제출본 프로젝트 보관 차단’은 검토 모델이 생기는 T09에서 수명주기 서비스에 추가·시험한다. 설계 제안: 폴더 관리는 `projects.create`(SYSTEM) 보유자가 하고, 폴더 목록은 볼 수 있는 프로젝트의 폴더·상위만 보인다. 프로젝트 목록은 해당 프로젝트 grant가 있는 사용자, 메타데이터 전체 목록은 SYSTEM `permissions.manage`·`audit.read` 보유자. 생성자에게 프로젝트 관리 프리셋(관리·참여자·권한 지정·열람·작성·본인 초안 열람/수정/제출·의견)을 실제 grant로 복사한다. 프로젝트 코드는 생성 후 변경하지 않는다. 공통 업무(`COMMON`)는 마이그레이션으로 만들고 종료·보관·삭제를 막는다. 참여자 변경은 API만 제공하고 화면은 후속 작업으로 남긴다.
+> **T03 작업 기록 (2026-10-19, SQLite):** RED — `apps.projects` 미존재로 14건 실패 확인. GREEN — `pytest tests -q` 43 passed, `npm run test:e2e` 6 passed. 이연한 시험 2건: ‘기록이 있는 프로젝트 삭제 거부’는 기록 테이블이 Project를 PROTECT로 참조해 DB가 거부하는 구조로 구현했고 첫 기록 테이블(실험)이 생기는 T04에서 시험한다. ‘미처리 제출본 프로젝트 보관 차단’은 검토 모델이 생기는 T09에서 수명주기 서비스에 추가·시험한다. 설계 제안: 폴더 관리는 `projects.create`(SYSTEM) 보유자가 하고, 폴더 목록은 볼 수 있는 프로젝트의 폴더·상위만 보인다. 프로젝트 목록은 해당 프로젝트 grant가 있는 사용자, 메타데이터 전체 목록은 SYSTEM `permissions.manage`·`audit.read` 보유자. 생성자에게 프로젝트 관리 프리셋(관리·참여자·권한 지정·열람·작성·본인 초안 열람/수정/제출·의견)을 실제 grant로 복사한다. 프로젝트 코드는 생성 후 변경하지 않는다. 공통 업무(`COMMON`)는 마이그레이션으로 만들고 종료·보관·삭제를 막는다. 참여자 변경은 API만 제공하고 화면은 후속 작업으로 남긴다. **T35(2026-11-10)로 참여자 API는 삭제됐고 프로젝트 목록·생성은 로그인 사용자 전원이다(A-54).**
 
 ### T04. 자료 식별자와 관계
 
@@ -274,7 +274,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 검증: `cd backend && pytest tests/security/test_exports.py tests/integration/test_export_integrity.py -q`
 - [x] 커밋: `feat: add controlled record export`
 
-> **T12 작업 기록 (2026-10-19, SQLite):** RED — 내보내기 앱 미존재로 9건 실패 확인. GREEN — SQLite 167 passed·5 skipped, PostgreSQL 172 passed, `npm run test:e2e` 18 passed(특정 버전 링크, 권한 회수 후 같은 링크 접근 불가, 노트 내보내기 생성·내려받기). 구현: 현재 노트 링크(`#/notes/{id}`)와 특정 버전 링크(`#/notes/{id}/revisions/{rid}`)를 구분하고 링크는 권한을 부여하지 않는다(서버가 매번 검사, 불가 시 제목 없이 안내). 내보내기는 요청 때 개정본 ID를 고정(이력 포함이면 전체, 아니면 확정본 또는 최신 제출본)하고 작업 큐에서 생성: 생성 시 현재 권한 재검사(회수 시 `PERMISSION_REVOKED`로 실패), ZIP에 `manifest.json`(대상·지문·포함 원본·제외 항목·완전본 여부), 개정본별 JSON(스냅샷·서명)과 읽기용 Markdown, 허용된 원본(바이트 sha256 일치)을 담는다. 일반 내보내기는 원본 내려받기 권한이 없으면 원본 바이트를 빼고 파일명을 ‘접근 제한 원본’으로 가리며 ‘제한된 내보내기’로 표시(완전본이라 하지 않음). 보존용 전체 내보내기는 `exports.archive_all`(SYSTEM) 별도 권한. 내려받기는 요청자 본인·만료 전·현재 권한 재확인 후 서버 경유(attachment, no-store), 감사기록 `export.created`/`export.downloaded`. 개정본·검토 화면도 원본 열람 권한이 없으면 첨부 파일명을 가린다(볼 수 있으면 스냅샷 그대로라 지문 일치). 설계 제안: 패키지 보관 7일, 초안은 내보내지 않음, 프로젝트 생성자 기본 권한에 `exports.create`는 넣지 않음(별도 부여). 남은 것: 프로젝트 단위 내보내기 화면(API·서비스는 있음), 만료 패키지 정리 작업.
+> **T12 작업 기록 (2026-10-19, SQLite):** RED — 내보내기 앱 미존재로 9건 실패 확인. GREEN — SQLite 167 passed·5 skipped, PostgreSQL 172 passed, `npm run test:e2e` 18 passed(특정 버전 링크, 권한 회수 후 같은 링크 접근 불가, 노트 내보내기 생성·내려받기). 구현: 현재 노트 링크(`#/notes/{id}`)와 특정 버전 링크(`#/notes/{id}/revisions/{rid}`)를 구분하고 링크는 권한을 부여하지 않는다(서버가 매번 검사, 불가 시 제목 없이 안내). 내보내기는 요청 때 개정본 ID를 고정(이력 포함이면 전체, 아니면 확정본 또는 최신 제출본)하고 작업 큐에서 생성: 생성 시 현재 권한 재검사(회수 시 `PERMISSION_REVOKED`로 실패), ZIP에 `manifest.json`(대상·지문·포함 원본·제외 항목·완전본 여부), 개정본별 JSON(스냅샷·서명)과 읽기용 Markdown, 허용된 원본(바이트 sha256 일치)을 담는다. 일반 내보내기는 원본 내려받기 권한이 없으면 원본 바이트를 빼고 파일명을 ‘접근 제한 원본’으로 가리며 ‘제한된 내보내기’로 표시(완전본이라 하지 않음). 보존용 전체 내보내기는 `exports.archive_all`(SYSTEM) 별도 권한. 내려받기는 요청자 본인·만료 전·현재 권한 재확인 후 서버 경유(attachment, no-store), 감사기록 `export.created`/`export.downloaded`. 개정본·검토 화면도 원본 열람 권한이 없으면 첨부 파일명을 가린다(볼 수 있으면 스냅샷 그대로라 지문 일치). 설계 제안: 패키지 보관 7일, 초안은 내보내지 않음, 프로젝트 생성자 기본 권한에 `exports.create`는 넣지 않음(별도 부여). 남은 것: 프로젝트 단위 내보내기 화면(API·서비스는 있음), 만료 패키지 정리 작업. **T35(2026-11-10)로 보존용 모드·파일명 가림·제한 명세는 없어졌다(A-55).**
 
 ### T13. 운영 대시보드·백업·복구
 
@@ -401,7 +401,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 구현: 기본 권한 묶음에 SYSTEM 범위 `notes.read` 추가, `notes.draft.read`의 ANY 범위 제거, Author·Approver 기본 묶음과 역할 충돌 검사 추가(D-24), 프로젝트 생성자 묶음 정리. 기본 거부 구조는 유지.
 - [x] 커밋: `feat: default note visibility for signed-in users`
 
-> **T21 작업 기록 (2026-10-19, SQLite):** RED — `tests/security/test_default_visibility.py` 6건 실패 확인. GREEN — `pytest -q` 200 passed·6 skipped, `npm run test:e2e` 23 passed. 구현: `notes.read`에 SYSTEM 범위 허용, 계정 발급·최초 관리자에게 기본 부여, 검색·로트 추적·프로젝트 목록이 SYSTEM 열람을 반영. `notes.draft.read`는 본인(SELF)만 부여 가능, 기존 ANY grant는 마이그레이션 0002에서 제거하고 기존 활성 사용자에게 기본 열람을 부여. 같은 프로젝트의 작성 계열+검토 동시 보유는 422. Approver에게 담당 인계 거부. 권한 화면에 ‘Author/Approver 묶음 적용’ 버튼. 프로젝트 생성자 묶음 = 관리 + Author. 기존 모바일 e2e는 검토자에게 작성 권한을 함께 주던 준비 단계를 역할 분리에 맞게 고쳤다.
+> **T21 작업 기록 (2026-10-19, SQLite):** RED — `tests/security/test_default_visibility.py` 6건 실패 확인. GREEN — `pytest -q` 200 passed·6 skipped, `npm run test:e2e` 23 passed. 구현: `notes.read`에 SYSTEM 범위 허용, 계정 발급·최초 관리자에게 기본 부여, 검색·로트 추적·프로젝트 목록이 SYSTEM 열람을 반영. `notes.draft.read`는 본인(SELF)만 부여 가능, 기존 ANY grant는 마이그레이션 0002에서 제거하고 기존 활성 사용자에게 기본 열람을 부여. 같은 프로젝트의 작성 계열+검토 동시 보유는 422. Approver에게 담당 인계 거부. 권한 화면에 ‘Author/Approver 묶음 적용’ 버튼. 프로젝트 생성자 묶음 = 관리 + Author. 기존 모바일 e2e는 검토자에게 작성 권한을 함께 주던 준비 단계를 역할 분리에 맞게 고쳤다. **T35(2026-11-10)로 기본 묶음·회수·겸임 금지는 없어졌다(A-52·A-53).**
 
 ### T22. 프로젝트 배합번호 형식·자동 발급
 
@@ -445,7 +445,19 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
 - **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
-- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. 아직 구현하지 않았다.
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35 외에는 아직 구현하지 않았다.
+
+#### T35. 권한 최소화
+
+- **요구사항:** FR-003·FR-002·FR-009·FR-010·FR-013·FR-017·FR-027 공통(A-52~A-55, O-19 임시 기준), AT-086~AT-093 · **선행:** T27 · **설계:** [T35 권한 최소화 명세](../design/t35-minimal-permissions-spec.md)
+- **경로:** `backend/apps/authorization/{policy,services,api}.py`, `backend/apps/authorization/migrations/0004_roles.py`, 명세 4장의 호출부(accounts·assets·catalog·templates·projects·notes·exports·operations), `backend/tests/**`; `frontend/src/main.tsx`, `features/home/registry.ts`, `features/permissions/PermissionsPage.tsx`, `features/projects/ProjectsPage.tsx`, `features/assets/AssetsPanel.tsx`, `features/exports/ExportPanel.tsx`, `frontend/tests/e2e/**`
+- **인터페이스:** `authorize(actor, action, target, owner_id=None)` 서명 유지(내부는 역할 규칙표). `GET /me/capabilities → {policy_version, authz_epoch, roles}`, `GET /roles`, `PUT /users/{id}/roles`. 삭제: `/users/{id}/permission-grants`, `/permissions/preview`, `/projects/{id}/members`.
+- [ ] 시험: 전원 열람(원본·변경 이력 포함); 남의 초안은 누구도 못 봄; 비Author 작성 거부·Author의 남의 노트 수정/제출/정정 거부; Approver 시스템 전체 승인·자기 승인 금지·겸임 허용; 누구나 프로젝트 생성→자동 Author, 정보 수정은 생성자/Manager, 보관은 Manager; Manager 전용·마지막 Manager 보호·사유·epoch·감사기록; 삭제 끝점 404·`ARCHIVE` 422·REVIEW_ONLY 유지·마이그레이션 이관; 만든 사람만 수정·배합표는 Author·런처 흐림.
+- [ ] 구현: 역할 3종 행(`PermissionGrant` 재사용)·규칙표·역할 관리 API·마이그레이션(되돌림 불가)·호출부 46곳·프론트 역할 모델·권한 화면·런처 흐림 규칙·‘권한 없음’ 안내 삭제.
+- [ ] 검증: `(cd backend && pytest -q) && bash ops/restore/test_upgrade.sh && (cd frontend && npm run typecheck && npm run lint && npm run test:e2e)`
+- [ ] 커밋: `feat: role-based minimal permissions (T35, A-52~A-55)`
+
+> **T35 작업 기록 (2026-11-10):** 시험 결과(SQLite): 백엔드 `pytest -q` 331 passed·6 skipped(기준선 333에서 옛 권한 시험 삭제·뒤집기 후 새 시험 추가), `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과, 프론트 typecheck 통과·lint 오류 0, `npm run test:e2e` 64 passed. `ELN_TEST_PG=1`은 이 PC에서 pg_ctl 시작 시간 초과로 돌리지 못했다. 보안 검토 지적 5건과 코드 리뷰 지적은 같은 변경에서 반영했다([명세](../design/t35-minimal-permissions-spec.md) 10장). 문서는 명세 8장대로 같은 날 갱신했다(API·권한 §2·§4·§6, 아키텍처 §6, 데이터 모델 §3·§4.1·§8, 홈 런처 설계 §4, 추적표, AT-086~AT-093, 결정 기록 D-26~D-30·O-23~O-25, CHANGELOG, CLAUDE.md 규칙 7).
 
 ## 8. 개발 순서와 병렬화 경계
 

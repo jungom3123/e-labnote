@@ -15,8 +15,7 @@ async function setPassword(page: Page, url: string, password: string) {
 test("Manager가 발급한 링크로 새 암호를 정하고, 같은 링크는 다시 쓸 수 없다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
-  await page.getByLabel("대상 사용자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
-  await page.getByRole("button", { name: "재설정 링크 발급" }).click();
+  await page.getByRole("button", { name: `${E2E_MEMBER.display} 재설정 링크 발급` }).click();
   const url = await page.getByLabel("재설정 링크", { exact: true }).inputValue();
   await expect(page.getByText("이 링크는 지금 한 번만 표시됩니다.")).toBeVisible();
 

@@ -17,7 +17,7 @@ from apps.core.auth import actor_of
 from apps.core.contracts import ActorContext, CommandMeta, LoginInput, MutationResult, ResourceRef
 from apps.core.errors import (
     AuthenticationFailedError, DomainError, ReauthRequiredError, InvalidTokenError, NotFoundError,
-    PermissionDeniedError, RateLimitedError, StateConflictError, ValidationFailedError,
+    RateLimitedError, StateConflictError, ValidationFailedError,
 )
 from apps.core.idempotency import run_once
 
@@ -34,11 +34,8 @@ def _require_user_admin(actor: ActorContext) -> None:
 
 
 def list_users(actor: ActorContext) -> list:
-    """사용자·권한 관리 화면용. 사용자 관리자 또는 (프로젝트) 권한 관리자만."""
-    from apps.authorization.services import _active_grants
-
-    if not any(k[0] in ("users.manage", "permissions.manage") for k in _active_grants(actor.user_id)):
-        raise PermissionDeniedError()
+    """사용자·권한 관리 화면용. Manager만."""
+    _require_user_admin(actor)
     return [
         {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "is_active": u.is_active}
         for u in User.objects.order_by("login_name")
@@ -119,10 +116,7 @@ def create_user(actor: ActorContext, login_name: str, display_name: str, meta: C
     def apply():
         if User.objects.filter(login_name__iexact=login_name).exists():
             raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인명입니다."})
-        from apps.authorization.services import grant_default_user
-
         user = User.objects.create_user(login_name, display_name)
-        grant_default_user(user)
         append_event(actor, "user.invited", _user_ref(user.id), meta)
         return user.id, 0
 
@@ -145,6 +139,9 @@ def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> Mu
             user.is_active = False
             user.authz_epoch += 1  # 다음 요청부터 기존 세션 거부(ModelBackend가 is_active 확인)
             user.save(update_fields=["is_active", "authz_epoch"])
+            from apps.authorization.services import assert_manager_remains
+
+            assert_manager_remains()
             append_event(actor, "user.deactivated", _user_ref(user.id), meta)
         return user.id, user.authz_epoch
 
@@ -162,24 +159,19 @@ def request_password_reset(login_name: str, client_ip: str, meta: CommandMeta) -
     user = User.objects.filter(login_name__iexact=login_name.strip(), is_active=True).first()
     if user is None:
         return
-    from apps.authorization.services import system_grant_holders
+    from apps.authorization.services import role_holders
     from apps.notifications.services import local_day, notify
 
     with transaction.atomic():
         append_event(None, "auth.password_reset_requested", _user_ref(user.id), meta)
-        for uid in set(system_grant_holders("users.manage")) & set(system_grant_holders("permissions.manage")):
+        for uid in role_holders("role.manager"):
             notify(uid, "PASSWORD_RESET_REQUESTED", user.id, target_type="user",
                    dedup_key=f"PASSWORD_RESET_REQUESTED:{user.id}:{local_day()}:{uid}")
 
 
 def issue_password_reset_link(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> dict:
     """Manager가 발급하는 일회용 재설정 링크의 uid·토큰. 감사기록에는 토큰·uid를 넣지 않는다."""
-    from apps.authorization.policy import SYSTEM
-    from apps.authorization.services import authorize
-
     _require_user_admin(actor)
-    # 링크는 그 사람이 되는 수단이다. 어차피 아무 권한이나 줄 수 있는 permissions.manage 보유자만 발급해 권한 확대를 막는다
-    authorize(actor, "permissions.manage", SYSTEM)
     user = User.objects.filter(id=user_id).first()
     if user is None:
         raise NotFoundError()

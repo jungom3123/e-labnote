@@ -12,7 +12,7 @@ from apps.assets.contracts import UploadInput
 from apps.assets.models import Asset, AssetScan, AssetVersion, UploadSession
 from apps.assets.processing import ALLOWED
 from apps.audit.services import append_event
-from apps.authorization.services import allowed_scope, authorize
+from apps.authorization.services import authorize
 from apps.catalog.models import Collection
 from apps.core.contracts import ActorContext, CommandMeta, JobRef, ResourceRef
 from apps.core.errors import DomainError, NotFoundError
@@ -62,7 +62,7 @@ def begin_upload(actor: ActorContext, data: UploadInput, meta: CommandMeta) -> U
         collection = asset.collection
     else:
         collection = get_or_404(Collection, data.collection_id, "collection_id")
-    authorize(actor, "assets.upload", _coll_ref(collection.id))
+    authorize(actor, "assets.upload", _coll_ref(collection.id), owner_id=asset.owner_user_id if asset else None)
     name = safe_display_name(data.filename)
     kind = ALLOWED.get(os.path.splitext(name)[1].lower())
     if kind is None:
@@ -158,10 +158,6 @@ def list_assets(actor: ActorContext, collection_id) -> list:
             "scan_state": latest.scan.state, "extraction_status": _extraction_status(latest),
         } if latest else {})})
     return out
-
-
-def readable_collection_ids(actor: ActorContext) -> set:
-    return allowed_scope(actor, "assets.read").any_ids
 
 
 def extracted_text(actor: ActorContext, version_id) -> str:

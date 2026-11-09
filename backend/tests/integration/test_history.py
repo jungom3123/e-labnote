@@ -1,4 +1,6 @@
 """T10 — FR-012, FR-013 / AT-033, AT-034."""
+import uuid
+
 import pytest
 
 from tests.conftest import actor_for, grant_author, meta
@@ -144,21 +146,20 @@ def test_compare_rejects_revisions_of_different_notes_or_projects(world):
         history().compare_revisions(actor_for(world.reader), rev_a.id, rev_b.id)
 
 
-def test_compare_requires_access(world, make_user):
+def test_compare_is_open_to_any_logged_in_user_but_not_for_unknown_ids(world, make_user):
     from apps.core.errors import NotFoundError
 
     _, rev = finalized(world)
+    assert history().compare_revisions(actor_for(make_user()), rev.id, rev.id)
     with pytest.raises(NotFoundError):
-        history().compare_revisions(actor_for(make_user()), rev.id, rev.id)
+        history().compare_revisions(actor_for(make_user()), rev.id, uuid.uuid4())
 
 
 # ---- 감사 ----
 
 def test_audit_scope_is_separated(world, make_user):
     from apps.audit import queries
-    from apps.authorization.models import PermissionGrant
     from apps.catalog.services import register_experiment
-    from apps.core.errors import PermissionDeniedError
 
     v, rev = finalized(world)
     register_experiment(actor_for(world.admin), {"project_id": world.other_project, "code": "E", "title": "다른 프로젝트"}, meta())
@@ -167,18 +168,13 @@ def test_audit_scope_is_separated(world, make_user):
     actions = {e["action"] for e in everything}
     assert {"note.submitted", "review.approved", "experiment.registered", "permission.changed"} <= actions
 
-    auditor = make_user("auditor")
-    PermissionGrant.objects.create(user=auditor, action="audit.read", scope_type="PROJECT", scope_id=world.project)
+    auditor = make_user("auditor")  # 변경 이력은 로그인 사용자 모두 열람(O-19 임시 기준)
     scoped = queries.list_events(actor_for(auditor), {"project_id": str(world.project)})
     assert {"note.submitted", "review.approved"} <= {e["action"] for e in scoped}
     assert "experiment.registered" not in {e["action"] for e in scoped}
     assert all("snapshot" not in e and "text" not in e for e in scoped)  # 본문을 감사 조회에 복제하지 않는다
-    with pytest.raises(PermissionDeniedError):
-        queries.list_events(actor_for(auditor), {"project_id": str(world.other_project)})
-    with pytest.raises(PermissionDeniedError):
-        queries.list_events(actor_for(auditor), {})  # 시스템 전체는 SYSTEM 권한만
-    with pytest.raises(PermissionDeniedError):
-        queries.list_events(actor_for(world.reader), {"project_id": str(world.project)})
+    assert "experiment.registered" in {e["action"] for e in queries.list_events(actor_for(auditor), {"project_id": str(world.other_project)})}
+    assert queries.list_events(actor_for(world.reader), {"project_id": str(world.project)})
 
 
 def test_audit_api_is_read_only(api, world):
