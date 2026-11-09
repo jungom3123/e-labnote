@@ -1,6 +1,6 @@
 # 구현 계획
 
-> 상태: 검토용 계획 v0.1 · 갱신: 2026-10-29 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-09 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
 
 아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
 
@@ -440,6 +440,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 커밋: `feat: per-user home launcher layout api`, `feat: home launcher and icon-only top bar`, `feat: screen settings dialog for home icons and notifications`, `docs: record home launcher decisions (A-44, FR-027, T27)`
 
 > **T27 작업 기록 (2026-10-29, SQLite):** 백엔드 `pytest -q` 330 passed·6 skipped, 프론트 typecheck 오류 없음·lint 오류 0, `npm run test:e2e` 54 passed. 하루 작성 주소가 `#/`에서 `#/daily`로 바뀌어 e2e의 메뉴 이동 도우미를 `openScreen`으로 바꾸고 `header-menu.spec.ts`를 `home-launcher.spec.ts`로 대체했다. 설계: [홈 런처 설계](../design/home-launcher-spec.md).
+
+### T28~T35. 손그림 기획안 반영 (설계 제안, 2026-11-09)
+
+- **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
+- **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. 아직 구현하지 않았다.
 
 ## 8. 개발 순서와 병렬화 경계
 
