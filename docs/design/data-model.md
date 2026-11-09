@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-10 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -47,19 +47,19 @@ P1 ImportSnapshot ── 원본 버전·선택 범위·선택된 값
 | UserSession | id, user_id, mode, authenticated_at, reauthenticated_at, expires_at, revoked_at | mode=WORKSPACE/REVIEW_ONLY. 사용자와 세션 활성 여부를 요청마다 검사 |
 | AuthenticationEvent | id, user_id, kind, occurred_at, session_ref | 서명 재인증 근거. 암호·토큰 본문 저장 금지 |
 | Folder | id, name, parent_id, display_order | 순환 금지. 권한 상속 없음 |
-| Project | id, code, name, folder_id, status, created_by, formulation_format | code 유일. ACTIVE/CLOSED/ARCHIVED. 파일 저장 경로와 독립. formulation_format: HASH/F/PROJECT_EXP 또는 미정, 첫 배합번호 발급 뒤 변경 불가(T22). `created_by`는 프로젝트 정보 수정 권한의 기준(A-54) |
+| Project | id, code, name, folder_id, status, created_by, formulation_format | code 유일. ACTIVE/CLOSED/ARCHIVED. 파일 저장 경로와 독립. formulation_format: HASH/F/PROJECT_EXP 또는 미정, 첫 배합번호 발급 뒤 변경 불가(T22). `created_by`는 프로젝트 정보 수정 권한의 기준(A-54). 생성자가 Author가 되지는 않는다(A-57) |
 | ProjectMembership | project_id, user_id, active | T35(A-56)로 참여자 관리 끝점·서비스를 없앴다. 테이블만 남아 있고 새로 쓰지 않는다(Collection 삭제 때 함께 정리, D-29) |
-| PermissionGrant | id, user_id, action, scope_type, scope_id, ownership_scope | T35(A-52)부터 **역할 3종만** 저장한다: `role.author`/PROJECT/project_id, `role.approver`/SYSTEM, `role.manager`/SYSTEM (ownership은 항상 ANY). 기능 코드별 행·COLLECTION 범위는 마이그레이션 `0004_roles`가 지웠다. 판정은 이 행 + 소유자(`created_by`·`responsible_user` 등) 검사 |
+| PermissionGrant | id, user_id, action, scope_type, scope_id, ownership_scope | T35(A-52)부터 **역할 3종만** 저장한다: `role.author`/SYSTEM, `role.approver`/SYSTEM, `role.manager`/SYSTEM (ownership은 항상 ANY, scope_id는 NULL). `role.author`는 처음 PROJECT/project_id 행이었으나 A-57(D-31, 2026-11-11)로 SYSTEM 한 행이 됐다(후속 마이그레이션이 합침, 되돌림 불가). 기능 코드별 행·COLLECTION 범위는 마이그레이션 `0004_roles`가 지웠다. 판정은 이 행 + 소유자(`created_by`·`responsible_user` 등) 검사 |
 | ResponsibilityTransfer | id, object_type, object_id, from_user_id, to_user_id, reason, at | 작성자 ID를 변경하지 않고 현재 담당자를 인계 |
 | HomeLayout | user_id(PK), order, hidden, updated_at | 사용자 1:1(`apps.accounts`, D-25). `order`·`hidden`은 화면 ID 문자열 JSON 목록이며 허용 ID는 서버 레지스트리(`LAUNCHER_IDS`)가 정한다. 레지스트리 검증·정규화는 서비스가 하고 DB 제약은 아니다. 권한·표시 조건과 무관한 UI 설정이라 감사 대상이 아니다. 행이 없으면 기본 배치 |
 
-PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대로이며 SYSTEM/PROJECT/COLLECTION·SELF/ANY를 허용하지만, 서비스는 `role.*` 세 행만 만든다. 역할은 Manager가 `PUT /users/{id}/roles`로 전체 교체하고, 프로젝트 생성자는 `role.author`를 자동으로 받는다(A-54). 숨은 다단계 상속은 없다.
+PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대로이며 SYSTEM/PROJECT/COLLECTION·SELF/ANY를 허용하지만, 서비스는 `role.*` 세 행(모두 SYSTEM)만 만든다. 역할은 Manager가 `PUT /users/{id}/roles`로 전체 교체한다. 프로젝트 생성은 역할을 바꾸지 않는다(A-57·D-31). 숨은 다단계 상속은 없다.
 
 ## 4. 자료 접근 범위와 기본 자료 모델
 
 ### 4.1 Collection
 
-자료실의 묶음으로 `PERSONAL`, `PROJECT`, `LAB` 범위를 갖는다. PERSONAL은 owner_user_id 필수, PROJECT는 project_id 필수, LAB 생성은 Manager만 한다. 범위는 **누가 고치는지**를 뜻하며 열람을 막지 않는다: 로그인 사용자는 누구나 모든 묶음의 메타데이터(템플릿·원료·로트·배합·문서)와 **원본 파일**을 열람·다운로드한다(A-52·A-55). 수정은 PROJECT 범위 묶음(배합표)이면 그 프로젝트 Author, 그 밖의 묶음이면 **만든 사람**만 한다(새 항목 등록은 누구나, 기존 항목의 새 버전·사용 중지는 만든 사람; 생성자 필드가 없는 문서 개정본은 누구나, D-26). 묶음 개념 자체는 A-56으로 삭제 예정이다.
+자료실의 묶음으로 `PERSONAL`, `PROJECT`, `LAB` 범위를 갖는다. PERSONAL은 owner_user_id 필수, PROJECT는 project_id 필수, LAB 생성은 Manager만 한다. 범위는 **누가 고치는지**를 뜻하며 열람을 막지 않는다: 로그인 사용자는 누구나 모든 묶음의 메타데이터(템플릿·원료·로트·배합·문서)와 **원본 파일**을 열람·다운로드한다(A-52·A-55). 수정은 PROJECT 범위 묶음(배합표)이면 Author(시스템 역할, A-57), 그 밖의 묶음이면 **만든 사람**만 한다(새 항목 등록은 누구나, 기존 항목의 새 버전·사용 중지는 만든 사람; 생성자 필드가 없는 문서 개정본은 누구나, D-26). 만든 사람이 비활성화되면 그 템플릿·배합은 아무도 고치지 않고 Author가 복사하거나 새로 만든다(A-58). 묶음 개념 자체는 A-56으로 삭제 예정이다.
 
 원본 열람과 다운로드는 더 이상 별도 권한이 아니다(A-55). 원본의 존재·이름은 로그인 사용자에게 보인다. 원본 **바이트**는 덮어쓰지 않는다(규칙 7).
 
@@ -67,10 +67,10 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 
 | 엔터티 | 주요 필드 | MVP 범위 |
 |---|---|---|
-| Experiment | id, project_id, code, title, registration_status, created_by | 실험 고유 객체. UNIQUE(project_id, code). 여러 노트가 참조 가능. 제목 수정은 그 프로젝트 Author |
+| Experiment | id, project_id, code, title, registration_status, created_by | 실험 고유 객체. UNIQUE(project_id, code). 여러 노트가 참조 가능. 제목 수정은 Author |
 | Material | id, collection_id, code, name, supplier_name, grade, aliases | 원료·제품 식별. 수량·위치 필드 없음 |
 | MaterialLot | id, material_id, supplier_lot_code, received_date, notes | 원료 로트 추적. 필요 시 내부 로트 코드 별도. 재고 거래 없음 |
-| Formulation | id, collection_id, code, code_key, seq, name, active | 배합의 지속적인 ID. 코드 유일성은 collection 범위. code_key(공백 제거)도 유일(D-18). seq는 표 순서. 프로젝트 배합표는 `Collection.is_formulation_table`(프로젝트당 1개). 새 버전 권한은 첫 버전 `created_by`(배합표는 프로젝트 Author) |
+| Formulation | id, collection_id, code, code_key, seq, name, active | 배합의 지속적인 ID. 코드 유일성은 collection 범위. code_key(공백 제거)도 유일(D-18). seq는 표 순서. 프로젝트 배합표는 `Collection.is_formulation_table`(프로젝트당 1개). 새 버전 권한은 첫 버전 `created_by`(배합표는 Author) |
 | FormulationVersion | id, formulation_id, version_no, registration_status, frozen_metadata, created_by | 불변. REFERENCE_ONLY/STRUCTURED로 번호만 등록과 정식 내용 구분 |
 | FormulationComponent | id, formulation_version_id, material_id, row_order, amount_decimal, unit, display_text | 기준 배합 표. 원본과 실제 실행값을 혼동하지 않음 |
 | TablePaste (T16) | id, project_id, raw_text, raw_sha256, unit, number_column, skipped_rows, created_by, created_at | 불변. 기존 시트 붙여넣기 원문(고정 사본)과 건너뛴 행 |
@@ -92,7 +92,7 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 
 | 엔터티 | 주요 필드 | 규칙 |
 |---|---|---|
-| Template | id, name, active, collection_id | 사용 중지 가능. 생성자 필드가 없어 새 버전·사용 중지·기본 지정 권한은 첫 버전의 `created_by`로 판단(버전이 없으면 누구나, PROJECT 묶음이면 프로젝트 Author, D-26) |
+| Template | id, name, active, collection_id | 사용 중지 가능. 생성자 필드가 없어 새 버전·사용 중지·기본 지정 권한은 첫 버전의 `created_by`로 판단(버전이 없으면 누구나, PROJECT 묶음이면 Author, D-26). 만든 사람이 비활성화되면 아무도 고치지 않는다(A-58) |
 | TemplateVersion | id, template_id, version_no, schema_version, field_schema, initial_body, created_by | 불변. UNIQUE(template_id, version_no) |
 
 노트는 사용한 TemplateVersion을 가리키고 생성 당시 기본 내용을 작업 초안에 복사한다. 템플릿 최신 버전을 조회해서 기존 노트 렌더링을 바꾸지 않는다.
@@ -213,6 +213,6 @@ B-tree 후보: 프로젝트·상태·업무일·작성자·코드·원본 버전
 
 ## 12. 마이그레이션과 내보내기
 
-새 필드 도입은 기본값·기존 데이터 변환·이전 코드 호환·롤백 또는 복구 가능성을 정의한다. 제출 스냅샷 JSON의 schema_version별 읽기 경로를 보존하고 새 스키마로 과거 원본을 덮어쓰지 않는다. 데이터만 바꾸는 마이그레이션도 되돌릴 수 없으면 그렇게 적는다(예: `authorization/0004_roles`는 옛 grant를 지우므로 적용 전 백업 필수).
+새 필드 도입은 기본값·기존 데이터 변환·이전 코드 호환·롤백 또는 복구 가능성을 정의한다. 제출 스냅샷 JSON의 schema_version별 읽기 경로를 보존하고 새 스키마로 과거 원본을 덮어쓰지 않는다. 데이터만 바꾸는 마이그레이션도 되돌릴 수 없으면 그렇게 적는다(예: `authorization/0004_roles`는 옛 grant를 지우므로 적용 전 백업 필수. A-57의 `role.author` PROJECT→SYSTEM 이관도 같다, D-31).
 
 구조화 내보내기는 UUID·표시 번호·원본 버전·날짜·단위·스키마 버전을 포함한다. CSV 등 표시 파일은 부가 자료이며 JSON과 원본이 없는 상태를 전체 데이터 이전 완료라고 부르지 않는다. 내보내기 패키지에는 요청자가 볼 수 있는 모든 첨부 원본이 들어가며(A-55), `restrictions`는 빈 목록이다.

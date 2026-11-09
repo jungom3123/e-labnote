@@ -8,7 +8,6 @@ async function createProject(page: Page, code: string, name: string) {
   await page.getByLabel("프로젝트 이름").fill(name);
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
   await expect(page.getByRole("button", { name: new RegExp(code) })).toBeVisible();
-  // 생성자는 그 프로젝트의 Author가 된다(A-54)
 }
 
 async function addCard(page: Page, projectLabel: string, title: string) {

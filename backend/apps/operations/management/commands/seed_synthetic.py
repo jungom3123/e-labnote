@@ -42,7 +42,8 @@ class Command(BaseCommand):
         reviewer = User.objects.create_user("drill-reviewer", "복구 시험 검토자", SYNTHETIC_PASSWORD)
         retired = User.objects.create_user("drill-retired", "퇴사한 연구원", SYNTHETIC_PASSWORD)
         project = create_project(actor(admin), ProjectInput("DRILL", "복구 시험"), meta())
-        # 생성자(admin)는 프로젝트 Author를 자동으로 받는다(A-54). retired는 역할 없음.
+        # 프로젝트 생성은 역할을 주지 않는다(O-23). admin만 시스템 Author로 노트를 쓴다.
+        PermissionGrant.objects.create(user=admin, action="role.author", scope_type="SYSTEM", ownership="ANY")
         PermissionGrant.objects.create(user=reviewer, action="role.approver", scope_type="SYSTEM")
 
         coll = create_collection(actor(admin), {"scope": "PERSONAL", "name": "시험 원본"}, meta())

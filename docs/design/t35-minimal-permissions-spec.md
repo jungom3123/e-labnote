@@ -1,8 +1,10 @@
 # T35 권한 최소화 구현 명세
 
-> 설계 제안 · 갱신: 2026-11-10 · 관련: [결정 기록 A-52~A-56·O-19](../decisions/decision-log.md), [기획안 구현 계획 §7·§8.2](../plans/sketch-pages-plan.md), [API·권한](api-and-permissions.md), [아키텍처 §6](architecture.md), [데이터 모델](data-model.md), [홈 런처 설계 §4](home-launcher-spec.md), [추적표](../plans/traceability.md)
+> 설계 제안 · 갱신: 2026-11-11 · 관련: [결정 기록 A-52~A-60·D-31·O-19](../decisions/decision-log.md), [기획안 구현 계획 §7·§8.2](../plans/sketch-pages-plan.md), [API·권한](api-and-permissions.md), [아키텍처 §6](architecture.md), [데이터 모델](data-model.md), [홈 런처 설계 §4](home-launcher-spec.md), [추적표](../plans/traceability.md)
 
 백엔드 개발자와 프론트엔드 개발자가 **병렬로** 작업하기 위한 작업 지시서다. 둘 사이의 계약은 5장(API 계약)이며, 프론트는 5장의 JSON 모양을 기준으로 스텁을 두고 먼저 만들 수 있다. 코드 식별자는 영문 그대로 쓴다. 이 문서의 결정은 A-52~A-56에서 이미 확정된 것을 코드 단위로 옮긴 것이며, 코드를 읽다가 생긴 애매한 점만 9장에 임시 기준과 함께 적었다.
+
+> **2026-11-11 변경(A-57~A-60, D-31):** Author가 프로젝트별 역할에서 **시스템 전체 역할**로 바뀌었다. 1~10장의 `author_project_ids`·"프로젝트별 Author"·"그 프로젝트 Author"·"생성자 자동 Author"는 모두 **11장**대로 읽는다. 11장이 앞 장과 다르면 11장이 우선한다.
 
 ## 0. 작업 분담과 파일 범위
 
@@ -30,14 +32,14 @@
 
 | 역할 | 행 `(action, scope_type, scope_id, ownership)` |
 |---|---|
-| Author(프로젝트별) | `("role.author", "PROJECT", <project_id>, "ANY")` |
+| Author ~~(프로젝트별)~~ (시스템, A-57 → 11장) | ~~`("role.author", "PROJECT", <project_id>, "ANY")`~~ `("role.author", "SYSTEM", NULL, "ANY")` |
 | Approver(시스템) | `("role.approver", "SYSTEM", NULL, "ANY")` |
 | Manager(시스템) | `("role.manager", "SYSTEM", NULL, "ANY")` |
 
-- `grant_bootstrap_admin(user)`(`createsuperuser`) → `role.manager` 한 행. `grant_default_user`는 **삭제**한다(열람은 로그인만 필요). 호출부 `accounts/services.py:122-125`에서 import·호출을 지운다.
-- `grant_project_creator(actor, project_id, meta)`는 유지하되 `role.author` 한 행을 만들고 epoch를 올리고 `permission.changed`(after_ref `creator:author:{project_id}`)를 남긴다(A-54).
-- `revoke_scope("PROJECT", pid)`(빈 프로젝트 삭제)는 그대로 — 그 프로젝트의 `role.author` 행을 지운다.
-- 역할 조회는 매 요청 DB에서 읽는다(지금과 같음). 비활성 사용자는 역할이 없는 것으로 본다.
+- `grant_bootstrap_admin(user)`(`createsuperuser`) → ~~`role.manager` 한 행~~ **`role.manager`·`role.author` 두 행(A-60, 2026-11-11: 첫 관리자는 Manager이면서 Author)**. `grant_default_user`는 **삭제**한다(열람은 로그인만 필요). 호출부 `accounts/services.py:122-125`에서 import·호출을 지운다.
+- ~~`grant_project_creator(actor, project_id, meta)`는 유지하되 `role.author` 한 행을 만들고 epoch를 올리고 `permission.changed`(after_ref `creator:author:{project_id}`)를 남긴다(A-54).~~ → 11.2 ④: 프로젝트 생성은 역할을 만들지 않는다(`grant_project_creator` 삭제).
+- `revoke_scope("PROJECT", pid)`(빈 프로젝트 삭제)는 그대로 — ~~그 프로젝트의 `role.author` 행을 지운다~~ 11장 뒤에는 지울 PROJECT 역할 행이 없어 사실상 아무것도 하지 않는다(호출은 남겨도 무방).
+- 역할 조회는 매 요청 DB에서 읽는다(지금과 같음). 비활성 사용자는 역할이 없는 것으로 본다. **(11장) `_roles`는 SYSTEM 범위 행만 읽는다.**
 
 ### 2.2 마이그레이션 `backend/apps/authorization/migrations/0004_roles.py`
 
@@ -55,17 +57,19 @@
 
 모델 `PermissionGrant`의 `grant_scope_shape`·`grant_ownership` 제약은 새 행 모양을 그대로 허용하므로 스키마 마이그레이션은 없다. `ProjectMembership` 모델·테이블도 남긴다(끝점·서비스만 삭제, 테이블 삭제는 Collection 삭제와 함께 다음 작업).
 
+`0004_roles`가 만든 PROJECT 범위 `role.author` 행은 11.2 ⑤의 후속 마이그레이션이 SYSTEM 한 행으로 합친다. 합치기 전이라도 `_roles`가 SYSTEM 행만 읽으므로 PROJECT 행은 아무 권한도 주지 않는다(11.2 ①).
+
 ## 3. 판정 규칙표
 
 ### 3.1 기본 원소
 
-`roles = _roles(user_id)` → `Roles(manager: bool, approver: bool, author_project_ids: set[UUID])`, 비활성 사용자면 `None`(= 모두 거부). `owner = owner_id is not None and owner_id == actor.user_id`.
+`roles = _roles(user_id)` → `Roles(manager: bool, approver: bool, author_project_ids: set[UUID])`, 비활성 사용자면 `None`(= 모두 거부). `owner = owner_id is not None and owner_id == actor.user_id`. **(11장) `author_project_ids: set[UUID]` → `author: bool`. `_roles`는 `scope_type="SYSTEM"` 행만 읽는다.**
 
 | 기호 | 뜻 |
 |---|---|
 | LOGIN | 활성 사용자면 허용 |
 | OWNER | `owner` 참일 때만 |
-| AUTHOR | `target.resource_type == "project"`이고 `target.resource_id ∈ author_project_ids` |
+| AUTHOR | ~~`target.resource_type == "project"`이고 `target.resource_id ∈ author_project_ids`~~ (11장) `roles.author` — target과 무관 |
 | APPROVER / MANAGER | 해당 역할 |
 | CREATOR_OR_ANY | `owner_id is None`이면 LOGIN, 있으면 OWNER |
 
@@ -212,7 +216,7 @@ def authorize(actor, action, target, owner_id=None):
 
 ## 5. API 계약
 
-공통 규약·오류 봉투는 [API 문서 §1](api-and-permissions.md)과 같다. 모든 경로는 `/api/v1` 아래.
+공통 규약·오류 봉투는 [API 문서 §1](api-and-permissions.md)과 같다. 모든 경로는 `/api/v1` 아래. **`author_project_ids`는 11.2로 `author: bool`이 됐다 — 아래 5.1·5.2는 2026-11-10 계약이고 지금 계약은 11.2다.**
 
 ### 5.1 `GET /me/capabilities` (로그인 사용자, REVIEW_ONLY 포함)
 
@@ -224,15 +228,15 @@ def authorize(actor, action, target, owner_id=None):
 }, "meta": {}}
 ```
 
-- `author_project_ids`는 문자열 UUID, 정렬. 비활성 사용자는 로그인이 안 되므로 해당 없음.
+- `author_project_ids`는 문자열 UUID, 정렬. 비활성 사용자는 로그인이 안 되므로 해당 없음. **(11장) → `"author": true`.**
 - `grants` 키는 **없어진다**. 프론트 `Caps` 타입을 이 모양으로 바꾼다(6장).
 
 ### 5.2 역할 관리 (Manager 전용)
 
 | Method | 경로 | 계약 |
 |---|---|---|
-| GET | `/roles` | `authorize(actor, "permissions.manage", SYSTEM)`. 응답 `{"policy_version", "users": [{"id","login_name","display_name","is_active","authz_epoch","manager","approver","author_project_ids"}], "projects": [{"id","code","name","status"}]}`. `users`는 `login_name` 순, 비활성 포함. `projects`는 `ACTIVE`·`CLOSED`·`ARCHIVED` 모두, `code` 순. `Cache-Control: private, no-store` |
-| PUT | `/users/{user_id}/roles` | `permissions.manage` + CSRF + `Idempotency-Key`. 본문 `{"manager": bool, "approver": bool, "author_project_ids": [uuid…], "expected_authz_epoch": int, "reason": str}`. 세 역할 **전체 교체**(없는 키는 422). 응답 200 `{"resource_id": "<user_id>", "version": <새 authz_epoch>, "replayed": bool}` |
+| GET | `/roles` | `authorize(actor, "permissions.manage", SYSTEM)`. 응답 `{"policy_version", "users": [{"id","login_name","display_name","is_active","authz_epoch","manager","approver","author_project_ids"}], "projects": [{"id","code","name","status"}]}`. `users`는 `login_name` 순, 비활성 포함. `projects`는 `ACTIVE`·`CLOSED`·`ARCHIVED` 모두, `code` 순. `Cache-Control: private, no-store`. **(11장) `author_project_ids` → `author`, `projects` 키 삭제** |
+| PUT | `/users/{user_id}/roles` | `permissions.manage` + CSRF + `Idempotency-Key`. 본문 `{"manager": bool, "approver": bool, "author_project_ids": [uuid…], "expected_authz_epoch": int, "reason": str}`. 세 역할 **전체 교체**(없는 키는 422). 응답 200 `{"resource_id": "<user_id>", "version": <새 authz_epoch>, "replayed": bool}`. **(11장) `author_project_ids` → `author: bool`** |
 
 `PUT` 처리 순서(`set_roles`): ① 권한·세션 모드 ② 본문 검증 ③ 대상 사용자 존재 ④ `run_once(actor, "roles.replace", str(user_id), meta, payload, apply)`; `apply` 안에서 `User.select_for_update()` → `authz_epoch != expected` 면 409 → 행 삭제·추가 → `manager`가 False가 됐으면 `_assert_manager_remains()`(활성 사용자 중 `role.manager` 보유자가 0명이면 409) → `authz_epoch += 1` → `append_event(actor, "permission.changed", ResourceRef("user", user.id), meta, before_ref=f"authz_epoch:{old}", after_ref=f"authz_epoch:{new} manager:{int(m)} approver:{int(a)} author:{len(ids)}")`. `payload`는 정규화한 본문(정렬된 project id 목록 포함)이어야 같은 키·다른 내용이 `IDEMPOTENCY_MISMATCH`가 된다.
 
@@ -260,11 +264,11 @@ def authorize(actor, action, target, owner_id=None):
 | 경로 | 바뀌는 점 |
 |---|---|
 | `GET /projects`, `GET /projects/{id}`, `GET /folders` | 로그인 사용자 전원에게 전체 목록 |
-| `POST /projects` | 누구나. 생성자에게 `role.author` 자동 |
+| `POST /projects` | 누구나. ~~생성자에게 `role.author` 자동~~ (11장) 역할 변화 없음 |
 | `PATCH /projects/{id}` | 생성자 또는 Manager(`projects.update`) |
 | `POST /projects/{id}/lifecycle` | Manager(`projects.archive`) |
 | `DELETE /projects/{id}` | 생성자 또는 Manager(9장 ④) |
-| `GET /projects/{id}/handover`, `POST /users/{id}/responsibility-transfers` | Manager(`notes.transfer`). 인계 후보·대상 = 그 프로젝트 `role.author` 보유 활성 사용자 |
+| `GET /projects/{id}/handover`, `POST /users/{id}/responsibility-transfers` | Manager(`notes.transfer`). 인계 후보·대상 = ~~그 프로젝트~~ `role.author` 보유 활성 사용자(11장: 전원) |
 | `GET /projects/{id}/reviewers` | 활성 Approver 전원(본인 제외), 프로젝트 무관 |
 | `GET /notes?work_date=` | 본인(작성자 또는 담당자) 초안만 |
 | `GET /search`, `GET /search/suggest` | NOTE·ASSET은 전체, DRAFT는 본인 것만 |
@@ -273,7 +277,7 @@ def authorize(actor, action, target, owner_id=None):
 | `POST /exports` | `mode`는 `GENERAL`만(`ARCHIVE`는 422). 응답의 `restrictions`는 항상 `[]`, `complete`는 `true` |
 | `GET /notes/{id}/revisions/{rid}`, `POST /notes/clipboard`, 내보내기 패키지 | 첨부 파일명 가림(`접근 제한 원본`) 없음 |
 | `POST /collections` | `PERSONAL` 누구나, `PROJECT` 그 프로젝트 생성자 또는 Manager, `LAB` Manager |
-| `POST /materials`, `/formulations`, `/source-documents`, `/templates`, `/material-lots` | 대상 묶음이 PROJECT 범위면 그 프로젝트 Author, 아니면 누구나 |
+| `POST /materials`, `/formulations`, `/source-documents`, `/templates`, `/material-lots` | 대상 묶음이 PROJECT 범위면 ~~그 프로젝트~~ Author, 아니면 누구나 |
 | `POST /formulations/{id}/versions`, `/templates/{id}/versions`, `/templates/{id}/retire`, `POST /assets/uploads`(기존 `asset_id`) | 만든 사람만(3.2 `catalog.manage`·`templates.manage`·`assets.upload` 규칙). `POST /source-documents/{id}/versions`는 누구나(9장 ③) |
 | `POST /templates/{id}/default` | 묶음 소유자(PERSONAL 주인 / PROJECT Author / LAB Manager) — 10장 |
 
@@ -285,19 +289,19 @@ def authorize(actor, action, target, owner_id=None):
 
 | 파일 | 변경 |
 |---|---|
-| `src/main.tsx:28-31` | `type Caps = { policy_version: string; authz_epoch: number; roles: { manager: boolean; approver: boolean; author_project_ids: string[] } }`. `canWith(caps)` → `rolesOf(caps): Roles` = `caps?.roles ?? { manager: false, approver: false, author_project_ids: [] }`(못 읽으면 역할 없음, A-46 유지). `block = (i) => blockOf(i, reviewOnly, rolesOf(caps))`. `:119`의 재조회도 같은 함수 |
+| `src/main.tsx:28-31` | `type Caps = { policy_version: string; authz_epoch: number; roles: { manager: boolean; approver: boolean; author_project_ids: string[] } }`. `canWith(caps)` → `rolesOf(caps): Roles` = `caps?.roles ?? { manager: false, approver: false, author_project_ids: [] }`(못 읽으면 역할 없음, A-46 유지). `block = (i) => blockOf(i, reviewOnly, rolesOf(caps))`. `:119`의 재조회도 같은 함수. **(11장) `author_project_ids: string[]` → `author: boolean`, 기본값 `false`** |
 | `src/main.tsx:147` | `<PermissionsPage />` (prop 제거 — 화면 자체가 Manager 전용, 재설정 링크 버튼은 항상 보임) |
 | `src/main.tsx:150` | `<ProjectsPage isManager={rolesOf(caps).manager} />` (`canCreate` 제거) |
-| `src/features/home/registry.ts` | `needs?: "manager" \| "approver" \| "author"`. `blockOf(item, reviewOnly, roles)`: `needs === "author"`이면 `roles.author_project_ids.length > 0`, 그 외 `roles[needs]`. 항목: `daily` → `needs: "author"`; `templates`·`catalog`·`formulations`·`analytics`·`audit` → `needs` 삭제(항상 열림); `reviews` → `"approver"`; `permissions`·`operations` → `"manager"`. 주석의 "기능 코드" 문구를 "역할"로 |
-| `src/features/permissions/PermissionsPage.tsx` | 전면 교체. `GET /roles` 한 번 → 사용자 표(행 = 사용자): Manager 체크박스(`aria-label` `"{표시명} Manager"`), Approver 체크박스, `Author 프로젝트` 펼침(프로젝트별 체크박스, `aria-label` `"{표시명} Author {코드}"`), 비활성 사용자는 읽기 전용 표시. 행 아래 `변경 사유` 입력 + `저장`(사유 없으면 비활성) → `PUT /users/{id}/roles` (`expected_authz_epoch`는 GET의 값, `Idempotency-Key` 새로). 409면 "다른 관리자가 먼저 변경했습니다…" 문구로 다시 읽기(기존 로직 재사용). 기존 `ResetLinkBox`(재설정 링크 발급) 유지. 범위 선택·자료실 ID 입력·묶음 적용·미리보기·`outside_scope_count` 모두 삭제. `h1`은 `사용자·권한 설정하기` 유지 |
-| `src/features/projects/ProjectsPage.tsx` | `canCreate` prop 삭제 → 폴더·프로젝트 생성 폼 항상 표시. `ProjectDetail`에 `isManager` 전달: 상태 변경(보관·종료·복원) 버튼은 `isManager`일 때만 렌더(서버가 다시 거부). 폴더 이동·형식 저장은 그대로 두고 403이면 기존 `role="alert"`로 표시. `Handover`는 지금처럼 GET 실패 시 숨김(Manager만 200). 주석의 A-47 문구를 A-54로 |
+| `src/features/home/registry.ts` | `needs?: "manager" \| "approver" \| "author"`. `blockOf(item, reviewOnly, roles)`: `needs === "author"`이면 ~~`roles.author_project_ids.length > 0`~~ `roles.author`(11장), 그 외 `roles[needs]`. 항목: `daily` → `needs: "author"`; `templates`·`catalog`·`formulations`·`analytics`·`audit` → `needs` 삭제(항상 열림); `reviews` → `"approver"`; `permissions`·`operations` → `"manager"`. 주석의 "기능 코드" 문구를 "역할"로 |
+| `src/features/permissions/PermissionsPage.tsx` | 전면 교체. `GET /roles` 한 번 → 사용자 표(행 = 사용자): Manager 체크박스(`aria-label` `"{표시명} Manager"`), Approver 체크박스, ~~`Author 프로젝트` 펼침(프로젝트별 체크박스, `aria-label` `"{표시명} Author {코드}"`)~~ (11장) Author 체크박스(`aria-label` `"{표시명} Author"`), 비활성 사용자는 읽기 전용 표시. 행 아래 `변경 사유` 입력 + `저장`(사유 없으면 비활성) → `PUT /users/{id}/roles` (`expected_authz_epoch`는 GET의 값, `Idempotency-Key` 새로). 409면 "다른 관리자가 먼저 변경했습니다…" 문구로 다시 읽기(기존 로직 재사용). 기존 `ResetLinkBox`(재설정 링크 발급) 유지. 범위 선택·자료실 ID 입력·묶음 적용·미리보기·`outside_scope_count` 모두 삭제. `h1`은 `사용자·권한 설정하기` 유지. **계정 추가·비활성화 폼은 11.3(A-59, 필수)** |
+| `src/features/projects/ProjectsPage.tsx` | `canCreate` prop 삭제 → 폴더·프로젝트 생성 폼 항상 표시. `ProjectDetail`에 `isManager` 전달: 상태 변경(보관·종료·복원) 버튼은 `isManager`일 때만 렌더(서버가 다시 거부). 폴더 이동·형식 저장은 그대로 두고 403이면 기존 `role="alert"`로 표시. `Handover`는 지금처럼 GET 실패 시 숨김(Manager만 200). 주석의 A-47 문구를 ~~A-54~~ A-57로(생성해도 Author가 되지 않음) |
 | `src/features/assets/AssetsPanel.tsx:24-29,63` | `denied` 상태와 `"이 묶음의 원본 파일을 볼 권한이 없습니다."` 삭제. 403은 일반 오류로 |
 | `src/features/exports/ExportPanel.tsx:59-63` | `제외된 항목` 목록과 `원본 내려받기 권한 없음` 문구 삭제(`restrictions` 타입은 선택 필드로 남겨도 됨) |
 | `src/features/catalog/CatalogPage.tsx` | 변경 없음(묶음 UI 삭제는 다음 작업) |
-| `tests/e2e/helpers.ts:72-104` | `AUTHOR_GRANTS`·`grantAuthorToSelf`·`grantAuthorByCode` 삭제. `createProject`는 `POST /projects`만. 새 `setRoles(page, login, patch)`: `GET /roles`에서 사용자 찾기 → 현재 역할에 `patch` 병합 → `PUT /users/{id}/roles` |
-| `tests/e2e/e2e-user.ts`, `start-backend.mjs` | 변경 없음(E2E_USER는 `createsuperuser` → Manager; E2E_MEMBER는 역할 없음) |
+| `tests/e2e/helpers.ts:72-104` | `AUTHOR_GRANTS`·`grantAuthorToSelf`·`grantAuthorByCode` 삭제. `createProject`는 `POST /projects`만. 새 `setRoles(page, login, patch)`: `GET /roles`에서 사용자 찾기 → 현재 역할에 `patch` 병합 → `PUT /users/{id}/roles`. **(11장) `patch`는 `{ manager?, approver?, author? }`** |
+| `tests/e2e/e2e-user.ts`, `start-backend.mjs` | 변경 없음(E2E_USER는 `createsuperuser` → Manager; E2E_MEMBER는 역할 없음). **(11장) E2E_USER는 A-60으로 Manager+Author** |
 
-선택(권장, 작음): `PermissionsPage`에 `POST /users`(로그인명·표시명 → 초기 설정 토큰 표시)와 `POST /users/{id}/deactivate`(사유) 폼. 지금 프론트에는 계정 추가·비활성화 UI가 없다(끝점만 있음). A-52 ⑤의 Manager 업무이므로 넣는 것을 권장하되 T35 완료 조건은 아니다.
+~~선택(권장, 작음): `PermissionsPage`에 `POST /users`(로그인명·표시명 → 초기 설정 토큰 표시)와 `POST /users/{id}/deactivate`(사유) 폼. 지금 프론트에는 계정 추가·비활성화 UI가 없다(끝점만 있음). A-52 ⑤의 Manager 업무이므로 넣는 것을 권장하되 T35 완료 조건은 아니다.~~ → **A-59(2026-11-11)로 필수가 됐다. 11.3.**
 
 ## 7. 시험 계획
 
@@ -344,6 +348,8 @@ def authorize(actor, action, target, owner_id=None):
 | AT-092 | NFR-001·FR-017 | **삭제·유지·이관.** `/users/{id}/permission-grants`·`/permissions/preview`·`/projects/{id}/members`는 404. `POST /exports`의 `mode: "ARCHIVE"`는 422. REVIEW_ONLY 세션은 열람·검토·의견만 되고 작성·다운로드·역할 편집은 403 `MODE_RESTRICTED`(Approver여도). 마이그레이션 `0004`가 `notes.create`→Author, `notes.review`→Approver, 관리 쌍→Manager, `created_by`→Author로 옮기고 나머지 행을 지우며 모든 사용자의 epoch를 올린다(`ops/restore/test_upgrade.sh` 통과) | pytest, `test_upgrade.sh` |
 | AT-093 | FR-009·FR-027 | **만든 사람만 수정·런처 흐림.** 남의 PERSONAL/LAB 묶음에 원료·배합·문서·템플릿을 **새로** 만들 수는 있지만, 남이 만든 배합의 새 버전·템플릿 버전·사용 중지·기본 지정·기존 원본의 새 버전은 403. PROJECT 범위 묶음(배합표)은 그 프로젝트 Author만. 홈 런처: 역할 없는 사용자는 `노트 쓰기`·`검토하기`·`사용자·권한`·`서버·백업`만 흐리고 템플릿·실험·원료·배합표·측정 결과·변경 이력은 열린다; Approver는 검토하기가 열리고; Manager는 전부 열린다(Author 프로젝트가 없으면 노트 쓰기만 흐림) | pytest `security/test_catalog_scope.py`, e2e `home-launcher.spec` |
 
+AT-088·AT-090·AT-091의 현행 문구(시스템 Author)는 [인수 시험 문서](../testing/acceptance-and-operations.md)가 기준이다(11.4).
+
 추적표에는 `FR-003 → T35 → AT-086~AT-092`, `FR-002 → T35 → AT-090`, `FR-009 → T35 → AT-093`, `FR-027 → T35 → AT-093`, 기존 `FR-028~FR-032 공통(권한 최소화)` 행을 `AT-086~AT-093`으로 채운다. AT-074·AT-080의 설명은 A-52·A-53로 **대체됨**을 표에 적고 번호는 재사용하지 않는다.
 
 ## 8. 문서 갱신 목록 (같은 변경에서)
@@ -365,12 +371,12 @@ def authorize(actor, action, target, owner_id=None):
 
 | # | 질문 | 임시 기준(T35에 적용) | 언제 |
 |---|---|---|---|
-| ① | `is_common`(공통 업무) 프로젝트는 `created_by`가 NULL이라 Author가 아무도 없다. A-42는 Author마다 `기타_이름` 프로젝트를 만들게 했는데, 공통 프로젝트에 누가 쓰나? | 특별 취급 없음. Manager가 역할 화면에서 공통 프로젝트 Author를 지정한다. 마이그레이션에서 전원에게 자동 부여하지 않는다 | Manager 첫 운영 때 |
-| ② | 만든 사람이 퇴사(비활성)하면 그 사람이 만든 배합 버전·템플릿·원본은 아무도 고칠 수 없다(규칙 "만든 사람만"). Manager 대체 수정을 둘지 | 두지 않는다(결정대로 만든 사람만). 필요하면 새 항목을 만든다. 퇴사자 이관(A-52 ③)은 노트 담당 인계만 | 실제 사례가 생길 때 |
+| ① | `is_common`(공통 업무) 프로젝트는 `created_by`가 NULL이라 Author가 아무도 없다. A-42는 Author마다 `기타_이름` 프로젝트를 만들게 했는데, 공통 프로젝트에 누가 쓰나? | 특별 취급 없음. Manager가 역할 화면에서 공통 프로젝트 Author를 지정한다. 마이그레이션에서 전원에게 자동 부여하지 않는다 → **확정 2026-11-11: A-57·A-60**(Author는 시스템 전체 역할이라 모든 Author가 공통 프로젝트에 쓴다. 첫 관리자는 Manager+Author, 11장) | 해소 |
+| ② | 만든 사람이 퇴사(비활성)하면 그 사람이 만든 배합 버전·템플릿·원본은 아무도 고칠 수 없다(규칙 "만든 사람만"). Manager 대체 수정을 둘지 | 두지 않는다(결정대로 만든 사람만). 필요하면 새 항목을 만든다. 퇴사자 이관(A-52 ③)은 노트 담당 인계만 → **확정 2026-11-11: A-58**(임시 기준 그대로, Author가 복사하거나 새로 만든다. 코드 변경 없음) | 해소 |
 | ③ | `SourceDocument`·`Material`·`Formulation`·`Template`·`Collection`에는 생성자 필드가 없다. 배합·템플릿은 첫 버전의 `created_by`로 대신하지만, 문서(`add_document_version`)는 버전에도 생성자가 없다 | 문서 새 버전 추가는 **누구나**(추가 전용·불변이며 감사기록에 행위자가 남음). 스키마 변경(`created_by` 추가)은 하지 않는다. 템플릿·배합은 첫 버전이 없으면 누구나 첫 버전을 넣을 수 있다 | Collection 삭제 작업 때 재검토 |
 | ④ | 빈 프로젝트 삭제(`DELETE /projects/{id}`)는 "보관"(Manager)인가 "정보 수정"(생성자)인가 | 생성자 또는 Manager(`projects.update`). 기록이 하나라도 있으면 어차피 409이고, 잘못 만든 프로젝트를 만든 사람이 바로 지우는 쪽이 자연스럽다 | 다음 결정 기록 갱신 때 |
-| ⑤ | 홈 런처 `노트 쓰기` 타일: Author 프로젝트가 하나도 없는 사용자에게 흐리게 보일지(A-46 "주 API 서버 검사" 원칙 = `notes.create`) | `needs: "author"`(`author_project_ids`가 비어 있으면 흐림). 프로젝트를 만들면 다시 읽어 열린다(기존 재조회 로직) | 없음(설계 제안) |
-| ⑥ | 프론트에 계정 추가·비활성화 UI가 없다(끝점만 있음). A-52 ⑤는 Manager 업무 | T35 완료 조건에서 제외, 6장 "선택(권장)"으로 둔다 | 프론트 착수 때 담당자가 판단 |
+| ⑤ | 홈 런처 `노트 쓰기` 타일: Author 프로젝트가 하나도 없는 사용자에게 흐리게 보일지(A-46 "주 API 서버 검사" 원칙 = `notes.create`) | `needs: "author"`(~~`author_project_ids`가 비어 있으면~~ `roles.author`가 false면 흐림, 11장). ~~프로젝트를 만들면 다시 읽어 열린다(기존 재조회 로직)~~ Manager가 Author로 지정한 뒤 다시 읽어야 열린다 | 없음(설계 제안) |
+| ⑥ | 프론트에 계정 추가·비활성화 UI가 없다(끝점만 있음). A-52 ⑤는 Manager 업무 | T35 완료 조건에서 제외, 6장 "선택(권장)"으로 둔다 → **확정 2026-11-11: A-59**(만든다, 11.3) | 해소 |
 | ⑦ | `ProjectMembership`·`exports.mode` 열은 쓰이지 않게 되지만 테이블·열은 남긴다 | 스키마 변경 없이 남김. Collection 삭제(A-56) 때 함께 정리 | A-56 구현 때 |
 
 ## 10. 구현 중 바꾼 점 (2026-11-10, 보안 검토 반영)
@@ -383,3 +389,72 @@ def authorize(actor, action, target, owner_id=None):
 | 미제출 노트의 의견 | `notes.read`(로그인) | 초안 소유자만, 그 밖은 404 |
 | 담당 인계 | 상태 무관 | DRAFT·RETURNED만(그 밖 409). 담당자도 검토 결정 불가 |
 | 마지막 Manager 보호 | `set_roles`만 | `set_roles`·`deactivate_user` 모두, 활성 Manager 행을 잠근 뒤 센다 |
+
+## 11. 2026-11-11 변경: Author를 시스템 역할로 (A-57, A-60, D-31) · 계정 UI (A-59)
+
+프로젝트 책임자 결정(2026-11-11)으로 O-23·O-24·O-25가 해소됐다. 이 장은 1~10장 위에 덮어쓰는 차분이다. 백엔드·프론트가 병렬로 진행하며 둘이 만나는 계약은 11.2의 JSON 세 개뿐이다.
+
+### 11.1 결정 (확정)
+
+| ID | 내용 | 이 문서에서 바뀌는 곳 |
+|---|---|---|
+| A-57 | Author·Approver·Manager는 **시스템 전체 역할**. Author는 공통 업무 프로젝트를 포함한 모든 프로젝트에 쓴다. 프로젝트별 Author 지정은 없다 | 2.1 Author 행, 3.1 `Roles`·AUTHOR, 5.1·5.2 계약, 5.4 `POST /projects`·인계, 6장 `Caps`·`registry`·`PermissionsPage`, 9장 ①·⑤ |
+| A-58 | 퇴사자(비활성)가 만든 템플릿·배합은 아무도 고치지 않는다. Author가 복사하거나 새로 만든다 | 9장 ② 임시 기준 그대로 확정. **코드 변경 없음** |
+| A-59 | 사용자·권한 화면에 Manager용 **계정 추가·비활성화** UI | 6장 끝 "선택(권장)" → 필수(11.3). AT-094 |
+| A-60 | `createsuperuser`로 만드는 **첫 관리자는 Manager이면서 Author** | 2.1 `grant_bootstrap_admin` → `role.manager`·`role.author` 두 행. 새 설치에서 관리자가 역할 화면을 거치지 않고 바로 노트를 쓴다. E2E_USER도 Manager+Author |
+
+### 11.2 구현 (설계 제안, D-31)
+
+책임자가 말한 것은 "역할은 시스템 전체, Author는 공통 프로젝트에도 쓴다"(A-57)와 "첫 관리자는 Manager+Author"(A-60)뿐이다. 아래는 그 귀결로 둔 설계 제안이며, 특히 ④(생성자 자동 Author 삭제)는 프로젝트별 지정이 사라진 데서 따라온 것이다.
+
+**① 저장과 조회.** Author 행은 `("role.author", "SYSTEM", NULL, "ANY")` 하나. PROJECT 범위 `role.author`는 더 이상 만들지 않는다. `_roles(user_id)`는 **`scope_type="SYSTEM"` 행만** 읽는다. 따라서 미출시 `0004_roles`가 남긴 PROJECT 범위 `role.author` 잔존 행은 (⑤로 합치기 전이라도) 아무 권한도 주지 않는다. `grant_bootstrap_admin(user)`은 `role.manager`·`role.author` 두 행을 만든다(A-60).
+
+**② 판정.** `Roles(manager: bool, approver: bool, author: bool)`. AUTHOR 규칙은 `roles.author`이며 target을 보지 않는다. 3.2 표에서 AUTHOR가 들어간 행(`notes.create`, `notes.edit/submit/amend`, `comments.write`, `catalog.manage`/`templates.manage`의 PROJECT 묶음)은 **줄이 그대로**이고 뜻만 "어느 프로젝트든 Author"로 바뀐다. `has_role(user_id, role)`에서 `project_id` 인자를 뺀다.
+
+**③ API 계약 (프론트·백엔드 공통 기준).**
+
+```json
+GET /me/capabilities
+{"data": {"policy_version": "2026-11-11.1", "authz_epoch": 7,
+          "roles": {"manager": false, "approver": true, "author": true}}, "meta": {}}
+
+GET /roles   (Manager)
+{"data": {"policy_version": "2026-11-11.1",
+          "users": [{"id": "…", "login_name": "kim", "display_name": "김연구", "is_active": true,
+                     "authz_epoch": 3, "manager": false, "approver": false, "author": true}]},
+ "meta": {}}
+```
+
+- `GET /roles`에는 **`projects` 키가 없다**. `users`는 `login_name` 순, 비활성 포함(그대로).
+- `PUT /users/{user_id}/roles` 본문: `{"manager": bool, "approver": bool, "author": bool, "expected_authz_epoch": int, "reason": str}`. 세 역할 전체 교체. 세 키 중 하나라도 없거나 bool이 아니면 422 `VALIDATION_FAILED`(필드별, 예 `{"author": "참/거짓이어야 합니다."}`). `author_project_ids` 등 알 수 없는 키는 422. 응답·나머지 오류 표(403·400·404·409)는 5.2 그대로. 감사 `after_ref`는 `authz_epoch:{new} manager:{int(m)} approver:{int(a)} author:{int(au)}`.
+- `POLICY_VERSION = "2026-11-11.1"`.
+
+**④ 프로젝트 생성은 역할을 만들지 않는다.** `grant_project_creator` 삭제, `projects/services.py`의 호출 삭제. `POST /projects` 뒤 `permission.changed` 감사기록이 생기지 않는다. 생성자는 `projects.update`(정보 수정·빈 프로젝트 삭제)만 갖는다(A-54 나머지 유지). 작성하려면 Manager가 Author로 지정해야 한다(첫 관리자는 A-60으로 이미 Author).
+
+**⑤ 이관 마이그레이션(되돌림 불가).** `backend/apps/authorization/migrations/`에 다음 빈 번호로, 의존 `0004_roles`. `RunPython(forward, noop)`: (1) `role.author` 행이 하나라도 있는 user 집합 → 각 user에 `("role.author","SYSTEM",NULL,"ANY")` `get_or_create` (2) `role.author`이면서 `scope_type="PROJECT"`인 행 전부 삭제 (3) `User.objects.update(authz_epoch=F("authz_epoch")+1)`. 적용 전 백업 필수(2.2와 같은 이유). `ops/restore/test_upgrade.sh`는 이관 후 `role.author`/PROJECT 행이 0이고 Author 수가 보존됐는지 확인하는 한 줄을 더한다.
+
+**⑥ 인계.** `list_handover` 후보·`transfer_responsibility` 대상 = `role_holders("role.author")`(활성 Author 전원, 프로젝트 무관). 검증 문구 `"Author에게만 인계할 수 있습니다."`.
+
+**⑦ 홈 런처.** `registry.ts` `blockOf`의 `"author"`는 `roles.author`. 프로젝트를 만들어도 `노트 쓰기`는 열리지 않는다(흐린 타일을 눌렀을 때 다시 읽는 로직은 그대로 두어 Manager가 지정하면 열린다). 홈 런처 설계 §4 갱신.
+
+**⑧ 시험·시드 사상.** `tests/conftest.py` `grant_author(user)`는 SYSTEM 한 행(`project_id` 인자 삭제). `seed_synthetic`의 writer는 `role.author` SYSTEM. e2e `setRoles(page, login, { author: true })`; `home-launcher.spec` 스텁 `roles: { manager: false, approver: false, author: false }`; `projects.spec`의 "생성 → 바로 노트 쓰기" 단언은 "생성 뒤 `capabilities.roles.author`는 그대로 false"로 뒤집고, 노트를 쓰는 시험은 먼저 `setRoles(..., { author: true })`(E2E_USER는 `createsuperuser`라 A-60으로 이미 Author).
+
+**파일 범위(병렬).** 백엔드: `backend/apps/authorization/{policy,services,api}.py`, 새 마이그레이션 1개, `backend/apps/projects/services.py`(`grant_project_creator` 호출 삭제), `backend/apps/notes/services.py`(인계 후보·문구), `backend/apps/operations/management/commands/seed_synthetic.py`, `backend/tests/**`, `ops/restore/test_upgrade.sh`. 프론트: `frontend/src/main.tsx`(`Caps`), `frontend/src/features/home/registry.ts`, `frontend/src/features/permissions/PermissionsPage.tsx`, `frontend/src/features/projects/ProjectsPage.tsx`(주석·안내 문구), `frontend/tests/e2e/{helpers.ts,permissions.spec.ts,home-launcher.spec.ts,projects.spec.ts,daily-notes.spec.ts,autosave.spec.ts}`. 프론트는 위 JSON을 Playwright `route`로 스텁해 먼저 간다.
+
+### 11.3 계정 추가·비활성화 UI (A-59, 프론트)
+
+`PermissionsPage.tsx` 안, 역할 표 위에 **계정 추가** 폼, 각 사용자 행 끝에 **비활성화** 버튼. 끝점은 기존 그대로(`POST /users`, `POST /users/{id}/deactivate`, 둘 다 Manager·CSRF·`Idempotency-Key`). 백엔드 변경 없음.
+
+| 요소 | 동작 |
+|---|---|
+| 계정 추가 폼 | 입력 `로그인명`·`표시명`(둘 다 필수, 비면 버튼 비활성) → `POST /users` → 성공하면 응답의 초기 설정 토큰(기존 계약 그대로)을 폼 아래에 **한 번만** 보이고 `복사` 버튼을 둔다(`no-store`, 새로고침하면 사라진다는 안내 한 줄). 목록(`GET /roles`)을 다시 읽어 새 행이 역할 없음으로 나타난다. 중복 로그인명 등 4xx는 `role="alert"`에 서버 `message`·`fields` |
+| 비활성화 | 활성 사용자 행의 `비활성화` → 같은 행 아래 `사유` 입력(필수) + `확인`·`취소` → `POST /users/{id}/deactivate` → 행이 읽기 전용(비활성) 표시로 바뀌고 역할 체크박스가 잠긴다. 본인 행에도 버튼은 있으나 서버 응답을 그대로 따른다. 마지막 활성 Manager 비활성화 409·그 밖 오류는 `role="alert"`에 서버 문구 |
+| 접근성 | 입력에 `label`, 버튼 `aria-label` `"{표시명} 비활성화"`, 결과는 `role="status"`/`role="alert"`. 44px 누름 영역(DESIGN.md) |
+| 범위 밖 | 재활성화(끝점 없음), 비밀번호 직접 설정, 표시명 수정 |
+
+### 11.4 시험
+
+- **AT-088·AT-090·AT-091** 문구를 [인수 시험 문서](../testing/acceptance-and-operations.md)에서 시스템 Author 기준으로 고쳤다(Author는 어느 프로젝트에도 작성, 프로젝트 생성은 역할을 만들지 않음, 역할 편집은 Author bool, 첫 관리자는 Manager+Author).
+- **AT-094(신설)** 계정 추가·비활성화 화면: 11.3 동작. pytest는 기존 `POST /users`·`deactivate` 시험으로 충분하고, e2e `permissions.spec.ts`에 Manager가 계정을 추가 → 목록에 나타남 → 사유와 함께 비활성화 → 행이 비활성, 그 로그인으로 로그인 실패를 더한다.
+- pytest `security/test_permissions.py`에 추가: Author가 자기가 만들지 않은(그리고 공통) 프로젝트에 노트 생성 200; 프로젝트 생성 뒤 `_roles(user).author`가 False; PROJECT 범위 `role.author` 행만 있는 사용자는 `_roles(...).author`가 False(SYSTEM만 읽음); `createsuperuser` 뒤 `_roles(admin)`이 `manager=True, author=True`; 이관 마이그레이션이 PROJECT 행 n개를 SYSTEM 행 1개로 합치고 epoch를 올림.
+- 추적표: FR-001·FR-003 → T35 → AT-094 추가.

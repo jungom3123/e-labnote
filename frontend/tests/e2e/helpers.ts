@@ -69,9 +69,9 @@ export async function openScreen(page: Page, label: string | RegExp) {
   await link.click({ force: (await link.getAttribute("aria-disabled")) === "true" });
 }
 
-type RolePatch = { manager?: boolean; approver?: boolean; author_project_ids?: string[] };
+type RolePatch = { manager?: boolean; approver?: boolean; author?: boolean };
 
-/** Manager 세션으로 대상 사용자의 역할을 바꾼다. author_project_ids는 기존 목록에 더한다(T35). */
+/** Manager 세션으로 대상 사용자의 역할을 바꾼다. Manager·Approver·Author는 모두 시스템 전체 역할이다(T35). */
 export async function setRoles(page: Page, login: string, patch: RolePatch) {
   const view = (await apiCall(page, "GET", "/roles")).json.data;
   const u = view.users.find((x: { login_name: string }) => x.login_name === login);
@@ -79,14 +79,14 @@ export async function setRoles(page: Page, login: string, patch: RolePatch) {
   const res = await apiCall(page, "PUT", `/users/${u.id}/roles`, {
     manager: patch.manager ?? u.manager,
     approver: patch.approver ?? u.approver,
-    author_project_ids: [...new Set([...u.author_project_ids, ...(patch.author_project_ids ?? [])])],
+    author: patch.author ?? u.author,
     expected_authz_epoch: u.authz_epoch, reason: "시험 준비",
   });
 
   expect(res.status).toBe(200);
 }
 
-/** API로 프로젝트를 만든다. 생성자는 그 프로젝트의 Author가 된다(A-54). */
+/** API로 프로젝트를 만든다. 프로젝트 생성은 역할을 주지 않는다. */
 export async function createProject(page: Page, body: JsonBody) {
   return apiCall(page, "POST", "/projects", body);
 }

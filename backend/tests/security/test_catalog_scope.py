@@ -72,11 +72,12 @@ def test_lab_collection_requires_manager(make_user):
     cat().create_collection(actor_for(make_user(admin=True)), {"scope": "LAB", "name": "실험실"}, meta())
 
 
-def test_project_scoped_collection_and_experiments_need_that_projects_author(admin, make_user):
+def test_project_scoped_collection_and_experiments_need_system_author(admin, make_user):
     from apps.core.errors import PermissionDeniedError
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
+    grant_author(admin, None)
     a = actor_for(admin)
     pa = create_project(a, ProjectInput("A", "A"), meta())
     pb = create_project(a, ProjectInput("B", "B"), meta())
@@ -85,10 +86,10 @@ def test_project_scoped_collection_and_experiments_need_that_projects_author(adm
     grant_author(member, pa)
     assert [e["id"] for e in cat().list_experiments(actor_for(member), pb)] == [str(eb)]  # 열람은 누구나
     assert cat().get_experiment(actor_for(member), eb)
-    with pytest.raises(PermissionDeniedError):  # 다른 프로젝트 Author는 등록 불가
-        cat().register_experiment(actor_for(member), {"project_id": pb, "code": "E2", "title": "x"}, meta())
-    cat().register_experiment(actor_for(member), {"project_id": pa, "code": "E3", "title": "내 프로젝트"}, meta())
-    # PROJECT 범위 묶음: 프로젝트 생성자·Manager만 만들고, 안에는 그 프로젝트 Author만 등록
+    with pytest.raises(PermissionDeniedError):  # Author가 아니면 어느 프로젝트에도 등록 불가
+        cat().register_experiment(actor_for(make_user()), {"project_id": pb, "code": "E2", "title": "x"}, meta())
+    cat().register_experiment(actor_for(member), {"project_id": pb, "code": "E3", "title": "시스템 Author"}, meta())
+    # PROJECT 범위 묶음: 프로젝트 생성자·Manager만 만들고, 안에는 Author만 등록
     with pytest.raises(PermissionDeniedError):
         cat().create_collection(actor_for(member), {"scope": "PROJECT", "project_id": pa, "name": "남의"}, meta())
     coll = cat().create_collection(a, {"scope": "PROJECT", "project_id": pa, "name": "A 배합표"}, meta())

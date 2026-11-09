@@ -1,11 +1,20 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-11-10 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-11-11 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-11-11
+
+### 결정 반영(문서)
+- **Author는 시스템 전체 역할 (A-57, O-23 해소):** Author·Approver·Manager 세 역할이 모두 시스템 전체에 똑같이 적용되고, Author는 공통 업무 프로젝트를 포함한 어느 프로젝트에도 쓴다. 프로젝트별 Author 지정과 "프로젝트를 만든 사람이 자동으로 그 프로젝트 Author"(A-54 일부)는 없어진다. 구현 세부는 설계 제안 D-31: `role.author`를 SYSTEM 한 행으로(`_roles`는 SYSTEM 행만 읽어 옛 PROJECT 행은 권한을 주지 않음), `GET /me/capabilities`의 `roles`는 `{manager, approver, author}`(bool), `GET /roles`에서 `author_project_ids`·`projects` 삭제, `PUT /users/{id}/roles` 본문 `{manager, approver, author, expected_authz_epoch, reason}`, 프로젝트 생성은 역할을 만들지 않음, 기존 PROJECT 범위 Author 행을 SYSTEM 한 행으로 합치는 이관 마이그레이션(되돌릴 수 없음, 적용 전 백업). **주의(사용자 영향):** 프로젝트를 만들어도 노트를 쓰려면 Manager가 Author로 지정해야 한다. 홈의 `노트 쓰기` 타일은 Author가 아니면 흐리다. 백엔드·프론트 구현은 진행 중이며 완료되면 이 날짜 항목의 "변경"에 적는다. 설계: [T35 명세 11장](docs/design/t35-minimal-permissions-spec.md).
+- **첫 관리자는 Manager+Author (A-60):** `createsuperuser`로 만드는 첫 계정은 Manager이면서 Author라 새 설치에서 역할 화면을 거치지 않고 바로 노트를 쓴다.
+- **퇴사자가 만든 템플릿·배합 (A-58, O-24 해소):** 아무도 고치지 않는다(원작자의 것). Author가 복사하거나 새로 만든다. Manager 대체 수정은 두지 않는다. 코드 변경 없음.
+- **계정 추가·비활성화 화면 (A-59, O-25 해소):** 사용자·권한 화면에 Manager용 계정 추가(로그인명·표시명 → 초기 설정 토큰 한 번 표시)와 비활성화(사유 필수) 폼을 만든다. 끝점은 기존 그대로. AT-094 추가.
+- 문서 갱신: 결정 기록(A-57~A-60·D-31, A-52·A-54·D-28·D-30 비고, O-23~O-25 확정), [T35 명세](docs/design/t35-minimal-permissions-spec.md) 11장, [API·권한](docs/design/api-and-permissions.md) §2·§4·§9, [데이터 모델](docs/design/data-model.md) §3·§4.1·§5, [홈 런처 설계](docs/design/home-launcher-spec.md) §4, [PRD](docs/product/prd.md) FR-001·FR-003, [기획안 구현 계획](docs/plans/sketch-pages-plan.md) §7, [인수 시험](docs/testing/acceptance-and-operations.md) AT-088·AT-090·AT-091 문구·AT-094·§8 설치 절차, [추적표](docs/plans/traceability.md).
 
 ## 2026-11-10
 
 ### 변경
-- **권한 최소화 (T35, A-52~A-55):** 기능 코드 24개 × 범위 3종 × 본인/타인 체크박스 권한을 **역할 3개(Manager·Approver·프로젝트별 Author) + 만든 사람 검사**로 바꿨다. 로그인한 사람은 남의 작성 초안만 빼고 전부 본다 — 제출본·개정본·자료·템플릿·**원본 파일 열람·다운로드**·**변경 이력**(O-19 임시 기준). 작성은 그 프로젝트 Author, 수정·제출·정정은 담당자 본인, 승인·반려는 시스템 Approver(프로젝트 무관, 자기 승인 금지, Author 겸임 가능), 역할 지정·계정 추가·비활성화·재설정 링크·담당 인계·프로젝트 보관·운영 화면은 Manager. 프로젝트는 로그인한 누구나 만들고 만든 사람이 자동으로 Author가 되며 정보 수정도 한다. 자료·템플릿은 누구나 새로 만들고 기존 항목의 새 버전·사용 중지는 만든 사람만(배합표는 그 프로젝트 Author). 서버는 여전히 매 요청을 검사한다(규칙 6). 설계: [T35 명세](docs/design/t35-minimal-permissions-spec.md).
+- **권한 최소화 (T35, A-52~A-55):** 기능 코드 24개 × 범위 3종 × 본인/타인 체크박스 권한을 **역할 3개(Manager·Approver·프로젝트별 Author) + 만든 사람 검사**로 바꿨다. 로그인한 사람은 남의 작성 초안만 빼고 전부 본다 — 제출본·개정본·자료·템플릿·**원본 파일 열람·다운로드**·**변경 이력**(O-19 임시 기준). 작성은 그 프로젝트 Author, 수정·제출·정정은 담당자 본인, 승인·반려는 시스템 Approver(프로젝트 무관, 자기 승인 금지, Author 겸임 가능), 역할 지정·계정 추가·비활성화·재설정 링크·담당 인계·프로젝트 보관·운영 화면은 Manager. 프로젝트는 로그인한 누구나 만들고 만든 사람이 자동으로 Author가 되며 정보 수정도 한다. 자료·템플릿은 누구나 새로 만들고 기존 항목의 새 버전·사용 중지는 만든 사람만(배합표는 그 프로젝트 Author). 서버는 여전히 매 요청을 검사한다(규칙 6). 설계: [T35 명세](docs/design/t35-minimal-permissions-spec.md). (Author의 프로젝트별 범위와 생성자 자동 Author는 2026-11-11 A-57로 바뀌었다.)
 - **API:** `GET /me/capabilities`가 `grants` 대신 `roles: {manager, approver, author_project_ids}`를 돌려준다(정책 버전 `2026-11-10.1`). 역할 관리는 `GET /roles`, `PUT /users/{id}/roles`(Manager, 사유 필수, epoch 충돌 409, 마지막 Manager 해제 409). **삭제:** `GET·PUT /users/{id}/permission-grants`, `POST /permissions/preview`, `GET·PUT /projects/{id}/members`(404). `POST /exports`의 `mode: "ARCHIVE"`는 422. 개정본·복사·내보내기의 첨부 파일명 가림(‘접근 제한 원본’)과 내보내기 `restrictions`가 없어졌다.
 - **화면:** 사용자·권한 화면이 사용자별 Manager/Approver 토글 + 프로젝트별 Author 체크 목록으로 바뀌었다(재설정 링크 유지). 홈 런처는 열람 화면(템플릿·실험·원료·배합표·측정 결과·변경 이력)을 항상 열고, `노트 쓰기`는 Author 프로젝트가 없으면, `검토하기`는 Approver가 아니면, `사용자·권한`·`서버·백업`은 Manager가 아니면 흐리게 보인다. 프로젝트 생성 폼은 모두에게 보이고 참여자 관리·원본 ‘권한 없음’ 안내는 없어졌다.
 - **마이그레이션 `authorization/0004_roles`:** `notes.create`→Author, `notes.review`→Approver, `users.manage`+`permissions.manage`→Manager, 프로젝트 `created_by`→Author로 옮기고 나머지 grant 행을 **지운다**(되돌릴 수 없음, 적용 전 백업 필수). 모든 사용자의 `authz_epoch`가 올라 열린 세션은 다음 요청부터 새 규칙을 받는다. 적용 뒤 활성 Manager가 0명이면 `createsuperuser`로 만든다. **주의(사용자 영향):** 옛 자료 묶음·원본·내보내기 권한은 이관하지 않는다(모두 열람으로 바뀌어 의미가 없음). 시험 결과는 [구현 계획](docs/plans/implementation-plan.md)의 T35 작업 기록.

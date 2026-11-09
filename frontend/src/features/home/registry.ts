@@ -5,14 +5,14 @@ export type LauncherId =
 // hidden은 서버 계약에 남아 있지만 숨김 기능은 없앴다(A-45): 읽을 때 무시하고 저장은 항상 []
 export type Layout = { order: LauncherId[]; hidden: LauncherId[] };
 
-export type Roles = { manager: boolean; approver: boolean; author_project_ids: string[] };
+export type Roles = { manager: boolean; approver: boolean; author: boolean };
 
 export type LauncherItem = {
   id: LauncherId;
   label: string;
   href: string;
   review?: true; // 검토 전용(휴대폰) 세션에서도 열 수 있다
-  needs?: "manager" | "approver" | "author"; // 이 역할이 있어야 쓸 수 있다(author는 어느 프로젝트든). 없으면 로그인 사용자 모두
+  needs?: "manager" | "approver" | "author"; // 이 역할이 있어야 쓸 수 있다(author는 시스템 전체 역할). 없으면 로그인 사용자 모두
   badge?: true;
 };
 
@@ -42,7 +42,7 @@ export function blockOf(item: LauncherItem, reviewOnly: boolean, roles: Roles): 
   if (reviewOnly && !item.review) return "mode";
 
   if (!item.needs) return null;
-  const ok = item.needs === "author" ? roles.author_project_ids.length > 0 : roles[item.needs];
+  const ok = roles[item.needs];
 
   return ok ? null : "permission";
 }

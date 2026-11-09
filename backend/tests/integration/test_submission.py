@@ -28,7 +28,7 @@ def grant(user, project, *actions):
     from apps.authorization.models import PermissionGrant
 
     if {"notes.create", "notes.edit", "notes.submit", "notes.amend"} & set(actions):
-        PermissionGrant.objects.get_or_create(user=user, action="role.author", scope_type="PROJECT", scope_id=project, ownership="ANY")
+        PermissionGrant.objects.get_or_create(user=user, action="role.author", scope_type="SYSTEM", ownership="ANY")
     if "notes.review" in actions:
         PermissionGrant.objects.get_or_create(user=user, action="role.approver", scope_type="SYSTEM", ownership="ANY")
 

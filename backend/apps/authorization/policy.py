@@ -1,10 +1,10 @@
-"""역할 3개(Manager·Approver·Author) + 소유자 규칙표 (T35, A-52~A-56). 표에 없는 action은 거부한다."""
-from dataclasses import dataclass, field
+"""시스템 역할 3개(Manager·Approver·Author, 모든 프로젝트 공통) + 소유자 규칙표 (T35, A-52~A-56). 표에 없는 action은 거부한다."""
+from dataclasses import dataclass
 from uuid import UUID
 
 from apps.core.contracts import ResourceRef
 
-POLICY_VERSION = "2026-11-10.1"
+POLICY_VERSION = "2026-11-11.1"
 SYSTEM = ResourceRef("system", UUID(int=0))
 
 ROLE_MANAGER, ROLE_APPROVER, ROLE_AUTHOR = "role.manager", "role.approver", "role.author"
@@ -14,11 +14,7 @@ ROLE_MANAGER, ROLE_APPROVER, ROLE_AUTHOR = "role.manager", "role.approver", "rol
 class Roles:
     manager: bool = False
     approver: bool = False
-    author_project_ids: set = field(default_factory=set)
-
-
-def _author(r: Roles, t: ResourceRef) -> bool:
-    return t.resource_type == "project" and UUID(str(t.resource_id)) in r.author_project_ids
+    author: bool = False
 
 
 def _is_owner(owner_id, actor_id) -> bool:
@@ -29,16 +25,16 @@ def _login(r, t, o, u): return True
 def _owner(r, t, o, u): return _is_owner(o, u)
 def _manager(r, t, o, u): return r.manager
 def _approver(r, t, o, u): return r.approver
-def _author_rule(r, t, o, u): return _author(r, t)
-def _author_owner(r, t, o, u): return _author(r, t) and _is_owner(o, u)
-def _author_or_approver(r, t, o, u): return _author(r, t) or r.approver
+def _author_rule(r, t, o, u): return r.author
+def _author_owner(r, t, o, u): return r.author and _is_owner(o, u)
+def _author_or_approver(r, t, o, u): return r.author or r.approver
 def _owner_or_manager(r, t, o, u): return _is_owner(o, u) or r.manager
 def _creator_or_any(r, t, o, u): return o is None or o == u
 
 
 def _collection_rule(r, t, o, u):
-    """PROJECT 범위 묶음(target=project)은 그 프로젝트 Author, 그 밖은 새로 만들면 누구나·고치면 만든 사람만."""
-    return _author(r, t) if t.resource_type == "project" else _creator_or_any(r, t, o, u)
+    """PROJECT 범위 묶음(target=project)은 Author, 그 밖은 새로 만들면 누구나·고치면 만든 사람만."""
+    return r.author if t.resource_type == "project" else _creator_or_any(r, t, o, u)
 
 
 RULES: dict = {

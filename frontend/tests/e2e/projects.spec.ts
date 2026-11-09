@@ -34,7 +34,7 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
   const admin = await (await browser.newContext()).newPage();
   await loginAs(admin, E2E_USER);
   const projectId = (await createProject(admin, { code: "HO-1", name: "인계" })).json.data.id;
-  await setRoles(admin, E2E_MEMBER.login, { author_project_ids: [projectId] }); // 인계 후보는 그 프로젝트 Author
+  await setRoles(admin, E2E_MEMBER.login, { author: true }); // 인계 후보는 Author
   const created = (await apiCall(admin, "POST", "/notes", { project_id: projectId, work_date: "2026-05-01" })).json.data;
   await apiCall(admin, "PATCH", `/notes/${created.note_id}/draft`, { __ifMatch: created.etag, title: "숨겨야 할 초안 제목" });
 
@@ -53,8 +53,12 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
   expect((await apiCall(member, "GET", `/notes/${created.note_id}/draft`)).status).toBe(200);
 });
 
-// AT-090: 프로젝트는 누구나 만들고 생성자는 바로 Author가 된다. 상태 변경은 Manager만.
-test("역할 없는 사용자도 프로젝트를 만들어 Author가 되고, 보관·종료는 Manager만 보인다", async ({ page }) => {
+// AT-090: 프로젝트는 누구나 만들지만 역할은 생기지 않는다. Author는 어느 프로젝트에든 쓴다. 상태 변경은 Manager만.
+test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 프로젝트에든 쓴다. 보관·종료는 Manager만 보인다", async ({ page }) => {
+  const admin = await (await page.context().browser()!.newContext()).newPage();
+  await loginAs(admin, E2E_USER);
+  // 앞선 spec이 같은 사용자에게 역할을 쌓으므로 역할 없음에서 시작한다
+  await setRoles(admin, E2E_MEMBER.login, { manager: false, approver: false, author: false });
   await loginAs(page, E2E_MEMBER);
   await openScreen(page, "프로젝트");
   await page.getByLabel("프로젝트 코드").fill("OPEN-1");
@@ -67,6 +71,9 @@ test("역할 없는 사용자도 프로젝트를 만들어 Author가 되고, 보
 
   const project = (await apiCall(page, "GET", "/projects")).json.data.find((p: { code: string }) => p.code === "OPEN-1");
   const caps = (await apiCall(page, "GET", "/me/capabilities")).json.data;
-  expect(caps.roles.author_project_ids).toContain(project.id);
+  expect(caps.roles).toEqual({ manager: false, approver: false, author: false });
+  expect((await apiCall(page, "POST", "/notes", { project_id: project.id, work_date: "2026-05-02" })).status).toBe(403);
+
+  await setRoles(admin, E2E_MEMBER.login, { author: true });
   expect((await apiCall(page, "POST", "/notes", { project_id: project.id, work_date: "2026-05-02" })).status).toBe(201);
 });

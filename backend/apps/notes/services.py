@@ -448,7 +448,7 @@ def list_handover(actor: ActorContext, project_id) -> dict:
 
     qs = Note.objects.filter(project_id=project_id, lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"]) \
         .select_related("author_user", "responsible_user").order_by("display_number")
-    author_ids = PermissionGrant.objects.filter(action="role.author", scope_type="PROJECT", scope_id=project_id).values("user_id")
+    author_ids = PermissionGrant.objects.filter(action="role.author", scope_type="SYSTEM").values("user_id")
     candidates = User.objects.filter(is_active=True, id__in=author_ids).order_by("display_name")
     return {
         "notes": [{"note_id": str(n.id), "display_number": n.display_number, "workflow_state": n.workflow_state,
@@ -469,8 +469,8 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
     to_user = User.objects.filter(id=to_user_id, is_active=True).first()
     if to_user is None:
         raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있습니다."})
-    if not has_role(to_user.id, "role.author", note.project_id):
-        raise ValidationFailedError(fields={"to_user_id": "이 프로젝트의 Author에게만 인계할 수 있습니다."})
+    if not has_role(to_user.id, "role.author"):
+        raise ValidationFailedError(fields={"to_user_id": "Author에게만 인계할 수 있습니다."})
     with transaction.atomic():
         locked = Note.objects.select_for_update().get(id=note.id)
         ResponsibilityTransfer.objects.create(

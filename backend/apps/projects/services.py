@@ -5,7 +5,7 @@ from django.db.models import ProtectedError
 
 from apps.audit.services import append_event
 from apps.authorization.policy import SYSTEM
-from apps.authorization.services import authorize, grant_project_creator, revoke_scope
+from apps.authorization.services import authorize, revoke_scope
 from apps.catalog.numbering import has_numbers, validate_format
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
 from apps.core.errors import NotFoundError, StateConflictError, ValidationFailedError
@@ -88,7 +88,6 @@ def create_project(actor: ActorContext, data: ProjectInput, meta: CommandMeta) -
         except IntegrityError:
             raise ValidationFailedError(fields={"code": "이미 사용 중인 프로젝트 코드입니다."})
         append_event(actor, "project.created", _ref(p.id), meta)
-        grant_project_creator(actor, p.id, meta)
         return p.id, p.row_version
 
     payload = {"name": name, "folder_id": str(data.folder_id) if data.folder_id else None, "fmt": fmt}

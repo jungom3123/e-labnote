@@ -47,12 +47,12 @@ def test_anyone_creates_project_and_code_is_unique(admin, make_user):
     assert detail["code"] == "P-001" and detail["status"] == "ACTIVE"
 
 
-def test_creator_receives_author_role_only(admin):
+def test_creator_receives_no_role(make_user):
     from apps.authorization.models import PermissionGrant
 
-    pid = svc().create_project(actor_for(admin), inp(), meta())
-    held = PermissionGrant.objects.filter(user=admin, scope_type="PROJECT", scope_id=pid).values_list("action", flat=True)
-    assert list(held) == ["role.author"]
+    u = make_user()
+    svc().create_project(actor_for(u), inp(), meta())
+    assert not PermissionGrant.objects.filter(user=u).exists()
 
 
 def test_create_is_idempotent(admin):

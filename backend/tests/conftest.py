@@ -87,11 +87,11 @@ def actor_for(user):
 
 
 def grant_author(user, project_id):
-    """생성자는 자동 Author(A-54). 다른 사용자를 Author로 만들 때 쓴다."""
+    """시스템 Author 역할을 준다(O-23, project_id는 호출부 호환용으로 무시)."""
     from apps.authorization.models import PermissionGrant
 
     PermissionGrant.objects.get_or_create(
-        user=user, action="role.author", scope_type="PROJECT", scope_id=project_id, ownership="ANY"
+        user=user, action="role.author", scope_type="SYSTEM", ownership="ANY"
     )
 
 

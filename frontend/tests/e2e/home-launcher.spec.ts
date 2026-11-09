@@ -78,7 +78,7 @@ test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내�
 // 검토 전용 세션에서 검토 권한이 없으면 검토하기는 권한 안내. 새로 누르면 안내를 바꾸고 4초를 다시 잰다
 test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다", async ({ browser }) => {
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
-  const noGrants = { json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author_project_ids: [] } } } };
+  const noGrants = { json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } };
 
   await phone.route("**/api/v1/me/capabilities", (r) => r.fulfill(noGrants));
   await loginAs(phone, E2E_MEMBER);
@@ -106,7 +106,7 @@ test("흐린 타일 안내는 권한 다시 읽기가 느려도 바로 뜬다", 
   await page.route("**/api/v1/me/capabilities", async (r) => {
     if (calls++ > 0) await new Promise((done) => setTimeout(done, 3000));
 
-    await r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author_project_ids: [] } } } });
+    await r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } });
   });
   await loginAs(page, E2E_USER);
   const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
@@ -128,7 +128,7 @@ test("권한을 못 읽으면 권한이 필요한 아이콘을 흐리게 보인�
 
 // 권한은 로그인 때 한 번 읽으므로, 흐린 아이콘을 누르면 다시 읽어 그새 받은 권한(예: 프로젝트 생성)이면 연다
 test("흐린 아이콘을 누르면 권한을 다시 읽고 이제 쓸 수 있으면 연다", async ({ page }) => {
-  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author_project_ids: [] } } } }));
+  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } }));
   await loginAs(page, E2E_USER);
   const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
 
@@ -592,7 +592,7 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
 
 // A-46: 편집 모드에서는 흐린 타일도 다른 타일과 똑같이 집고, 안내를 띄우지 않는다
 test("편집 모드에서 흐린 타일을 누르면 안내 없이 집는다", async ({ page }) => {
-  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author_project_ids: [] } } } }));
+  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } }));
   await loginAs(page, E2E_USER);
 
   const edit = await enterEdit(page);
@@ -754,11 +754,11 @@ test("배치를 읽는 동안에는 화면 설정을 열 수 없다", async ({ p
 });
 
 // AT-093 (T35): 홈 흐림은 역할로 정한다. 열람 화면(템플릿·측정 결과·변경 이력 등)은 역할과 무관하게 열린다.
-type Caps = { roles: { manager: boolean; approver: boolean; author_project_ids: string[] } };
+type Caps = { roles: { manager: boolean; approver: boolean; author: boolean } };
 
 test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·백업만 흐려진다", async ({ page }) => {
   const stub = (roles: Caps["roles"]) => page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles } } }));
-  const none = { manager: false, approver: false, author_project_ids: [] };
+  const none = { manager: false, approver: false, author: false };
   await stub(none);
   await loginAs(page, E2E_USER);
   const grid = page.getByRole("navigation", { name: "모든 화면" });
@@ -769,7 +769,7 @@ test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·�
 
   const cases: [Caps["roles"], string][] = [
     [{ ...none, approver: true }, "검토하기"],
-    [{ ...none, author_project_ids: ["11111111-1111-4111-8111-111111111111"] }, "노트 쓰기"],
+    [{ ...none, author: true }, "노트 쓰기"],
   ];
 
   for (const [roles, open] of cases) {
@@ -785,5 +785,5 @@ test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·�
   await page.reload();
   await expect(grid.getByRole("link", { name: "사용자·권한" })).not.toHaveAttribute("aria-disabled", /.*/);
   await expect(grid.getByRole("link", { name: "서버·백업" })).not.toHaveAttribute("aria-disabled", /.*/);
-  await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveAttribute("aria-disabled", "true"); // Author 프로젝트가 없으면 노트 쓰기만 흐림
+  await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 노트 쓰기만 흐림
 });

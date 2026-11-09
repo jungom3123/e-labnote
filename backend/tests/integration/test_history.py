@@ -166,7 +166,7 @@ def test_audit_scope_is_separated(world, make_user):
 
     everything = queries.list_events(actor_for(world.admin), {})
     actions = {e["action"] for e in everything}
-    assert {"note.submitted", "review.approved", "experiment.registered", "permission.changed"} <= actions
+    assert {"note.submitted", "review.approved", "experiment.registered"} <= actions
 
     auditor = make_user("auditor")  # 변경 이력은 로그인 사용자 모두 열람(O-19 임시 기준)
     scoped = queries.list_events(actor_for(auditor), {"project_id": str(world.project)})

@@ -28,7 +28,7 @@ import { screenTitle, TopBar } from "./features/nav/TopBar";
 type Caps = { policy_version: string; authz_epoch: number; roles: Roles };
 
 // 메뉴 표시는 편의일 뿐, 실제 권한·세션 모드는 서버가 매 요청 검사한다. 권한을 못 읽었으면(null) 아무 권한도 없는 것으로 본다.
-const NO_ROLES: Roles = { manager: false, approver: false, author_project_ids: [] };
+const NO_ROLES: Roles = { manager: false, approver: false, author: false };
 const rolesOf = (caps: Caps | null | undefined): Roles => caps?.roles ?? NO_ROLES;
 
 function useHash() {

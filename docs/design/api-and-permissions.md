@@ -1,8 +1,8 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.2(T35 권한 최소화 반영) · 갱신: 2026-11-10 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md)
+> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author 반영) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md)
 
-이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다.
+이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다. 2026-11-11 A-57(D-31)로 Author가 프로젝트별 역할에서 시스템 전체 역할이 됐다(구현 진행 중, [T35 명세 11장](t35-minimal-permissions-spec.md)).
 
 ## 1. 공통 규약
 
@@ -40,26 +40,26 @@
 
 DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명시 구현한다. 인증 안 됨을 401로 가정한 프론트 분기를 만들지 않는다. 기본 세션 인증 응답과 CSRF 요건은 [S10](../references/sources.md#s10)을 참고한다.
 
-## 2. 권한 체계 (T35, A-52~A-55)
+## 2. 권한 체계 (T35, A-52~A-55, A-57)
 
-권한 판정은 **활성 사용자·세션 ∩ 세션 모드 ∩ 역할(Manager·Approver·프로젝트별 Author) ∩ 소유자(본인이 만든 것인지) ∩ 상태 불변 규칙**이다. `authorize(actor, action, target, owner_id=None)`가 아래 규칙표로 판정하며 표에 없는 action은 거부한다(규칙 6). 역할은 `PermissionGrant`에 `role.author`(PROJECT)·`role.approver`(SYSTEM)·`role.manager`(SYSTEM) 행으로 저장한다. 기능 코드별 체크박스·자료 묶음별 grant·참여자 관리는 없앴다.
+권한 판정은 **활성 사용자·세션 ∩ 세션 모드 ∩ 역할(Manager·Approver·Author — 셋 다 시스템 전체, A-57) ∩ 소유자(본인이 만든 것인지) ∩ 상태 불변 규칙**이다. `authorize(actor, action, target, owner_id=None)`가 아래 규칙표로 판정하며 표에 없는 action은 거부한다(규칙 6). 역할은 `PermissionGrant`에 `role.author`(SYSTEM, D-31)·`role.approver`(SYSTEM)·`role.manager`(SYSTEM) 행으로 저장한다. 기능 코드별 체크박스·자료 묶음별 grant·참여자 관리·프로젝트별 Author 지정은 없앴다.
 
 | action | 규칙 | 뜻 |
 |---|---|---|
 | `notes.read`, `catalog.read`, `assets.read`, `assets.download`, `audit.read`, `projects.create`, `exports.create` | 로그인 | 제출본·자료·원본·변경 이력(O-19 임시 기준) 열람, 프로젝트 생성, 내보내기 생성 |
 | `assets.upload` | 새 원본: 로그인 / 기존 원본의 새 버전: `Asset.owner_user` | 원본 업로드 |
 | `notes.draft.read` | 소유자(작성자 또는 담당자) | 초안 열람(A-29). 다른 사람은 Manager라도 404 |
-| `notes.create` | 그 프로젝트 Author | 노트·실험·배합표 행·시료·측정 등록, 배합번호 발급 |
-| `notes.edit`, `notes.submit`, `notes.amend` | 그 프로젝트 Author **이고** 담당자(`responsible_user`) 본인 | 초안 수정·제출·정정 |
+| `notes.create` | Author(어느 프로젝트든, 공통 업무 포함, A-57) | 노트·실험·배합표 행·시료·측정 등록, 배합번호 발급 |
+| `notes.edit`, `notes.submit`, `notes.amend` | Author **이고** 담당자(`responsible_user`) 본인 | 초안 수정·제출·정정 |
 | `notes.review` | Approver(시스템 전체, A-53) | 검토·승인·반려. 자기 승인 금지는 별도 검사 |
-| `comments.write` | 그 프로젝트 Author 또는 Approver | 의견 |
+| `comments.write` | Author 또는 Approver | 의견 |
 | `notes.archive`, `notes.transfer`, `projects.archive`, `permissions.manage`, `users.manage`, `operations.view` | Manager | 남의 초안 폐기, 담당 인계, 프로젝트 보관·종료·복원, 역할 지정, 계정 관리, 운영 화면 |
 | `projects.update` | 프로젝트 생성자(`created_by`) 또는 Manager | 프로젝트 정보 수정, 빈 프로젝트 삭제, PROJECT 범위 묶음 생성 |
-| `catalog.manage`, `templates.manage` | PROJECT 범위 묶음(배합표): 그 프로젝트 Author / 그 밖: 새 항목은 로그인, 기존 항목의 새 버전·사용 중지는 만든 사람(등록 감사기록의 행위자: `template.created`·`formulation.registered`). 기본 템플릿 지정은 묶음 전체 속성이라 묶음 소유자(PERSONAL은 주인, PROJECT는 그 프로젝트 Author, LAB은 Manager) | 자료·템플릿 등록·개정 |
+| `catalog.manage`, `templates.manage` | PROJECT 범위 묶음(배합표): Author / 그 밖: 새 항목은 로그인, 기존 항목의 새 버전·사용 중지는 만든 사람(등록 감사기록의 행위자: `template.created`·`formulation.registered`). 기본 템플릿 지정은 묶음 전체 속성이라 묶음 소유자(PERSONAL은 주인, PROJECT는 Author, LAB은 Manager) | 자료·템플릿 등록·개정 |
 
-삭제된 action: `projects.manage`(→ `projects.update`·`projects.archive`), `projects.members.manage`, `assets.copy_out`, `exports.archive_all`. 정책 버전 `2026-11-10.1`.
+삭제된 action: `projects.manage`(→ `projects.update`·`projects.archive`), `projects.members.manage`, `assets.copy_out`, `exports.archive_all`. 정책 버전 `2026-11-10.1` → A-57 구현 뒤 `2026-11-11.1`(D-31, 설계 제안).
 
-초안 공개(A-29 확정): 작성자·담당자만 열람한다. 유일한 예외는 공식 담당 인계(A-30)이며 인계 대상은 그 프로젝트 Author다. Author와 Approver는 한 사람이 겸할 수 있다(A-53, D-24 대체). 자기 검토는 금지이며 최초 작성자·담당자·실제 제출자가 검토자로 지정되거나 결정하는 것을 서버가 거부한다. 담당 인계는 DRAFT·RETURNED 노트만 된다(그 밖은 409). 마지막 활성 Manager의 Manager 해제는 대체 Manager 없이는 막는다.
+초안 공개(A-29 확정): 작성자·담당자만 열람한다. 유일한 예외는 공식 담당 인계(A-30)이며 인계 대상은 Author다(A-57, 프로젝트 무관). Author와 Approver는 한 사람이 겸할 수 있다(A-53, D-24 대체). 자기 검토는 금지이며 최초 작성자·담당자·실제 제출자가 검토자로 지정되거나 결정하는 것을 서버가 거부한다. 담당 인계는 DRAFT·RETURNED 노트만 된다(그 밖은 409). 마지막 활성 Manager의 Manager 해제는 대체 Manager 없이는 막는다. 만든 사람이 비활성화된 템플릿·배합은 아무도 고치지 않는다 — Author가 복사하거나 새로 만든다(A-58).
 
 ## 3. 상태·모드 가드
 
@@ -87,25 +87,25 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | POST | /auth/logout | 현재 세션 회수 |
 | POST | /auth/reauthenticate | 현재 사용자 재인증, auth_event_id 발급 |
 | GET | /me | 사용자·세션 모드·만료 정보 |
-| GET | /me/capabilities | `{policy_version, authz_epoch, roles: {manager, approver, author_project_ids[]}}`(T35). `grants` 키 없음 |
+| GET | /me/capabilities | `{policy_version, authz_epoch, roles: {manager, approver, author}}`(T35, A-57·D-31. 2026-11-10 계약의 `author_project_ids[]`는 `author` bool로 바뀜). `grants` 키 없음 |
 | GET·PUT | /me/home-layout | 홈 런처 아이콘 순서·숨김(A-44, D-25). A-45 뒤 프론트는 `hidden`을 무시하고 항상 `[]`로 저장한다(서버 계약은 그대로). GET은 로그인한 누구나(REVIEW_ONLY 포함), `{order, hidden}`이며 `order`에는 레지스트리 전체 ID가 항상 들어 있다(`no-store`). PUT은 CSRF + `Idempotency-Key`, 본문 `{order, hidden}` 전체 교체. 알 수 없는 ID·중복·알 수 없는 키는 422 `VALIDATION_FAILED`. 감사기록 없음. 권한을 바꾸지 않는다 |
-| GET / POST | /users | Manager. 사용자 목록/초기 계정·초대 발급 |
-| POST | /users/{id}/deactivate | Manager. reason, Idempotency-Key. 계정 비활성화·세션 회수·감사기록 |
+| GET / POST | /users | Manager. 사용자 목록/초기 계정·초대 발급. 계정 추가 UI는 사용자·권한 화면(A-59) |
+| POST | /users/{id}/deactivate | Manager. reason, Idempotency-Key. 계정 비활성화·세션 회수·감사기록. UI는 사용자·권한 화면(A-59) |
 | POST | /auth/password-reset/request | 계정 존재 여부를 드러내지 않는 재설정 요청. 항상 202·빈 본문. IP당 `LOGIN_RATE_LIMIT`(기본 15분 5회)으로 제한하며 초과 시 429 `RATE_LIMITED`. 활성 계정이면 Manager에게 `PASSWORD_RESET_REQUESTED` 알림(사용자·날짜별 1건) (A-39) |
 | POST | /users/{id}/password-reset-link | Manager, Idempotency-Key. 일회용 재설정 링크의 `{uid, token, expires_in_seconds}`를 201로 한 번 돌려준다(`Cache-Control: no-store`). 서버는 URL을 만들지 않는다. 토큰·uid는 감사기록·로그·알림에 남기지 않는다. 사용자 없음 404, 비활성 사용자 409 `STATE_CONFLICT`. 완료는 `/auth/password-reset/complete` (A-39) |
 | POST | /auth/password-reset/complete | 유효한 일회용 토큰과 새 암호 |
 | GET | /health | 로그인한 누구나. 헤더 연결 신호용. `{maintenance}`만 돌려주고 DB를 한 번 읽는다(실패 시 500). `no-store` |
-| POST | /users/{id}/responsibility-transfers | Manager(`notes.transfer`). 대상·새 담당자(그 프로젝트 Author)·사유. 최초 작성자는 유지 |
-| GET | /projects/{id}/handover | Manager(`notes.transfer`). 작성 중(DRAFT·RETURNED) 노트의 번호·작성자·담당자와 인계 후보(그 프로젝트 Author 전원)만. 초안 내용은 없다(A-29) |
+| POST | /users/{id}/responsibility-transfers | Manager(`notes.transfer`). 대상·새 담당자(Author)·사유. 최초 작성자는 유지 |
+| GET | /projects/{id}/handover | Manager(`notes.transfer`). 작성 중(DRAFT·RETURNED) 노트의 번호·작성자·담당자와 인계 후보(활성 Author 전원, A-57)만. 초안 내용은 없다(A-29) |
 | GET / POST | /folders | 로그인 사용자. 전체 폴더 목록/생성 |
 | PATCH / DELETE | /folders/{id} | Manager. 이름·상위 폴더 변경/내용을 이동한 뒤 폴더만 삭제. 생성·변경·삭제는 감사기록(`folder.*`) |
-| GET / POST | /projects | 로그인 사용자. 전체 프로젝트 목록/생성. 생성자는 그 프로젝트 `role.author`를 자동으로 받는다(A-54) |
+| GET / POST | /projects | 로그인 사용자. 전체 프로젝트 목록/생성(A-54). 생성자는 `projects.update`만 갖고 **Author를 자동으로 받지 않는다**(A-57·D-31; 작성하려면 Manager가 Author로 지정) |
 | GET / PATCH | /projects/{id} | 상세(로그인 사용자)/정보 수정(생성자 또는 Manager, `projects.update`). expected_row_version |
 | POST | /projects/{id}/lifecycle | Manager(`projects.archive`). CLOSED/ARCHIVED/ACTIVE 전환, 사유·예상 버전 |
 | DELETE | /projects/{id} | 생성자 또는 Manager(D-27). 기록·참조 없는 빈 프로젝트만 삭제 |
-| GET | /roles | Manager. `{policy_version, users: [{id, login_name, display_name, is_active, authz_epoch, manager, approver, author_project_ids}], projects: [{id, code, name, status}]}`. `no-store` |
-| PUT | /users/{id}/roles | Manager, CSRF, Idempotency-Key. `{manager, approver, author_project_ids, expected_authz_epoch, reason}` 전체 교체 → `{resource_id, version(새 authz_epoch), replayed}`. 사유 없음 400, 형식·없는 프로젝트 422, 사용자 없음 404, 비활성 사용자·epoch 불일치·마지막 Manager 해제 409 `STATE_CONFLICT`. 감사기록 `permission.changed`(사유·epoch) |
-| GET / POST | /templates | 접근 가능한 템플릿 조회/생성(새 템플릿은 로그인 사용자, PROJECT 묶음이면 그 프로젝트 Author) |
+| GET | /roles | Manager. `{policy_version, users: [{id, login_name, display_name, is_active, authz_epoch, manager, approver, author}]}`(A-57·D-31: `author`는 bool, `projects` 키 없음). `no-store` |
+| PUT | /users/{id}/roles | Manager, CSRF, Idempotency-Key. `{manager, approver, author, expected_authz_epoch, reason}` 전체 교체(세 역할 모두 bool, A-57·D-31) → `{resource_id, version(새 authz_epoch), replayed}`. 사유 없음 400, 역할 값이 bool 아님·알 수 없는 키 422, 사용자 없음 404, 비활성 사용자·epoch 불일치·마지막 Manager 해제 409 `STATE_CONFLICT`. 감사기록 `permission.changed`(사유·epoch) |
+| GET / POST | /templates | 접근 가능한 템플릿 조회/생성(새 템플릿은 로그인 사용자, PROJECT 묶음이면 Author) |
 | POST | /templates/{id}/versions | 새로운 불변 템플릿 버전 생성(만든 사람) |
 | POST | /templates/{id}/retire | 사용 중지(만든 사람) |
 
@@ -118,7 +118,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | Method | 경로 | 계약 |
 |---|---|---|
 | GET | /notes?work_date=&project_id=&state= | 본인(작성자·담당자) 초안만, 커서 페이지 |
-| POST | /notes | 프로젝트로 초안 생성(그 프로젝트 Author). Idempotency-Key 필수 |
+| POST | /notes | 프로젝트로 초안 생성(Author). Idempotency-Key 필수 |
 | GET | /notes/{id} | 메타데이터, 현재/확정 버전 포인터, 허용 동작 |
 | GET | /notes/{id}/draft | 편집 가능한 초안 표현과 strong ETag |
 | PATCH | /notes/{id}/draft | If-Match + Idempotency-Key, 허용 필드만 수정 |
@@ -135,7 +135,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | GET | /reviews/{id} | 검토 요청 버전과 정확한 대상 노트 개정본 |
 | POST | /reviews/{id}/decisions | expected_review_version, target_revision_id, APPROVE/RETURN, reason, auth_event_id |
 | GET | /projects/{id}/reviewers | 제출 화면의 검토자 후보: 활성 Approver 전원(본인 제외, 프로젝트 무관) |
-| GET / POST | /notes/{id}/comments | 의견 조회/작성(그 프로젝트 Author 또는 Approver). 한 번도 제출하지 않은 노트는 초안 소유자(작성자·담당자)만, 그 밖은 404. target_revision_id 선택 |
+| GET / POST | /notes/{id}/comments | 의견 조회/작성(Author 또는 Approver). 한 번도 제출하지 않은 노트는 초안 소유자(작성자·담당자)만, 그 밖은 404. target_revision_id 선택 |
 | POST | /comments/{id}/revisions | 본인 의견 수정본 추가. expected_comment_version |
 | POST | /comments/{id}/withdraw | 본인 의견 철회 표시. 원문 보존 |
 | GET | /notifications | 허용 대상의 알림 |
@@ -198,11 +198,11 @@ Content-Type: application/json
 | Method | 경로 | 계약 |
 |---|---|---|
 | GET / POST | /collections | 전체 자료 묶음 조회/생성(PERSONAL 누구나, PROJECT 그 프로젝트 생성자 또는 Manager, LAB Manager). 묶음 개념은 A-56으로 삭제 예정 |
-| GET / POST | /experiments | 프로젝트별 실험 조회(로그인)/번호 등록(그 프로젝트 Author) |
-| GET / PATCH | /experiments/{id} | 메타데이터 조회/수정(그 프로젝트 Author). 과거 노트의 고정 표시값은 그대로 |
+| GET / POST | /experiments | 프로젝트별 실험 조회(로그인)/번호 등록(Author) |
+| GET / PATCH | /experiments/{id} | 메타데이터 조회/수정(Author). 과거 노트의 고정 표시값은 그대로 |
 | GET / POST | /materials, /material-lots | 원료·로트 참조 등록(로그인, 배합표 묶음은 Author)·조회. 수량·위치 필드 없음 |
 | GET / POST | /formulations | 배합 식별 정보 |
-| POST | /formulations/{id}/versions | 정식 또는 번호 참조용 고정 버전(첫 버전을 만든 사람, 배합표는 프로젝트 Author) |
+| POST | /formulations/{id}/versions | 정식 또는 번호 참조용 고정 버전(첫 버전을 만든 사람, 배합표는 Author) |
 | GET | /projects/{id}/formulation-table | 배합표(열·단위·행 최신 버전). 로그인 사용자 |
 | POST | /projects/{id}/formulation-table/paste-preview · /pastes | 붙여넣기 미리보기 · 원자적 등록(`skip_error_rows`). 권한 notes.create(Author) |
 | POST·PUT | /projects/{id}/formulation-table/rows · /columns · /unit | 행 (+)·열 (+)·단위 % / g. 권한 notes.create(Author) |
@@ -213,11 +213,11 @@ Content-Type: application/json
 | GET·PUT | /notifications/preferences | 사용자별 알림 설정(A-33). 검토 요청은 끌 수 없음(422) |
 | GET | /notifications/summary | 메뉴 배지용 안 읽은 수·표시 여부 |
 | POST | /notifications/read | 내 알림 여러 건(`ids`) 또는 전부 읽음. 응답 알림에는 `state`·`group` 포함 |
-| POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + 프로젝트 notes.create |
+| POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + notes.create(Author) |
 | GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 로그인 사용자 |
 | POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 노트 수정 권한 |
 | POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(Author) |
-| GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록(그 프로젝트 Author) |
+| GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록(Author) |
 | GET / POST | /source-documents | SDS/MSDS/TDS/COA/원본 문서 메타데이터 |
 | POST | /source-documents/{id}/versions | 원본 AssetVersion을 연결한 개정본(로그인 사용자, D-26) |
 | POST | /assets/uploads | 업로드 세션 생성, 대상 collection·길이·형식(기존 원본의 새 버전은 `owner_user`만) |
@@ -274,7 +274,7 @@ Idempotency-Key는 사용자·동작·대상에 결합한다. 같은 키·같은
 
 `user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`.
 
-`permission.changed`는 역할 변경(T35)과 프로젝트 생성자의 자동 Author 부여에 남긴다(`before_ref`/`after_ref`에 `authz_epoch`, 사유 필수).
+`permission.changed`는 역할 변경(T35)에 남긴다(`before_ref`/`after_ref`에 `authz_epoch`, 사유 필수). 프로젝트 생성은 역할을 바꾸지 않으므로(A-57·D-31) 기록하지 않는다.
 
 알림은 노트 외 대상도 가진다. 모든 항목에 `target_type`·`target_id`·`subject`가 있고, `BACKUP_DUE`(system, 마지막 유효 스냅샷이 24시간을 넘으면 Manager에게 하루 1회, 서울 날짜 기준)와 `PASSWORD_RESET_REQUESTED`(user, Manager)는 `group: "system"`이며 끌 수 없다. 재설정 요청의 `PROCESSED` 여부는 감사기록(`user.password_reset_link_issued`·`auth.password_set`)으로 판단한다.
 
