@@ -14,7 +14,7 @@ from apps.catalog.models import (
 from apps.core.contracts import ActorContext, CommandMeta, ResourceRef, VersionRef
 from apps.core.errors import StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
-from apps.core.validation import date_or_none, decimal_text, get_or_404 as _get, norm_code, norm_key, text, uuid_of  # noqa: F401
+from apps.core.validation import date_or_none, decimal_text, get_or_404 as _get, item_key, norm_code, norm_key, text, uuid_of  # noqa: F401
 from apps.measurements.models import MeasurementItem
 from apps.projects.models import Project
 
@@ -441,7 +441,7 @@ def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UU
         source_locator=text(data.get("source_locator"), "source_locator", required=False, max_len=200),
     )
 
-    item = MeasurementItem.objects.filter(key=norm_key(fields["metric_name"])).first()  # 요청키 payload에는 넣지 않는다
+    item = MeasurementItem.objects.filter(key=item_key(fields["metric_name"], fields["unit"])).first()  # 요청키 payload에는 넣지 않는다
 
     def apply():
         m = MeasurementResult.objects.create(sample=sample, value_status=status, value_text=raw, value_decimal=d, item=item, **fields)

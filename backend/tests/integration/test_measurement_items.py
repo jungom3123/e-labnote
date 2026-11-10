@@ -16,7 +16,7 @@ def login(api, user):
 
 
 def make(a, name="점도", unit="cP", kind="NUMBER", grades=None, key=None):
-    return a.post(BASE, {"name": name, "unit": unit, "kind": kind, "grade_options": grades or []}, key=key or f"k-{name}-{kind}")
+    return a.post(BASE, {"name": name, "unit": unit, "kind": kind, "grade_options": grades or []}, key=key or f"k-{name}-{unit}-{kind}")
 
 
 def test_norm_key_absorbs_space_case_and_fullwidth():
@@ -32,8 +32,9 @@ def test_create_validates_and_rejects_duplicates(make_user, api):
     r = make(a)
     assert r.status_code == 201
     item_id = r.json()["data"]["id"]
-    dup = make(a, name=" 점 도 ", unit="mPa·s", key="k2")
-    assert dup.status_code == 422 and dup.json()["error"]["fields"]["name"] == "같은 이름의 항목이 이미 있습니다: 점도 (cP)"
+    dup = make(a, name=" 점 도 ", unit=" cp ", key="k2")  # 이름·단위 정규화 후 같으면 중복
+    assert dup.status_code == 422 and dup.json()["error"]["fields"]["name"] == "같은 이름과 단위의 항목이 이미 있습니다: 점도 (cP)"
+    assert make(a, name=" 점 도 ", unit="mPa·s", key="k2b").status_code == 201  # O-26: 단위가 다르면 다른 항목
     assert make(a, name="ＶＩＳＣ", unit="x").status_code == 201
     assert make(a, name="VISC", unit="x", key="k3").status_code == 422
     # 필드 검증
@@ -68,15 +69,18 @@ def test_patch_rules_and_idempotency(make_user, api):
     assert a.patch(f"{BASE}/{gid}", {"zzz": 1}, key="p3").status_code == 422
     assert a.patch(f"{BASE}/{nid}", {"grade_options": ["a", "b"]}, key="p4").status_code == 422
     assert a.patch(f"{BASE}/{gid}", {"grade_options": ["우수", "양호", "불량"]}, key="p5").status_code == 200
-    assert a.patch(f"{BASE}/{nid}", {"name": "외 관"}, key="p6").status_code == 422  # 다른 항목과 키 충돌
+    assert a.patch(f"{BASE}/{nid}", {"name": "외 관"}, key="p6").status_code == 200  # 외관(단위 없음)과 단위가 달라 충돌 아님
     r1 = a.patch(f"{BASE}/{nid}", {"name": "점도(25℃)"}, key="p7")
     r2 = a.patch(f"{BASE}/{nid}", {"name": "점도(25℃)"}, key="p7")
     assert (r1.json()["data"]["replayed"], r2.json()["data"]["replayed"]) == (False, True)
     assert a.patch(f"{BASE}/{nid}", {"name": "다른"}, key="p7").status_code == 409
     item = [i for i in a.get(BASE).json()["data"] if i["id"] == nid][0]
-    from apps.core.validation import norm_key
+    from apps.core.validation import item_key
 
-    assert item["key"] == norm_key("점도(25℃)")
+    assert item["key"] == item_key("점도(25℃)", "cP") == "점도(25°c)cp"
+    other = make(a, name="경도", unit="H").json()["data"]["id"]
+    assert a.patch(f"{BASE}/{other}", {"name": "점도(25℃)"}, key="p9").status_code == 200  # 단위가 달라 통과
+    assert a.patch(f"{BASE}/{other}", {"unit": "cP"}, key="p10").status_code == 422  # 단위만 바꿔도 충돌 재검사
     assert a.patch(f"{BASE}/00000000-0000-4000-8000-000000000000", {"active": False}, key="p8").status_code == 404
     assert a.patch(f"{BASE}/{nid}", {"active": False}).status_code == 400  # Idempotency-Key 없음
     # 같은 요청키 재전송
@@ -104,27 +108,29 @@ def test_migration_groups_metric_names_and_is_idempotent(make_user):
     p = create_project(a, ProjectInput("P-1", "합성"), meta())
     e = c.register_experiment(a, {"project_id": str(p), "code": "E-1", "title": "t"}, meta())
     s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
-    for name, unit in (("점도", "cP"), ("점 도", "cP"), ("점도", "mPa·s"), ("경도", "H")):
+    for name, unit in (("점도", "cP"), ("점 도", " cp "), ("점도", "mPa·s"), ("경도", "H")):
         c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "1", "value_status": "MEASURED", "unit": unit}, meta())
     assert MeasurementResult.objects.filter(item__isnull=False).count() == 0
     mig = importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk")
     mig.link_metric_names(registry, None)
     mig.link_metric_names(registry, None)
     items = {i.key: i for i in MeasurementItem.objects.all()}
-    assert set(items) == {"점도", "경도"} and all(i.created_by_id is None and i.kind == "NUMBER" for i in items.values())
-    assert (items["점도"].name, items["점도"].unit) == ("점도", "cP")  # 최빈 원문·최빈 단위
+    k = {"cP": "점도cp", "mPa": "점도mpa·s", "H": "경도h"}
+    assert set(items) == set(k.values()) and all(i.created_by_id is None and i.kind == "NUMBER" for i in items.values())  # 단위가 다르면 별개 항목
+    assert (items[k["cP"]].name, items[k["cP"]].unit) == ("점 도", "cP")  # 동률이면 사전순 첫째
+    assert {r.unit: r.item_id for r in MeasurementResult.objects.filter(metric_name="점도")} == {"cP": items[k["cP"]].id, "mPa·s": items[k["mPa"]].id}
     assert MeasurementResult.objects.filter(item__isnull=True).count() == 0
-    # 이관 뒤 자동 연결: 키가 같으면 기존 항목, 모르는 이름은 NULL
-    for name in ("점 도", "모름"):
-        m = c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "2", "value_status": "MEASURED", "unit": "cP"}, meta())
-        assert MeasurementResult.objects.get(id=m).item_id == (items["점도"].id if name == "점 도" else None)
+    # 이관 뒤 자동 연결: 이름+단위 키가 같으면 기존 항목, 모르는 이름·단위는 NULL
+    for name, unit, want in (("점 도", "cP", k["cP"]), ("점도", "Gardner", None), ("모름", "cP", None)):
+        m = c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "2", "value_status": "MEASURED", "unit": unit}, meta())
+        assert MeasurementResult.objects.get(id=m).item_id == (items[want].id if want else None)
     listed = c.list_samples(a, e)[0]["measurements"]
-    assert {x["item_id"] for x in listed} == {str(items["점도"].id), str(items["경도"].id), None}
+    assert {x["item_id"] for x in listed} == {str(i.id) for i in items.values()} | {None}
     # 이관 항목(created_by NULL)은 Author 누구나 고친다
     other = make_user("w5")
     from apps.measurements import services as ms
 
-    assert ms.update_item(actor_for(other), items["경도"].id, {"unit": "HB"}, meta()).replayed is False
+    assert ms.update_item(actor_for(other), items[k["H"]].id, {"unit": "HB"}, meta()).replayed is False
 
 
 def test_include_inactive_is_a_real_boolean(make_user, api):
@@ -165,4 +171,4 @@ def test_migration_truncates_overlong_legacy_key(make_user):
 
     historical = MigrationLoader(connection).project_state(("catalog", "0004_measurement_item_fk")).apps  # 실제 이관과 같이 save() 재정의 없는 모델
     importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk").link_metric_names(historical, None)
-    assert len(MeasurementItem.objects.get().key) == 200 and MeasurementResult.objects.filter(item__isnull=True).count() == 0
+    assert len(MeasurementItem.objects.get().key) == 202 and MeasurementResult.objects.filter(item__isnull=True).count() == 0

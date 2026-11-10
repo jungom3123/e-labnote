@@ -104,7 +104,7 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 
 | 엔터티 | 주요 필드 | 규칙 |
 |---|---|---|
-| MeasurementItem | id, name(200), key(200), unit(30, blank), kind(NUMBER/GRADE), grade_options(JSON list), active, created_by(**nullable**, PROTECT), created_at | `UNIQUE(key)` `uniq_measurement_item_key`, CHECK `measurement_item_kind`. `key = norm_key(name)` = NFKC → 소문자 → 모든 공백 제거(단위 제외, O-26). 삭제 금지(`delete()` 예외), 사용 중지만. 이름을 바꾸면 key 재계산. **`created_by` NULL = `metric_name` 이관으로 생긴 항목**이며 "만든 사람"이 없어 Author 누구나 고친다(D-26의 "첫 버전 작성자" 판정과 다른 점) |
+| MeasurementItem | id, name(200), key(320), unit(30, blank), kind(NUMBER/GRADE, T31에서 TEXT 추가 A-64), grade_options(JSON list), active, created_by(**nullable**, PROTECT), created_at | `UNIQUE(key)` `uniq_measurement_item_key`, CHECK `measurement_item_kind`. `key` = 정규화한 이름 + `` + 정규화한 단위(각각 NFKC → 소문자 → 모든 공백 제거). 단위가 다르면 다른 항목(A-62). 삭제 금지(`delete()` 예외), 사용 중지만. 이름·단위를 바꾸면 key 재계산. **`created_by` NULL = `metric_name` 이관으로 생긴 항목**이며 "만든 사람"이 없어 Author 누구나 고친다(D-26의 "첫 버전 작성자" 판정과 다른 점) |
 | MeasurementTemplate | id, name(200), active, created_by(NOT NULL, PROTECT), created_at | 삭제 금지, 사용 중지만. 이름 유일성 없음. `is_default` 없음(프로젝트별 기본 템플릿은 T31) |
 | MeasurementTemplateVersion | id, template_id, version_no, item_ids(JSON list of UUID str, 순서 보존), created_by, created_at | 불변(`ImmutableModel`). `UNIQUE(template_id, version_no)` `uniq_measurement_template_version`. 생성 시 `item_ids`는 1개 이상·중복 없음·모두 존재하고 `active`인 항목. 항목 **ID**를 가리키므로 스냅샷이 아니다 — 항목 이름·단위를 고치면 모든 버전이 새 값으로 보인다(감사기록 `measurement_item.updated`에 전·후 요약) |
 

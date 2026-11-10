@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  addVersion, clientKey, createItem, createTemplate, useSubmitKey, errorText, getTemplate, itemLabel, listItems, listTemplates, retireTemplate,
+  addVersion, clientKey, createItem, itemKey, createTemplate, useSubmitKey, errorText, getTemplate, itemLabel, listItems, listTemplates, retireTemplate,
   searchItems, splitOptions, updateItem, type Item, type NewItem, type TemplateDetail, type TemplateSummary,
 } from "./api";
 import type { JsonBody } from "../../api/client";
@@ -110,7 +110,7 @@ function ItemCreate({ run }: { run: Run }) {
     };
   }, [name, key]);
 
-  const dup = key ? similar.find((i) => i.key === key) : undefined;
+  const dup = key ? similar.find((i) => i.key === itemKey(name, unit)) : undefined;
   const near = key ? similar.filter((i) => i !== dup && i.key.startsWith(key)).slice(0, 5) : [];
   const body: NewItem = { name: name.trim(), unit: unit.trim(), kind, grade_options: kind === "GRADE" ? splitOptions(opts) : [] };
 
@@ -124,7 +124,7 @@ function ItemCreate({ run }: { run: Run }) {
         </select>
       </label>
       {kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
-      {dup && <p role="status">같은 이름의 항목이 이미 있습니다: {dup.name} ({dup.unit || "단위 없음"})</p>}
+      {dup && <p role="status">같은 이름과 단위의 항목이 이미 있습니다: {dup.name} ({dup.unit || "단위 없음"})</p>}
       {!dup && near.length > 0 && <p role="status">비슷한 항목: {near.map(itemLabel).join(", ")}</p>}
       <button className="primary" disabled={!key || !!dup}
         onClick={() => run(async () => { await createItem(body, submit.keyFor(JSON.stringify(body))); submit.done(); setName(""); setUnit(""); setOpts(""); })}>

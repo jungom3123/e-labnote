@@ -15,8 +15,13 @@ def norm_code(value, field="code") -> str:
 
 
 def norm_key(value) -> str:
-    """측정 항목 이름의 중복 판정 키. NFKC → 소문자 → 모든 공백 제거(프론트 clientKey와 같은 식). 단위는 넣지 않는다."""
+    """측정 항목 이름의 중복 판정 키. NFKC → 소문자 → 모든 공백 제거(프론트 clientKey와 같은 식). 단위는 item_key가 붙인다."""
     return "".join(unicodedata.normalize("NFKC", str(value or "")).lower().split())
+
+
+def item_key(name, unit) -> str:
+    """측정 항목 식별 키 = 이름키 + U+001F + 단위키(O-26: 단위가 다르면 다른 항목). 공백이 제거된 두 키 사이 구분자라 충돌하지 않는다."""
+    return f"{norm_key(name)}{norm_key(unit)}"
 
 
 def text(value, field, required=True, max_len=300) -> str:

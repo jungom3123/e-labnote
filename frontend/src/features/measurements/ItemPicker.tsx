@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { clientKey, createItem, errorText, itemLabel, searchItems, splitOptions, useSubmitKey, type Item } from "./api";
+import { createItem, itemKey, errorText, itemLabel, searchItems, splitOptions, useSubmitKey, type Item } from "./api";
 
 /** 항목 검색(200 ms 디바운스) + 없으면 바로 새 항목 만들기. */
 export function ItemPicker({ taken, onPick, onCreated }: { taken: string[]; onPick: (i: Item) => void; onCreated: () => void }) {
@@ -29,7 +29,7 @@ export function ItemPicker({ taken, onPick, onCreated }: { taken: string[]; onPi
     };
   }, [q]);
 
-  const exact = found.some((i) => i.key === clientKey(q));
+  const exact = found.some((i) => i.key === itemKey(q, unit));
 
   async function make() {
     const body = { name: q.trim(), unit: unit.trim(), kind, grade_options: kind === "GRADE" ? splitOptions(opts) : [] };

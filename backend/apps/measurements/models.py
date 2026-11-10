@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.core.models import ImmutableModel
-from apps.core.validation import norm_key
+from apps.core.validation import item_key
 
 
 class MeasurementItem(models.Model):
@@ -12,7 +12,7 @@ class MeasurementItem(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200)
-    key = models.CharField(max_length=200)
+    key = models.CharField(max_length=320)
     unit = models.CharField(max_length=30, blank=True)
     kind = models.CharField(max_length=10)
     grade_options = models.JSONField(default=list)
@@ -27,7 +27,7 @@ class MeasurementItem(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        self.key = norm_key(self.name)
+        self.key = item_key(self.name, self.unit)
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):

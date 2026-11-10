@@ -15,10 +15,18 @@ test("측정 항목·측정 템플릿을 만들고 버전을 쌓은 뒤 사용 �
   await expect(items).toContainText("점도 · cP · 숫자");
 
   await name.fill(" 점 도 ");
-  await expect(panel.getByRole("status")).toContainText("같은 이름의 항목이 이미 있습니다: 점도 (cP)");
+  await panel.getByLabel("단위", { exact: true }).fill(" cp ");
+  await expect(panel.getByRole("status")).toContainText("같은 이름과 단위의 항목이 이미 있습니다: 점도 (cP)");
   await expect(panel.getByRole("button", { name: "측정 항목 만들기" })).toBeDisabled();
 
+  // 단위가 다르면 다른 항목이다(O-26)
+  await name.fill("점도");
+  await panel.getByLabel("단위", { exact: true }).fill("Gardner");
+  await panel.getByRole("button", { name: "측정 항목 만들기" }).click();
+  await expect(items).toContainText("점도 · Gardner · 숫자");
+
   await name.fill("외관");
+  await panel.getByLabel("단위", { exact: true }).fill("");
   await panel.getByLabel("종류").selectOption("GRADE");
   await panel.getByLabel("등급 선택지", { exact: true }).fill("우수, 양호, 불량");
   await panel.getByRole("button", { name: "측정 항목 만들기" }).click();
@@ -32,7 +40,7 @@ test("측정 항목·측정 템플릿을 만들고 버전을 쌓은 뒤 사용 �
   await list.getByRole("button", { name: "새 버전" }).click();
   const editor = panel.getByRole("region", { name: "새 측정 템플릿 버전" });
   await editor.getByLabel("항목 검색").fill("점");
-  await editor.getByRole("list", { name: "항목 제안" }).getByRole("button", { name: /점도/ }).click();
+  await editor.getByRole("list", { name: "항목 제안" }).getByRole("button", { name: "점도 (cP)" }).click();
   await editor.getByLabel("항목 검색").fill("외");
   await editor.getByRole("list", { name: "항목 제안" }).getByRole("button", { name: /외관/ }).click();
   await editor.getByRole("button", { name: "버전 저장" }).click();

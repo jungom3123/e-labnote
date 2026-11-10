@@ -22,15 +22,15 @@ def link_metric_names(apps, schema_editor):
     Item = apps.get_model("measurements", "MeasurementItem")
     groups = {}
     for name, unit in Result.objects.values_list("metric_name", "unit"):
-        # NFKC 확장으로 200자를 넘는 키는 앞 200자로 자른다(잘린 키가 같으면 한 항목으로 묶임)
-        groups.setdefault(_norm_key(name)[:200], []).append((name, unit))
-    for key, rows in groups.items():
-        names = [n for n, _ in rows]
+        # (이름, 단위)가 다르면 다른 항목(O-26). NFKC 확장으로 길어진 키는 이름 200·단위 100자로 자른다(잘린 키가 같으면 한 항목으로 묶임)
+        groups.setdefault((_norm_key(name)[:200], _norm_key(unit)[:100]), []).append((name, unit))
+    for (nk, uk), rows in groups.items():
         item, _ = Item.objects.get_or_create(
-            key=key,
-            defaults=dict(name=_most_common(names), unit=_most_common(u for _, u in rows), kind="NUMBER", grade_options=[], created_by=None),
+            key=f"{nk}{uk}",  # core.validation.item_key와 같아야 함
+            defaults=dict(name=_most_common(n for n, _ in rows), unit=_most_common(u for _, u in rows), kind="NUMBER", grade_options=[], created_by=None),
         )
-        Result.objects.filter(metric_name__in=set(names), item__isnull=True).update(item=item)
+        for name, unit in set(rows):
+            Result.objects.filter(metric_name=name, unit=unit, item__isnull=True).update(item=item)
 
 
 class Migration(migrations.Migration):

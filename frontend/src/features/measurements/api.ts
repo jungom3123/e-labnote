@@ -14,6 +14,9 @@ export type NewItem = { name: string; unit: string; kind: Item["kind"]; grade_op
 
 /** 서버 core.validation.norm_key와 같은 식(NFKC → 소문자 → 공백 제거). 서버가 최종 판정한다. */
 export const clientKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+
+// 서버 item_key와 같은 식: 단위가 다르면 다른 항목(O-26)
+export const itemKey = (name: string, unit: string) => `${clientKey(name)}\u001f${clientKey(unit)}`;
 export const splitOptions = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 export const errorText = (e: Error) => (e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : e.message);
 export const itemLabel = (i: Item) => `${i.name} (${i.unit || "단위 없음"})`;

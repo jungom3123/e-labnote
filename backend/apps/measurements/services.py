@@ -10,7 +10,7 @@ from apps.authorization.services import authorize
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef, VersionRef
 from apps.core.errors import StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
-from apps.core.validation import get_or_404 as _get, norm_key, text
+from apps.core.validation import get_or_404 as _get, item_key, norm_key, text
 from apps.measurements.models import MeasurementItem, MeasurementTemplate, MeasurementTemplateVersion
 
 KINDS = ("NUMBER", "GRADE")
@@ -27,15 +27,16 @@ def _item_view(i: MeasurementItem) -> dict:
 
 
 def _dup_error(existing: MeasurementItem):
-    return ValidationFailedError(fields={"name": f"같은 이름의 항목이 이미 있습니다: {existing.name} ({existing.unit or '단위 없음'})"})
+    return ValidationFailedError(fields={"name": f"같은 이름과 단위의 항목이 이미 있습니다: {existing.name} ({existing.unit or '단위 없음'})"})
 
 
-def _name_key(name) -> str:
-    """NFKC가 이름을 늘릴 수 있어(예: ㈜ → (주)) 정규화 키 길이도 열 길이 안이어야 한다."""
-    key = norm_key(name)
-    if len(key) > 200:
+def _item_key(name, unit) -> str:
+    """NFKC가 문자열을 늘릴 수 있어(예: ㈜ → (주)) 이름키 200·단위키 100자 안이어야 열 길이(320)에 들어간다."""
+    if len(norm_key(name)) > 200:
         raise ValidationFailedError(fields={"name": "값을 확인하세요."})
-    return key
+    if len(norm_key(unit)) > 100:
+        raise ValidationFailedError(fields={"unit": "값을 확인하세요."})
+    return item_key(name, unit)
 
 
 def _check_unit(kind, raw) -> str:
@@ -76,7 +77,7 @@ def create_item(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     if kind not in KINDS:
         raise ValidationFailedError(fields={"kind": "NUMBER 또는 GRADE여야 합니다."})
     unit, grades = _check_unit(kind, data.get("unit")), _check_grades(kind, data.get("grade_options"))
-    key = _name_key(name)
+    key = _item_key(name, unit)
 
     def apply():  # 중복 판정은 run_once 안에서: 같은 요청키 재전송은 422가 아니라 재생이어야 한다
         dup = MeasurementItem.objects.filter(key=key).first()
@@ -91,7 +92,7 @@ def create_item(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
         return i.id, 0
 
     payload = {"name": name, "unit": unit, "kind": kind, "grade_options": grades}
-    return run_once(actor, "measurement_items.create", key, meta, payload, apply).resource_id
+    return run_once(actor, "measurement_items.create", norm_key(name), meta, payload, apply).resource_id
 
 
 def update_item(actor: ActorContext, item_id, data: dict, meta: CommandMeta) -> MutationResult:
@@ -104,11 +105,12 @@ def update_item(actor: ActorContext, item_id, data: dict, meta: CommandMeta) -> 
     patch = {}
     if "name" in data:
         patch["name"] = text(data["name"], "name", max_len=200)
-        dup = MeasurementItem.objects.filter(key=_name_key(patch["name"])).exclude(id=item.id).first()
-        if dup:
-            raise _dup_error(dup)
     if "unit" in data:
         patch["unit"] = _check_unit(item.kind, data["unit"])
+    if "name" in patch or "unit" in patch:  # 이름·단위 중 하나라도 바뀌면 (이름, 단위) 중복을 다시 본다
+        dup = MeasurementItem.objects.filter(key=_item_key(patch.get("name", item.name), patch.get("unit", item.unit))).exclude(id=item.id).first()
+        if dup:
+            raise _dup_error(dup)
     if "grade_options" in data:
         patch["grade_options"] = _check_grades(item.kind, data["grade_options"])
     if "active" in data:
@@ -125,7 +127,7 @@ def update_item(actor: ActorContext, item_id, data: dict, meta: CommandMeta) -> 
             with transaction.atomic():
                 locked.save()
         except IntegrityError:
-            raise _dup_error(MeasurementItem.objects.get(key=norm_key(locked.name)))
+            raise _dup_error(MeasurementItem.objects.get(key=item_key(locked.name, locked.unit)))
         append_event(actor, "measurement_item.updated", ResourceRef("measurement_item", item.id), meta, before_ref="; ".join(f"{k}={b}" for k, (b, _) in diff.items())[:500],
                      after_ref="; ".join(f"{k}={a}" for k, (_, a) in diff.items())[:500])
         return item.id, 0
