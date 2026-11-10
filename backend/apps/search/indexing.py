@@ -67,13 +67,16 @@ def index_draft(note) -> None:
         return
     d = NoteWorkingCopy.objects.select_related("primary_experiment", "primary_formulation_version__formulation").get(note=note)
     fv = d.primary_formulation_version
+    exp = d.primary_experiment
+    if exp and exp.status != "SUBMITTED" and not exp.created_by_id == note.author_user_id == note.responsible_user_id:
+        exp = None  # 인계 뒤 남의 초안 실험의 번호·시료·로트는 색인하지 않는다(A-69)
     _upsert(
         "note_draft", note.id, kind="DRAFT", note_id=note.id, project_id=note.project_id, is_latest=True, state="DRAFT",
         display_number=note.display_number, title=d.title,
         body_text="\n".join([d.purpose, d.result_summary, d.interpretation, d.formulation_description, _body_text(d.body_json),
                              *note.attachments.values_list("caption", flat=True)]),
-        codes=_codes(note.display_number, d.primary_experiment and d.primary_experiment.code, fv and fv.formulation.code,
-                     *_experiment_codes(d.primary_experiment_id)),
+        codes=_codes(note.display_number, exp and exp.code, fv and fv.formulation.code,
+                     *_experiment_codes(exp and exp.id)),
         work_date=d.work_date, author_id=note.author_user_id, responsible_id=note.responsible_user_id,
     )
 

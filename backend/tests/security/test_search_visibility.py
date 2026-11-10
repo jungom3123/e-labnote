@@ -48,9 +48,9 @@ def finalized(world, project, **extra):
 
 
 def experiment(world, project, code):
-    from apps.catalog.services import register_experiment
+    from apps.catalog.models import Experiment
 
-    return register_experiment(actor_for(world.admin), {"project_id": project, "code": code, "title": f"실험 {code}"}, meta())
+    return Experiment.objects.create(project_id=project, code=code, title=f"실험 {code}", status="SUBMITTED", created_by_id=world.admin.id).id
 
 
 def test_exact_code_match_ranks_first_and_codes_are_not_merged(world):

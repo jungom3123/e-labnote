@@ -108,17 +108,17 @@ def test_template_body_is_copied_at_creation(admin, project):
 
 
 def test_same_experiment_in_many_notes_but_not_other_project(admin, project, project2):
-    from apps.catalog.services import register_experiment
     from apps.core.errors import ValidationFailedError
+    from tests.conftest import new_experiment
 
     a = actor_for(admin)
-    exp = register_experiment(a, {"project_id": project, "code": "0012", "title": "t"}, meta())
-    other = register_experiment(a, {"project_id": project2, "code": "E", "title": "t"}, meta())
+    exp = new_experiment(admin, project, work_date="2026-04-01")
+    other = new_experiment(admin, project2)
     linked = {"primary_experiment_state": "LINKED", "primary_experiment_id": str(exp)}
     for _ in range(2):
         v = create(admin, project)
         save(admin, v, linked)
-        assert notes().get_draft(a, v.note_id)["primary_experiment"]["code"] == "0012"
+        assert notes().get_draft(a, v.note_id)["primary_experiment"]["code"] == "P-1-T260401"
     v = create(admin, project)
     with pytest.raises(ValidationFailedError):
         save(admin, v, {"primary_experiment_state": "LINKED", "primary_experiment_id": str(other)})

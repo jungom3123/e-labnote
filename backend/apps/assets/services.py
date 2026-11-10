@@ -137,10 +137,26 @@ def _version_view(v: AssetVersion) -> dict:
     }
 
 
+def hidden_versions(user_id):
+    """O-36: '실험 첨부' 묶음의 원본 버전은 제출된 실험에 붙기 전에는 올린 사람만 본다(버전마다 판정).
+    열람·미리보기·내려받기·추출·목록·검색·다른 기록에 연결·내보내기가 모두 이 한 곳을 지난다."""
+    from apps.catalog.experiments import ATTACHMENT_COLLECTION
+    from apps.catalog.models import ExperimentAttachment
+
+    published = ExperimentAttachment.objects.filter(experiment__status="SUBMITTED").values("asset_version_id")
+    return (AssetVersion.objects.filter(asset__collection__scope="LAB", asset__collection__name=ATTACHMENT_COLLECTION)
+            .exclude(uploaded_by_id=user_id).exclude(id__in=published))
+
+
 def _readable_version(actor: ActorContext, version_id, action="assets.read") -> AssetVersion:
     v = get_or_404(AssetVersion, version_id, "version_id")
+    if hidden_versions(actor.user_id).filter(id=v.id).exists():
+        raise NotFoundError()
     authorize(actor, action, _coll_ref(v.asset.collection_id))
     return v
+
+
+readable_version = _readable_version  # 다른 모듈이 원본 버전을 참조할 때 쓰는 공용 검사
 
 
 def get_version(actor: ActorContext, version_id) -> dict:
@@ -151,8 +167,11 @@ def list_assets(actor: ActorContext, collection_id) -> list:
     coll = get_or_404(Collection, collection_id, "collection_id")
     authorize(actor, "assets.read", _coll_ref(coll.id))
     out = []
+    hidden = hidden_versions(actor.user_id).values("id")
     for a in coll.assets.order_by("display_name"):
-        latest = a.versions.order_by("-version_no").first()
+        latest = a.versions.exclude(id__in=hidden).order_by("-version_no").first()
+        if latest is None and a.versions.exists():
+            continue  # 보이는 버전이 없다
         out.append({"id": str(a.id), "display_name": a.display_name, **({
             "version_id": str(latest.id), "version_no": latest.version_no,
             "scan_state": latest.scan.state, "extraction_status": _extraction_status(latest),

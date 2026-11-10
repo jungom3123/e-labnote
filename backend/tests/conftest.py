@@ -107,3 +107,14 @@ def meta(key=None, reason="시험"):
     from apps.core.contracts import CommandMeta
 
     return CommandMeta(request_id="test", idempotency_key=key or uuid.uuid4().hex, reason=reason)
+
+
+def new_experiment(user, project, *, submit=True, **data):
+    """실험 하나를 만든다(번호는 서버가 붙임). 기본은 제출까지 해서 모두에게 보이게 한다. 반환: 실험 ID."""
+    from apps.catalog import experiments
+
+    a = actor_for(user)
+    eid = experiments.register_experiment(a, {"project_id": str(project), **data}, meta())
+    if submit:
+        experiments.submit_experiment(a, eid, 0, meta())
+    return eid

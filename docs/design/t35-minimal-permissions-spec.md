@@ -81,7 +81,7 @@
 
 | action | 규칙 | 호출부(file:line) |
 |---|---|---|
-| `notes.read` | LOGIN | analytics/services.py:25 · catalog/services.py:39,119,445 · imports/table.py:221 · imports/insert.py:71 · notes/services.py:84 · notes/submission.py:219 |
+| `notes.read` | LOGIN | analytics/services.py:25 · catalog/services.py:39,119,445 · imports/table.py:221 · imports/insert.py:71 · notes/services.py:84 · notes/submission.py:219 · catalog/experiments.py:`readable`(T30, 제출된 실험) |
 | `catalog.read` | LOGIN | templates/services.py:121,127,135 · catalog/services.py:163(`_collection`),190,201,259,284,306,325,377,382 · notes/services.py:302 |
 | `assets.read` | LOGIN | assets/services.py:142,152 · catalog/services.py:331 · imports/extraction_insert.py:28 · notes/submission.py:33 · notes/copies.py:61 |
 | `assets.download` | LOGIN | assets/services.py:142(`fetch_asset` download) |
@@ -89,7 +89,7 @@
 | `projects.create` | LOGIN | projects/services.py:76,215,231,243,268 |
 | `exports.create` | LOGIN | exports/services.py:30 |
 | `assets.upload` | CREATOR_OR_ANY (`owner_id` = 기존 `Asset.owner_user_id`, 새 Asset이면 None) | assets/services.py:65 |
-| `notes.draft.read` | OWNER (호출부가 `responsible_user_id`·`author_user_id`를 넘김, A-29·A-30) | notes/services.py:77,84 · notes/submission.py:221 |
+| `notes.draft.read` | OWNER (호출부가 `responsible_user_id`·`author_user_id`를 넘김, A-29·A-30) | notes/services.py:77,84 · notes/submission.py:221 · catalog/experiments.py:`readable`(T30, 실험 초안·폐기본 owner=`created_by`, 아니면 404) |
 | `notes.create` | AUTHOR | notes/services.py:158 · notes/submission.py:290 · notes/copies.py:46 · catalog/services.py:45(`_project_write`) · catalog/numbering.py:118 |
 | `notes.edit` · `notes.submit` · `notes.amend` | AUTHOR ∧ OWNER (`owner_id` = `responsible_user_id`) | notes/services.py:88,206,208,428 · notes/submission.py:123,197,208 |
 | `notes.review` | APPROVER (target은 무시, A-53) | reviews/services.py:21 · notes/submission.py:110,224 |
@@ -101,7 +101,7 @@
 | `permissions.manage` | MANAGER | authorization/services.py(역할 편집) · catalog/services.py:68(LAB 묶음) |
 | `users.manage` | MANAGER | accounts/services.py:33,40(`list_users`),182 |
 | `operations.view` | MANAGER | operations/services.py:194,213,222,232,279,298 |
-| `catalog.manage` · `templates.manage` | target이 `project`(PROJECT 범위 묶음) → AUTHOR ∧ (소유자 없음 ∨ 본인)(T29, 2026-11-11, D-34 ⑥ — 배합 소유자는 `creator_of("formulation.registered")`, 없으면 `formulation.issued`); target이 `collection` → CREATOR_OR_ANY | catalog/services.py:33,172,243,320 · templates/services.py:63,76,94,110 · imports/table.py:`save_row`(T29) |
+| `catalog.manage` · `templates.manage` | target이 `project`(PROJECT 범위 묶음) → AUTHOR ∧ (소유자 없음 ∨ 본인)(T29, 2026-11-11, D-34 ⑥ — 배합 소유자는 `creator_of("formulation.registered")`, 없으면 `formulation.issued`); target이 `collection` → CREATOR_OR_ANY | catalog/services.py:33,172,243,320 · templates/services.py:63,76,94,110 · imports/table.py:`save_row`(T29) · catalog/experiments.py:`writable`(T30, owner=`Experiment.created_by`) |
 | **삭제** `projects.manage` `projects.members.manage` `assets.copy_out` `exports.archive_all` | 규칙표에 없음 → 거부 | 호출부도 함께 삭제(4장) |
 
 `mode_policy.REVIEW_ONLY_ACTIONS`는 그대로 둔다(`notes.read`·`notes.draft.read`·`notes.review`·`comments.write`·`catalog.read`·`assets.read`). 검토 전용 세션에서 `assets.download`·`audit.read`·`notes.create` 등은 여전히 `MODE_RESTRICTED`다.

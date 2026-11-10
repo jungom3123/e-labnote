@@ -48,7 +48,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 |---|---|---|
 | `notes.read`, `catalog.read`, `assets.read`, `assets.download`, `audit.read`, `projects.create`, `exports.create` | 로그인 | 제출본·자료·원본·변경 이력(O-19 임시 기준) 열람, 프로젝트 생성, 내보내기 생성. `catalog.read`는 측정 항목·측정 템플릿 열람도 포함(T28) |
 | `assets.upload` | 새 원본: 로그인 / 기존 원본의 새 버전: `Asset.owner_user` | 원본 업로드 |
-| `notes.draft.read` | 소유자(작성자 또는 담당자) | 초안 열람(A-29). 다른 사람은 Manager라도 404 |
+| `notes.draft.read` | 소유자(작성자 또는 담당자) | 초안 열람(A-29). 다른 사람은 Manager라도 404. T30: 실험 초안·폐기본도 이 action(owner=`created_by`)으로 판정하고 아니면 404(A-69·A-75) |
 | `notes.create` | Author(어느 프로젝트든, 공통 업무 포함, A-57) | 노트·실험·배합표 행·시료·측정 등록, 배합번호 발급 |
 | `notes.edit`, `notes.submit`, `notes.amend` | Author **이고** 담당자(`responsible_user`) 본인 | 초안 수정·제출·정정 |
 | `notes.review` | Approver(시스템 전체, A-53) | 검토·승인·반려. 자기 승인 금지는 별도 검사 |
@@ -58,7 +58,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | `catalog.manage`, `templates.manage` | PROJECT 범위 묶음(배합표): Author **이고** (`owner_id`가 None 또는 본인)(T29, D-34 ⑥). ~~배합 행의 `owner_id`는 `creator_of("formulation.registered")`, 없으면 `creator_of("formulation.issued")` — 번호만 발급한 행도 발급한 사람만 고친다. `owner_id`를 넘기지 않는 열·단위·표 생성은 Author 판정 그대로~~ **2026-11-11 A-66·D-35 ③(설계 제안):** `owner_id` = **배합표 소유자**(표 생성 감사기록 행위자 → `Project.created_by` → 없으면 None). 행 발급·행 저장·열·단위·붙여넣기·이름·역할 수정 모두 이 검사. 표 생성·표 복사는 Author 판정만 / 그 밖: 새 항목은 로그인, 기존 항목의 새 버전·사용 중지는 만든 사람(등록 감사기록의 행위자: `template.created`·`formulation.registered`). 기본 템플릿 지정은 묶음 전체 속성이라 묶음 소유자(PERSONAL은 주인, PROJECT는 Author, LAB은 Manager) | 자료·템플릿 등록·개정 |
 | `measurements.manage` (T28) | Author **이고** (`owner_id`가 None — 새 항목·새 템플릿 — 또는 `owner_id == 본인`). 이관으로 생긴 항목(`created_by` NULL)은 `owner_id=None`이라 Author 누구나 | 측정 항목 생성·수정(이름·단위·등급 선택지·사용 중지), 측정 템플릿 생성·새 버전·사용 중지. Approver는 못 만든다(A-61). `created_by`를 모델에 기록하므로 D-26처럼 감사기록을 뒤지지 않는다(D-33). REVIEW_ONLY 세션은 쓰기 403 `MODE_RESTRICTED` |
 
-삭제된 action: `projects.manage`(→ `projects.update`·`projects.archive`), `projects.members.manage`, `assets.copy_out`, `exports.archive_all`. 정책 버전 `2026-11-10.1` → A-57 구현 뒤 `2026-11-11.1`(D-31, 설계 제안) → T28 `measurements.manage` 추가 뒤 `2026-11-11.2` → T29 `_collection_rule` project 가지 소유자 검사 뒤 `2026-11-11.3`. A-66 표 단위 소유자 반영 때 다음 정책 버전으로 올린다(D-35, 미구현).
+삭제된 action: `projects.manage`(→ `projects.update`·`projects.archive`), `projects.members.manage`, `assets.copy_out`, `exports.archive_all`. 정책 버전 `2026-11-10.1` → A-57 구현 뒤 `2026-11-11.1`(D-31, 설계 제안) → T28 `measurements.manage` 추가 뒤 `2026-11-11.2` → T29 `_collection_rule` project 가지 소유자 검사 뒤 `2026-11-11.3`. A-66 표 단위 소유자 반영 때 다음 정책 버전으로 올린다(D-35, 미구현). T30은 새 action 없이 기존 규칙만 쓴다(정책 버전 그대로 `2026-11-11.3`): 실험 읽기 `notes.read`(초안·폐기본은 `notes.draft.read` owner=`created_by`, 아니면 404), 생성 `notes.create`, 수정·제출·폐기·칸·배합 연결·차시 삭제·불러오기·첨부는 `catalog.manage` owner=`created_by`(Author ∧ 본인, 프로젝트 ACTIVE). 다른 Author가 제출된 남의 실험에 쓰면 403, 남의 초안이면 404(D-36).
 
 초안 공개(A-29 확정): 작성자·담당자만 열람한다. 유일한 예외는 공식 담당 인계(A-30)이며 인계 대상은 Author다(A-57, 프로젝트 무관). ~~Author와 Approver는 한 사람이 겸할 수 있다(A-53, D-24 대체).~~ Author와 Approver는 한 계정이 함께 가질 수 없다 — 계정마다 둘 중 하나이며 Manager가 토글한다(A-61, 2026-11-11). 자기 검토는 금지이며 최초 작성자·담당자·실제 제출자가 검토자로 지정되거나 결정하는 것을 서버가 거부한다. 담당 인계는 DRAFT·RETURNED 노트만 된다(그 밖은 409). 마지막 활성 Manager의 Manager 해제는 대체 Manager 없이는 막는다. 만든 사람이 비활성화된 템플릿·배합은 아무도 고치지 않는다 — Author가 복사하거나 새로 만든다(A-58).
 
@@ -207,8 +207,17 @@ Content-Type: application/json
 | Method | 경로 | 계약 |
 |---|---|---|
 | GET / POST | /collections | 전체 자료 묶음 조회/생성(PERSONAL 누구나, PROJECT 그 프로젝트 생성자 또는 Manager, LAB Manager). 묶음 개념은 A-56으로 삭제 예정 |
-| GET / POST | /experiments | 프로젝트별 실험 조회(로그인)/번호 등록(Author) |
-| GET / PATCH | /experiments/{id} | 메타데이터 조회/수정(Author). 과거 노트의 고정 표시값은 그대로 |
+| GET / POST | /experiments | **T30:** 조회 `?project_id=&q=&mine=1`(모두 선택, 로그인, 남의 초안·폐기본 제외, 최대 200건). 생성 `{project_id, work_date?, title?, copy_from?}`(Author, 프로젝트 ACTIVE) → 201 `{id, code}`, 상태 `DRAFT`, 번호 자동(`code`를 보내면 422, A-63·A-73) |
+| GET / PATCH | /experiments/{id} | **T30:** 조회 → `ExperimentView`(필드·칸·차시·경고·첨부, 남의 초안 404). 수정 `{expected_row_version, title?, purpose?, method?, conclusion?}`(만든 사람만, 그 밖의 키 422). 과거 노트의 고정 표시값은 그대로 |
+| POST | /experiments/{id}/submit | `{expected_row_version}` → 공개 전환 `SUBMITTED`(한 방향, 제출 뒤에도 만든 사람이 고침 — A-72). 두 번째 제출 409 |
+| POST | /experiments/{id}/discard | `{reason}`(필수, 500자 이내) + `Idempotency-Key` → 200 `{id, status: "VOID", row_version}`. 만든 사람만·초안만(A-75): 남의 초안 404, 남의 제출 실험 403, `DRAFT`가 아니면 409. 감사 `experiment.discarded` |
+| PUT | /experiments/{id}/slots | 배합 칸 전체 교체 1~6개(id 없는 원소 = 새 칸, 배합이 든 칸 삭제 422) |
+| POST | /experiments/{id}/load-from | `{expected_row_version, source_id}` → 목적·방법(덮어씀)·칸 구성(차시가 없을 때만) 복사, `{experiment, slots_kept}` |
+| POST | /experiments/{id}/formulation-links | 배합 연결 명령 하나(번호 입력 `text`+`table_id?` / 집어 놓기 `formulation_ids` / `run_id` 한 칸 교체 / `clear`). 해석된 것만 저장(부분 저장), 나머지 `unresolved[{text, reason, message}]`. 연결 시점 최신 버전 고정, 같은 프로젝트 배합만, 결과가 있는 차시의 채워진 칸 변경 409 |
+| DELETE | /experiments/{id}/runs/{rid} | `?expected_row_version=` 차시 삭제(시료·로트 기록이 있으면 409). 번호는 다시 쓰지 않는다 |
+| POST | /experiments/{id}/attachment-uploads | `{filename, byte_size}` → 201 업로드 ID(만든 사람 검사 뒤 LAB 묶음 `실험 첨부`에 `assets.begin_upload`, 415·413 그대로) |
+| POST / DELETE | /experiments/{id}/attachments, /experiments/{id}/attachments/{aid} | 첨부 연결 `{asset_version_id, caption?}`(중복은 한 줄) / 연결 해제(원본 보존). `row_version` 안 올림. 제출 전 실험의 첨부 원본과 붙이지 않은 `실험 첨부` 원본은 올린 사람에게만 보인다(A-77, 다른 사람에게는 자료 목록·열람·내려받기·검색·내보내기에서 404·제외) |
+| GET | /projects/{id}/formulations | `?q=&table_id=` 배합 자동완성(로그인, `code_key` 부분 일치, 표 순서 → `seq`, 최대 20건, 버전 없는 행은 `latest_version_id: null`) |
 | GET / POST | /materials, /material-lots | 원료·로트 참조 등록(로그인, 배합표 묶음은 Author)·조회. 수량·위치 필드 없음. T29: `GET /materials?q=`는 `code`·`name`·`aliases`의 정규화 값(`norm_key`) 부분 일치, `name` 순 최대 20건, `collection_id`와 함께 쓸 수 있고 둘 다 없으면 전체 |
 | GET / POST | /formulations | 배합 식별 정보 |
 | POST | /formulations/{id}/versions | 정식 또는 번호 참조용 고정 버전. 배합표 행은 Author ∧ (소유자 없음 ∨ 본인), 소유자 = ~~`creator_of`(T29, §2)~~ 배합표 소유자(A-66, §2) |
@@ -234,7 +243,7 @@ Content-Type: application/json
 | GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 로그인 사용자. T28에서도 `metric_name` 기준 그대로(T33에서 교체) |
 | POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 노트 수정 권한 |
 | POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(Author) |
-| GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록(Author). **T28:** `POST /measurement-results`의 요청(`metric_name` 자유 문자열)·응답은 그대로이고, 서버가 `norm_key(metric_name)`과 같은 키의 측정 항목이 있으면 `item`을 연결한다(없으면 NULL). `GET /experiments/{id}/samples`의 측정 항목에 `item_id`(uuid 또는 null) 추가 |
+| GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록(Author). **T30:** 계약은 그대로이고 가드만 바뀐다 — 보이지 않는 실험(남의 초안·폐기본)은 404, 쓰기는 실험을 만든 사람만. `POST /executions`의 `formulation_version_id`는 실험 첫 칸(`slots[0]`)의 `ExecutionFormulation`으로 저장. **T28:** `POST /measurement-results`의 요청(`metric_name` 자유 문자열)·응답은 그대로이고, 서버가 `norm_key(metric_name)`과 같은 키의 측정 항목이 있으면 `item`을 연결한다(없으면 NULL). `GET /experiments/{id}/samples`의 측정 항목에 `item_id`(uuid 또는 null) 추가 |
 | GET / POST | /source-documents | SDS/MSDS/TDS/COA/원본 문서 메타데이터 |
 | POST | /source-documents/{id}/versions | 원본 AssetVersion을 연결한 개정본(로그인 사용자, D-26) |
 | POST | /assets/uploads | 업로드 세션 생성, 대상 collection·길이·형식(기존 원본의 새 버전은 `owner_user`만) |
@@ -289,7 +298,7 @@ Idempotency-Key는 사용자·동작·대상에 결합한다. 같은 키·같은
 
 ## 9. 감사 이벤트 최소 목록
 
-`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`, `measurement_item.created`, `measurement_item.updated`, `measurement_template.created`, `measurement_template.version_created`, `measurement_template.retired`(T28), `formulation_table.created`, `formulation_table.column_added`, `formulation.issued`(복사는 `before_ref`=원본 번호), `formulation.registered`(붙여넣기 행마다, 소유자 판정에 씀)(T29).
+`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`, `measurement_item.created`, `measurement_item.updated`, `measurement_template.created`, `measurement_template.version_created`, `measurement_template.retired`(T28), `formulation_table.created`, `formulation_table.column_added`, `formulation.issued`(복사는 `before_ref`=원본 번호), `formulation.registered`(붙여넣기 행마다, 소유자 판정에 씀)(T29), `experiment.created`, `experiment.updated`(본문 대신 `필드#해시/길이`), `experiment.submitted`, `experiment.discarded`, `experiment.slots_changed`, `experiment.formulation_linked`, `experiment.formulation_unlinked`, `experiment.run_deleted`, `experiment.loaded_from`, `experiment.attachment_added`, `experiment.attachment_removed`(T30).
 
 `permission.changed`는 역할 변경(T35)에 남긴다(`before_ref`/`after_ref`에 `authz_epoch`, 사유 필수). 프로젝트 생성은 역할을 바꾸지 않으므로(A-57·D-31) 기록하지 않는다. 계정 생성 때의 기본 Author(A-61)는 변경이 아니라 기본값이므로 `user.invited`만 남긴다. `measurement_item.updated`는 바뀐 필드를 `before_ref`에 `name:점도→점도(25℃)` 식 요약으로 남긴다(항목 이름 수정이 과거 템플릿 버전의 표시를 바꾸므로 전·후를 추적하기 위해, T28 명세 11장).
 

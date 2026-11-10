@@ -6,7 +6,7 @@ import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 test("측정 결과를 원본 결과 기준으로 집계하고 미측정은 0으로 세지 않는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const projectId = (await createProject(page, { code: "ANA-1", name: "집계" })).json.data.id;
-  const exp = (await apiCall(page, "POST", "/experiments", { project_id: projectId, code: "E-1", title: "점도" })).json.data.id;
+  const exp = (await apiCall(page, "POST", "/experiments", { project_id: projectId, work_date: "2026-06-01", title: "점도" })).json.data.id;
   const s1 = (await apiCall(page, "POST", "/samples", { experiment_id: exp, code: "S-1" })).json.data.id;
   const s2 = (await apiCall(page, "POST", "/samples", { experiment_id: exp, code: "S-2" })).json.data.id;
 

@@ -183,3 +183,22 @@ def test_checkpoint_api(api, make_user):
     res = a.post(f"{path}/restore-checkpoint", {"checkpoint_id": cps[1]["id"], "expected_version": 2}, key="r1")
     assert res.status_code == 200 and res.json()["data"]["draft"]["title"] == "원래"
     assert res["ETag"] == f'"draft-{v.note_id}-3"'
+
+
+@pg_only
+@pytest.mark.django_db(transaction=True)
+def test_parallel_experiment_numbers_do_not_collide(make_user):
+    """AT-104: 같은 프로젝트·같은 실험일에 동시에 만들어도 번호가 겹치지 않는다."""
+    from apps.catalog import experiments
+    from apps.catalog.models import Experiment
+
+    admin = make_user("admin", admin=True)
+    from apps.projects.models import Project
+
+    make_note(admin)
+    p = Project.objects.get(code="P-1").id
+    a = actor_for(admin)
+    results = _parallel(6, lambda i: experiments.register_experiment(a, {"project_id": str(p), "work_date": "2026-04-01"}, meta()))
+    assert all(r[0] == "ok" for r in results), results
+    codes = sorted(Experiment.objects.filter(project_id=p).values_list("code", flat=True))
+    assert codes == ["P-1-T260401", "P-1-T260401-2", "P-1-T260401-3", "P-1-T260401-4", "P-1-T260401-5", "P-1-T260401-6"]

@@ -50,6 +50,13 @@ def list_events(actor: ActorContext, filters: dict) -> list:
             qs = qs.filter(at__lt=dt.datetime.fromisoformat(filters["before"]))
         except ValueError:
             raise ValidationFailedError(fields={"before": "ISO 8601 시각이어야 합니다."})
+    from apps.assets.services import hidden_versions
+    from apps.catalog.experiments import visible
+    from apps.catalog.models import Experiment
+
+    # 볼 수 없는 초안 실험과 제출 전 첨부 원본의 기록은 본문 대신 흔적도 보이지 않는다(A-69·O-36)
+    qs = qs.exclude(resource_type="experiment", resource_id__in=Experiment.objects.exclude(id__in=visible(actor).values("id")).values("id"))
+    qs = qs.exclude(resource_type="asset_version", resource_id__in=hidden_versions(actor.user_id).values("id"))
     events = list(qs.order_by("-at")[:PAGE])
     names = dict(User.objects.filter(id__in={e.actor_id for e in events if e.actor_id}).values_list("id", "display_name"))
     return [

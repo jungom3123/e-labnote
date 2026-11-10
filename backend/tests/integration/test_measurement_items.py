@@ -3,7 +3,7 @@ import importlib
 
 import pytest
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, meta, new_experiment
 
 pytestmark = pytest.mark.django_db
 BASE = "/api/v1/measurement-items"
@@ -106,7 +106,7 @@ def test_migration_groups_metric_names_and_is_idempotent(make_user):
     admin = make_user("adm", admin=True)
     a = actor_for(admin)
     p = create_project(a, ProjectInput("P-1", "합성"), meta())
-    e = c.register_experiment(a, {"project_id": str(p), "code": "E-1", "title": "t"}, meta())
+    e = new_experiment(admin, p)
     s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
     for name, unit in (("점도", "cP"), ("점 도", " cp "), ("점도", "mPa·s"), ("경도", "H")):
         c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "1", "value_status": "MEASURED", "unit": unit}, meta())
@@ -161,9 +161,10 @@ def test_migration_truncates_overlong_legacy_key(make_user):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    a = actor_for(make_user("adm2", admin=True))
+    adm2 = make_user("adm2", admin=True)
+    a = actor_for(adm2)
     p = create_project(a, ProjectInput("P-2", "합성"), meta())
-    e = c.register_experiment(a, {"project_id": str(p), "code": "E-1", "title": "t"}, meta())
+    e = new_experiment(adm2, p)
     s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
     c.record_measurement(a, {"sample_id": str(s), "metric_name": "㈜" * 100, "value": "1", "value_status": "MEASURED", "unit": "x"}, meta())
     from django.db import connection

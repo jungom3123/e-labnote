@@ -446,7 +446,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
 - **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
-- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29(2026-11-11) 외에는 아직 구현하지 않았다.
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29·T30(2026-11-11) 외에는 아직 구현하지 않았다.
 
 #### T35. 권한 최소화
 
@@ -485,6 +485,19 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [ ] 커밋: `feat: formulation page with multiple tables, material columns and row copy (T29, FR-029)`
 
 > **T29 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 pytest 377 passed·7 skipped(배합표 약어·표 소유자·표 복사 결정 A-65~A-67 반영 후), makemigrations --check 변경 없음, test_upgrade.sh 통과, 프론트 typecheck 통과·lint 오류 0. `npm run test:e2e` 67 passed. `ELN_TEST_PG=1` 미실행(두 스레드 동시 발급 시험은 PG 전용이라 skip). 코드 리뷰 지적(옛 등록 경로의 프로젝트 범위 번호 중복, 응답 순서, 한글 조합 중 Enter, 남의 행 저장 버튼, 콤보박스 blur)은 같은 변경에서 반영. 명세와 달리 구현한 점 — 배합 소유자를 첫 버전 `created_by`(D-26) 대신 감사기록 행위자 `creator_of`로 판정(번호만 있는 행도 발급자만), 붙여넣기 행마다 `formulation.registered`, `issue_formulation`을 `imports/table.py`로 이동, 쓰기 끝점이 표 ID·프로젝트 ID 모두 받음, 행 발급 응답에 호환용 `id`, 프로젝트 응답에 `formulation_format_stored`, 빈 행은 행 밖 blur·Enter에서 저장(AT-103은 Tab 두 번), 별칭 검색은 e2e 밖 — 는 [명세 10장](../design/t29-formulation-page-spec.md)에 적었다. 문서는 명세 8장대로 같은 날 갱신했다(결정 기록 D-34·O-27~O-30·A-18·A-27·A-49·A-63·D-23·D-26 비고, 데이터 모델 §3·§4, API·권한 §2·§6·§9, 아키텍처 모듈 표, T35 명세 §3, 기능 명세 SC-12·8.8, 기획안 계획 §2·§4·§6, 추적표, AT-099~AT-103, PRD FR-029, CHANGELOG, CLAUDE.md 첫 단락).
+
+#### T30. 실험 페이지
+
+- **요구사항:** FR-030(A-50 실험 페이지·배합 칸·차시, A-63 실험번호, A-69 초안 열람, A-70 로트 없음, A-72~A-77), FR-029(배합 연결)·FR-010(첨부)·FR-032(권한), NFR-008(옛 실험·차시 이관), AT-104~AT-110 · **선행:** T29 · **설계:** [T30 실험 페이지 명세](../design/t30-experiment-page-spec.md)(구현 모델 D-36, O-31~O-36 → A-72~A-77, 구현 편차 13장)
+- **경로(백엔드):** 새 파일 `backend/apps/catalog/experiments.py`(실험 서비스·`parse_entries`·`visible`), `backend/apps/catalog/{models,services,api}.py`, `backend/apps/catalog/migrations/0006_experiment_page.py`, `backend/apps/assets/services.py`(`hidden_versions`)·`audit/queries.py`·`exports/packager.py`(초안 첨부 숨김), `backend/apps/analytics/services.py`·`search/services.py`(초안 제외), `backend/apps/notes/{services,submission}.py`(대표 실험 가시성·제출 검사), `backend/apps/operations/backup.py`(옛 백업 `registration_status`), `ops/restore/test_upgrade.sh`(0006 확인) · **(프론트):** 새 폴더 `frontend/src/features/experiments/`(`api.ts`, `ExperimentsPanel.tsx`, `ExperimentDetailPage.tsx`, `FormulationEntry.tsx`, `FormulationPicker.tsx`, `ExperimentCombobox.tsx`, `AttachmentsArea.tsx`), `features/catalog/CatalogPage.tsx`, `features/nav/TopBar.tsx`, `main.tsx`
+- **인터페이스:** `visible(actor)`, `readable(actor, eid)`·`writable(actor, eid)`(새 action 없음 — `notes.read`/`notes.draft.read`/`catalog.manage` owner=`created_by`), `parse_entries(text)`. 끝점 `GET·POST /experiments`, `GET·PATCH /experiments/{eid}`, `POST …/submit`·`/discard`·`/load-from`·`/formulation-links`·`/attachment-uploads`·`/attachments`, `PUT …/slots`, `DELETE …/runs/{rid}`·`/attachments/{aid}`, `GET /projects/{pid}/formulations`(계약은 명세 6장·13장, API 문서 §6). `POST /executions`·`/samples`·`/measurement-results` 계약 유지
+- **시험 파일:** `backend/tests/integration/test_experiments.py`(AT-104·AT-106·AT-108), `backend/tests/integration/test_experiment_links.py`(AT-107), `backend/tests/security/test_experiment_permissions.py`(AT-105), 기존 시험의 `POST /experiments` 본문·기대 번호 갱신, `frontend/tests/e2e/experiment-page.spec.ts`(AT-109·AT-110), `catalog`·`search`·`analytics` spec 회귀
+- [x] 시험: 실험번호 자동 발급·동시 발급·`code` 422; 남의 초안 404(목록·검색·시료·분석·로트 추적·노트 연결·첨부 원본)·제출 뒤 전원 열람·만든 사람만 쓰기·초안 폐기; 필드·칸·불러오기·감사기록(해시·길이); 번호 입력 문법·부분 저장·고정 버전·차시 삭제 뒤 번호 미재사용; 첨부 업로드·형식·용량·연결 삭제 뒤 원본 보존; e2e 새 실험 → 번호 입력 → 칸 2개 → 첨부 → 불러오기, 공개 범위·키보드 집어 놓기.
+- [x] 구현: 모델 필드·새 모델 2개·마이그레이션(옛 행 `SUBMITTED`, 옛 차시 배합 `s1`), 실험 서비스·끝점·가드, 초안 첨부 숨김, 실험 목록 패널(`실험·원료` 화면)·상세 화면. 런처 타일 추가 없음(A-76).
+- [ ] 검증: `(cd backend && .venv/Scripts/python -m pytest -q && .venv/Scripts/python manage.py makemigrations --check) && bash ops/restore/test_upgrade.sh && (cd frontend && npm run typecheck && npm run lint && npm run test:e2e)`
+- [ ] 커밋: `feat: experiment page with slots, runs, formulation links and attachments (T30, FR-030)`
+
+> **T30 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 411 passed·9 skipped, `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과(옛 실험·차시 시드와 복원 경로 확인 포함), 프론트 typecheck·lint 오류 0, `npm run test:e2e` 69 passed. 보안 검토(초안 첨부 우회 2건·감사기록 노출 1건 등)와 코드 리뷰 지적은 같은 변경에서 반영. 복원 뒤 PostgreSQL 키 순서 재설정 누락(기존 문제)도 함께 고침. `ELN_TEST_PG=1`로 새 시험을 돌려 통과. 명세와 달리 구현한 점 — `Experiment.run_seq`(차시 번호 미재사용), `experiment_status`에 `VOID`, 초안 폐기 끝점 `POST /experiments/{eid}/discard`, 초안 첨부 숨김을 `assets/services.py` `hidden_versions` 한 곳에(버전 단위), 옛 백업 `registration_status` 변환, 옛 `POST /executions`는 첫 칸(`slots[0]`), 번호 구분자는 NFKC 뒤(전각 쉼표 동작), `test_upgrade.sh`가 옛 실험·차시 2개를 심어 확인 — 는 [명세 13장](../design/t30-experiment-page-spec.md)에 적었다. 결정 O-31~O-36은 A-72~A-77로 확정. 문서는 명세 11장대로 같은 날 갱신했다(결정 기록 D-36·O-31~O-36·A-72~A-77·A-49·A-50·A-52·A-63·A-69·A-70 비고, 데이터 모델 §4, API·권한 §2·§6, 아키텍처 모듈 표, T35 명세 §3.2, 홈 런처 설계 §4, 기능 명세 SC-15, 기획안 계획 §2·§4·§5·§6·§8.1, 추적표, AT-104~AT-110, PRD FR-030, CHANGELOG, CLAUDE.md 첫 단락).
 
 ## 8. 개발 순서와 병렬화 경계
 

@@ -7,6 +7,7 @@
 from decimal import Decimal
 
 from apps.authorization.services import authorize
+from apps.catalog.experiments import visible
 from apps.catalog.models import MeasurementResult
 from apps.core.contracts import ActorContext, ResourceRef
 from apps.core.errors import ValidationFailedError
@@ -28,7 +29,8 @@ def _project(actor, project_id) -> Project:
 
 def list_metrics(actor: ActorContext, project_id) -> list:
     p = _project(actor, project_id)
-    return sorted(set(MeasurementResult.objects.filter(sample__experiment__project=p).values_list("metric_name", flat=True)))
+    return sorted(set(MeasurementResult.objects.filter(sample__experiment__in=visible(actor), sample__experiment__project=p)
+                      .values_list("metric_name", flat=True)))
 
 
 def aggregate_measurements(actor: ActorContext, query: dict) -> dict:
@@ -36,7 +38,7 @@ def aggregate_measurements(actor: ActorContext, query: dict) -> dict:
     metric = str(query.get("metric_name") or "").strip()
     if not metric:
         raise ValidationFailedError(fields={"metric_name": "측정 항목을 고르세요."})
-    qs = (MeasurementResult.objects.filter(sample__experiment__project=p, metric_name=metric)
+    qs = (MeasurementResult.objects.filter(sample__experiment__in=visible(actor), sample__experiment__project=p, metric_name=metric)
           .select_related("sample__experiment").order_by("sample__experiment__code", "sample__code", "id"))
     codes = query.get("experiment_codes")
     if isinstance(codes, list) and codes:

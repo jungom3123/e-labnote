@@ -184,6 +184,43 @@ def verify_backup_files(source) -> dict:
             "manifest_status": manifest["status"]}
 
 
+def _upgrade_legacy_experiments(records: list) -> list:
+    """catalog 0006(T30) 이전 세트의 실험·수행 기록을 이관과 같게 바꾼다: 상태 이름·SUBMITTED, 차시 번호, 첫 칸(s1)의 배합."""
+    legacy = {r["pk"] for r in records if r["model"] == "catalog.experiment" and "status" not in r["fields"]}
+    if not legacy:
+        return records
+    by_exp = {}
+    for r in records:
+        if r["model"] == "catalog.experiment" and r["pk"] in legacy:
+            r["fields"].pop("registration_status", None)
+            r["fields"]["status"] = "SUBMITTED"
+        elif r["model"] == "catalog.executionrecord" and r["fields"]["experiment"] in legacy:
+            by_exp.setdefault(r["fields"]["experiment"], []).append(r)
+    extra, seq = [], {}
+    for eid, runs in by_exp.items():
+        for n, r in enumerate(sorted(runs, key=lambda r: (r["fields"]["executed_date"], r["pk"])), start=1):
+            r["fields"]["run_no"], seq[eid] = n, n
+            if r["fields"].get("formulation_version"):
+                extra.append({"model": "catalog.executionformulation",
+                              "fields": {"execution": r["pk"], "slot_id": "s1", "formulation_version": r["fields"]["formulation_version"]}})
+    for r in records:
+        if r["model"] == "catalog.experiment" and r["pk"] in seq:
+            r["fields"]["run_seq"] = seq[r["pk"]]
+    return records + extra
+
+
+def reset_sequences() -> None:
+    """PostgreSQL: 명시한 기본키로 복원한 표의 번호 순서를 최댓값 뒤로 맞춘다(안 하면 복원 뒤 첫 쓰기가 키 충돌)."""
+    if connection.vendor != "postgresql":
+        return
+    from django.apps import apps
+    from django.core.management.color import no_style
+
+    with connection.cursor() as cur:
+        for sql in connection.ops.sequence_reset_sql(no_style(), apps.get_models()):
+            cur.execute(sql)
+
+
 def restore_backup(source) -> dict:
     """빈 새 환경(마이그레이션 완료)에 세트를 복원한다. 운영 DB를 덮어쓰지 않도록 기존 사용자가 있으면 거부한다."""
     from django.conf import settings
@@ -208,9 +245,11 @@ def restore_backup(source) -> dict:
 
         Project.objects.filter(is_common=True).delete()  # 마이그레이션이 새로 만든 공통 업무 행 → 백업의 원래 행으로 대체
         with open(source / "db.json", encoding="utf-8") as f:
-            for obj in serializers.deserialize("json", f):
-                obj.save()
+            records = _upgrade_legacy_experiments(json.load(f))
+        for obj in serializers.deserialize("python", records):
+            obj.save()
     connection.check_constraints()
+    reset_sequences()
     return {"restored_assets": len(manifest["assets"]), "search_documents": rebuild_all()}
 
 

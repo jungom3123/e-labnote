@@ -55,10 +55,10 @@ def copy_note(actor: ActorContext, source_note_id, data: dict, meta: CommandMeta
         changes.update(primary_formulation_state="LINKED", primary_formulation_version_id=snap["primary_formulation_version_id"])
     attachments = [a["asset_version_id"] for a in snap.get("attachments", [])] if "attachments" in items else []
     if attachments:
-        from apps.assets.models import AssetVersion
+        from apps.assets.services import readable_version
 
-        for av in AssetVersion.objects.filter(id__in=attachments).select_related("asset"):
-            authorize(actor, "assets.read", ResourceRef("collection", av.asset.collection_id))
+        for av_id in attachments:
+            readable_version(actor, av_id)  # 숨긴 원본은 404
 
     def apply():
         view = create_note(actor, DraftCreateInput(project_id=source.project_id, work_date=work_date), meta)

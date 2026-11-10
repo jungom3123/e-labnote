@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from tests.conftest import actor_for, grant_author, meta
+from tests.conftest import actor_for, grant_author, meta, new_experiment
 
 pytestmark = pytest.mark.django_db
 
@@ -34,23 +34,20 @@ def coll(admin):
     return cat().create_collection(actor_for(admin), {"scope": "PERSONAL", "name": "내 자료"}, meta())
 
 
-def test_experiment_code_unique_per_project_and_leading_zero_kept(admin, project):
+def test_legacy_experiment_code_is_kept_and_new_codes_are_issued(admin, project):
+    """A-63: 옛 번호(앞자리 0)는 그대로 읽히고, 새 실험은 번호를 직접 받지 않는다."""
+    from apps.catalog.models import Experiment
     from apps.core.errors import ValidationFailedError
-    from apps.projects.contracts import ProjectInput
-    from apps.projects.services import create_project
 
     a = actor_for(admin)
-    e1 = cat().register_experiment(a, {"project_id": project, "code": " 0012 ", "title": "첫 실험"}, meta())
-    e2 = cat().register_experiment(a, {"project_id": project, "code": "12", "title": "다른 실험"}, meta())
-    assert e1 != e2
-    assert cat().get_experiment(a, e1)["code"] == "0012"
+    old = Experiment.objects.create(project_id=project, code="0012", title="옛 실험", status="SUBMITTED", created_by_id=admin.id)
+    from apps.catalog import experiments
+
+    assert experiments.get_experiment(a, old.id)["code"] == "0012"
     with pytest.raises(ValidationFailedError):
-        cat().register_experiment(a, {"project_id": project, "code": "0012", "title": "중복"}, meta())
-    other = create_project(a, ProjectInput("P-2", "다른"), meta())
-    grant_author(admin, other)
-    cat().register_experiment(a, {"project_id": other, "code": "0012", "title": "다른 프로젝트"}, meta())
-    codes = [x["code"] for x in cat().list_experiments(a, project)]
-    assert codes == ["0012", "12"]
+        experiments.register_experiment(a, {"project_id": project, "code": "0013"}, meta())
+    new = experiments.register_experiment(a, {"project_id": project, "work_date": "2026-04-01"}, meta())
+    assert experiments.get_experiment(a, new)["code"] == "P-1-T260401"
 
 
 def test_case_and_hyphen_are_not_merged(admin, coll):
@@ -64,7 +61,7 @@ def test_project_with_experiment_cannot_be_deleted(admin, project):
     from apps.core.errors import StateConflictError
     from apps.projects.services import delete_project
 
-    cat().register_experiment(actor_for(admin), {"project_id": project, "code": "E1", "title": "t"}, meta())
+    new_experiment(admin, project)
     with pytest.raises(StateConflictError):
         delete_project(actor_for(admin), project, meta())
 
@@ -77,7 +74,7 @@ def test_closed_project_blocks_new_experiment(admin, project):
     a = actor_for(admin)
     change_project_state(a, project, LifecycleInput("CLOSED", get_project(a, project)["row_version"], "종료"), meta())
     with pytest.raises(StateConflictError):
-        cat().register_experiment(a, {"project_id": project, "code": "E1", "title": "t"}, meta())
+        new_experiment(admin, project)
 
 
 def test_reference_only_vs_structured_formulation_versions(admin, coll):
@@ -134,7 +131,7 @@ def test_material_lot_coa_and_experiment_links(admin, project, coll):
     lot = cat().register_lot(a, {"material_id": mat, "supplier_lot_code": "0012A", "received_date": "2026-10-01"}, meta())
     doc = cat().register_document(a, {"collection_id": coll, "type": "COA", "title": "경화제 COA", "material_id": mat}, meta())
     dv = cat().add_document_version(a, doc, {"revision_code": "R1", "issued_date": "2026-09-30", "lot_ids": [str(lot)]}, meta())
-    exp = cat().register_experiment(a, {"project_id": project, "code": "E-1", "title": "경화 시험"}, meta())
+    exp = new_experiment(admin, project, work_date="2026-10-02", title="경화 시험")
     ex = cat().record_execution(a, {"experiment_id": exp, "executed_date": "2026-10-02", "materials": [
         {"material_lot_id": str(lot), "actual_value": "3.0", "unit": "g"}]}, meta())
     sample = cat().register_sample(a, {"experiment_id": exp, "execution_id": ex, "code": "S-01"}, meta())
@@ -143,7 +140,7 @@ def test_material_lot_coa_and_experiment_links(admin, project, coll):
     trace = cat().trace_lot(a, lot)
     assert trace["supplier_lot_code"] == "0012A"
     assert trace["documents"] == [{"document_version_id": str(dv), "type": "COA", "revision_code": "R1"}]
-    assert trace["executions"][0]["experiment_code"] == "E-1"
+    assert trace["executions"][0]["experiment_code"] == "P-1-T261002"
     with pytest.raises(ProtectedError):  # 사용 중인 참조는 삭제되지 않는다
         Material.objects.get(id=mat).delete()
 
@@ -153,7 +150,7 @@ def test_missing_measurement_is_not_zero(admin, project):
     from apps.core.errors import ValidationFailedError
 
     a = actor_for(admin)
-    exp = cat().register_experiment(a, {"project_id": project, "code": "E-1", "title": "t"}, meta())
+    exp = new_experiment(admin, project)
     sample = cat().register_sample(a, {"experiment_id": exp, "code": "S-1"}, meta())
     m = cat().record_measurement(a, {"sample_id": sample, "metric_name": "점도", "unit": "cP", "value_status": "NOT_MEASURED"}, meta())
     assert MeasurementResult.objects.get(id=m).value_decimal is None
@@ -189,6 +186,7 @@ def test_catalog_api_roundtrip(api, admin, project):
     assert res.status_code == 201
     mats = a.get(f"/api/v1/materials?collection_id={coll}").json()["data"]
     assert [m["code"] for m in mats] == ["M-1"]
-    exp = a.post("/api/v1/experiments", {"project_id": str(project), "code": "0012", "title": "t"}, key="e1")
-    assert exp.status_code == 201
-    assert a.get(f"/api/v1/experiments?project_id={project}").json()["data"][0]["code"] == "0012"
+    exp = a.post("/api/v1/experiments", {"project_id": str(project), "work_date": "2026-04-01", "title": "t"}, key="e1")
+    assert exp.status_code == 201 and exp.json()["data"]["code"] == "P-1-T260401"
+    assert a.post("/api/v1/experiments", {"project_id": str(project), "code": "0012"}, key="e2").status_code == 422
+    assert [x["code"] for x in a.get(f"/api/v1/experiments?project_id={project}").json()["data"]] == ["P-1-T260401"]  # 만든 사람은 자기 초안을 본다

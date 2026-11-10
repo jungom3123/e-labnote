@@ -25,12 +25,11 @@ def _person(user) -> dict:
 
 def add_attachment(actor: ActorContext, note_id, data: dict, meta: CommandMeta) -> NoteDraftView:
     """원본 버전을 고정해 첨부한다. 원본을 볼 수 있는 사람만 붙일 수 있고, 내려받기 권한은 원본 쪽에서 따로 검사한다."""
-    from apps.assets.models import AssetVersion
+    from apps.assets.services import readable_version
 
     note = _readable_draft(actor, note_id)
     _require_editable(actor, note)
-    av = get_or_404(AssetVersion, data.get("asset_version_id"), "asset_version_id")
-    authorize(actor, "assets.read", ResourceRef("collection", av.asset.collection_id))
+    av = readable_version(actor, data.get("asset_version_id"))
     caption = str(data.get("caption") or "").strip()[:300]
 
     def apply():
@@ -66,6 +65,8 @@ def _required_errors(d: NoteWorkingCopy, attachments: list) -> dict:
         errors["result_summary"] = "결과 요약을 입력하세요(결과 대기도 상태와 함께 적습니다)."
     if d.primary_experiment_state == "UNSET":
         errors["primary_experiment_state"] = "실험번호를 연결하거나 ‘없음’을 선택하세요."
+    if d.primary_experiment and d.primary_experiment.status != "SUBMITTED":
+        errors["primary_experiment_state"] = "제출하지 않은 실험은 연결해 제출할 수 없습니다. 실험을 먼저 제출하세요."
     if d.primary_formulation_state == "UNSET":
         errors["primary_formulation_state"] = "배합번호를 연결하거나 ‘없음’을 선택하세요."
     if any(a["scan_state"] != "CLEAN" for a in attachments):

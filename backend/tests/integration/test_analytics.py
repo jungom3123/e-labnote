@@ -1,7 +1,7 @@
 """T19 — FR-024 / AT-068, AT-069: 측정 결과 집계."""
 import pytest
 
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, meta, new_experiment
 from tests.integration.test_submission import world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -12,8 +12,8 @@ def data(world):
     from apps.catalog import services as c
 
     w = actor_for(world.writer)
-    e1 = c.register_experiment(w, {"project_id": str(world.project), "code": "E-1", "title": "점도"}, meta())
-    e2 = c.register_experiment(w, {"project_id": str(world.project), "code": "E-2", "title": "점도2"}, meta())
+    e1 = new_experiment(world.writer, world.project, work_date="2026-10-01", title="점도")
+    e2 = new_experiment(world.writer, world.project, work_date="2026-10-02", title="점도2")
     s1 = c.register_sample(w, {"experiment_id": str(e1), "code": "S-1"}, meta())
     s2 = c.register_sample(w, {"experiment_id": str(e2), "code": "S-2"}, meta())
 
@@ -65,5 +65,5 @@ def test_metric_list_and_experiment_filter(data):
     from apps.analytics.services import list_metrics
 
     assert list_metrics(actor_for(data.world.writer), str(data.world.project)) == ["점도"]
-    r = agg(data, experiment_codes=["E-1"])
-    assert [p["experiment_code"] for p in r["points"]] == ["E-1"]
+    r = agg(data, experiment_codes=["P-1-T261001"])
+    assert [p["experiment_code"] for p in r["points"]] == ["P-1-T261001"]
