@@ -17,7 +17,7 @@ from apps.audit.services import append_event
 from apps.authorization.services import authorize
 from apps.catalog.models import (
     Collection, ExecutionFormulation, ExecutionRecord, Experiment, ExperimentAttachment, Formulation,
-    FormulationVersion, Sample, code_key,
+    FormulationVersion, MeasurementResult, Sample, code_key,
 )
 from apps.catalog.services import _project_read, _project_write
 from apps.core.contracts import ActorContext, CommandMeta, ResourceRef
@@ -110,6 +110,7 @@ def _today():
 
 def _view(e: Experiment) -> dict:
     from apps.accounts.models import User
+    from apps.catalog.results import result_table
 
     runs = list(e.executions.order_by("run_no"))
     links = list(ExecutionFormulation.objects.filter(execution__experiment=e).select_related("formulation_version__formulation__collection"))
@@ -139,7 +140,7 @@ def _view(e: Experiment) -> dict:
         "id": str(e.id), "project_id": str(e.project_id), "project_code": e.project.code, "code": e.code, "title": e.title,
         "status": e.status, "work_date": e.work_date.isoformat() if e.work_date else None,
         "purpose": e.purpose, "method": e.method, "conclusion": e.conclusion, "slots": e.slots,
-        "runs": out_runs, "warnings": warnings,
+        "runs": out_runs, "warnings": warnings, "result_table": result_table(e),
         "attachments": [{"id": str(a.id), "asset_id": str(a.asset_version.asset_id), "asset_version_id": str(a.asset_version_id),
                          "filename": a.asset_version.original_filename, "caption": a.caption,
                          "scan_state": a.asset_version.scan.state, "byte_size": a.asset_version.byte_size} for a in atts],
@@ -175,13 +176,19 @@ def list_experiments(actor: ActorContext, project_id=None, q=None, mine=False) -
 
 # ---- 만들기·불러오기·수정·제출·폐기 ----
 
-def _load_into(target: Experiment, src: Experiment) -> bool:
-    """목적·방법을 덮어쓰고 칸 구성을 복사한다. 차시가 있으면 칸은 그대로(True). 호출자가 저장한다."""
+def _load_into(target: Experiment, src: Experiment) -> tuple:
+    """목적·방법을 덮어쓰고 칸 구성·결과 열을 복사한다. 차시가 있으면 칸은, 결과 값이 있으면 열은 그대로 둔다
+    -> (slots_kept, columns_kept, columns_dropped). 호출자가 저장한다."""
+    from apps.catalog.results import carry_columns, has_table_samples
+
     target.purpose, target.method = src.purpose, src.method
-    if target.executions.exists():
-        return True
-    target.slots = [dict(s) for s in src.slots]
-    return False
+    slots_kept, columns_kept = target.executions.exists(), has_table_samples(target)
+    if not slots_kept:
+        target.slots = [dict(s) for s in src.slots]
+    dropped = []
+    if not columns_kept:
+        target.measurement_template_version_id, target.extra_item_ids, dropped = carry_columns(src)
+    return slots_kept, columns_kept, dropped
 
 
 def register_experiment(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
@@ -285,13 +292,15 @@ def load_from(actor: ActorContext, experiment_id, source_id, expected: int, meta
     def apply():
         locked = _lock(e, expected)
         kept.append(_load_into(locked, src))
-        locked.save(update_fields=["purpose", "method", "slots"])
+        locked.save(update_fields=["purpose", "method", "slots", "measurement_template_version", "extra_item_ids"])
         _ev(actor, "experiment.loaded_from", e, meta, src.code, e.code)
         return e.id, _bump(locked)
 
     run_once(actor, "experiments.load_from", str(e.id), meta, {"v": expected, "s": str(src.id)}, apply)
-    slots_kept = kept[0] if kept else e.executions.exists()
-    return {"experiment": get_experiment(actor, e.id), "slots_kept": slots_kept}
+    from apps.catalog.results import has_table_samples
+
+    slots_kept, columns_kept, dropped = kept[0] if kept else (e.executions.exists(), has_table_samples(e), [])
+    return {"experiment": get_experiment(actor, e.id), "slots_kept": slots_kept, "columns_kept": columns_kept, "columns_dropped": dropped}
 
 
 # ---- 배합 칸 ----
@@ -517,21 +526,20 @@ def _new_run(actor, locked: Experiment, executed=None) -> ExecutionRecord:
 
 def _set_one(actor, locked, run, slot_id, version, meta):
     link = ExecutionFormulation.objects.filter(execution=run, slot_id=slot_id).select_related("formulation_version__formulation").first()
-    if link and Sample.objects.filter(execution=run).exists():
-        raise StateConflictError("측정 결과가 있는 차시의 배합은 바꿀 수 없습니다.")
     if version is None and link is None:
         return locked.id, locked.row_version
+    kept = " (결과 유지)" if Sample.objects.filter(execution=run).exists() else ""  # A-80: 값 있는 차시도 바꾸고 값은 그대로 둔다
     old = _label(link.formulation_version) if link else ""
     if version is None:
         link.delete()
-        _ev(actor, "experiment.formulation_unlinked", locked, meta, f"차시{run.run_no} {slot_id}:{old}", "")
+        _ev(actor, "experiment.formulation_unlinked", locked, meta, f"차시{run.run_no} {slot_id}:{old}", kept.strip())
     else:
         if link:
             link.formulation_version = version
             link.save(update_fields=["formulation_version"])
         else:
             ExecutionFormulation.objects.create(execution=run, slot_id=slot_id, formulation_version=version)
-        _ev(actor, "experiment.formulation_linked", locked, meta, old, f"{slot_id}:{_label(version)}")
+        _ev(actor, "experiment.formulation_linked", locked, meta, old, f"{slot_id}:{_label(version)}{kept}")
     return locked.id, _bump(locked)
 
 
@@ -543,13 +551,18 @@ def delete_run(actor: ActorContext, experiment_id, run_id, expected: int, meta: 
 
     def apply():
         locked = _lock(e, expected)
-        if Sample.objects.filter(execution=run).exists() or run.materials.exists():
-            raise StateConflictError("측정 결과나 로트 기록이 있는 차시는 지울 수 없습니다.")
+        samples = list(Sample.objects.filter(execution=run))
+        if run.materials.exists() or not all(s.is_table for s in samples):  # A-80: 표용 시료의 값은 함께 지운다
+            raise StateConflictError("옛 시료나 로트 기록이 있는 차시는 지울 수 없습니다.")
+        results = MeasurementResult.objects.filter(sample__in=samples)
+        n = results.count()
+        results.delete()
+        Sample.objects.filter(id__in=[s.id for s in samples]).delete()
         codes = dict(ExecutionFormulation.objects.filter(execution=run).values_list("slot_id", "formulation_version__formulation__code"))
         name = " / ".join(codes.get(s["id"], "—") for s in locked.slots)
         ExecutionFormulation.objects.filter(execution=run).delete()
         run.delete()
-        _ev(actor, "experiment.run_deleted", e, meta, f"차시{run.run_no} {name}", "")
+        _ev(actor, "experiment.run_deleted", e, meta, f"차시{run.run_no} {name}" + (f" (결과 {n}개)" if n else ""), "")
         return e.id, _bump(locked)
 
     run_once(actor, "experiments.run_delete", str(e.id), meta, {"v": expected, "r": str(run.id)}, apply)

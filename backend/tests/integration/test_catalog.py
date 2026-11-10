@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from tests.conftest import actor_for, grant_author, meta, new_experiment
+from tests.conftest import actor_for, ensure_item, grant_author, meta, new_experiment
 
 pytestmark = pytest.mark.django_db
 
@@ -135,6 +135,7 @@ def test_material_lot_coa_and_experiment_links(admin, project, coll):
     ex = cat().record_execution(a, {"experiment_id": exp, "executed_date": "2026-10-02", "materials": [
         {"material_lot_id": str(lot), "actual_value": "3.0", "unit": "g"}]}, meta())
     sample = cat().register_sample(a, {"experiment_id": exp, "execution_id": ex, "code": "S-01"}, meta())
+    ensure_item(a, "경도", "Shore D")
     cat().record_measurement(a, {"sample_id": sample, "metric_name": "경도", "value": "0", "unit": "Shore D", "value_status": "MEASURED"}, meta())
 
     trace = cat().trace_lot(a, lot)
@@ -152,6 +153,7 @@ def test_missing_measurement_is_not_zero(admin, project):
     a = actor_for(admin)
     exp = new_experiment(admin, project)
     sample = cat().register_sample(a, {"experiment_id": exp, "code": "S-1"}, meta())
+    ensure_item(a, "점도", "cP")
     m = cat().record_measurement(a, {"sample_id": sample, "metric_name": "점도", "unit": "cP", "value_status": "NOT_MEASURED"}, meta())
     assert MeasurementResult.objects.get(id=m).value_decimal is None
     with pytest.raises(ValidationFailedError):

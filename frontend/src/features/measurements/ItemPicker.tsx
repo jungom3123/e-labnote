@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createItem, itemKey, errorText, itemLabel, searchItems, splitOptions, useSubmitKey, type Item } from "./api";
+import { asKind, createItem, itemKey, errorText, itemLabel, searchItems, splitOptions, useSubmitKey, type Item } from "./api";
 
 /** 항목 검색(200 ms 디바운스) + 없으면 바로 새 항목 만들기. */
 export function ItemPicker({ taken, onPick, onCreated }: { taken: string[]; onPick: (i: Item) => void; onCreated: () => void }) {
@@ -81,8 +81,8 @@ export function ItemPicker({ taken, onPick, onCreated }: { taken: string[]; onPi
         <div className="panel quiet">
           <label>새 항목 단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
           <label>새 항목 종류
-            <select value={kind} onChange={(e) => setKind(e.target.value === "GRADE" ? "GRADE" : "NUMBER")}>
-              <option value="NUMBER">숫자</option><option value="GRADE">등급</option>
+            <select value={kind} onChange={(e) => setKind(asKind(e.target.value))}>
+              <option value="NUMBER">숫자</option><option value="GRADE">등급</option><option value="TEXT">글자</option>
             </select>
           </label>
           {kind === "GRADE" && <label>새 항목 등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}

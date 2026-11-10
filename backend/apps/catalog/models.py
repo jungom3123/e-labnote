@@ -59,6 +59,9 @@ class Experiment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     row_version = models.IntegerField(default=0)
     run_seq = models.IntegerField(default=0)  # 마지막으로 발급한 차시 번호(차시를 지워도 번호를 다시 쓰지 않는다)
+    # T31 결과 표의 열: 고정한 측정 템플릿 버전 + 실험에서 더 넣은 항목 ID(순서 보존)
+    measurement_template_version = models.ForeignKey("measurements.MeasurementTemplateVersion", null=True, on_delete=models.PROTECT, related_name="+")
+    extra_item_ids = models.JSONField(default=list)
 
     class Meta:
         constraints = [
@@ -232,6 +235,7 @@ class Sample(models.Model):
     execution = models.ForeignKey(ExecutionRecord, null=True, on_delete=models.PROTECT, related_name="samples")
     code = models.CharField(max_length=100)
     description = models.TextField(blank=True)
+    is_table = models.BooleanField(default=False)  # T31 결과 표가 만든 시료(차시당 하나). 옛 시료·옛 끝점 시료는 False
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["experiment", "code"], name="uniq_sample_code")]
@@ -243,8 +247,7 @@ class MeasurementResult(models.Model):
     id = _id()
     sample = models.ForeignKey(Sample, on_delete=models.PROTECT, related_name="measurements")
     metric_name = models.CharField(max_length=200)
-    # T28: nullable. T31에서 NOT NULL로 바꾼다.
-    item = models.ForeignKey("measurements.MeasurementItem", null=True, on_delete=models.PROTECT, related_name="results")
+    item = models.ForeignKey("measurements.MeasurementItem", on_delete=models.PROTECT, related_name="results")
     value_text = models.CharField(max_length=50, blank=True)
     value_decimal = models.DecimalField(max_digits=30, decimal_places=10, null=True)
     unit = models.CharField(max_length=30)
@@ -257,10 +260,10 @@ class MeasurementResult(models.Model):
 
     class Meta:
         constraints = [
-            # 값 없음 상태를 숫자(0 포함)로 대체하지 않는다
+            # 값 없음 상태를 숫자(0 포함)로 대체하지 않는다. 글자·기호 값은 원문(value_text)으로 남긴다(A-81, T31)
             models.CheckConstraint(
-                condition=Q(value_status="MEASURED", value_decimal__isnull=False)
-                | (~Q(value_status="MEASURED") & Q(value_decimal__isnull=True)),
+                condition=(~Q(value_status="MEASURED") | ~Q(value_text=""))
+                & (~Q(value_status__in=["NOT_MEASURED", "INVALID"]) | Q(value_decimal__isnull=True)),
                 name="measurement_value_status",
             )
         ]

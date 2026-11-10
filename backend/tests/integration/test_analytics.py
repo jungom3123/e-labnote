@@ -1,7 +1,7 @@
 """T19 — FR-024 / AT-068, AT-069: 측정 결과 집계."""
 import pytest
 
-from tests.conftest import actor_for, meta, new_experiment
+from tests.conftest import actor_for, ensure_item, meta, new_experiment
 from tests.integration.test_submission import world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -18,6 +18,7 @@ def data(world):
     s2 = c.register_sample(w, {"experiment_id": str(e2), "code": "S-2"}, meta())
 
     def m(sample, value, status="MEASURED", unit="cP", method="B형", **extra):
+        ensure_item(w, "점도", unit)
         return c.record_measurement(w, {"sample_id": str(sample), "metric_name": "점도", "value": value, "value_status": status,
                                         "unit": unit, "method": method, **extra}, meta())
 

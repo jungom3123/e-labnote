@@ -209,6 +209,38 @@ def _upgrade_legacy_experiments(records: list) -> list:
     return records + extra
 
 
+def _upgrade_legacy_measurements(records: list) -> list:
+    """catalog 0007(T31) 이전 세트의 item 없는 측정 결과를 이관(0004)과 같은 규칙으로 항목에 연결한다: (이름 키, 단위 키)마다 항목, 세트에 있으면 그것."""
+    from collections import Counter
+    from uuid import uuid4
+
+    from django.utils import timezone
+
+    from apps.core.validation import norm_key
+
+    def common(values):  # 0004 _most_common: 가장 많이 쓰인 값, 동률이면 사전순 첫째
+        c = Counter(values)
+        return sorted(c, key=lambda v: (-c[v], v))[0]
+
+    todo = [r for r in records if r["model"] == "catalog.measurementresult" and not r["fields"].get("item")]
+    if not todo:
+        return records
+    by_key = {r["fields"]["key"]: r["pk"] for r in records if r["model"] == "measurements.measurementitem"}
+    groups = {}
+    for r in todo:  # 0004와 같은 키: 이름키 200자 + U+001F + 단위키 100자
+        groups.setdefault(f"{norm_key(r['fields']['metric_name'])[:200]}{norm_key(r['fields']['unit'])[:100]}", []).append(r)
+    extra = []
+    for key, rows in groups.items():
+        if key not in by_key:
+            by_key[key] = str(uuid4())
+            extra.append({"model": "measurements.measurementitem", "pk": by_key[key], "fields": {
+                "name": common(r["fields"]["metric_name"] for r in rows), "key": key, "unit": common(r["fields"]["unit"] for r in rows),
+                "kind": "NUMBER", "grade_options": [], "active": True, "created_by": None, "created_at": timezone.now().isoformat()}})
+        for r in rows:
+            r["fields"]["item"] = by_key[key]
+    return records + extra
+
+
 def reset_sequences() -> None:
     """PostgreSQL: 명시한 기본키로 복원한 표의 번호 순서를 최댓값 뒤로 맞춘다(안 하면 복원 뒤 첫 쓰기가 키 충돌)."""
     if connection.vendor != "postgresql":
@@ -245,7 +277,7 @@ def restore_backup(source) -> dict:
 
         Project.objects.filter(is_common=True).delete()  # 마이그레이션이 새로 만든 공통 업무 행 → 백업의 원래 행으로 대체
         with open(source / "db.json", encoding="utf-8") as f:
-            records = _upgrade_legacy_experiments(json.load(f))
+            records = _upgrade_legacy_measurements(_upgrade_legacy_experiments(json.load(f)))
         for obj in serializers.deserialize("python", records):
             obj.save()
     connection.check_constraints()

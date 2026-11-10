@@ -36,26 +36,28 @@ test("측정 항목·측정 템플릿을 만들고 버전을 쌓은 뒤 사용 �
   await panel.getByRole("button", { name: "측정 템플릿 만들기" }).click();
   const list = panel.getByRole("list", { name: "측정 템플릿 목록" });
   await expect(list).toContainText("코팅 기본 · 버전 없음");
+  // 다른 시험이 만든 템플릿이 함께 보일 수 있어 이 템플릿 항목으로 좁힌다
+  const mine = list.getByRole("listitem").filter({ hasText: "코팅 기본" });
 
-  await list.getByRole("button", { name: "새 버전" }).click();
+  await mine.getByRole("button", { name: "새 버전" }).click();
   const editor = panel.getByRole("region", { name: "새 측정 템플릿 버전" });
   await editor.getByLabel("항목 검색").fill("점");
-  await editor.getByRole("list", { name: "항목 제안" }).getByRole("button", { name: "점도 (cP)" }).click();
+  await editor.getByRole("list", { name: "항목 제안" }).getByRole("button", { name: "점도 (cP)", exact: true }).click();
   await editor.getByLabel("항목 검색").fill("외");
-  await editor.getByRole("list", { name: "항목 제안" }).getByRole("button", { name: /외관/ }).click();
+  await editor.getByRole("list", { name: "항목 제안" }).getByRole("button", { name: /^외관/ }).click();
   await editor.getByRole("button", { name: "버전 저장" }).click();
   await expect(list).toContainText("코팅 기본 · 버전 1");
 
-  await list.getByRole("button", { name: "새 버전" }).click();
+  await mine.getByRole("button", { name: "새 버전" }).click();
   await expect(editor.getByRole("list", { name: "템플릿 항목" })).toContainText("점도");
   await editor.getByRole("button", { name: "아래로" }).first().click();
   await editor.getByRole("button", { name: "버전 저장" }).click();
   await expect(list).toContainText("코팅 기본 · 버전 2");
 
-  await list.getByRole("button", { name: "펼치기" }).click();
+  await mine.getByRole("button", { name: "펼치기" }).click();
   await expect(list.getByRole("list", { name: "버전 2 항목" }).getByRole("listitem")).toHaveText(["외관", "점도"]);
 
-  await list.getByRole("button", { name: "사용 중지" }).click();
+  await mine.getByRole("button", { name: "사용 중지" }).click();
   await expect(list).toContainText("· 사용 중지");
-  await expect(list.getByRole("button", { name: "새 버전" })).toHaveCount(0);
+  await expect(mine.getByRole("button", { name: "새 버전" })).toHaveCount(0);
 });

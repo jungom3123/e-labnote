@@ -61,7 +61,7 @@ DB가 업무 상태의 기준이다. 파일 저장소에는 식별자 기반 불
 | projects | 폴더·프로젝트 수명주기 | 활성 여부·생성자 확인 |
 | notes | 초안·체크포인트·제출 스냅샷·정정 | 노트 수정·스냅샷 작성 서비스 |
 | reviews | 제출 버전 검토·내부 확인 | 승인·반려·최종 확정 포인터 |
-| catalog | 실험·배합 버전·원료·로트·시료·측정·문서. `experiments.py`(T30)는 실험 기록·차시·배합 연결·첨부와 초안 가시성(`visible()` — 남의 초안·폐기본 제외, A-69·A-75)을 맡는다 | 버전 고정 참조 |
+| catalog | 실험·배합 버전·원료·로트·시료·측정·문서. `experiments.py`(T30)는 실험 기록·차시·배합 연결·첨부와 초안 가시성(`visible()` — 남의 초안·폐기본 제외, A-69·A-75)을 맡는다. `results.py`(T31)는 결과 표(열 바꾸기·셀 저장·셀 값 해석 `interpret`·표용 시료 판정)를 맡고 `experiments.py`의 `readable`/`writable`을 그대로 쓴다 | 버전 고정 참조 |
 | measurements (T28) | 측정 항목 마스터(`MeasurementItem`, 정규화 키 유일)·측정 템플릿·불변 버전(`item_ids`). 노트 템플릿(`templates`)과 별개 | 항목 조회·제안. FK는 `catalog.MeasurementResult.item → measurements` **한 방향**이며 `measurements`는 `catalog`를 import하지 않는다 |
 | assets | 원본·파일 검사·추출본 | 원본 접근·파생본(로그인 사용자 전원 열람, A-55. 예외: 제출 전 실험의 첨부 원본은 올린 사람만 — `hidden_versions`, A-77) |
 | imports | P1 표 선택·확인·고정 사본. `table.py`는 T29부터 프로젝트당 배합표 여러 개·표 단위 끝점(열·단위·행 발급·복사·붙여넣기)과 배합번호 발급(`issue_formulation`)을 맡는다 | 노트에 삽입 가능한 선택 스냅샷(기본 표만, T32 전까지) |

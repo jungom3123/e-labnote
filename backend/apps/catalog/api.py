@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.decorators import api_view
 
 from apps.catalog import experiments as x
+from apps.catalog import results
 from apps.catalog import services as s
 from apps.catalog.models import Experiment
 from apps.core.auth import actor_of, command_meta
@@ -66,6 +67,16 @@ def experiment_slots(request, eid):
 @api_view(["POST"])
 def experiment_load_from(request, eid):
     return ok(x.load_from(actor_of(request), eid, body(request).get("source_id"), _expected(request), command_meta(request)))
+
+
+@api_view(["PUT"])
+def experiment_result_columns(request, eid):
+    return ok(results.put_columns(actor_of(request), eid, body(request), _expected(request), command_meta(request)))
+
+
+@api_view(["POST"])
+def experiment_results(request, eid):
+    return ok(results.save_cells(actor_of(request), eid, body(request), _expected(request), command_meta(request)))
 
 
 @api_view(["POST"])
@@ -152,6 +163,8 @@ urlpatterns = [
     path("experiments/<uuid:eid>/slots", experiment_slots),
     path("experiments/<uuid:eid>/load-from", experiment_load_from),
     path("experiments/<uuid:eid>/formulation-links", experiment_links),
+    path("experiments/<uuid:eid>/result-columns", experiment_result_columns),
+    path("experiments/<uuid:eid>/results", experiment_results),
     path("experiments/<uuid:eid>/runs/<uuid:rid>", experiment_run),
     path("experiments/<uuid:eid>/attachment-uploads", attachment_uploads),
     path("experiments/<uuid:eid>/attachments", attachments),

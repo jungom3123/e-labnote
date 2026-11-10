@@ -60,7 +60,9 @@ def aggregate_measurements(actor: ActorContext, query: dict) -> dict:
 
     summary = []
     for unit in sorted({pt["unit"] for pt in points}):
-        values = [pt["decimal"] for pt in points if pt["unit"] == unit]
+        values = [pt["decimal"] for pt in points if pt["unit"] == unit and pt["decimal"] is not None]  # 등급·글자 값은 요약에서 뺀다
+        if not values:
+            continue
         summary.append({"unit": unit, "count": len(values), "min": _fmt(min(values)), "max": _fmt(max(values)),
                         "mean": _fmt(sum(values) / len(values))})
     warnings = []

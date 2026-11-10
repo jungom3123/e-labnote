@@ -3,12 +3,13 @@ import { ApiError, newRequestKey } from "../../api/client";
 import { listTables, TableSummary } from "../formulation-table/api";
 import {
   deleteRun, discardExperiment, Experiment, ExperimentSummary, getExperiment, LinkBody, linkFormulations, loadFrom, patchExperiment,
-  putSlots, Slot, submitExperiment, Unresolved,
+  putResultColumns, putSlots, saveCells, Slot, submitExperiment, Unresolved,
 } from "./api";
 import { AttachmentsArea } from "./AttachmentsArea";
 import { ExperimentCombobox } from "./ExperimentCombobox";
 import { FormulationEntry, slotName } from "./FormulationEntry";
 import { FormulationPicker, Pick } from "./FormulationPicker";
+import { ColumnsBody, ResultTable, SaveResult } from "./ResultTable";
 
 type Field = "title" | "purpose" | "method" | "conclusion";
 
@@ -38,6 +39,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const [loadKey, setLoadKey] = useState(0);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  const [delRun, setDelRun] = useState<string | null>(null);
   const expRef = useRef<Experiment | null>(null);
   const verRef = useRef(0);
   const savedRef = useRef<Fields>({ title: "", purpose: "", method: "", conclusion: "" });
@@ -145,6 +147,38 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const saveSlots = (build: (cur: Slot[]) => { id?: string; name: string }[], quiet = false) =>
     write((ver) => putSlots(experimentId, ver, build(expRef.current?.slots ?? []), newRequestKey()), quiet).then((e) => { if (e) apply(e); });
 
+  // 본문은 쓰기 차례가 왔을 때의 최신 결과 표로 만든다(연달아 열을 더해도 앞 것을 잃지 않게)
+  // SAFETY: 열 조작은 실험이 불러와진 화면에서만 호출된다(expRef는 그때 null이 아니다).
+  const saveColumns = (build: (rt: Experiment["result_table"]) => ColumnsBody) =>
+    write((ver) => putResultColumns(experimentId, ver, build((expRef.current as Experiment).result_table), newRequestKey())).then((e) => { if (e) apply(e); });
+
+  /** 셀 하나 저장. 입력 오류(422)는 문구를 돌려줘 그 셀 옆에 보이고, 나머지 오류는 write가 맨 위 알림으로 보인다. */
+  async function saveCell(runId: string, itemId: string, value: string | null): Promise<SaveResult> {
+    setSaveState("저장 중…");
+
+    const r = await write(async (ver) => {
+      try {
+        apply(await saveCells(experimentId, ver, [{ run_id: runId, item_id: itemId, value }], newRequestKey()));
+
+        return "";
+      } catch (x) {
+        if (x instanceof ApiError && x.status === 422) return msgOf(x);
+
+        throw x;
+      }
+    }, true);
+
+    setSaveState(r === "" ? "저장됨" : "");
+
+    return r === "" ? { ok: true } : { ok: false, msg: r };
+  }
+
+  function removeRun(id: string) {
+    setDelRun(null);
+
+    return write((ver) => deleteRun(experimentId, id, ver, newRequestKey())).then((e) => { if (e) apply(e); });
+  }
+
   async function link(body: LinkBody, text: (placed: number) => string): Promise<Unresolved[] | null> {
     const before = expRef.current ? filled(expRef.current, body.slot_id) : 0;
     const r = await write((ver) => linkFormulations(experimentId, ver, body, newRequestKey()));
@@ -189,7 +223,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
     if (!r) return;
 
     reset(r.experiment);
-    setNote(r.slots_kept ? "차시가 있어 배합 칸은 그대로 두었습니다." : "목적·방법과 배합 칸 구성을 불러왔습니다.");
+    setNote(`${r.slots_kept ? "차시가 있어 배합 칸은 그대로 두었습니다." : "목적·방법과 배합 칸 구성을 불러왔습니다."}${r.columns_kept ? " 결과 값이 있어 결과 열도 그대로 두었습니다." : ""}${r.columns_dropped?.length ? ` 사용 중지된 열은 빼고 가져왔습니다: ${r.columns_dropped.join(", ")}` : ""}`);
     setSource(null); setLoadKey((k) => k + 1);
   }
 
@@ -300,11 +334,11 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                   return (
                     <td key={s.id}>
                       {f ? <>{f.code} v{f.version_no}{f.latest_version_no > f.version_no && ` · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
-                      {writable && f && !r.has_results && (
+                      {writable && f && (
                         <> <button type="button" disabled={working} aria-label={`차시 ${r.run_no} ${slotName(s)} 비우기`}
                           onClick={() => link({ slot_id: s.id, run_id: r.id, clear: true }, () => `차시 ${r.run_no}의 ${slotName(s)} 칸을 비웠습니다.`)}>비우기</button></>
                       )}
-                      {writable && picked.length === 1 && !(f && r.has_results) && (
+                      {writable && picked.length === 1 && (
                         <> <button type="button" disabled={working} onClick={() => place(s, [picked[0].id], r.id, r.run_no)}>차시 {r.run_no} {slotName(s)}에 놓기</button></>
                       )}
                     </td>
@@ -312,8 +346,15 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                 })}
                 <td>
                   {writable && (
-                    <button type="button" disabled={working || r.has_results} aria-label={`차시 ${r.run_no} 삭제`}
-                      onClick={() => write((ver) => deleteRun(experimentId, r.id, ver, newRequestKey())).then((e) => { if (e) apply(e); })}>차시 삭제</button>
+                    <button type="button" disabled={working} aria-label={`차시 ${r.run_no} 삭제`}
+                      onClick={() => (Object.keys(exp.result_table.cells[r.id] ?? {}).length > 0 ? setDelRun(r.id) : removeRun(r.id))}>차시 삭제</button>
+                  )}
+                  {writable && delRun === r.id && (
+                    <div role="group" aria-label={`차시 ${r.run_no} 삭제 확인`} className="notice danger">
+                      <p>이 차시의 결과 {Object.keys(exp.result_table.cells[r.id] ?? {}).length}개가 함께 지워집니다.</p>
+                      <button type="button" className="primary" disabled={working} onClick={() => removeRun(r.id)}>삭제</button>{" "}
+                      <button type="button" onClick={() => setDelRun(null)}>취소</button>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -331,6 +372,8 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         )}
         <p role="status" aria-label="배합 넣기 결과">{linkMsg}</p>
       </section>
+
+      <ResultTable exp={exp} writable={writable} working={working} onColumns={saveColumns} onCell={saveCell} />
 
       <AttachmentsArea exp={exp} writable={writable} onChange={(attachments) => { setExp((e) => e && { ...e, attachments }); }} />
     </main>

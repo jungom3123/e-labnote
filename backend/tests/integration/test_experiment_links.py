@@ -131,35 +131,50 @@ def test_version_is_pinned_and_run_scoped_replace_and_clear(fx):
         link(fx, eid, s1, 4, run_id="00000000-0000-0000-0000-000000000000", clear=True)
 
 
-def test_results_lock_runs_delete_run_and_no_reuse_of_numbers(fx):
+def test_runs_with_values_can_swap_formulation_and_be_deleted_but_old_samples_lock(fx):
+    """AT-116 (A-80): 값 있는 차시의 배합 교체·비우기 200(값 유지), 표용 시료만 있으면 삭제 200, 옛 시료·로트가 있으면 삭제 409."""
+    from apps.catalog import results, services as cat
+    from apps.catalog.models import ExecutionFormulation, MeasurementResult, Sample
     from apps.core.errors import StateConflictError, ValidationFailedError
+    from apps.measurements import services as ms
 
     w, a = fx.world.writer, actor_for(fx.world.writer)
     eid, s1, s2 = two_slot_experiment(fx)
     link(fx, eid, s1, 1, text="P-1-U-001~P-1-U-003")
-    e = view(w, eid)
-    r1, r2, r3 = (x["id"] for x in e["runs"])
-    from apps.catalog import services as cat
-
-    cat.register_sample(a, {"experiment_id": str(eid), "execution_id": r1, "code": "S-1"}, meta())
+    r1, r2, r3 = (x["id"] for x in view(w, eid)["runs"])
+    visc = ms.create_item(a, {"name": "점도", "unit": "cP", "kind": "NUMBER"}, meta())
+    gard = ms.create_item(a, {"name": "Gardner", "unit": "", "kind": "TEXT"}, meta())
+    results.put_columns(a, eid, {"template_version_id": None, "extra_item_ids": [str(visc), str(gard)]}, 2, meta())
+    results.save_cells(a, eid, {"cells": [{"run_id": r1, "item_id": str(visc), "value": "5"}, {"run_id": r1, "item_id": str(gard), "value": "Z6"}]}, 3, meta())
+    f_u2 = fx.rows["U"][1]["formulation_id"]
+    e = link(fx, eid, s1, 4, formulation_ids=[f_u2], run_id=r1)["experiment"]  # 교체 200
+    assert e["runs"][0]["formulations"][s1]["code"] == "P-1-U-002" and set(e["result_table"]["cells"][r1]) == {str(visc), str(gard)}
+    assert audit(eid, "experiment.formulation_linked")[-1].after_ref.endswith("(결과 유지)")
+    e = link(fx, eid, s1, 5, run_id=r1, clear=True)["experiment"]  # 비우기 200
+    assert e["runs"][0]["formulations"][s1] is None and len(e["result_table"]["cells"][r1]) == 2
+    e = ex().delete_run(a, eid, r1, 6, meta())  # 표용 시료만 있는 차시 삭제 200
+    assert [x["run_no"] for x in e["runs"]] == [2, 3]
+    assert not Sample.objects.filter(code="R1").exists() and not MeasurementResult.objects.exists()
+    assert not ExecutionFormulation.objects.filter(execution_id=r1).exists()
+    assert audit(eid, "experiment.run_deleted")[-1].before_ref.endswith("(결과 2개)")
+    e = link(fx, eid, s1, 7, text="P-1-U-004")["experiment"]
+    assert [x["run_no"] for x in e["runs"]] == [2, 3, 1 + 3]  # 지운 1은 다시 쓰지 않는다
+    # 옛 시료(S-1)가 붙은 차시: 배합 교체 200, 삭제 409
+    cat.register_sample(a, {"experiment_id": str(eid), "execution_id": r2, "code": "S-1"}, meta())
     f_l = fx.rows["L"][0]["formulation_id"]
-    link(fx, eid, s2, 2, formulation_ids=[f_l], run_id=r1)  # 빈 칸 채우기는 허용
-    for kw in ({"formulation_ids": [f_l], "run_id": r1}, {"run_id": r1, "clear": True}):
-        with pytest.raises(StateConflictError):
-            link(fx, eid, s1, 3, **kw)
-    with pytest.raises(StateConflictError):
-        ex().delete_run(a, eid, r1, 3, meta())
-    e = ex().delete_run(a, eid, r3, 3, meta())
-    assert [x["run_no"] for x in e["runs"]] == [1, 2] and audit(eid, "experiment.run_deleted")
-    e = link(fx, eid, s1, 4, text="P-1-U-004")["experiment"]
-    assert [x["run_no"] for x in e["runs"]] == [1, 2, 4]  # 지운 3은 다시 쓰지 않는다
+    link(fx, eid, s2, 8, formulation_ids=[f_l], run_id=r2)
+    link(fx, eid, s1, 9, formulation_ids=[f_u2], run_id=r2)
+    with pytest.raises(StateConflictError, match="옛 시료나 로트 기록이 있는 차시는 지울 수 없습니다."):
+        ex().delete_run(a, eid, r2, 10, meta())
+    e = ex().delete_run(a, eid, r3, 10, meta())
+    assert [x["run_no"] for x in e["runs"]] == [2, 4]
     with pytest.raises(ValidationFailedError):  # 칸을 지우려는데 배합이 들어 있음
-        ex().put_slots(a, eid, {"slots": [{"id": s1, "name": "상도"}]}, 5, meta())
+        ex().put_slots(a, eid, {"slots": [{"id": s1, "name": "상도"}]}, 11, meta())
     # 같은 요청키 재전송은 차시를 늘리지 않는다
     m = meta("link-once")
     for _ in range(2):
-        ex().link_formulations(a, eid, {"slot_id": s1, "text": "P-1-U-005"}, 5, m)
-    assert len(view(w, eid)["runs"]) == 4
+        ex().link_formulations(a, eid, {"slot_id": s1, "text": "P-1-U-005"}, 11, m)
+    assert len(view(w, eid)["runs"]) == 3
 
 
 def test_old_execution_endpoint_puts_formulation_in_first_slot(fx):

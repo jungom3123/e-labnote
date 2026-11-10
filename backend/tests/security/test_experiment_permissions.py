@@ -95,6 +95,9 @@ def test_draft_does_not_leak_to_samples_analytics_trace_and_notes(cast):
     run = cat.record_execution(w, {"experiment_id": str(cast.eid), "executed_date": "2026-04-01",
                                    "materials": [{"material_lot_id": str(lot), "actual_value": "1", "unit": "g"}]}, meta())
     sample = cat.register_sample(w, {"experiment_id": str(cast.eid), "execution_id": str(run), "code": "S1"}, meta())
+    from tests.conftest import ensure_item
+
+    ensure_item(w, "점도", "cP")
     cat.record_measurement(w, {"sample_id": str(sample), "metric_name": "점도", "value": "5", "unit": "cP", "value_status": "MEASURED"}, meta())
     q = {"project_id": str(cast.world.project), "metric_name": "점도"}
     assert len(cat.list_samples(w, cast.eid)) == 1 and len(aggregate_measurements(w, q)["points"]) == 1

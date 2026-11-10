@@ -13,7 +13,7 @@ from apps.core.idempotency import run_once
 from apps.core.validation import get_or_404 as _get, item_key, norm_key, text
 from apps.measurements.models import MeasurementItem, MeasurementTemplate, MeasurementTemplateVersion
 
-KINDS = ("NUMBER", "GRADE")
+KINDS = ("NUMBER", "GRADE", "TEXT")
 
 
 def _iso(dt) -> str:
@@ -48,9 +48,9 @@ def _check_unit(kind, raw) -> str:
 
 def _check_grades(kind, raw) -> list:
     raw = [] if raw is None else raw
-    if kind == "NUMBER":
+    if kind != "GRADE":
         if raw:
-            raise ValidationFailedError(fields={"grade_options": "숫자 항목에는 등급 선택지를 넣지 않습니다."})
+            raise ValidationFailedError(fields={"grade_options": "숫자 항목에는 등급 선택지를 넣지 않습니다." if kind == "NUMBER" else "글자 항목에는 등급 선택지를 넣지 않습니다."})
         return []
     good = (isinstance(raw, list) and len(raw) >= 2 and all(isinstance(g, str) and 1 <= len(g.strip()) <= 50 for g in raw)
             and len({g.strip() for g in raw}) == len(raw))
@@ -75,7 +75,7 @@ def create_item(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     name = text(data.get("name"), "name", max_len=200)
     kind = data.get("kind")
     if kind not in KINDS:
-        raise ValidationFailedError(fields={"kind": "NUMBER 또는 GRADE여야 합니다."})
+        raise ValidationFailedError(fields={"kind": "NUMBER, GRADE 또는 TEXT여야 합니다."})
     unit, grades = _check_unit(kind, data.get("unit")), _check_grades(kind, data.get("grade_options"))
     key = _item_key(name, unit)
 

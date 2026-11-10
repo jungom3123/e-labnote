@@ -14,11 +14,20 @@ export type Attachment = {
   scan_state: "PENDING" | "CLEAN" | "QUARANTINED" | "FAILED"; byte_size: number;
 };
 
+export type Column = { item_id: string; name: string; unit: string; kind: "NUMBER" | "GRADE" | "TEXT"; grade_options: string[]; active: boolean; source: "TEMPLATE" | "EXTRA" };
+
+export type Cell = { value: string; status: "MEASURED" | "NOT_MEASURED" | "BELOW_LIMIT" | "ABOVE_LIMIT" | "INVALID" };
+
+export type ResultTable = {
+  template: { template_id: string; name: string; version_id: string; version_no: number; latest_version_no: number; active: boolean } | null;
+  columns: Column[]; cells: Record<string, Record<string, Cell>>;
+};
+
 export type Experiment = {
   id: string; project_id: string; project_code: string; code: string; title: string; status: "DRAFT" | "SUBMITTED";
   work_date: string | null; purpose: string; method: string; conclusion: string; slots: Slot[]; runs: Run[];
   warnings: { code: "EMPTY_SLOT"; run_id: string; run_no: number; slot_id: string }[]; attachments: Attachment[];
-  owner: { id: string; display_name: string }; created_at: string; row_version: number;
+  owner: { id: string; display_name: string }; created_at: string; row_version: number; result_table: ResultTable;
 };
 
 export type ExperimentSummary = {
@@ -65,7 +74,7 @@ export const putSlots = (id: string, version: number, slots: { id?: string; name
 
 
 export const loadFrom = (id: string, version: number, sourceId: string, key: string) =>
-  api.post<{ experiment: Experiment; slots_kept: boolean }>(`${e(id)}/load-from`, { expected_row_version: version, source_id: sourceId }, key);
+  api.post<{ experiment: Experiment; slots_kept: boolean; columns_kept?: boolean; columns_dropped?: string[] }>(`${e(id)}/load-from`, { expected_row_version: version, source_id: sourceId }, key);
 
 
 export const linkFormulations = (id: string, version: number, body: LinkBody, key: string) =>
@@ -74,6 +83,14 @@ export const linkFormulations = (id: string, version: number, body: LinkBody, ke
 
 export const deleteRun = (id: string, runId: string, version: number, key: string) =>
   api.del<Experiment>(`${e(id)}/runs/${runId}?expected_row_version=${version}`, key);
+
+
+export const putResultColumns = (id: string, version: number, body: { template_version_id: string | null; extra_item_ids: string[] }, key: string) =>
+  api.put<Experiment>(`${e(id)}/result-columns`, { expected_row_version: version, ...body }, key);
+
+
+export const saveCells = (id: string, version: number, cells: { run_id: string; item_id: string; value: string | null }[], key: string) =>
+  api.post<Experiment>(`${e(id)}/results`, { expected_row_version: version, cells }, key);
 
 
 export const searchFormulations = (projectId: string, q: string, tableId?: string) =>

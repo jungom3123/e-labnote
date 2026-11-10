@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  addVersion, clientKey, createItem, itemKey, createTemplate, useSubmitKey, errorText, getTemplate, itemLabel, listItems, listTemplates, retireTemplate,
+  addVersion, asKind, clientKey, kindLabel, createItem, itemKey, createTemplate, useSubmitKey, errorText, getTemplate, itemLabel, listItems, listTemplates, retireTemplate,
   searchItems, splitOptions, updateItem, type Item, type NewItem, type TemplateDetail, type TemplateSummary,
 } from "./api";
 import type { JsonBody } from "../../api/client";
@@ -46,7 +46,7 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
       <ul aria-label="측정 항목 목록">
         {items.map((i) => (
           <li key={i.id}>
-            {i.name} · {i.unit || "단위 없음"} · {i.kind === "NUMBER" ? "숫자" : `등급: ${i.grade_options.join("/")}`}
+            {i.name} · {i.unit || "단위 없음"} · {kindLabel(i)}
             {!i.active && " · 사용 중지"}
             {canWrite && <>{" "}<button onClick={() => setEditing(i.id)}>수정</button></>}
             {editing === i.id && <ItemEditor item={i} run={run} onDone={() => setEditing(null)} />}
@@ -119,8 +119,8 @@ function ItemCreate({ run }: { run: Run }) {
       <label>새 측정 항목 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       <label>종류
-        <select value={kind} onChange={(e) => setKind(e.target.value === "GRADE" ? "GRADE" : "NUMBER")}>
-          <option value="NUMBER">숫자</option><option value="GRADE">등급</option>
+        <select value={kind} onChange={(e) => setKind(asKind(e.target.value))}>
+          <option value="NUMBER">숫자</option><option value="GRADE">등급</option><option value="TEXT">글자</option>
         </select>
       </label>
       {kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}

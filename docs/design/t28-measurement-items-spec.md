@@ -20,7 +20,7 @@
 
 **범위(T28).** 항목 마스터 CRUD(삭제 없음, 사용 중지), 측정 템플릿·불변 버전, 중복 경고·제안 API, 기존 `metric_name` 이관과 `MeasurementResult.item` FK(nullable), 규칙표 action 1개, 템플릿 화면의 "측정 템플릿" 영역, 항목 자동완성, 시험·문서.
 
-**범위 밖 — 뒤 작업.** 실험 결과 표·셀 저장·등급·글자 값 CHECK 제약 변경·항목 종류 TEXT 추가(A-64)·`item` FK NOT NULL 전환·`metric_name` 열 처분(**T31**), 배합 × 항목 비교 표·`analytics` 교체(**T33**), 프로젝트(유형)별 기본 측정 템플릿 지정(기획안 §5, **T31**에서 `Project.default_measurement_template` 한 필드로), 템플릿 버전 단건 조회 `GET /measurement-template-versions/{id}`(T31이 필요할 때), 노트 템플릿과의 통합(하지 않음, 기획안 §3.2), 측정 등록 폼의 항목 선택 UI(T31의 표가 대신함). 미구현 기능의 메뉴·API는 만들지 않는다.
+**범위 밖 — 뒤 작업.** 실험 결과 표·셀 저장·등급·글자 값 CHECK 제약 변경·항목 종류 TEXT 추가(A-64)·`item` FK NOT NULL 전환·`metric_name` 열 처분(**T31**), 배합 × 항목 비교 표·`analytics` 교체(**T33**), 프로젝트(유형)별 기본 측정 템플릿 지정(기획안 §5, **T31**에서 `Project.default_measurement_template` 한 필드로), 템플릿 버전 단건 조회 `GET /measurement-template-versions/{id}`(T31이 필요할 때), 노트 템플릿과의 통합(하지 않음, 기획안 §3.2), 측정 등록 폼의 항목 선택 UI(T31의 표가 대신함). 미구현 기능의 메뉴·API는 만들지 않는다. **T31 구현(2026-11-11, [T31 명세](t31-experiment-results-spec.md))**: TEXT·`item` NOT NULL·CHECK 변경·결과 표 완료, 프로젝트 기본 측정 템플릿은 A-79로 두지 않음, `metric_name` 열은 스냅샷으로 남김(처분은 T33 뒤).
 
 ## 2. 데이터 모델
 
@@ -225,7 +225,7 @@ TemplateDetail
 |---|---|
 | 정규화 키가 너무 느슨/엄격해 다른 항목이 합쳐지거나(예: `pH`·`PH`) 같은 항목이 갈라짐 | 키는 공백·대소문자·전각만 흡수한다(기호·괄호는 보존). 이관 결과는 pytest로 합성 데이터에서 확인하고, 실제 데이터 이관 전 Manager가 `GET /measurement-items`로 목록을 검토한다. 잘못 합쳐진 항목은 이름을 바꾸거나 사용 중지 후 새로 만든다. A-62 뒤에는 단위 표기 차이(`cP`·`cp`·`mPa·s`·`mPa.s`)도 항목을 가르므로 이관 뒤 단위 정리가 추가로 필요할 수 있다(12장) |
 | 항목 이름 수정이 과거 버전·결과 표시를 바꿈(스냅샷 아님) | 감사기록 `measurement_item.updated`에 전·후 이름을 남긴다. T31에서 결과 스냅샷이 필요하면 `MeasurementResult.metric_name`을 그 용도로 남길 수 있다(10장 ②) |
-| GRADE 항목은 만들 수 있지만 T31 전까지 등급 값을 `MEASURED`로 저장할 수 없다(CHECK `measurement_value_status`). Gardner `Z6`·`G~H` 같은 **글자 값**도 지금은 넣을 수 없다 | 이번 작업에서는 결과 입력 계약을 바꾸지 않으므로 충돌 없음. T31이 항목 종류 **TEXT**를 더하고(A-64, 2026-11-11 확정) CHECK를 "NUMBER면 `value_decimal`, GRADE·TEXT면 `value_text`"로 바꾼다(기획안 §3.4). 이 문서는 적기만 한다 |
+| GRADE 항목은 만들 수 있지만 T31 전까지 등급 값을 `MEASURED`로 저장할 수 없다(CHECK `measurement_value_status`). Gardner `Z6`·`G~H` 같은 **글자 값**도 지금은 넣을 수 없다 | 이번 작업에서는 결과 입력 계약을 바꾸지 않으므로 충돌 없음. T31이 항목 종류 **TEXT**를 더하고(A-64, 2026-11-11 확정) CHECK를 "NUMBER면 `value_decimal`, GRADE·TEXT면 `value_text`"로 바꾼다(기획안 §3.4). 이 문서는 적기만 한다. **T31 구현(2026-11-11)**: 등급·글자 값 저장 가능, CHECK는 A-81에 맞춰 "MEASURED → `value_text` 있음, NOT_MEASURED·INVALID → decimal 없음"(T31 명세 2.2) |
 | `created_by` 보유자가 퇴사하면 그 템플릿은 고정된다(A-58) | 결정대로. 화면에는 "만든 사람: {표시명}"을 보여 새로 만들 판단을 돕는다(선택) |
 | JSON `item_ids`는 DB 수준 참조 무결성이 없다 | 항목은 삭제가 금지(`delete()` 예외, FK PROTECT 없음에 유의)되어 ID가 사라지지 않는다. 상세 조회에서 없는 ID를 만나면 건너뛰지 않고 `{"id":…, "name": "(삭제된 항목)"}`로 표시해 숨기지 않는다 |
 | 시험용 `pgserver`를 이 PC에서 못 돌리면 PostgreSQL에서 JSON·UNIQUE 동작이 미검증 | T35와 같은 제약. 작업 기록에 SQLite 결과만 적고 PG 미실행을 명시한다 |
