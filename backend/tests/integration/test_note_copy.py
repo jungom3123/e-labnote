@@ -90,7 +90,7 @@ def test_reviewer_and_outsider_cannot_copy(source, make_user):
 
     with pytest.raises(PermissionDeniedError):
         copy(source, "NEW_EXPERIMENT", user=source.world.reviewer)  # 열람은 되지만 작성 권한이 없다
-    outsider = make_user("outsider")
+    outsider = make_user("outsider", approver=True)
     with pytest.raises((PermissionDeniedError, NotFoundError)):
         copy(source, "NEW_EXPERIMENT", user=outsider)
 

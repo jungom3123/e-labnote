@@ -78,6 +78,11 @@ def grant_bootstrap_admin(user) -> None:
         PermissionGrant.objects.get_or_create(user=user, action=role, scope_type="SYSTEM", scope_id=None, ownership="ANY")
 
 
+def grant_default_author(user) -> None:
+    """모든 새 계정은 Author로 시작한다. Author와 Approver는 상호 배타다."""
+    PermissionGrant.objects.get_or_create(user=user, action=ROLE_AUTHOR, scope_type="SYSTEM", scope_id=None, ownership="ANY")
+
+
 # ---- 역할 관리 ----
 
 def list_roles(actor: ActorContext) -> dict:
@@ -110,6 +115,8 @@ def _parse_roles(data) -> tuple:
             errors[k] = "true 또는 false여야 합니다."
     if errors:
         raise ValidationFailedError(fields=errors)
+    if data["approver"] == data["author"]:
+        raise ValidationFailedError(fields={"author": "Author와 Approver 중 하나만 고르세요."})
     return data["manager"], data["approver"], data["author"]
 
 

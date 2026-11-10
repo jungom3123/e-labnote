@@ -1,8 +1,8 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author 반영) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md)
+> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author + A-61 Author·Approver 배타 반영) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md)
 
-이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다. 2026-11-11 A-57(D-31)로 Author가 프로젝트별 역할에서 시스템 전체 역할이 됐다(구현 진행 중, [T35 명세 11장](t35-minimal-permissions-spec.md)).
+이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다. 2026-11-11 A-57(D-31)로 Author가 프로젝트별 역할에서 시스템 전체 역할이 됐고, 같은 날 A-61(D-32)로 모든 계정이 Author로 시작하며 Author·Approver는 계정마다 하나만 갖는다(구현 진행 중, [T35 명세 11·12장](t35-minimal-permissions-spec.md)).
 
 ## 1. 공통 규약
 
@@ -40,9 +40,9 @@
 
 DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명시 구현한다. 인증 안 됨을 401로 가정한 프론트 분기를 만들지 않는다. 기본 세션 인증 응답과 CSRF 요건은 [S10](../references/sources.md#s10)을 참고한다.
 
-## 2. 권한 체계 (T35, A-52~A-55, A-57)
+## 2. 권한 체계 (T35, A-52~A-55, A-57, A-61)
 
-권한 판정은 **활성 사용자·세션 ∩ 세션 모드 ∩ 역할(Manager·Approver·Author — 셋 다 시스템 전체, A-57) ∩ 소유자(본인이 만든 것인지) ∩ 상태 불변 규칙**이다. `authorize(actor, action, target, owner_id=None)`가 아래 규칙표로 판정하며 표에 없는 action은 거부한다(규칙 6). 역할은 `PermissionGrant`에 `role.author`(SYSTEM, D-31)·`role.approver`(SYSTEM)·`role.manager`(SYSTEM) 행으로 저장한다. 기능 코드별 체크박스·자료 묶음별 grant·참여자 관리·프로젝트별 Author 지정은 없앴다.
+권한 판정은 **활성 사용자·세션 ∩ 세션 모드 ∩ 역할(Manager·Approver·Author — 셋 다 시스템 전체, A-57) ∩ 소유자(본인이 만든 것인지) ∩ 상태 불변 규칙**이다. `authorize(actor, action, target, owner_id=None)`가 아래 규칙표로 판정하며 표에 없는 action은 거부한다(규칙 6). 역할은 `PermissionGrant`에 `role.author`(SYSTEM, D-31)·`role.approver`(SYSTEM)·`role.manager`(SYSTEM) 행으로 저장한다. 기능 코드별 체크박스·자료 묶음별 grant·참여자 관리·프로젝트별 Author 지정은 없앴다. **활성 계정은 `role.author`·`role.approver` 중 정확히 하나를 갖고**(계정 생성 시 Author, Manager가 계정별로 토글), `role.manager`는 독립이다. 역할 없는 계정은 없다(A-61, D-32).
 
 | action | 규칙 | 뜻 |
 |---|---|---|
@@ -59,7 +59,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 
 삭제된 action: `projects.manage`(→ `projects.update`·`projects.archive`), `projects.members.manage`, `assets.copy_out`, `exports.archive_all`. 정책 버전 `2026-11-10.1` → A-57 구현 뒤 `2026-11-11.1`(D-31, 설계 제안).
 
-초안 공개(A-29 확정): 작성자·담당자만 열람한다. 유일한 예외는 공식 담당 인계(A-30)이며 인계 대상은 Author다(A-57, 프로젝트 무관). Author와 Approver는 한 사람이 겸할 수 있다(A-53, D-24 대체). 자기 검토는 금지이며 최초 작성자·담당자·실제 제출자가 검토자로 지정되거나 결정하는 것을 서버가 거부한다. 담당 인계는 DRAFT·RETURNED 노트만 된다(그 밖은 409). 마지막 활성 Manager의 Manager 해제는 대체 Manager 없이는 막는다. 만든 사람이 비활성화된 템플릿·배합은 아무도 고치지 않는다 — Author가 복사하거나 새로 만든다(A-58).
+초안 공개(A-29 확정): 작성자·담당자만 열람한다. 유일한 예외는 공식 담당 인계(A-30)이며 인계 대상은 Author다(A-57, 프로젝트 무관). ~~Author와 Approver는 한 사람이 겸할 수 있다(A-53, D-24 대체).~~ Author와 Approver는 한 계정이 함께 가질 수 없다 — 계정마다 둘 중 하나이며 Manager가 토글한다(A-61, 2026-11-11). 자기 검토는 금지이며 최초 작성자·담당자·실제 제출자가 검토자로 지정되거나 결정하는 것을 서버가 거부한다. 담당 인계는 DRAFT·RETURNED 노트만 된다(그 밖은 409). 마지막 활성 Manager의 Manager 해제는 대체 Manager 없이는 막는다. 만든 사람이 비활성화된 템플릿·배합은 아무도 고치지 않는다 — Author가 복사하거나 새로 만든다(A-58).
 
 ## 3. 상태·모드 가드
 
@@ -87,9 +87,9 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | POST | /auth/logout | 현재 세션 회수 |
 | POST | /auth/reauthenticate | 현재 사용자 재인증, auth_event_id 발급 |
 | GET | /me | 사용자·세션 모드·만료 정보 |
-| GET | /me/capabilities | `{policy_version, authz_epoch, roles: {manager, approver, author}}`(T35, A-57·D-31. 2026-11-10 계약의 `author_project_ids[]`는 `author` bool로 바뀜). `grants` 키 없음 |
+| GET | /me/capabilities | `{policy_version, authz_epoch, roles: {manager, approver, author}}`(T35, A-57·D-31. 2026-11-10 계약의 `author_project_ids[]`는 `author` bool로 바뀜). `grants` 키 없음. 활성 사용자는 `author`·`approver` 중 정확히 하나가 true(A-61) |
 | GET·PUT | /me/home-layout | 홈 런처 아이콘 순서·숨김(A-44, D-25). A-45 뒤 프론트는 `hidden`을 무시하고 항상 `[]`로 저장한다(서버 계약은 그대로). GET은 로그인한 누구나(REVIEW_ONLY 포함), `{order, hidden}`이며 `order`에는 레지스트리 전체 ID가 항상 들어 있다(`no-store`). PUT은 CSRF + `Idempotency-Key`, 본문 `{order, hidden}` 전체 교체. 알 수 없는 ID·중복·알 수 없는 키는 422 `VALIDATION_FAILED`. 감사기록 없음. 권한을 바꾸지 않는다 |
-| GET / POST | /users | Manager. 사용자 목록/초기 계정·초대 발급. 계정 추가 UI는 사용자·권한 화면(A-59) |
+| GET / POST | /users | Manager. 사용자 목록/초기 계정·초대 발급. 새 계정은 **Author로 시작**한다(A-61, D-32; 응답 모양은 그대로). 계정 추가 UI는 사용자·권한 화면(A-59) |
 | POST | /users/{id}/deactivate | Manager. reason, Idempotency-Key. 계정 비활성화·세션 회수·감사기록. UI는 사용자·권한 화면(A-59) |
 | POST | /auth/password-reset/request | 계정 존재 여부를 드러내지 않는 재설정 요청. 항상 202·빈 본문. IP당 `LOGIN_RATE_LIMIT`(기본 15분 5회)으로 제한하며 초과 시 429 `RATE_LIMITED`. 활성 계정이면 Manager에게 `PASSWORD_RESET_REQUESTED` 알림(사용자·날짜별 1건) (A-39) |
 | POST | /users/{id}/password-reset-link | Manager, Idempotency-Key. 일회용 재설정 링크의 `{uid, token, expires_in_seconds}`를 201로 한 번 돌려준다(`Cache-Control: no-store`). 서버는 URL을 만들지 않는다. 토큰·uid는 감사기록·로그·알림에 남기지 않는다. 사용자 없음 404, 비활성 사용자 409 `STATE_CONFLICT`. 완료는 `/auth/password-reset/complete` (A-39) |
@@ -104,7 +104,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | POST | /projects/{id}/lifecycle | Manager(`projects.archive`). CLOSED/ARCHIVED/ACTIVE 전환, 사유·예상 버전 |
 | DELETE | /projects/{id} | 생성자 또는 Manager(D-27). 기록·참조 없는 빈 프로젝트만 삭제 |
 | GET | /roles | Manager. `{policy_version, users: [{id, login_name, display_name, is_active, authz_epoch, manager, approver, author}]}`(A-57·D-31: `author`는 bool, `projects` 키 없음). `no-store` |
-| PUT | /users/{id}/roles | Manager, CSRF, Idempotency-Key. `{manager, approver, author, expected_authz_epoch, reason}` 전체 교체(세 역할 모두 bool, A-57·D-31) → `{resource_id, version(새 authz_epoch), replayed}`. 사유 없음 400, 역할 값이 bool 아님·알 수 없는 키 422, 사용자 없음 404, 비활성 사용자·epoch 불일치·마지막 Manager 해제 409 `STATE_CONFLICT`. 감사기록 `permission.changed`(사유·epoch) |
+| PUT | /users/{id}/roles | Manager, CSRF, Idempotency-Key. `{manager, approver, author, expected_authz_epoch, reason}` 전체 교체(세 역할 모두 bool, A-57·D-31) → `{resource_id, version(새 authz_epoch), replayed}`. 사유 없음 400, 역할 값이 bool 아님·알 수 없는 키 422, **`author`·`approver`가 둘 다 true 또는 둘 다 false면 422 `VALIDATION_FAILED` `{"author": "Author와 Approver 중 하나만 고르세요."}`(A-61, D-32)**, 사용자 없음 404, 비활성 사용자·epoch 불일치·마지막 Manager 해제 409 `STATE_CONFLICT`. 감사기록 `permission.changed`(사유·epoch) |
 | GET / POST | /templates | 접근 가능한 템플릿 조회/생성(새 템플릿은 로그인 사용자, PROJECT 묶음이면 Author) |
 | POST | /templates/{id}/versions | 새로운 불변 템플릿 버전 생성(만든 사람) |
 | POST | /templates/{id}/retire | 사용 중지(만든 사람) |
@@ -274,7 +274,7 @@ Idempotency-Key는 사용자·동작·대상에 결합한다. 같은 키·같은
 
 `user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`.
 
-`permission.changed`는 역할 변경(T35)에 남긴다(`before_ref`/`after_ref`에 `authz_epoch`, 사유 필수). 프로젝트 생성은 역할을 바꾸지 않으므로(A-57·D-31) 기록하지 않는다.
+`permission.changed`는 역할 변경(T35)에 남긴다(`before_ref`/`after_ref`에 `authz_epoch`, 사유 필수). 프로젝트 생성은 역할을 바꾸지 않으므로(A-57·D-31) 기록하지 않는다. 계정 생성 때의 기본 Author(A-61)는 변경이 아니라 기본값이므로 `user.invited`만 남긴다.
 
 알림은 노트 외 대상도 가진다. 모든 항목에 `target_type`·`target_id`·`subject`가 있고, `BACKUP_DUE`(system, 마지막 유효 스냅샷이 24시간을 넘으면 Manager에게 하루 1회, 서울 날짜 기준)와 `PASSWORD_RESET_REQUESTED`(user, Manager)는 `group: "system"`이며 끌 수 없다. 재설정 요청의 `PROCESSED` 여부는 감사기록(`user.password_reset_link_issued`·`auth.password_set`)으로 판단한다.
 

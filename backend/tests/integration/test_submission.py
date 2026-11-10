@@ -29,8 +29,15 @@ def grant(user, project, *actions):
 
     if {"notes.create", "notes.edit", "notes.submit", "notes.amend"} & set(actions):
         PermissionGrant.objects.get_or_create(user=user, action="role.author", scope_type="SYSTEM", ownership="ANY")
-    if "notes.review" in actions:
+    if "notes.review" in actions:  # Author와 Approver는 배타 — 검토 권한을 주면 Author를 뗀다
+        PermissionGrant.objects.filter(user=user, action="role.author").delete()
         PermissionGrant.objects.get_or_create(user=user, action="role.approver", scope_type="SYSTEM", ownership="ANY")
+
+
+def both_roles(user):
+    from apps.authorization.models import PermissionGrant
+
+    PermissionGrant.objects.get_or_create(user=user, action="role.approver", scope_type="SYSTEM", ownership="ANY")
 
 
 def reauth(user):
@@ -189,7 +196,7 @@ def test_reviewer_must_be_other_user_with_review_grant(world, make_user):
     from apps.core.errors import ValidationFailedError
 
     v = complete_draft(world)
-    grant(world.writer, world.project, "notes.review")
+    both_roles(world.writer)  # 방어선 시험: 운영에서는 Author와 Approver가 배타라 만들어지지 않는 상태
     for bad in (world.writer, make_user("nobody")):
         with pytest.raises(ValidationFailedError) as e:
             submit(world, v, reviewer=bad)
@@ -287,7 +294,7 @@ def test_duplicate_approval_and_wrong_target_rejected(world):
 def test_self_review_is_blocked(world):
     from apps.core.errors import DomainError
 
-    grant(world.writer, world.project, "notes.review")
+    both_roles(world.writer)  # 방어선 시험: 운영에서는 만들어지지 않는 상태
     v = complete_draft(world)
     rev = submit(world, v)
     review = open_review(rev.id)

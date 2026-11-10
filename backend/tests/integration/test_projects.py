@@ -51,8 +51,9 @@ def test_creator_receives_no_role(make_user):
     from apps.authorization.models import PermissionGrant
 
     u = make_user()
+    before = set(PermissionGrant.objects.filter(user=u).values_list("action", flat=True))
     svc().create_project(actor_for(u), inp(), meta())
-    assert not PermissionGrant.objects.filter(user=u).exists()
+    assert set(PermissionGrant.objects.filter(user=u).values_list("action", flat=True)) == before
 
 
 def test_create_is_idempotent(admin):

@@ -84,7 +84,7 @@ def test_create_requires_grant_and_active_project(admin, project, make_user):
     from apps.projects.services import change_project_state, get_project
 
     with pytest.raises(PermissionDeniedError):
-        create(make_user(), project)
+        create(make_user(approver=True), project)
     a = actor_for(admin)
     change_project_state(a, project, LifecycleInput("CLOSED", get_project(a, project)["row_version"], "종료"), meta())
     with pytest.raises(StateConflictError):
@@ -273,8 +273,7 @@ def test_handover_list_shows_numbers_not_draft_content(api, admin, project, make
         return u
 
     leaver, heir = author("leaver"), author("heir")
-    approver = make_user("approver")
-    PermissionGrant.objects.create(user=approver, action="role.approver", scope_type="SYSTEM")
+    approver = make_user("approver", approver=True)
     v = create(leaver, project)
     save(leaver, v, {"title": "비공개 초안 제목"})
     deactivate_user(actor_for(admin), leaver.id, meta(reason="퇴사"))

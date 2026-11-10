@@ -26,7 +26,8 @@ def code_of(excinfo):
     return excinfo.value.code
 
 
-def roles_body(manager=False, approver=False, author=False, epoch=0, reason="역할 변경"):
+def roles_body(manager=False, approver=False, author=None, epoch=0, reason="역할 변경"):
+    author = (not approver) if author is None else author  # 기본은 Author와 Approver 중 정확히 하나
     return {"manager": manager, "approver": approver, "author": author,
             "expected_authz_epoch": epoch, "reason": reason}
 
@@ -38,6 +39,9 @@ def test_rule_table_per_role(make_user):
     from apps.core.errors import PermissionDeniedError
 
     nobody, author, approver, manager, other = (make_user() for _ in range(5))
+    from apps.authorization.models import PermissionGrant
+
+    PermissionGrant.objects.all().delete()  # 규칙표는 역할 없는 상태에서 시작해 단위로 시험한다
     give_role(author, "role.author")
     give_role(approver, "role.approver")
     give_role(manager, "role.manager")
@@ -101,14 +105,10 @@ def test_review_only_session_limits_are_unchanged(make_user):
         assert e.value.code == "MODE_RESTRICTED"
 
 
-def test_author_and_approver_can_be_the_same_person(make_user):
+def test_new_account_starts_as_author(make_user):
     from apps.authorization.services import capabilities
 
-    u = make_user()
-    give_role(u, "role.author")
-    give_role(u, "role.approver")
-    roles = capabilities(actor_for(u))["roles"]
-    assert roles == {"manager": False, "approver": True, "author": True}
+    assert capabilities(actor_for(make_user()))["roles"] == {"manager": False, "approver": False, "author": True}
 
 
 # ---- 역할 관리 (AT-091) ----
@@ -118,17 +118,17 @@ def test_set_roles_replaces_all_three_and_bumps_epoch(api, make_user):
     admin, kim = make_user("admin", admin=True), make_user("kim")
     a = api()
     a.login("admin")
-    res = a.put(f"/api/v1/users/{kim.id}/roles", roles_body(approver=True, author=True, epoch=0, reason="합류"), key="k1")
+    res = a.put(f"/api/v1/users/{kim.id}/roles", roles_body(approver=True, epoch=0, reason="합류"), key="k1")
     assert res.status_code == 200 and res.json()["data"]["version"] == 1
     kc = api()
     kc.login("kim")
     assert kc.get("/api/v1/me/capabilities").json()["data"]["roles"] == {
-        "manager": False, "approver": True, "author": True}
+        "manager": False, "approver": True, "author": False}
     ev = AuditEvent.objects.get(action="permission.changed", resource_id=kim.id)
-    assert ev.reason == "합류" and ev.before_ref == "authz_epoch:0" and "approver:1 author:1" in ev.after_ref
-    # 전체 교체: 다음 호출에서 모두 해제
+    assert ev.reason == "합류" and ev.before_ref == "authz_epoch:0" and "approver:1 author:0" in ev.after_ref
+    # 전체 교체: 다음 호출에서 Author로 되돌린다
     a.put(f"/api/v1/users/{kim.id}/roles", roles_body(epoch=1), key="k2")
-    assert kc.get("/api/v1/me/capabilities").json()["data"]["roles"] == {"manager": False, "approver": False, "author": False}
+    assert kc.get("/api/v1/me/capabilities").json()["data"]["roles"] == {"manager": False, "approver": False, "author": True}
 
 
 def test_set_roles_error_matrix(api, make_user):
@@ -146,6 +146,9 @@ def test_set_roles_error_matrix(api, make_user):
     for k in ("approver", "author"):
         missing = {kk: v for kk, v in roles_body().items() if kk != k}
         assert a.put(path, missing, key=f"3{k}").status_code == 422
+    for both in (True, False):  # Author와 Approver는 정확히 하나만 (AT-089)
+        res = a.put(path, roles_body(approver=both, author=both), key=f"x{both}")
+        assert res.status_code == 422 and res.json()["error"]["fields"] == {"author": "Author와 Approver 중 하나만 고르세요."}
     assert a.put(f"/api/v1/users/{uuid.uuid4()}/roles", roles_body(), key="4").status_code == 404
     assert a.put(f"/api/v1/users/{gone.id}/roles", roles_body(), key="5").status_code == 409
     assert a.put(path, roles_body(epoch=9), key="6").status_code == 409
@@ -168,7 +171,6 @@ def test_last_active_manager_cannot_be_removed(api, make_user):
 
 def test_roles_listing_is_manager_only_and_complete(api, make_user):
     admin, kim = make_user("admin", admin=True), make_user("kim")
-    give_role(kim, "role.author")
     a = api()
     a.login("admin")
     res = a.get("/api/v1/roles")
@@ -220,7 +222,7 @@ def test_anyone_creates_project_gets_no_role_others_cannot_edit(api, make_user):
     created = k.post("/api/v1/projects", {"code": "KIM-1", "name": "김 프로젝트"}, key="p1")
     assert created.status_code == 201
     pid = created.json()["data"]["id"]
-    assert k.get("/api/v1/me/capabilities").json()["data"]["roles"] == {"manager": False, "approver": False, "author": False}
+    assert k.get("/api/v1/me/capabilities").json()["data"]["roles"] == {"manager": False, "approver": False, "author": True}
     ver = k.get(f"/api/v1/projects/{pid}").json()["data"]["row_version"]
     assert l.patch(f"/api/v1/projects/{pid}", {"name": "남이 수정", "expected_row_version": ver}, key="u1").status_code == 403
     assert k.patch(f"/api/v1/projects/{pid}", {"name": "내가 수정", "expected_row_version": ver}, key="u2").status_code == 200
@@ -238,14 +240,12 @@ def test_handover_candidates_are_system_authors_and_approver_author_is_allowed(w
     from tests.integration.test_submission import complete_draft
 
     view = complete_draft(world)
-    dual = make_user("dual")
-    give_role(dual, "role.approver")
-    grant_author(dual, world.project)                        # 겸임 허용(A-53)
+    heir, second = make_user("heir"), make_user("second", approver=True)
     ids = {c["id"] for c in list_handover(actor_for(world.admin), world.project)["candidates"]}
-    assert str(dual.id) in ids and str(world.writer.id) in ids and str(world.reviewer.id) not in ids
-    transfer_responsibility(actor_for(world.admin), view.note_id, dual.id, meta(reason="인계"))
+    assert str(heir.id) in ids and str(world.writer.id) in ids and str(world.reviewer.id) not in ids and str(second.id) not in ids
+    transfer_responsibility(actor_for(world.admin), view.note_id, heir.id, meta(reason="인계"))
     reviewers = {r["id"] for r in list_reviewers(actor_for(world.writer), world.project)}
-    assert reviewers == {str(world.reviewer.id), str(dual.id)}   # 프로젝트 무관 활성 Approver, 본인 제외
+    assert reviewers == {str(world.reviewer.id), str(second.id)}   # 프로젝트 무관 활성 Approver(Author 아님), 본인 제외
 
 
 # ---- 전원 열람 (AT-086) · 작성은 Author, 수정은 본인 (AT-088) ----
@@ -268,7 +268,7 @@ def test_only_project_authors_write_and_only_owners_edit(world, make_user):
     from tests.integration.test_submission import complete_draft, decide, open_review, submit
 
     with pytest.raises(PermissionDeniedError):                       # Author가 아니면 작성 불가
-        notes.create_note(actor_for(make_user()), DraftCreateInput(project_id=world.project), meta())
+        notes.create_note(actor_for(make_user(approver=True)), DraftCreateInput(project_id=world.project), meta())
     view = complete_draft(world)
     peer = make_user("peer")
     grant_author(peer, world.project)
@@ -297,6 +297,7 @@ def test_migration_0004_maps_old_grants_to_roles(make_user):
 
     forward = importlib.import_module("apps.authorization.migrations.0004_roles").forward
     writer, reviewer, both, half, creator = (make_user() for _ in range(5))
+    PermissionGrant.objects.all().delete()  # 옛 DB 상태에서 시작
     p = Project.objects.create(code="OLD", name="옛", created_by=creator)  # 생성자는 더 이상 Author가 되지 않는다
 
     def old(user, action, st="PROJECT", sid=None):
@@ -310,7 +311,9 @@ def test_migration_0004_maps_old_grants_to_roles(make_user):
     forward(apps, None)
     forward(apps, None)  # 다시 돌려도 같은 결과
     got = {(User.objects.get(id=g.user_id).id, g.action, g.scope_id) for g in PermissionGrant.objects.all()}
-    assert got == {(writer.id, "role.author", None), (reviewer.id, "role.approver", None), (both.id, "role.manager", None)}
+    # 모두 정확히 하나의 Author/Approver: 검토 권한 보유자만 Approver, 권한 없는 계정(creator)도 Author
+    assert got == {(writer.id, "role.author", None), (reviewer.id, "role.approver", None), (both.id, "role.manager", None),
+                   (both.id, "role.author", None), (half.id, "role.author", None), (creator.id, "role.author", None)}
     assert all(User.objects.get(id=uid).authz_epoch > e for uid, e in before.items())
 
 
@@ -409,6 +412,7 @@ def test_project_scoped_author_row_from_old_0004_grants_nothing(make_user):
     from apps.authorization.services import _roles
 
     u = make_user("stale-author")
+    PermissionGrant.objects.filter(user=u).delete()
     PermissionGrant.objects.create(user=u, action="role.author", scope_type="PROJECT", scope_id=uuid.uuid4(), ownership="ANY")
     assert _roles(u.id).author is False
 

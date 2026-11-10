@@ -4,27 +4,28 @@ import { apiCall, loginAs, openScreen } from "./helpers";
 
 const role = (name: string) => ({ name: `${E2E_MEMBER.display} ${name}` });
 
-// AT-091: 권한 화면에서 Manager가 Approver·Author를 켜고 저장하면 새로고침 뒤에도 유지된다.
-test("Manager가 사유와 함께 Approver·Author를 지정하고 새로고침 뒤에도 유지된다", async ({ page }) => {
+// AT-091: Manager가 계정의 Author/Approver를 토글하면 새로고침 뒤에도 유지된다.
+test("Manager가 사유와 함께 Approver로 바꾸고 새로고침 뒤에도 유지된다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
   const card = page.getByRole("region", { name: `${E2E_MEMBER.display} 역할` });
+  const save = card.getByRole("button", { name: `${E2E_MEMBER.display} 저장` });
 
-  await card.getByRole("checkbox", role("Approver")).check();
-  await card.getByRole("checkbox", role("Author")).check();
-  await expect(card.getByRole("button", { name: `${E2E_MEMBER.display} 저장` })).toBeDisabled(); // 사유 필수
-  await card.getByLabel(`${E2E_MEMBER.display} 변경 사유`).fill("작성 담당");
-  await card.getByRole("button", { name: `${E2E_MEMBER.display} 저장` }).click();
+  await card.getByRole("radio", role("Approver")).check();
+  await expect(card.getByRole("radio", role("Author"))).not.toBeChecked();
+  await expect(save).toBeDisabled(); // 사유 필수
+  await card.getByLabel(`${E2E_MEMBER.display} 변경 사유`).fill("검토 담당");
+  await save.click();
   await expect(page.locator("main").getByRole("status")).toHaveText("저장했습니다.");
 
   await page.reload();
   await openScreen(page, "사용자·권한");
   const again = page.getByRole("region", { name: `${E2E_MEMBER.display} 역할` });
-  await expect(again.getByRole("checkbox", role("Approver"))).toBeChecked();
-  await expect(again.getByRole("checkbox", role("Author"))).toBeChecked();
+  await expect(again.getByRole("radio", role("Approver"))).toBeChecked();
+  await expect(again.getByRole("radio", role("Author"))).not.toBeChecked();
 });
 
-test("역할이 없는 사용자는 권한 관리 메뉴가 흐리게 막혀 있고 API도 거부된다", async ({ page }) => {
+test("Manager가 아닌 사용자는 권한 관리 메뉴가 흐리게 막혀 있고 API도 거부된다", async ({ page }) => {
   await loginAs(page, E2E_MEMBER);
   const menu = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "사용자·권한" });
   await expect(menu).toHaveAttribute("aria-disabled", "true");
@@ -59,17 +60,18 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
   await expect(add.getByLabel("재설정 링크")).toHaveValue(/reset-password\?uid=/);
   const card = page.getByRole("region", { name: "추가된사용자 역할" });
   await expect(card).toBeVisible();
+  await expect(card.getByRole("radio", { name: "추가된사용자 Author" })).toBeChecked(); // 새 계정은 Author
 
   page.once("dialog", (d) => d.accept());
-  await card.getByLabel("추가된사용자 변경 사유").fill("퇴사");
+  await card.getByLabel("추가된사용자 비활성화 사유").fill("퇴사");
   await card.getByRole("button", { name: "추가된사용자 비활성화" }).click();
   await expect(page.getByRole("status").filter({ hasText: "비활성화했습니다." })).toBeVisible();
   await expect(card).toContainText("비활성");
-  await expect(card.getByRole("checkbox", { name: "추가된사용자 Author" })).toBeDisabled();
+  await expect(card.getByRole("radio", { name: "추가된사용자 Author" })).toBeDisabled();
 
   const self = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
   page.once("dialog", (d) => d.accept());
-  await self.getByLabel(`${E2E_USER.display} 변경 사유`).fill("자기 비활성");
+  await self.getByLabel(`${E2E_USER.display} 비활성화 사유`).fill("자기 비활성");
   await self.getByRole("button", { name: `${E2E_USER.display} 비활성화` }).click();
   await expect(page.getByRole("alert")).toContainText("본인");
 });

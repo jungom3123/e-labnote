@@ -42,8 +42,8 @@ class Command(BaseCommand):
         reviewer = User.objects.create_user("drill-reviewer", "복구 시험 검토자", SYNTHETIC_PASSWORD)
         retired = User.objects.create_user("drill-retired", "퇴사한 연구원", SYNTHETIC_PASSWORD)
         project = create_project(actor(admin), ProjectInput("DRILL", "복구 시험"), meta())
-        # 프로젝트 생성은 역할을 주지 않는다(O-23). admin만 시스템 Author로 노트를 쓴다.
-        PermissionGrant.objects.create(user=admin, action="role.author", scope_type="SYSTEM", ownership="ANY")
+        # 새 계정은 Author로 시작한다. 검토자는 Author와 배타인 Approver로 바꾼다.
+        PermissionGrant.objects.filter(user=reviewer, action="role.author").delete()
         PermissionGrant.objects.create(user=reviewer, action="role.approver", scope_type="SYSTEM")
 
         coll = create_collection(actor(admin), {"scope": "PERSONAL", "name": "시험 원본"}, meta())

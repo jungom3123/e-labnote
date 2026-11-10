@@ -778,6 +778,8 @@ test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·�
     await page.reload();
     await expect(grid.getByRole("link", { name: open })).not.toHaveAttribute("aria-disabled", /.*/);
     await expect(grid.getByRole("link", { name: "사용자·권한" })).toHaveAttribute("aria-disabled", "true");
+
+    if (roles.approver) await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
   }
 
   await page.unroute("**/api/v1/me/capabilities");

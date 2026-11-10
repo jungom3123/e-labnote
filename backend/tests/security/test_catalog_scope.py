@@ -87,14 +87,14 @@ def test_project_scoped_collection_and_experiments_need_system_author(admin, mak
     assert [e["id"] for e in cat().list_experiments(actor_for(member), pb)] == [str(eb)]  # 열람은 누구나
     assert cat().get_experiment(actor_for(member), eb)
     with pytest.raises(PermissionDeniedError):  # Author가 아니면 어느 프로젝트에도 등록 불가
-        cat().register_experiment(actor_for(make_user()), {"project_id": pb, "code": "E2", "title": "x"}, meta())
+        cat().register_experiment(actor_for(make_user(approver=True)), {"project_id": pb, "code": "E2", "title": "x"}, meta())
     cat().register_experiment(actor_for(member), {"project_id": pb, "code": "E3", "title": "시스템 Author"}, meta())
     # PROJECT 범위 묶음: 프로젝트 생성자·Manager만 만들고, 안에는 Author만 등록
     with pytest.raises(PermissionDeniedError):
         cat().create_collection(actor_for(member), {"scope": "PROJECT", "project_id": pa, "name": "남의"}, meta())
     coll = cat().create_collection(a, {"scope": "PROJECT", "project_id": pa, "name": "A 배합표"}, meta())
     cat().register_material(actor_for(member), {"collection_id": coll, "code": "PM", "name": "x"}, meta())
-    outsider = make_user()
+    outsider = make_user(approver=True)
     with pytest.raises(PermissionDeniedError):
         cat().register_material(actor_for(outsider), {"collection_id": coll, "code": "PM2", "name": "x"}, meta())
     assert cat().list_materials(actor_for(outsider), coll)  # 열람은 누구나

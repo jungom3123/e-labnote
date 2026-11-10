@@ -2,7 +2,7 @@
 
 > 상태: 확정(사용자 결정 2026-10-29) + 설계 제안(기술 세부) · 갱신: 2026-11-11 · 관련 문서: [DESIGN.md](../../DESIGN.md), [기능 명세](../product/functional-spec.md), [API·권한](api-and-permissions.md), [구현 계획](../plans/implementation-plan.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md)
 
-표기: 각 항목 앞에 **확정**(사용자 결정) 또는 **설계 제안**(구현용 초기안)을 적는다. 결정 필요 항목은 11장에 모았다. 이 문서는 다른 문서를 고치지 않는다. 필요한 문서 변경은 12장에 적었고 구현(T27)에서 함께 반영했다(2026-10-29, T27). 같은 날 **A-45**(숨김 제거, 순서 변경을 홈 편집 모드로, 4×3 그리드)를 반영했다. A-45로 바뀐 확정 문장은 지우지 않고 ~~취소선~~과 `(A-45로 대체)`로 표시했다. 같은 날 **A-46**(쓸 수 없는 화면 아이콘은 숨기지 않고 흐리게 + 자물쇠, 누르면 4초 안내, 검토 전용도 12개 표시)을 같은 방식(`(A-46으로 대체)`)으로 반영했다. 2026-11-10 **T35**(권한 최소화, A-52)로 4장의 흐림 조건을 기능 코드에서 역할로 바꿨다(`(T35로 대체)`, D-28). 2026-11-11 **A-57**(Author는 시스템 역할, D-31)로 `노트 쓰기` 조건을 `author_project_ids`에서 `roles.author`로 바꿨다.
+표기: 각 항목 앞에 **확정**(사용자 결정) 또는 **설계 제안**(구현용 초기안)을 적는다. 결정 필요 항목은 11장에 모았다. 이 문서는 다른 문서를 고치지 않는다. 필요한 문서 변경은 12장에 적었고 구현(T27)에서 함께 반영했다(2026-10-29, T27). 같은 날 **A-45**(숨김 제거, 순서 변경을 홈 편집 모드로, 4×3 그리드)를 반영했다. A-45로 바뀐 확정 문장은 지우지 않고 ~~취소선~~과 `(A-45로 대체)`로 표시했다. 같은 날 **A-46**(쓸 수 없는 화면 아이콘은 숨기지 않고 흐리게 + 자물쇠, 누르면 4초 안내, 검토 전용도 12개 표시)을 같은 방식(`(A-46으로 대체)`)으로 반영했다. 2026-11-10 **T35**(권한 최소화, A-52)로 4장의 흐림 조건을 기능 코드에서 역할로 바꿨다(`(T35로 대체)`, D-28). 2026-11-11 **A-57**(Author는 시스템 역할, D-31)로 `노트 쓰기` 조건을 `author_project_ids`에서 `roles.author`로 바꿨다. 같은 날 **A-61**(모든 계정은 Author로 시작, Author·Approver는 계정마다 하나)로 4장의 "역할 없는 사용자" 경우를 없앴다.
 
 ## 1. 목적·범위
 
@@ -82,7 +82,7 @@
 
 ## 4. 런처 항목 레지스트리
 
-**확정** 항목·주소는 현재 `HeaderMenu`와 같다. 라벨만 짧게 바꾼다. 기본 순서는 아래 표 순서. ~~표시 조건~~ (A-46으로 대체) 12개는 언제나 보이고, 아래 두 조건 중 하나라도 걸리면 흐린 타일(3.2)이다. 필요 권한을 각 화면 주 API의 서버 검사에서 끌어낸다는 원칙은 **확정**(A-46)이고, 아래 표의 구체 대응(필요 역할·근거 열)은 구현자가 서버 코드를 읽고 정한 **설계 제안**이다. T35(2026-11-10, A-52, D-28)로 서버 검사가 기능 코드에서 역할 3개로 바뀌어 표의 두 열을 다시 썼다. 이전(기능 코드) 대응은 ~~취소선~~으로 남긴다. 2026-11-11 A-57(D-31)로 Author가 시스템 역할이 되어 `노트 쓰기` 조건을 `roles.author`로 바꿨다.
+**확정** 항목·주소는 현재 `HeaderMenu`와 같다. 라벨만 짧게 바꾼다. 기본 순서는 아래 표 순서. ~~표시 조건~~ (A-46으로 대체) 12개는 언제나 보이고, 아래 두 조건 중 하나라도 걸리면 흐린 타일(3.2)이다. 필요 권한을 각 화면 주 API의 서버 검사에서 끌어낸다는 원칙은 **확정**(A-46)이고, 아래 표의 구체 대응(필요 역할·근거 열)은 구현자가 서버 코드를 읽고 정한 **설계 제안**이다. T35(2026-11-10, A-52, D-28)로 서버 검사가 기능 코드에서 역할 3개로 바뀌어 표의 두 열을 다시 썼다. 이전(기능 코드) 대응은 ~~취소선~~으로 남긴다. 2026-11-11 A-57(D-31)로 Author가 시스템 역할이 되어 `노트 쓰기` 조건을 `roles.author`로 바꿨다. 같은 날 A-61로 모든 계정이 Author 또는 Approver 중 하나를 가지므로 "역할 없는 사용자" 경우는 없다.
 
 | ID | 라벨 | 주소 | 검토 전용 세션 | 필요 역할(**설계 제안**, T35) | 근거(그 화면 주 API의 서버 검사, T35 규칙표) | 아이콘(24×24 선 그림) |
 |---|---|---|---|---|---|---|
@@ -99,8 +99,8 @@
 | `audit` | 변경 이력 | `#/audit` | 흐림 | 없음 ~~`audit.read`~~ | `/audit-events` `audit.read` = 로그인(O-19 임시 기준) | 시계 바늘 + 되감기 화살표 |
 | `operations` | 서버·백업 | `#/operations` | 흐림 | Manager ~~`operations.view`~~ | `/operations/*` `operations.view` = Manager | 서버 상자 2단 + 상태 점 |
 
-- **설계 제안**(A-46, T35로 대체한 판단, A-57 반영) 역할로 보면: 역할이 없는 사용자는 노트 쓰기·검토하기·사용자·권한·서버·백업 4개가 흐리다. Author는 검토하기·사용자·권한·서버·백업 3개가, Approver는 노트 쓰기(Author가 아니면)·사용자·권한·서버·백업이, Manager는 노트 쓰기(Author가 아니면)·검토하기(Approver가 아니면)만 흐리다. ~~프로젝트를 만들면 자동으로 그 프로젝트 Author가 되므로(A-54) 노트 쓰기는 누를 때 권한 다시 읽기로 바로 열린다.~~ (A-57로 대체) 프로젝트를 만들어도 Author가 되지 않으므로 노트 쓰기는 Manager가 Author로 지정한 뒤 권한을 다시 읽어야 열린다(누를 때 다시 읽는 로직은 그대로). 열람 화면은 모두 항상 열린다(A-52). 흐림은 편의일 뿐이고 서버 검사는 바꾸지 않는다(규칙 6). ~~기본 묶음으로 보면: Author(프로젝트 범위)는 검토하기·사용자·권한·변경 이력·서버·백업 4개가, Approver는 노트 쓰기·사용자·권한·변경 이력·서버·백업 4개가, Manager(시스템 범위 + 모든 사용자 기본 `notes.read`)는 노트 쓰기·검토하기 2개가 흐리다. 템플릿은 모든 로그인 사용자가 기본으로 받는 `catalog.read`(A-48)로 열린다. 프로젝트를 만든 사람은 그 프로젝트의 `permissions.manage`를 받으므로 사용자·권한이 열린다. 생성자는 Author를 자동으로 받지 않으므로(A-47) 프로젝트를 만들어도 노트 쓰기는 Manager가 자신을 Author로 지정하기 전까지 흐리다. `can()`은 어느 범위든 그 기능 코드가 하나라도 있으면 참이다.~~
-- **설계 제안** 프론트는 `frontend/src/features/home/registry.ts`에 `{ id, label, href, review?, needs?, badge? }`(`review`: 검토 전용 세션에서 열림, `needs`: `"author" | "approver" | "manager"` ~~필요 권한 코드 목록~~)와 `blockOf(item, reviewOnly, roles) → "mode" | "permission" | null`(`roles`는 `/me/capabilities`의 `roles` 객체 `{manager, approver, author}`; `"author"`는 `roles.author` ~~`author_project_ids.length > 0`~~), `orderedItems(layout)`를, `frontend/src/features/home/icons.tsx`에 `id → <svg>`(자물쇠 포함)를 둔다. 서버는 `backend/apps/accounts/home_layout.py`에 `LAUNCHER_IDS = ("daily", "search", …)` 튜플(위 순서)을 둔다. 두 목록은 같아야 하며 어긋남은 e2e(AT-083)에서 전체 ID로 PUT해 잡는다. 권한을 못 읽으면 역할이 없는 것으로 본다(A-46).
+- **설계 제안**(A-46, T35로 대체한 판단, A-57·A-61 반영) 역할로 보면: ~~역할이 없는 사용자는 노트 쓰기·검토하기·사용자·권한·서버·백업 4개가 흐리다.~~ (A-61로 대체) 역할이 없는 사용자는 없다 — 모든 계정은 Author 또는 Approver 중 하나다. Author(Manager 아님)는 검토하기·사용자·권한·서버·백업 3개가, Approver(Manager 아님)는 노트 쓰기·사용자·권한·서버·백업 3개가 흐리다(Approver는 Author가 아니므로 노트 쓰기는 늘 흐림, A-61). Manager는 Author이면 검토하기만, Approver이면 노트 쓰기만 흐리다. ~~프로젝트를 만들면 자동으로 그 프로젝트 Author가 되므로(A-54) 노트 쓰기는 누를 때 권한 다시 읽기로 바로 열린다.~~ (A-57로 대체) 프로젝트를 만들어도 Author가 되지 않으므로 Approver의 노트 쓰기는 Manager가 Author로 토글한 뒤 권한을 다시 읽어야 열린다(누를 때 다시 읽는 로직은 그대로). 열람 화면은 모두 항상 열린다(A-52). 흐림은 편의일 뿐이고 서버 검사는 바꾸지 않는다(규칙 6). ~~기본 묶음으로 보면: Author(프로젝트 범위)는 검토하기·사용자·권한·변경 이력·서버·백업 4개가, Approver는 노트 쓰기·사용자·권한·변경 이력·서버·백업 4개가, Manager(시스템 범위 + 모든 사용자 기본 `notes.read`)는 노트 쓰기·검토하기 2개가 흐리다. 템플릿은 모든 로그인 사용자가 기본으로 받는 `catalog.read`(A-48)로 열린다. 프로젝트를 만든 사람은 그 프로젝트의 `permissions.manage`를 받으므로 사용자·권한이 열린다. 생성자는 Author를 자동으로 받지 않으므로(A-47) 프로젝트를 만들어도 노트 쓰기는 Manager가 자신을 Author로 지정하기 전까지 흐리다. `can()`은 어느 범위든 그 기능 코드가 하나라도 있으면 참이다.~~
+- **설계 제안** 프론트는 `frontend/src/features/home/registry.ts`에 `{ id, label, href, review?, needs?, badge? }`(`review`: 검토 전용 세션에서 열림, `needs`: `"author" | "approver" | "manager"` ~~필요 권한 코드 목록~~)와 `blockOf(item, reviewOnly, roles) → "mode" | "permission" | null`(`roles`는 `/me/capabilities`의 `roles` 객체 `{manager, approver, author}`; `"author"`는 `roles.author` ~~`author_project_ids.length > 0`~~), `orderedItems(layout)`를, `frontend/src/features/home/icons.tsx`에 `id → <svg>`(자물쇠 포함)를 둔다. 서버는 `backend/apps/accounts/home_layout.py`에 `LAUNCHER_IDS = ("daily", "search", …)` 튜플(위 순서)을 둔다. 두 목록은 같아야 하며 어긋남은 e2e(AT-083)에서 전체 ID로 PUT해 잡는다. 권한을 못 읽으면 역할이 없는 것으로 본다(A-46; 읽기 실패 때의 임시 표시일 뿐, 서버에는 그런 계정이 없다 — A-61).
 - **확정** 2단계 상단 줄의 "모든 화면" 팝오버와 홈 그리드는 같은 레지스트리·같은 ~~표시 조건~~ 흐림 조건(A-46)·같은 사용자 설정(~~숨김·~~순서)을 쓴다. 숨김은 A-45로 없앴다.
 - 아이콘 추가 규칙: 새 화면이 생기면 양쪽 레지스트리에 ID를 더한다. 저장된 사용자 순서에 없는 ID는 기본 순서대로 **뒤에** 붙으므로 새 아이콘은 자동으로 보인다(5.3).
 
@@ -261,7 +261,7 @@ class HomeLayout(models.Model):
   - `mobile-review.spec.ts:29-33`, `permissions.spec.ts:36`, `operations.spec.ts:28`: "분류 버튼 없음" 단언 → 홈 그리드에 해당 링크(`노트 쓰기`·`사용자·권한`·`서버·백업`) `toHaveCount(0)`. (A-46으로 대체) 링크는 있고 `aria-disabled="true"`, 누르면 안내·주소 그대로. 흐린 타일은 Playwright가 사용 불가로 보아 기다리므로 `click({ force: true })`로 누르고, `openScreen`도 방금 받은 권한으로 아직 흐린 타일을 누를 수 있게 `force`로 누른다.
   - `templates.spec.ts:13,16`·`operations.spec.ts:8`은 화면 안 h1·버튼이라 그대로.
   - `notifications.spec.ts:38` "다른 화면으로 가면 배지를 다시 읽는다" → 종 배지로 확인.
-  - (T35) `home-launcher.spec.ts`의 `/me/capabilities` 스텁 본문은 `roles: { manager, approver, author }` 모양으로(A-57 전에는 `author_project_ids`), 흐림 단언 대상은 열람 화면(측정 결과 등)이 아니라 역할이 필요한 타일(서버·백업·노트 쓰기)로 바꾼다. 세부는 [T35 명세](t35-minimal-permissions-spec.md) 7.1·11.2.
+  - (T35) `home-launcher.spec.ts`의 `/me/capabilities` 스텁 본문은 `roles: { manager, approver, author }` 모양으로(A-57 전에는 `author_project_ids`), 흐림 단언 대상은 열람 화면(측정 결과 등)이 아니라 역할이 필요한 타일(서버·백업·노트 쓰기)로 바꾼다. 스텁의 역할은 Author 또는 Approver 중 하나(A-61, 둘 다 false인 활성 사용자는 없음). 세부는 [T35 명세](t35-minimal-permissions-spec.md) 7.1·11.2·12.4.
 
 ### 13.3 새 E2E — `frontend/tests/e2e/home-launcher.spec.ts` (설계 제안)
 

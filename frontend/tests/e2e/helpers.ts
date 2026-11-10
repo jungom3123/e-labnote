@@ -76,10 +76,13 @@ export async function setRoles(page: Page, login: string, patch: RolePatch) {
   const view = (await apiCall(page, "GET", "/roles")).json.data;
   const u = view.users.find((x: { login_name: string }) => x.login_name === login);
 
+  // Author와 Approver는 배타적이다: 한쪽을 켜면 다른 쪽을 끈다. 둘 다 끄는 요청은 Author로 둔다.
+  const approver = patch.approver ?? (patch.author === undefined ? u.approver : !patch.author);
+
   const res = await apiCall(page, "PUT", `/users/${u.id}/roles`, {
     manager: patch.manager ?? u.manager,
-    approver: patch.approver ?? u.approver,
-    author: patch.author ?? u.author,
+    approver,
+    author: !approver,
     expected_authz_epoch: u.authz_epoch, reason: "시험 준비",
   });
 

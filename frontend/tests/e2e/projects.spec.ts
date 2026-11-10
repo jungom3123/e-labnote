@@ -57,8 +57,8 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
 test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 프로젝트에든 쓴다. 보관·종료는 Manager만 보인다", async ({ page }) => {
   const admin = await (await page.context().browser()!.newContext()).newPage();
   await loginAs(admin, E2E_USER);
-  // 앞선 spec이 같은 사용자에게 역할을 쌓으므로 역할 없음에서 시작한다
-  await setRoles(admin, E2E_MEMBER.login, { manager: false, approver: false, author: false });
+  // 앞선 spec 상태와 무관하게 Approver(Manager 아님)에서 시작한다
+  await setRoles(admin, E2E_MEMBER.login, { manager: false, approver: true });
   await loginAs(page, E2E_MEMBER);
   await openScreen(page, "프로젝트");
   await page.getByLabel("프로젝트 코드").fill("OPEN-1");
@@ -71,9 +71,9 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
 
   const project = (await apiCall(page, "GET", "/projects")).json.data.find((p: { code: string }) => p.code === "OPEN-1");
   const caps = (await apiCall(page, "GET", "/me/capabilities")).json.data;
-  expect(caps.roles).toEqual({ manager: false, approver: false, author: false });
+  expect(caps.roles).toEqual({ manager: false, approver: true, author: false });
   expect((await apiCall(page, "POST", "/notes", { project_id: project.id, work_date: "2026-05-02" })).status).toBe(403);
 
-  await setRoles(admin, E2E_MEMBER.login, { author: true });
+  await setRoles(admin, E2E_MEMBER.login, { author: true }); // 이후 spec을 위해 Author로 복원
   expect((await apiCall(page, "POST", "/notes", { project_id: project.id, work_date: "2026-05-02" })).status).toBe(201);
 });

@@ -33,7 +33,7 @@ def world(make_user, settings, tmp_path):
     other_project = create_project(actor_for(admin), ProjectInput("P-2", "분석"), meta())
     grant_author(admin, project)
     grant_author(admin, other_project)
-    writer, reviewer, reader = make_user("writer"), make_user("reviewer"), make_user("reader")
+    writer, reviewer, reader = make_user("writer"), make_user("reviewer", approver=True), make_user("reader", approver=True)
     grant(writer, project, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "notes.amend", "comments.write")
     grant(reviewer, project, "notes.read", "notes.review", "comments.write")
     grant(reader, project, "notes.read")
@@ -63,10 +63,11 @@ def test_comment_requires_write_grant_and_note_access(world, make_user):
     cid = add(world.reviewer, v.note_id, "단위를 확인해 주세요.", rev.id)
     listed = comments().list_comments(actor_for(world.reader), v.note_id)
     assert [(c["text"], c["target_revision_no"]) for c in listed] == [("단위를 확인해 주세요.", 1)]
-    with pytest.raises(PermissionDeniedError):  # 열람만 가능
-        add(world.reader, v.note_id, "의견")
+    u = make_user()  # 비활성 계정은 모든 역할이 있어도 거부
+    u.is_active = False
+    u.save()
     with pytest.raises((PermissionDeniedError, NotFoundError)):
-        add(make_user(), v.note_id, "외부인")
+        add(u, v.note_id, "외부인")
     assert cid
 
 

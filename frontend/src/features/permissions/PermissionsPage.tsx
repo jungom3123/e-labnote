@@ -12,13 +12,14 @@ type RolesView = { policy_version: string; users: UserRow[] };
 const errorText = (cause: unknown) =>
   cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause);
 
-/** 역할 화면(T35): Manager·Approver·Author 모두 시스템 전체 역할이다. 권한은 서버가 매 요청 검사한다. */
+/** 역할 화면(T35): Manager는 독립 역할, Author와 Approver는 계정마다 하나만 갖는다(모두 시스템 전체). 권한은 서버가 매 요청 검사한다. */
 export function PermissionsPage() {
   const [view, setView] = useState<RolesView | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [resetLink, setResetLink] = useState<{ userId: string; link: ResetLink } | null>(null);
   const [issuing, setIssuing] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
 
   const load = () => api.get<RolesView>("/roles").then(setView, (e) => setError(errorText(e)));
 
@@ -44,6 +45,7 @@ export function PermissionsPage() {
 
     setError("");
     setMessage("");
+    setDeactivating(true);
 
     try {
       await api.post(`/users/${u.id}/deactivate`, { reason }, newRequestKey());
@@ -51,6 +53,8 @@ export function PermissionsPage() {
       setMessage("비활성화했습니다.");
     } catch (e) {
       setError(errorText(e)); // 마지막 Manager 보호(409) 등 서버 문구 그대로
+    } finally {
+      setDeactivating(false);
     }
   }
 
@@ -64,9 +68,9 @@ export function PermissionsPage() {
     <main className="page">
       <h1>사용자·권한 설정하기</h1>
       <p><small>Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 노트 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다.</small></p>
-      <AddUser onCreated={created} onError={setError} />
+      <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
       {view?.users.map((u) => (
-        <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} issuing={issuing}
+        <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} issuing={issuing} deactivating={deactivating}
           onIssue={() => issueLink(u.id)} onDeactivate={(r) => deactivate(u, r)} link={resetLink?.userId === u.id ? resetLink.link : null}
           onSaved={async () => { setError(""); await load(); setMessage("저장했습니다."); }}
           onConflict={async (text) => { setMessage(""); await load(); setError(text); }} />
@@ -77,14 +81,14 @@ export function PermissionsPage() {
   );
 }
 
-function UserRoles({ user, issuing, onIssue, onDeactivate, link, onSaved, onConflict }: {
-  user: UserRow; issuing: boolean; onIssue: () => void; onDeactivate: (reason: string) => void; link: ResetLink | null;
+function UserRoles({ user, issuing, deactivating, onIssue, onDeactivate, link, onSaved, onConflict }: {
+  user: UserRow; issuing: boolean; deactivating: boolean; onIssue: () => void; onDeactivate: (reason: string) => void; link: ResetLink | null;
   onSaved: () => Promise<void>; onConflict: (text: string) => Promise<void>;
 }) {
   const [manager, setManager] = useState(user.manager);
   const [approver, setApprover] = useState(user.approver);
-  const [author, setAuthor] = useState(user.author);
   const [reason, setReason] = useState("");
+  const [offReason, setOffReason] = useState("");
   const [key, setKey] = useState(newRequestKey);
   const name = user.display_name;
   const off = !user.is_active;
@@ -92,7 +96,7 @@ function UserRoles({ user, issuing, onIssue, onDeactivate, link, onSaved, onConf
   async function save() {
     try {
       await api.put(`/users/${user.id}/roles`,
-        { manager, approver, author, expected_authz_epoch: user.authz_epoch, reason }, key);
+        { manager, approver, author: !approver, expected_authz_epoch: user.authz_epoch, reason }, key);
       await onSaved();
     } catch (e) {
       setKey(newRequestKey());
@@ -108,19 +112,28 @@ function UserRoles({ user, issuing, onIssue, onDeactivate, link, onSaved, onConf
     <section aria-label={`${name} 역할`} className="panel quiet">
       <strong>{name} ({user.login_name}){off ? " · 비활성" : ""}</strong>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-        <label><input type="checkbox" aria-label={`${name} Manager`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> Manager</label>
-        <label><input type="checkbox" aria-label={`${name} Approver`} checked={approver} disabled={off} onChange={(e) => setApprover(e.target.checked)} /> Approver</label>
-        <label><input type="checkbox" aria-label={`${name} Author`} checked={author} disabled={off} onChange={(e) => setAuthor(e.target.checked)} /> Author</label>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}><input type="checkbox" aria-label={`${name} Manager`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> Manager</label>
+        <div role="radiogroup" aria-label={`${name} 역할`} style={{ display: "flex", gap: 8 }}>
+          {([["Author", false], ["Approver", true]] as const).map(([label, value]) => (
+            <label key={label} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, minWidth: 44 }}>
+              <input type="radio" name={`role-${user.id}`} aria-label={`${name} ${label}`} checked={approver === value} disabled={off}
+                onChange={() => setApprover(value)} /> {label}
+            </label>
+          ))}
+        </div>
       </div>
       {!off && (
         <>
           <label>
             변경 사유 <input aria-label={`${name} 변경 사유`} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
+          <label>
+            비활성화 사유 <input aria-label={`${name} 비활성화 사유`} value={offReason} onChange={(e) => setOffReason(e.target.value)} />
+          </label>
           <div style={{ display: "flex", gap: 8 }}>
             <button className="primary" aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</button>
             <button type="button" aria-label={`${name} 재설정 링크 발급`} onClick={onIssue} disabled={issuing}>재설정 링크 발급</button>
-            <button type="button" aria-label={`${name} 비활성화`} onClick={() => onDeactivate(reason)} disabled={!reason.trim()}>비활성화</button>
+            <button type="button" aria-label={`${name} 비활성화`} onClick={() => onDeactivate(offReason)} disabled={!offReason.trim() || deactivating}>비활성화</button>
           </div>
         </>
       )}
@@ -130,7 +143,7 @@ function UserRoles({ user, issuing, onIssue, onDeactivate, link, onSaved, onConf
 }
 
 /** 계정 추가(O-25): 서버가 초기 설정 링크를 한 번만 돌려준다. 암호는 입력받지도 보관하지도 않는다. */
-function AddUser({ onCreated, onError }: { onCreated: (login: string) => Promise<void>; onError: (text: string) => void }) {
+function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreated: (login: string) => Promise<void>; onError: (text: string) => void }) {
   const [login, setLogin] = useState("");
   const [display, setDisplay] = useState("");
   const [key, setKey] = useState(newRequestKey);
@@ -142,6 +155,7 @@ function AddUser({ onCreated, onError }: { onCreated: (login: string) => Promise
     setBusy(true);
     setLink(null);
     onError("");
+    onStart();
 
     try {
       const r = await api.post<{ setup: ResetLink | null }>("/users", { login_name: login, display_name: display }, key);
