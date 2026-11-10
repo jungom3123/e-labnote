@@ -27,10 +27,10 @@ def test_out_of_scope_and_p1_features_have_no_api():
         assert banned not in routes, banned
 
 
-def test_p1_action_codes_are_not_in_catalog():
-    from apps.authorization.policy import CATALOG
+def test_p1_action_codes_are_not_in_rules():
+    from apps.authorization.policy import RULES
 
-    assert "notes.import" not in CATALOG
+    assert "notes.import" not in RULES
 
 
 def test_api_responses_are_not_cacheable_by_default(api, make_user):

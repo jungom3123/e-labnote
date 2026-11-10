@@ -310,12 +310,12 @@ def request_backup(actor: ActorContext, target, meta: CommandMeta) -> dict:
 
 def notify_backup_due(now=None) -> None:
     """마지막 유효 스냅샷이 RPO를 넘었으면(없으면) 운영 권한자에게 하루 1회(서울 날짜) 알린다. worker 루프에서 호출."""
-    from apps.authorization.services import system_grant_holders
+    from apps.authorization.services import role_holders
     from apps.notifications.services import local_day, notify
 
     now = now or timezone.now()
     last = BackupSet.objects.filter(status="SUCCESS").order_by("-snapshot_at").values_list("snapshot_at", flat=True).first()
     if last and now - last <= RPO:
         return
-    for uid in system_grant_holders("operations.view"):
+    for uid in role_holders("role.manager"):
         notify(uid, "BACKUP_DUE", UUID(int=0), target_type="system", dedup_key=f"BACKUP_DUE:{local_day(now)}:{uid}")

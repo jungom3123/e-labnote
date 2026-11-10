@@ -10,6 +10,9 @@ class UserManager(BaseUserManager):
         user = self.model(login_name=login_name, display_name=display_name, **extra)
         user.set_password(password)  # None이면 사용 불가 암호(초기 설정 전)
         user.save()
+        from apps.authorization.services import grant_default_author
+
+        grant_default_author(user)
         return user
 
     def create_superuser(self, login_name, display_name, password=None, **extra):

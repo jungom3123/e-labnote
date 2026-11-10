@@ -2,7 +2,7 @@
 import pytest
 
 from tests.conftest import actor_for, meta
-from tests.integration.test_submission import grant, world  # noqa: F401
+from tests.integration.test_submission import world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
@@ -55,12 +55,10 @@ def test_unit_method_and_condition_mismatch_warn_and_split_units(data):
     assert set(r["warnings"]) == {"UNIT_MISMATCH", "METHOD_MISMATCH", "CONDITION_MISMATCH"}
 
 
-def test_only_readable_projects_are_used(data, make_user):
-    from apps.core.errors import PermissionDeniedError
-
+def test_any_logged_in_user_can_aggregate_submitted_results(data, make_user):
+    """A-52: 제출된 결과는 로그인 사용자 모두가 열람한다."""
     outsider = make_user("outsider")
-    with pytest.raises(PermissionDeniedError):
-        agg(data, user=outsider)
+    assert agg(data, user=outsider)["points"]
 
 
 def test_metric_list_and_experiment_filter(data):

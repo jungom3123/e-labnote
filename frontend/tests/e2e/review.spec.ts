@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen } from "./helpers";
+import { createProject, loginAs, openScreen, setRoles } from "./helpers";
 
 const DAY = "2026-08-01";
 
@@ -9,20 +9,8 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await loginAs(writerPage, E2E_USER);
 
   // 준비: 프로젝트 생성, 구성원에게 검토 권한 부여
-  const created = await createProject(writerPage, { code: "REV-1", name: "검토 흐름" });
-  const projectId = created.json.data.id;
-  const users = (await apiCall(writerPage, "GET", "/users")).json.data;
-  const member = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const grants = await apiCall(writerPage, "GET", `/users/${member.id}/permission-grants`);
-
-  const put = await apiCall(writerPage, "PUT", `/users/${member.id}/permission-grants`, {
-    grants: [...grants.json.data.grants,
-      { action: "notes.review", scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" },
-      { action: "notes.read", scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }],
-    expected_authz_epoch: grants.json.data.authz_epoch, reason: "검토자 지정",
-  });
-
-  expect(put.status).toBe(200);
+  await createProject(writerPage, { code: "REV-1", name: "검토 흐름" });
+  await setRoles(writerPage, E2E_MEMBER.login, { approver: true });
 
   // 작성
   await writerPage.goto("/#/daily");

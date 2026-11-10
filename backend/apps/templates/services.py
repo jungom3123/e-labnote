@@ -6,8 +6,10 @@ from uuid import UUID
 from django.db import transaction
 
 from apps.audit.services import append_event
+from apps.authorization.policy import SYSTEM
 from apps.authorization.services import authorize
 from apps.catalog.models import Collection
+from apps.catalog.services import _coll_target, creator_of
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef, VersionRef
 from apps.core.errors import StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
@@ -20,7 +22,11 @@ MAX_BODY_BYTES = 200_000
 
 
 def _coll_ref(template: Template) -> ResourceRef:
-    return ResourceRef("collection", template.collection_id)
+    return _coll_target(template.collection)
+
+
+def _owner(template: Template):
+    return creator_of("template.created", template.id)
 
 
 def _validate_schema(schema) -> list:
@@ -60,7 +66,7 @@ def _view(t: Template) -> dict:
 
 def create_template(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     coll = _get(Collection, data.get("collection_id"), "collection_id")
-    authorize(actor, "templates.manage", ResourceRef("collection", coll.id))
+    authorize(actor, "templates.manage", _coll_target(coll))
     name = text(data.get("name"), "name", max_len=200)
 
     def apply():
@@ -73,7 +79,7 @@ def create_template(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
 
 def create_template_version(actor: ActorContext, template_id, data: dict, meta: CommandMeta) -> VersionRef:
     t = _get(Template, template_id, "template_id")
-    authorize(actor, "templates.manage", _coll_ref(t))
+    authorize(actor, "templates.manage", _coll_ref(t), owner_id=_owner(t))
     schema, body = _validate_schema(data.get("field_schema")), _validate_body(data.get("initial_body"))
 
     def apply():
@@ -91,7 +97,7 @@ def create_template_version(actor: ActorContext, template_id, data: dict, meta: 
 
 def retire_template(actor: ActorContext, template_id, meta: CommandMeta) -> MutationResult:
     t = _get(Template, template_id, "template_id")
-    authorize(actor, "templates.manage", _coll_ref(t))
+    authorize(actor, "templates.manage", _coll_ref(t), owner_id=_owner(t))
 
     def apply():
         locked = Template.objects.select_for_update().get(id=t.id)
@@ -107,7 +113,11 @@ def retire_template(actor: ActorContext, template_id, meta: CommandMeta) -> Muta
 
 def set_default_template(actor: ActorContext, template_id, meta: CommandMeta) -> None:
     t = _get(Template, template_id, "template_id")
-    authorize(actor, "templates.manage", _coll_ref(t))
+    c = t.collection  # 묶음 전체에 걸리는 설정이므로 묶음 소유자만(PERSONAL 소유자·PROJECT Author·LAB Manager)
+    if c.scope == "LAB":
+        authorize(actor, "permissions.manage", SYSTEM)
+    else:
+        authorize(actor, "templates.manage", _coll_ref(t), owner_id=c.owner_user_id)
     if not t.active:
         raise StateConflictError("사용 중지된 템플릿은 기본으로 지정할 수 없습니다.")
     with transaction.atomic():

@@ -6,7 +6,7 @@ import pytest
 from tests.conftest import actor_for, meta
 from tests.integration.test_formulation_numbers import setup_format
 from tests.integration.test_formulation_table import SAMPLE
-from tests.integration.test_submission import grant, world  # noqa: F401
+from tests.integration.test_submission import world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
@@ -79,16 +79,11 @@ def test_same_request_key_inserts_once(ready):
     assert sum(1 for n in body["content"] if n["type"] == "table") == 1
 
 
-def test_requires_edit_on_note_and_read_on_source(ready, make_user):
+def test_requires_edit_on_note(ready):
     from apps.core.errors import NotFoundError, PermissionDeniedError
-    from apps.projects.contracts import ProjectInput
-    from apps.projects.services import create_project
 
     with pytest.raises((PermissionDeniedError, NotFoundError)):
         insert(ready, [ready.rows["F 1"]], [ready.col["NMP"]], user=ready.world.reviewer)
-    other = create_project(actor_for(ready.world.admin), ProjectInput("P-2", "다른"), meta())
-    with pytest.raises(PermissionDeniedError):
-        insert(ready, [ready.rows["F 1"]], [ready.col["NMP"]], source_project_id=str(other))
 
 
 def test_versions_must_belong_to_source_table(ready):

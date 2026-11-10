@@ -76,23 +76,23 @@ def test_display_number_and_filters(world):
     assert search(world.reader, "", author_id=world.reviewer.id).items == []
 
 
-def test_private_project_is_absent_from_results_count_and_suggestions(world):
+def test_every_project_appears_in_results_count_and_suggestions(world):
+    """A-52: 제출본은 프로젝트와 무관하게 로그인 사용자 모두에게 검색된다."""
     from apps.search.services import suggest
 
-    finalized(world, world.b, title="비공개 점도 결과")
+    finalized(world, world.b, title="다른 과제 점도 결과")
     finalized(world, world.a, title="공개 점도 결과")
     res = search(world.reader, "점도")
-    assert [i["title"] for i in res.items] == ["공개 점도 결과"] and res.total == 1
-    assert all("비공개" not in s["label"] for s in suggest(actor_for(world.reader), "점도"))
-    assert search(world.writer, "점도").total == 2
+    assert res.total == 2
+    assert len(suggest(actor_for(world.reader), "점도")) == 2
 
 
-def test_drafts_only_visible_to_owner_or_any_grant(world, make_user):
+def test_drafts_only_visible_to_owner(world, make_user):
     complete_draft(world, title="작성 중인 점도 초안")
     assert [i["title"] for i in search(world.writer, "초안").items] == ["작성 중인 점도 초안"]
     assert search(world.reader, "초안").items == []
     peer = make_user()
-    grant(peer, world.a, "notes.draft.read")  # SELF
+    grant_author(peer, world.a)  # 같은 프로젝트 Author도 남의 초안은 못 본다
     assert search(peer, "초안").items == []
 
 
@@ -113,10 +113,9 @@ def test_old_revisions_hidden_by_default(world):
     assert [(i["revision_no"], i["is_latest"]) for i in hist.items] == [(1, False)]
 
 
-def test_unreadable_source_extraction_is_blocked(world):
+def test_source_extraction_is_searchable_by_any_logged_in_user(world):
     from apps.assets import services as assets
     from apps.assets.contracts import UploadInput
-    from apps.authorization.models import PermissionGrant
     from apps.catalog.services import create_collection
     from apps.jobs.worker import run_until_idle
 
@@ -128,18 +127,7 @@ def test_unreadable_source_extraction_is_blocked(world):
     assets.complete_upload(w, uid, meta())
     run_until_idle()
     assert [i["kind"] for i in search(world.writer, "교정값").items] == ["ASSET"]
-    assert search(world.reader, "교정값").items == []
-    PermissionGrant.objects.create(user=world.reader, action="assets.read", scope_type="COLLECTION", scope_id=coll)
     assert search(world.reader, "교정값").total == 1
-
-
-def test_revocation_applies_to_next_search(world):
-    from apps.authorization.models import PermissionGrant
-
-    finalized(world, world.a, title="회수 시험")
-    assert search(world.reader, "회수").total == 1
-    PermissionGrant.objects.filter(user=world.reader).delete()
-    assert search(world.reader, "회수").total == 0
 
 
 def test_rebuild_index_finds_same_records(world):

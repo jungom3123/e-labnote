@@ -1,6 +1,6 @@
 import { expect, Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { grantAuthorByCode, loginAs, openScreen } from "./helpers";
+import { loginAs, openScreen } from "./helpers";
 
 async function createProject(page: Page, code: string, name: string) {
   await openScreen(page, "프로젝트");
@@ -8,8 +8,6 @@ async function createProject(page: Page, code: string, name: string) {
   await page.getByLabel("프로젝트 이름").fill(name);
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
   await expect(page.getByRole("button", { name: new RegExp(code) })).toBeVisible();
-  // 생성자는 Author를 자동으로 받지 않는다(A-47)
-  await grantAuthorByCode(page, code);
 }
 
 async function addCard(page: Page, projectLabel: string, title: string) {

@@ -84,7 +84,7 @@ def test_create_requires_grant_and_active_project(admin, project, make_user):
     from apps.projects.services import change_project_state, get_project
 
     with pytest.raises(PermissionDeniedError):
-        create(make_user(), project)
+        create(make_user(approver=True), project)
     a = actor_for(admin)
     change_project_state(a, project, LifecycleInput("CLOSED", get_project(a, project)["row_version"], "종료"), meta())
     with pytest.raises(StateConflictError):
@@ -144,10 +144,8 @@ def test_number_state_rules(admin, project):
     assert (d["primary_experiment_state"], d["experiment_none_reason"]) == ("UNSET", None)
 
 
-def test_formulation_link_requires_catalog_access(admin, project, make_user):
-    from apps.authorization.models import PermissionGrant
+def test_formulation_link_works_across_collections_for_any_author(admin, project, make_user):
     from apps.catalog.services import create_collection, create_formulation_version, register_formulation
-    from apps.core.errors import PermissionDeniedError
 
     a = actor_for(admin)
     coll = create_collection(a, {"scope": "PERSONAL", "name": "배합"}, meta())
@@ -159,11 +157,9 @@ def test_formulation_link_requires_catalog_access(admin, project, make_user):
     assert d["primary_formulation"] == {"id": str(fv.id), "code": "F-0012", "version_no": 1, "registration_status": "REFERENCE_ONLY"}
 
     writer = make_user()
-    for action, own in (("notes.create", "ANY"), ("notes.edit", "SELF"), ("notes.draft.read", "SELF")):
-        PermissionGrant.objects.create(user=writer, action=action, scope_type="PROJECT", scope_id=project, ownership=own)
+    grant_author(writer, project)  # 자료 열람은 누구나(A-52)
     w = create(writer, project)
-    with pytest.raises(PermissionDeniedError):
-        save(writer, w, {"primary_formulation_state": "LINKED", "primary_formulation_version_id": str(fv.id)})
+    save(writer, w, {"primary_formulation_state": "LINKED", "primary_formulation_version_id": str(fv.id)})
 
 
 def test_patch_requires_matching_if_match(admin, project):
@@ -205,8 +201,6 @@ def test_work_date_is_separate_from_server_time(admin, project):
 
 
 def test_daily_list_is_per_owner_date_and_excludes_void(admin, project, project2, make_user):
-    from apps.authorization.models import PermissionGrant
-
     day = dt.date(2026, 10, 18)
     a = create(admin, project, work_date=day)
     b = create(admin, project2, work_date=day)
@@ -218,8 +212,8 @@ def test_daily_list_is_per_owner_date_and_excludes_void(admin, project, project2
     assert {c["project_code"] for c in cards} == {"P-1", "P-2"}
 
     other = make_user()
-    PermissionGrant.objects.create(user=other, action="notes.read", scope_type="PROJECT", scope_id=project)
-    assert notes().load_daily_notes(actor_for(other), day).items == []  # 남의 초안은 별도 권한 없이는 안 보임
+    grant_author(other, project)
+    assert notes().load_daily_notes(actor_for(other), day).items == []  # 남의 초안은 같은 프로젝트 Author도 못 봄
 
     notes().discard_draft(actor_for(admin), a.note_id, meta(reason="프로젝트 잘못 선택"))
     assert [c["title"] for c in notes().load_daily_notes(actor_for(admin), day).items] == ["카드 B"]
@@ -242,13 +236,11 @@ def test_discard_requires_reason_and_keeps_record(admin, project):
 
 
 def test_other_users_draft_is_hidden_and_read_only(admin, project, make_user):
-    from apps.authorization.models import PermissionGrant
     from apps.core.errors import NotFoundError, PermissionDeniedError
 
     v = create(admin, project)
     peer = make_user()
-    for action, own in (("notes.edit", "SELF"), ("notes.draft.read", "SELF")):
-        PermissionGrant.objects.create(user=peer, action=action, scope_type="PROJECT", scope_id=project, ownership=own)
+    grant_author(peer, project)
     with pytest.raises((PermissionDeniedError, NotFoundError)):
         notes().get_draft(actor_for(peer), v.note_id)
     with pytest.raises((PermissionDeniedError, NotFoundError)):
@@ -256,13 +248,11 @@ def test_other_users_draft_is_hidden_and_read_only(admin, project, make_user):
 
 
 def test_responsibility_transfer_keeps_author(admin, project, make_user):
-    from apps.authorization.models import PermissionGrant
     from apps.notes.models import Note, ResponsibilityTransfer
 
     v = create(admin, project)
     heir = make_user()
-    for action, own in (("notes.edit", "SELF"), ("notes.draft.read", "SELF")):
-        PermissionGrant.objects.create(user=heir, action=action, scope_type="PROJECT", scope_id=project, ownership=own)
+    grant_author(heir, project)
     notes().transfer_responsibility(actor_for(admin), v.note_id, heir.id, meta(reason="퇴사 인계"))
     n = Note.objects.get(id=v.note_id)
     assert n.author_user_id == admin.id and n.responsible_user_id == heir.id
@@ -279,13 +269,11 @@ def test_handover_list_shows_numbers_not_draft_content(api, admin, project, make
 
     def author(name):
         u = make_user(name)
-        for action, own in (("notes.create", "ANY"), ("notes.edit", "SELF"), ("notes.draft.read", "SELF")):
-            PermissionGrant.objects.create(user=u, action=action, scope_type="PROJECT", scope_id=project, ownership=own)
+        grant_author(u, project)
         return u
 
     leaver, heir = author("leaver"), author("heir")
-    approver = make_user("approver")
-    PermissionGrant.objects.create(user=approver, action="notes.review", scope_type="PROJECT", scope_id=project)
+    approver = make_user("approver", approver=True)
     v = create(leaver, project)
     save(leaver, v, {"title": "비공개 초안 제목"})
     deactivate_user(actor_for(admin), leaver.id, meta(reason="퇴사"))

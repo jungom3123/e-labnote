@@ -47,7 +47,7 @@ def get_review(actor: ActorContext, review_id) -> dict:
     if r is None or not _can_review(actor, r):
         raise NotFoundError()
     return {"id": str(r.id), "status": r.status, "row_version": r.row_version, "statement": STATEMENTS["review-v1"],
-            "statement_version": "review-v1", "revision": _revision_view(r.note_revision, actor=actor)}
+            "statement_version": "review-v1", "revision": _revision_view(r.note_revision)}
 
 
 def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, meta: CommandMeta) -> MutationResult:
@@ -58,7 +58,7 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
     if review is None or not _can_review(actor, review):
         raise NotFoundError()
     rev, note = review.note_revision, review.note_revision.note
-    if actor.user_id in (note.author_user_id, rev.submitted_by_id):
+    if actor.user_id in (note.author_user_id, note.responsible_user_id, rev.submitted_by_id):
         raise PermissionDeniedError("자기 기록은 검토할 수 없습니다.")
     if data.decision not in ("APPROVE", "RETURN"):
         raise ValidationFailedError(fields={"decision": "APPROVE 또는 RETURN"})

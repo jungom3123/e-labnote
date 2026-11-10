@@ -15,7 +15,6 @@ class Command(BaseCommand):
         from apps.assets import services as assets
         from apps.assets.contracts import UploadInput
         from apps.authorization.models import PermissionGrant
-        from apps.authorization.policy import ROLE_PRESETS
         from apps.catalog.services import create_collection
         from apps.core.contracts import ActorContext, CommandMeta, SessionMode
         from apps.jobs.worker import run_until_idle
@@ -43,11 +42,9 @@ class Command(BaseCommand):
         reviewer = User.objects.create_user("drill-reviewer", "복구 시험 검토자", SYNTHETIC_PASSWORD)
         retired = User.objects.create_user("drill-retired", "퇴사한 연구원", SYNTHETIC_PASSWORD)
         project = create_project(actor(admin), ProjectInput("DRILL", "복구 시험"), meta())
-        for a, own in ROLE_PRESETS["AUTHOR"]["grants"]:  # 생성자는 Author를 자동으로 받지 않는다(A-47)
-            PermissionGrant.objects.create(user=admin, action=a, scope_type="PROJECT", scope_id=project, ownership=own)
-        for a in ("notes.read", "notes.review"):
-            PermissionGrant.objects.create(user=reviewer, action=a, scope_type="PROJECT", scope_id=project)
-        PermissionGrant.objects.create(user=retired, action="notes.read", scope_type="PROJECT", scope_id=project)
+        # 새 계정은 Author로 시작한다. 검토자는 Author와 배타인 Approver로 바꾼다.
+        PermissionGrant.objects.filter(user=reviewer, action="role.author").delete()
+        PermissionGrant.objects.create(user=reviewer, action="role.approver", scope_type="SYSTEM")
 
         coll = create_collection(actor(admin), {"scope": "PERSONAL", "name": "시험 원본"}, meta())
         data = "합성 측정 원본: 점도 1200 cP".encode()

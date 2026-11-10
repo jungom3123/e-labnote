@@ -69,36 +69,27 @@ export async function openScreen(page: Page, label: string | RegExp) {
   await link.click({ force: (await link.getAttribute("aria-disabled")) === "true" });
 }
 
-const AUTHOR_GRANTS = [
-  ["notes.read", "ANY"], ["notes.create", "ANY"], ["notes.draft.read", "SELF"], ["notes.edit", "SELF"],
-  ["notes.submit", "SELF"], ["notes.amend", "ANY"], ["comments.write", "ANY"],
-];
+type RolePatch = { manager?: boolean; approver?: boolean; author?: boolean };
 
-/** 생성자는 관리 권한만 받으므로(A-47) 노트를 쓰는 시험은 자신에게 Author를 명시적으로 준다. */
-export async function grantAuthorToSelf(page: Page, projectId: string) {
-  const me = (await apiCall(page, "GET", "/me")).json.data;
-  const g = (await apiCall(page, "GET", `/users/${me.id}/permission-grants`)).json.data;
+/** Manager 세션으로 대상 사용자의 역할을 바꾼다. Manager·Approver·Author는 모두 시스템 전체 역할이다(T35). */
+export async function setRoles(page: Page, login: string, patch: RolePatch) {
+  const view = (await apiCall(page, "GET", "/roles")).json.data;
+  const u = view.users.find((x: { login_name: string }) => x.login_name === login);
 
-  const res = await apiCall(page, "PUT", `/users/${me.id}/permission-grants`, {
-    grants: [...g.grants, ...AUTHOR_GRANTS.map(([action, ownership]) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership }))],
-    expected_authz_epoch: g.authz_epoch, reason: "Author 지정",
+  // Author와 Approver는 배타적이다: 한쪽을 켜면 다른 쪽을 끈다. 둘 다 끄는 요청은 Author로 둔다.
+  const approver = patch.approver ?? (patch.author === undefined ? u.approver : !patch.author);
+
+  const res = await apiCall(page, "PUT", `/users/${u.id}/roles`, {
+    manager: patch.manager ?? u.manager,
+    approver,
+    author: !approver,
+    expected_authz_epoch: u.authz_epoch, reason: "시험 준비",
   });
 
   expect(res.status).toBe(200);
 }
 
-/** 화면에서 만든 프로젝트(코드로 찾음)에 자신을 Author로 지정한다. */
-export async function grantAuthorByCode(page: Page, code: string) {
-  const project = (await apiCall(page, "GET", "/projects")).json.data.find((p: { code: string }) => p.code === code);
-
-  await grantAuthorToSelf(page, project.id);
-}
-
-/** API로 프로젝트를 만들고 자신을 Author로 지정한다. */
+/** API로 프로젝트를 만든다. 프로젝트 생성은 역할을 주지 않는다. */
 export async function createProject(page: Page, body: JsonBody) {
-  const created = await apiCall(page, "POST", "/projects", body);
-
-  await grantAuthorToSelf(page, created.json.data.id);
-
-  return created;
+  return apiCall(page, "POST", "/projects", body);
 }

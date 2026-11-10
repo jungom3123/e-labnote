@@ -1,6 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
 test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직접 API로도 막힌다", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -8,11 +8,7 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   const projectId = (await createProject(writer, { code: "MOB-1", name: "모바일" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
-  await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, ...["notes.review", "notes.read", "comments.write"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
-    expected_authz_epoch: g.authz_epoch, reason: "모바일 검토",
-  });
+  await setRoles(writer, E2E_MEMBER.login, { approver: true });
   const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-04-01" })).json.data;
 
   const saved = (await apiCall(writer, "PATCH", `/notes/${created.note_id}/draft`, {

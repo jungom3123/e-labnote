@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 
-test("번호 정확 일치가 먼저 나오고 권한 없는 사용자에게는 결과·개수가 없다", async ({ page, browser }) => {
+test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제출본만 보고 남의 초안은 보지 못한다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   const projectId = (await createProject(page, { code: "SRCH-1", name: "검색" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: projectId, code: "0077", title: "검색 실험" })).json.data.id;
@@ -26,5 +26,5 @@ test("번호 정확 일치가 먼저 나오고 권한 없는 사용자에게는 
   await openScreen(other, "노트 찾기");
   await other.getByLabel("검색어").fill("0077");
   await other.getByRole("button", { name: "검색" }).click();
-  await expect(other.getByRole("region", { name: "검색 결과" }).getByRole("status")).toHaveText("총 0건");
+  await expect(other.getByRole("region", { name: "검색 결과" }).getByRole("status")).toHaveText("총 0건"); // 두 노트 모두 초안이다(A-29). 제출·승인된 기록은 로그인 사용자 모두 검색한다(AT-086);
 });

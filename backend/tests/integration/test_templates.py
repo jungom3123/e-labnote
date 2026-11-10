@@ -102,16 +102,12 @@ def test_default_template_is_unique_per_collection(admin, coll):
 
 
 def test_template_permissions(admin, coll, make_user):
-    from apps.authorization.models import PermissionGrant
     from apps.core.errors import PermissionDeniedError
 
     a = actor_for(admin)
     t = tpl().create_template(a, {"collection_id": coll, "name": "x"}, meta())
     v = tpl().create_template_version(a, t, {"field_schema": [], "initial_body": body("")}, meta())
-    reader = make_user()
-    with pytest.raises(PermissionDeniedError):
-        tpl().version_for_new_note(actor_for(reader), v.id)
-    PermissionGrant.objects.create(user=reader, action="catalog.read", scope_type="COLLECTION", scope_id=coll)
+    reader = make_user()  # 열람은 누구나, 새 버전·사용 중지는 만든 사람만
     assert tpl().version_for_new_note(actor_for(reader), v.id)["version_no"] == 1
     with pytest.raises(PermissionDeniedError):
         tpl().create_template_version(actor_for(reader), t, {"field_schema": [], "initial_body": body("")}, meta())

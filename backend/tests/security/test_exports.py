@@ -60,30 +60,28 @@ def package(user, export_id):
     return zipfile.ZipFile(io.BytesIO(b"".join(res.streaming_content)))
 
 
-def test_link_does_not_grant_access(world, make_user):
+def test_any_logged_in_user_reads_finalized_revision_with_real_attachment_names(world, make_user):
     from apps.core.errors import NotFoundError
     from apps.notes.services import get_revision
 
     v, rev, _ = finalized_with_file(world)
+    shown = get_revision(actor_for(make_user()), v.note_id, rev.id)["snapshot"]["attachments"][0]
+    assert shown["filename"] == "비밀원료-배합표.txt" and "restricted" not in shown
     with pytest.raises(NotFoundError):
-        get_revision(actor_for(make_user()), v.note_id, rev.id)
+        get_revision(actor_for(make_user()), v.note_id, world.project)
 
 
-def test_restricted_export_omits_source_bytes_and_names(world):
+def test_export_by_any_logged_in_user_includes_bytes_and_is_complete(world):
     v, rev, res = finalized_with_file(world)
     job = create(world.reader, note_id=v.note_id, include_attachments=True)
     work()
     detail = exports().get_export(actor_for(world.reader), job.job_id)
-    assert detail["status"] == "SUCCEEDED" and detail["complete"] is False
-    assert detail["restrictions"][0]["reason"] == "NO_DOWNLOAD_PERMISSION"
+    assert detail["status"] == "SUCCEEDED" and detail["complete"] is True and detail["restrictions"] == []
     z = package(world.reader, job.job_id)
-    names = z.namelist()
-    assert not any(n.startswith("attachments/") for n in names)
     manifest = json.loads(z.read("manifest.json"))
-    assert manifest["complete"] is False and manifest["mode"] == "GENERAL"
-    everything = b"".join(z.read(n) for n in names).decode("utf-8")
-    assert "비밀원료" not in everything and "secret source bytes" not in everything
-    assert "접근 제한 원본" in everything
+    assert manifest["complete"] is True and manifest["restrictions"] == [] and manifest["mode"] == "GENERAL"
+    assert any(n.startswith("attachments/") for n in z.namelist())
+    assert "접근 제한 원본" not in b"".join(z.read(n) for n in z.namelist()).decode("utf-8", "ignore")
 
 
 def test_writer_with_download_permission_gets_bytes_and_matching_hashes(world):
@@ -114,58 +112,34 @@ def exports_bytes(user, export_id):
     return b"".join(exports().download_export(actor_for(user), export_id).streaming_content)
 
 
-def test_revoked_permission_blocks_build_and_download(world):
-    from apps.authorization.models import PermissionGrant
+def test_deactivation_blocks_build_and_download(world):
+    from apps.accounts.services import deactivate_user
     from apps.core.errors import PermissionDeniedError
 
     v, rev, _ = finalized_with_file(world)
     pending = create(world.reader, note_id=v.note_id)
     built = create(world.reader, note_id=v.note_id, include_history=True)
     work()
-    PermissionGrant.objects.filter(user=world.reader, action="exports.create").delete()
+    job = create(world.reader, note_id=v.note_id, include_attachments=True)  # 생성 전에 비활성화
+    deactivate_user(actor_for(world.admin), world.reader.id, meta(reason="퇴사"))
     with pytest.raises(PermissionDeniedError):
         exports().download_export(actor_for(world.reader), built.job_id)
-
-    # 생성 전에 회수되면 작업이 권한 회수로 실패한다
-    PermissionGrant.objects.create(user=world.reader, action="exports.create", scope_type="PROJECT", scope_id=world.project)
-    job = create(world.reader, note_id=v.note_id, include_attachments=True)
-    PermissionGrant.objects.filter(user=world.reader, action="notes.read").delete()
     work()
     detail = exports().get_export(actor_for(world.reader), job.job_id)
     assert (detail["status"], detail["error_code"]) == ("FAILED", "PERMISSION_REVOKED")
-    assert pending  # 앞서 만든 작업도 존재
+    assert pending
 
 
-def test_only_requester_can_download_and_archive_mode_needs_system_grant(world):
-    from apps.core.errors import NotFoundError, PermissionDeniedError
+def test_only_requester_can_download_and_archive_mode_is_rejected(world):
+    from apps.core.errors import NotFoundError, ValidationFailedError
 
     v, rev, _ = finalized_with_file(world)
     job = create(world.writer, note_id=v.note_id)
     work()
     with pytest.raises(NotFoundError):
         exports().download_export(actor_for(world.reader), job.job_id)
-    with pytest.raises(PermissionDeniedError):
+    with pytest.raises(ValidationFailedError):
         create(world.writer, note_id=v.note_id, mode="ARCHIVE")
-
-
-def test_create_requires_export_grant(world, make_user):
-    from apps.core.errors import PermissionDeniedError
-
-    v, rev, _ = finalized_with_file(world)
-    viewer = make_user()
-    grant(viewer, world.project, "notes.read")
-    with pytest.raises(PermissionDeniedError):
-        create(viewer, note_id=v.note_id)
-
-
-def test_revision_view_redacts_unreadable_attachment_names(world):
-    from apps.notes.services import get_revision
-
-    v, rev, _ = finalized_with_file(world)
-    shown = get_revision(actor_for(world.reader), v.note_id, rev.id)["snapshot"]["attachments"][0]
-    assert shown["filename"] == "접근 제한 원본" and shown["restricted"] is True
-    own = get_revision(actor_for(world.writer), v.note_id, rev.id)["snapshot"]["attachments"][0]
-    assert own["filename"] == "비밀원료-배합표.txt"
 
 
 def test_export_api(api, world):

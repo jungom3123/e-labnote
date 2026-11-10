@@ -21,15 +21,13 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [denied, setDenied] = useState(false); // 남의 자료 묶음은 열람해도 원본은 별도 권한(A-48)
 
   const reload = () => api.get<AssetRow[]>(`/assets?collection_id=${collectionId}`).then(
-    (rows) => { setDenied(false); setAssets(rows); },
-    (err) => { setDenied(err instanceof ApiError && err.status === 403); setAssets([]); },
+    setAssets,
+    (err) => { setAssets([]); setError(err instanceof ApiError ? err.message : "목록을 불러오지 못했습니다."); },
   );
 
   useEffect(() => {
-    setDenied(false);
     reload();
     // 검사·추출은 서버 작업으로 진행되므로 대기 중이면 주기적으로 갱신한다
     const t = setInterval(reload, 2000);
@@ -60,7 +58,6 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
   return (
     <section aria-label="원본 파일" className="panel">
       <h2>원본 파일</h2>
-      {denied ? <p>이 묶음의 원본 파일을 볼 권한이 없습니다.</p> : <>
       <label>
         파일 올리기 (PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하)
         <input type="file" onChange={upload} disabled={busy} accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" />
@@ -76,7 +73,6 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
         ))}
       </ul>
       {error && <p role="alert">{error}</p>}
-      </>}
     </section>
   );
 }

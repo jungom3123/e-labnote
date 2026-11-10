@@ -5,15 +5,15 @@ type ExportJob = {
   id: string;
   status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
   label: string;
-  complete: boolean;
-  restrictions: { reason: string; display: string; revision: string }[];
+  complete?: boolean;
+  restrictions?: { reason: string; display: string; revision: string }[];
   package_hash: string;
   error_code: string;
 };
 
 const FAIL = new Map(Object.entries({ PERMISSION_REVOKED: "권한이 회수되어 만들지 못했습니다." }));
 
-/** 노트·프로젝트 내보내기. 대상 버전은 요청 시점에 고정되고, 권한 없는 원본은 빠지며 제한 내용을 함께 보여준다. */
+/** 노트·프로젝트 내보내기. 대상 버전은 요청 시점에 고정되고, 원본 첨부는 선택한 대로 모두 담긴다. */
 export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJECT"; scopeId: string }) {
   const [attachments, setAttachments] = useState(false);
   const [history, setHistory] = useState(false);
@@ -56,11 +56,6 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
       )}
       {job?.status === "SUCCEEDED" && (
         <>
-          {job.restrictions.length > 0 && (
-            <ul aria-label="제외된 항목">
-              {job.restrictions.map((r, i) => <li key={i}>{r.revision}: {r.display} — 원본 내려받기 권한 없음</li>)}
-            </ul>
-          )}
           <a href={`/api/v1/exports/${job.id}/download`}>패키지 내려받기</a>
           <small>패키지 지문 sha256 {job.package_hash.slice(0, 16)}…</small>
         </>

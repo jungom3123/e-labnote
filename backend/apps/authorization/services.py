@@ -1,325 +1,167 @@
-"""서버 기본 거부 권한 판정 (아키텍처 §6, API §2)."""
-from dataclasses import dataclass, field
+"""서버 기본 거부 권한 판정 (아키텍처 §6, API §2). 역할 3개 + 소유자 검사 (T35)."""
 from typing import Optional
 from uuid import UUID
+
+from django.db.models import F
 
 from apps.audit.services import append_event
 from apps.authorization.mode_policy import enforce_session_mode
 from apps.authorization.models import PermissionGrant
 from apps.authorization.policy import (
-    BOOTSTRAP_ADMIN, CATALOG, DEFAULT_USER, POLICY_VERSION, ROLE_PRESETS, SELF_ONLY, SYSTEM, WRITE_ACTIONS,
+    POLICY_VERSION, ROLE_APPROVER, ROLE_AUTHOR, ROLE_MANAGER, RULES, SYSTEM, Roles,
 )
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
-from apps.core.errors import (
-    NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError,
-)
+from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
 
-# (action, scope_type, scope_id 문자열 또는 None, ownership)
-Key = tuple
 
-
-def _key(g: PermissionGrant) -> Key:
-    return (g.action, g.scope_type, str(g.scope_id) if g.scope_id else None, g.ownership)
-
-
-def _as_dict(k: Key) -> dict:
-    return {"action": k[0], "scope_type": k[1], "scope_id": k[2], "ownership": k[3]}
-
-
-def _active_grants(user_id) -> set:
+def _roles(user_id) -> Optional[Roles]:
+    """매 요청 DB에서 읽는다. 비활성(또는 없는) 사용자는 None = 모두 거부."""
     from apps.accounts.models import User
 
     if not User.objects.filter(id=user_id, is_active=True).exists():
-        return set()
-    return {_key(g) for g in PermissionGrant.objects.filter(user_id=user_id)}
-
-
-def _covers(held: set, action: str, scope_type: str, scope_id: Optional[str], ownership: str = "ANY") -> bool:
-    """held 집합이 (action, scope)를 허용하는가. SYSTEM grant는 SYSTEM을 허용 범위로 갖는 기능에서 전체를 포함."""
-    owns = ["ANY", "SELF"] if ownership == "SELF" else ["ANY"]
-    if any((action, "SYSTEM", None, o) in held for o in owns):
-        return True
-    return any((action, scope_type, scope_id, o) in held for o in owns)
+        return None
+    roles = Roles()
+    for action in PermissionGrant.objects.filter(user_id=user_id, action__startswith="role.", scope_type="SYSTEM").values_list("action", flat=True):
+        if action == ROLE_MANAGER:
+            roles.manager = True
+        elif action == ROLE_APPROVER:
+            roles.approver = True
+        elif action == ROLE_AUTHOR:
+            roles.author = True
+    return roles
 
 
 def authorize(actor: ActorContext, action: str, target: ResourceRef, owner_id: Optional[UUID] = None) -> None:
     """허용되지 않으면 PermissionDeniedError. 매 요청 DB를 조회하므로 회수는 다음 요청부터 반영된다."""
-    if action not in CATALOG:
-        raise PermissionDeniedError()
+    rule = RULES.get(action)
+    if rule is None:
+        raise PermissionDeniedError()  # 알 수 없는 action은 기본 거부
     enforce_session_mode(actor, action)
-    held = _active_grants(actor.user_id)
-    scope_type = "SYSTEM" if target.resource_type == "system" else target.resource_type.upper()
-    scope_id = None if scope_type == "SYSTEM" else str(target.resource_id)
-    if _covers(held, action, scope_type, scope_id):
-        return
-    if CATALOG[action][1] and owner_id == actor.user_id and _covers(held, action, scope_type, scope_id, "SELF"):
-        return
-    raise PermissionDeniedError()
+    roles = _roles(actor.user_id)
+    if roles is None or not rule(roles, target, owner_id, actor.user_id):
+        raise PermissionDeniedError()
 
 
-@dataclass
-class AllowedScope:
-    system: bool = False
-    any_ids: set = field(default_factory=set)
-    self_ids: set = field(default_factory=set)  # 본인 소유분만 허용되는 범위 (any_ids 제외)
+def has_role(user_id, role: str) -> bool:
+    roles = _roles(user_id)
+    if roles is None:
+        return False
+    if role == ROLE_MANAGER:
+        return roles.manager
+    if role == ROLE_APPROVER:
+        return roles.approver
+    return roles.author
 
 
-def allowed_scope(actor: ActorContext, action: str) -> AllowedScope:
-    """목록·검색 쿼리 범위용. 호출자는 any_ids 전체 + self_ids 중 본인 소유로 필터링한다."""
-    scope = AllowedScope()
-    for a, st, sid, own in _active_grants(actor.user_id):
-        if a != action:
-            continue
-        if st == "SYSTEM":
-            scope.system = True
-        elif own == "ANY":
-            scope.any_ids.add(UUID(sid))
-        else:
-            scope.self_ids.add(UUID(sid))
-    scope.self_ids -= scope.any_ids
-    return scope
+def role_holders(role: str) -> list:
+    """시스템 역할(manager·approver·author)을 가진 활성 사용자 id. 알림 수신자·검토자 후보용."""
+    return list(PermissionGrant.objects.filter(action=role, scope_type="SYSTEM", user__is_active=True)
+                .values_list("user_id", flat=True).distinct())
 
 
 def capabilities(actor: ActorContext) -> dict:
     from apps.accounts.models import User
 
     user = User.objects.get(id=actor.user_id)
+    roles = _roles(actor.user_id) or Roles()
     return {
         "policy_version": POLICY_VERSION,
         "authz_epoch": user.authz_epoch,
-        "grants": [_as_dict(k) for k in sorted(_active_grants(actor.user_id), key=str)],
+        "roles": {"manager": roles.manager, "approver": roles.approver, "author": roles.author},
     }
-
-
-def catalog() -> list:
-    return [
-        {"action": a, "label": label, "scope_types": sorted(scopes), "ownership": owns, "self_only": a in SELF_ONLY}
-        for a, (scopes, owns, label) in CATALOG.items()
-    ]
-
-
-def grant_default_user(user) -> None:
-    for action, scope_type in DEFAULT_USER:
-        PermissionGrant.objects.get_or_create(user=user, action=action, scope_type=scope_type, scope_id=None, ownership="ANY")
 
 
 def grant_bootstrap_admin(user) -> None:
-    for action in BOOTSTRAP_ADMIN:
-        PermissionGrant.objects.get_or_create(user=user, action=action, scope_type="SYSTEM", scope_id=None, ownership="ANY")
-    grant_default_user(user)
+    """최초 관리자는 Manager이면서 Author다."""
+    for role in (ROLE_MANAGER, ROLE_AUTHOR):
+        PermissionGrant.objects.get_or_create(user=user, action=role, scope_type="SYSTEM", scope_id=None, ownership="ANY")
 
 
-def role_presets() -> list:
-    return [
-        {"role": r, "label": spec["label"], "scope": spec["scope"], "grants": [{"action": a, "ownership": o} for a, o in spec["grants"]]}
-        for r, spec in ROLE_PRESETS.items()
-    ]
+def grant_default_author(user) -> None:
+    """모든 새 계정은 Author로 시작한다. Author와 Approver는 상호 배타다."""
+    PermissionGrant.objects.get_or_create(user=user, action=ROLE_AUTHOR, scope_type="SYSTEM", scope_id=None, ownership="ANY")
 
 
-def _assert_roles_separate(grants: set) -> None:
-    """같은 프로젝트에서 작성 계열과 검토를 함께 가질 수 없다(A-28)."""
-    reviewing = {k[2] for k in grants if k[0] == "notes.review"}
-    writing = {k[2] for k in grants if k[0] in WRITE_ACTIONS}
-    if reviewing & writing:
-        raise ValidationFailedError(fields={"grants": "같은 프로젝트에서 Author(작성)와 Approver(검토) 권한을 함께 줄 수 없습니다."})
+# ---- 역할 관리 ----
+
+def list_roles(actor: ActorContext) -> dict:
+    from apps.accounts.models import User
+
+    authorize(actor, "permissions.manage", SYSTEM)
+    held: dict = {}
+    for uid, action in PermissionGrant.objects.filter(action__startswith="role.").values_list("user_id", "action"):
+        held.setdefault(uid, set()).add(action)
+    users = [{
+        "id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "is_active": u.is_active,
+        "authz_epoch": u.authz_epoch,
+        "manager": ROLE_MANAGER in held.get(u.id, ()), "approver": ROLE_APPROVER in held.get(u.id, ()),
+        "author": ROLE_AUTHOR in held.get(u.id, ()),
+    } for u in User.objects.order_by("login_name")]
+    return {"policy_version": POLICY_VERSION, "users": users}
 
 
-def holds(user_id, action: str, project_id) -> bool:
-    return _covers(_active_grants(user_id), action, "PROJECT", str(project_id))
+def assert_manager_remains() -> None:
+    """활성 Manager 행을 잠근 뒤 센다 — 동시에 서로를 해제해도 0명이 되지 않는다."""
+    if not list(PermissionGrant.objects.select_for_update().filter(action=ROLE_MANAGER, user__is_active=True).values_list("id", flat=True)):
+        raise StateConflictError("마지막 Manager는 대체 Manager 없이 해제할 수 없습니다.")
 
 
-def system_grant_holders(action: str) -> list:
-    """시스템 범위로 action을 가진 활성 사용자. 운영·사용자 관리 알림 수신자 선정용."""
-    return list(PermissionGrant.objects.filter(action=action, scope_type="SYSTEM", user__is_active=True)
-                .values_list("user_id", flat=True).distinct())
-
-
-# ---- 권한 변경 ----
-
-def _normalize(grants) -> set:
-    if not isinstance(grants, list):
-        raise ValidationFailedError(fields={"grants": "목록이어야 합니다."})
-    out, errors = set(), {}
-    for i, g in enumerate(grants):
-        g = g if isinstance(g, dict) else {}
-        action, st, own = g.get("action"), g.get("scope_type"), g.get("ownership", "ANY")
-        sid = g.get("scope_id")
-        spec = CATALOG.get(action)
-        if spec is None:
-            errors[str(i)] = "알 수 없는 기능입니다."
-            continue
-        scopes, owns, _ = spec
-        if st not in scopes:
-            errors[str(i)] = "이 기능에 허용되지 않는 범위입니다."
-            continue
-        if own not in ("ANY", "SELF") or (own == "SELF" and not owns):
-            errors[str(i)] = "본인/다른 사람 범위를 쓸 수 없는 기능입니다."
-            continue
-        if action in SELF_ONLY and own != "SELF":
-            errors[str(i)] = "다른 사람의 초안 열람은 부여할 수 없습니다(본인만)."
-            continue
-        if st == "SYSTEM":
-            sid = None
-        else:
-            try:
-                sid = str(UUID(str(sid)))
-            except ValueError:
-                errors[str(i)] = "범위 ID가 올바르지 않습니다."
-                continue
-        out.add((action, st, sid, own))
+def _parse_roles(data) -> tuple:
+    data = data if isinstance(data, dict) else {}
+    errors = {}
+    for k in ("manager", "approver", "author"):
+        if not isinstance(data.get(k), bool):
+            errors[k] = "true 또는 false여야 합니다."
     if errors:
         raise ValidationFailedError(fields=errors)
-    return out
+    if data["approver"] == data["author"]:
+        raise ValidationFailedError(fields={"author": "Author와 Approver 중 하나만 고르세요."})
+    return data["manager"], data["approver"], data["author"]
 
 
-def _can_delegate(manager: set, k: Key) -> bool:
-    """위임 범위: 시스템 권한 관리자는 전체, 프로젝트 권한 관리자는 그 프로젝트에서 본인이 가진 기능만(관리자 권한 제외)."""
-    if ("permissions.manage", "SYSTEM", None, "ANY") in manager:
-        return True
-    action, st, sid, own = k
-    return (
-        st == "PROJECT"
-        and action != "permissions.manage"
-        and ("permissions.manage", "PROJECT", sid, "ANY") in manager
-        and _covers(manager, action, st, sid, own)
-    )
-
-
-def _require_any_manager(manager: set) -> None:
-    if not any(k[0] == "permissions.manage" for k in manager):
-        raise PermissionDeniedError()
-
-
-def _plan(actor: ActorContext, target_user_id: UUID, grants) -> tuple:
+def set_roles(actor: ActorContext, user_id: UUID, data, expected_epoch: int, meta: CommandMeta) -> MutationResult:
+    """세 역할을 통째로 교체한다."""
     from apps.accounts.models import User
 
-    enforce_session_mode(actor, "permissions.manage")
-    manager = _active_grants(actor.user_id)
-    _require_any_manager(manager)
-    wanted = _normalize(grants)
-    if not User.objects.filter(id=target_user_id).exists():
+    authorize(actor, "permissions.manage", SYSTEM)
+    manager, approver, author = _parse_roles(data)
+    target = User.objects.filter(id=user_id).first()
+    if target is None:
         raise NotFoundError()
-    current = {_key(g) for g in PermissionGrant.objects.filter(user_id=target_user_id)}
-    managed_current = {k for k in current if _can_delegate(manager, k)}
-    to_add = wanted - current
-    to_remove = managed_current - wanted
-    if any(not _can_delegate(manager, k) for k in to_add | to_remove):
-        raise PermissionDeniedError("위임받은 범위 밖의 권한은 바꿀 수 없습니다.")
-    effective = (current - to_remove) | to_add
-    _assert_roles_separate(effective)
-    return manager, current, to_add, to_remove, effective
-
-
-def _sorted(keys) -> list:
-    return [_as_dict(k) for k in sorted(keys, key=str)]
-
-
-def manageable_grants(actor: ActorContext, target_user_id: UUID) -> dict:
-    from apps.accounts.models import User
-
-    manager = _active_grants(actor.user_id)
-    _require_any_manager(manager)
-    user = User.objects.filter(id=target_user_id).first()
-    if user is None:
-        raise NotFoundError()
-    current = {_key(g) for g in PermissionGrant.objects.filter(user_id=target_user_id)}
-    return {
-        "user_id": str(user.id),
-        "authz_epoch": user.authz_epoch,
-        "policy_version": POLICY_VERSION,
-        "grants": _sorted(k for k in current if _can_delegate(manager, k)),
-        "outside_scope_count": sum(1 for k in current if not _can_delegate(manager, k)),
-    }
-
-
-def preview_grants(actor: ActorContext, target_user_id: UUID, grants) -> dict:
-    """저장하지 않고 실제 적용 결과를 돌려준다."""
-    _, _, to_add, to_remove, effective = _plan(actor, target_user_id, grants)
-    return {"added": _sorted(to_add), "removed": _sorted(to_remove), "effective": _sorted(effective)}
-
-
-ADMIN_PAIR = [("users.manage", "SYSTEM", None, "ANY"), ("permissions.manage", "SYSTEM", None, "ANY")]
-
-
-def _assert_admin_remains() -> None:
-    from apps.accounts.models import User
-
-    for user in User.objects.filter(is_active=True):
-        held = {_key(g) for g in user.grants.all()}
-        if all(k in held for k in ADMIN_PAIR):
-            return
-    raise StateConflictError("마지막 시스템 관리자의 관리 권한은 대체 관리자 없이 제거할 수 없습니다.")
-
-
-def replace_grants(
-    actor: ActorContext, target_user_id: UUID, grants: list, expected_epoch: int, meta: CommandMeta
-) -> MutationResult:
-    """관리 범위 안의 grant를 통째로 교체한다. 범위 밖 grant는 그대로 둔다."""
-    from apps.accounts.models import User
-
-    _plan(actor, target_user_id, grants)  # 권한·검증 오류를 요청키 기록 전에 확인
+    if not target.is_active:
+        raise StateConflictError("비활성화된 사용자의 역할은 바꿀 수 없습니다.")
 
     def apply():
-        user = User.objects.select_for_update().get(id=target_user_id)
+        user = User.objects.select_for_update().get(id=user_id)
         if user.authz_epoch != expected_epoch:
             raise StateConflictError()
-        _, _, to_add, to_remove, _ = _plan(actor, target_user_id, grants)
-        for k in to_remove:
-            PermissionGrant.objects.filter(
-                user=user, action=k[0], scope_type=k[1], scope_id=k[2], ownership=k[3]
-            ).delete()
-        for k in to_add:
-            PermissionGrant.objects.create(user=user, action=k[0], scope_type=k[1], scope_id=k[2], ownership=k[3])
-        if to_remove & set(ADMIN_PAIR):
-            _assert_admin_remains()
+        PermissionGrant.objects.filter(user=user, action__startswith="role.").delete()
+        PermissionGrant.objects.bulk_create(
+            PermissionGrant(user=user, action=a, scope_type="SYSTEM", scope_id=None, ownership="ANY")
+            for a, on in ((ROLE_MANAGER, manager), (ROLE_APPROVER, approver), (ROLE_AUTHOR, author)) if on)
+        if not manager:
+            assert_manager_remains()
         old = user.authz_epoch
         user.authz_epoch += 1
         user.save(update_fields=["authz_epoch"])
         append_event(
-            actor, "permission.changed", ResourceRef("user", user.id), meta,
-            before_ref=f"authz_epoch:{old}", after_ref=f"authz_epoch:{user.authz_epoch} +{len(to_add)} -{len(to_remove)}",
+            actor, "permission.changed", ResourceRef("user", user.id), meta, before_ref=f"authz_epoch:{old}",
+            after_ref=f"authz_epoch:{user.authz_epoch} manager:{int(manager)} approver:{int(approver)} author:{int(author)}",
         )
         return user.id, user.authz_epoch
 
-    payload = {"grants": sorted(map(str, _normalize(grants))), "expected": expected_epoch, "reason": meta.reason}
-    return run_once(actor, "permissions.replace", str(target_user_id), meta, payload, apply)
+    payload = {"manager": manager, "approver": approver, "author": author,
+               "expected": expected_epoch, "reason": meta.reason}
+    return run_once(actor, "roles.replace", str(user_id), meta, payload, apply)
 
 
 # ---- 프로젝트 수명주기 연동 ----
 
-# 생성자는 그 프로젝트의 관리 권한만 받는다. Author·Approver는 Manager가 프로젝트마다 지정한다(A-28, A-31, A-47).
-PROJECT_CREATOR_PRESET = [
-    ("projects.manage", "ANY"), ("projects.members.manage", "ANY"), ("permissions.manage", "ANY"),
-]
-
-
 def _bump_epoch(user_ids) -> None:
-    from django.db.models import F
-
     from apps.accounts.models import User
 
     User.objects.filter(id__in=list(user_ids)).update(authz_epoch=F("authz_epoch") + 1)
-
-
-COLLECTION_CREATOR_PRESET = [
-    ("catalog.read", "ANY"), ("catalog.manage", "ANY"), ("templates.manage", "ANY"),
-    ("assets.upload", "ANY"), ("assets.read", "ANY"), ("assets.download", "ANY"),
-]
-
-
-def grant_preset(actor: ActorContext, scope_type: str, scope_id: UUID, preset: list, meta: CommandMeta) -> None:
-    """역할 프리셋을 실제 체크박스 grant로 복사한다(숨은 상속 없음)."""
-    for action, own in preset:
-        PermissionGrant.objects.get_or_create(
-            user_id=actor.user_id, action=action, scope_type=scope_type, scope_id=scope_id, ownership=own
-        )
-    _bump_epoch([actor.user_id])
-    append_event(actor, "permission.changed", ResourceRef("user", actor.user_id), meta, after_ref=f"creator:{scope_type}:{scope_id}")
-
-
-def grant_project_creator(actor: ActorContext, project_id: UUID, meta: CommandMeta) -> None:
-    grant_preset(actor, "PROJECT", project_id, PROJECT_CREATOR_PRESET, meta)
 
 
 def revoke_scope(scope_type: str, scope_id: UUID) -> None:
@@ -328,11 +170,3 @@ def revoke_scope(scope_type: str, scope_id: UUID) -> None:
     users = set(grants.values_list("user_id", flat=True))
     grants.delete()
     _bump_epoch(users)
-
-
-def visible_project_ids(actor: ActorContext):
-    """프로젝트 목록 범위. (전체 여부, ID 집합). 시스템 권한 관리·감사 담당은 메타데이터 전체 목록을 본다."""
-    held = _active_grants(actor.user_id)
-    if any((a, "SYSTEM", None, "ANY") in held for a in ("permissions.manage", "audit.read", "notes.read")):
-        return True, set()
-    return False, {UUID(k[2]) for k in held if k[1] == "PROJECT"}

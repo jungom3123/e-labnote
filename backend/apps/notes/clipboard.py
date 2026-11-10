@@ -12,7 +12,7 @@ from apps.core.validation import get_or_404
 from apps.notes.body import lines as body_lines
 from apps.notes.models import Note, NoteRevision
 from apps.notes.services import _readable_draft, list_attachments, snapshot_of
-from apps.notes.submission import can_view_revision, redact_snapshot
+from apps.notes.submission import can_view_revision
 
 FORMATS = {"TEXT", "IMAGE"}
 
@@ -32,11 +32,11 @@ def _content(actor, note: Note, revision_id):
             raise ValidationFailedError(fields={"revision_id": "이 노트의 개정본이 아닙니다."})
         if not can_view_revision(actor, rev):
             raise NotFoundError()
-        return redact_snapshot(actor, rev.snapshot_json), rev
+        return rev.snapshot_json, rev
     rev_id = note.latest_finalized_revision_id or note.latest_submitted_revision_id
     rev = NoteRevision.objects.filter(id=rev_id).select_related("note").first() if rev_id else None
     if rev and can_view_revision(actor, rev):
-        return redact_snapshot(actor, rev.snapshot_json), rev
+        return rev.snapshot_json, rev
     d = _readable_draft(actor, note.id).draft  # 제출 전 초안은 작성자(인계받은 담당자)만
     return {**snapshot_of(d), "attachments": list_attachments(note), "display_number": note.display_number}, None
 

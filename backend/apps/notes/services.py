@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services import append_event
-from apps.authorization.services import allowed_scope, authorize, holds
+from apps.authorization.services import authorize, has_role
 from apps.catalog.models import Experiment, FormulationVersion
 from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, Page, ResourceRef
 from apps.core.errors import (
@@ -80,8 +80,8 @@ def _readable_draft(actor, note_id) -> Note:
 
 
 def can_view_note(actor, note: Note) -> bool:
-    """제출본 열람(notes.read) 또는 초안 열람(본인·담당자 SELF/ANY)."""
-    return _can(actor, "notes.read", note, (None,)) or _can(actor, "notes.draft.read", note, (note.responsible_user_id, note.author_user_id))
+    """제출본 열람은 로그인 사용자 모두(notes.read); 비활성 사용자는 초안 열람도 없다."""
+    return _can(actor, "notes.read", note, (None,))
 
 
 def _require_editable(actor, note: Note) -> None:
@@ -219,9 +219,7 @@ def get_note(actor: ActorContext, note_id) -> dict:
 
 def load_daily_notes(actor: ActorContext, work_date: dt.date) -> Page:
     """그 날짜의 열람 가능한 작업 초안 카드. 날짜 조회는 저장된 업무일을 바꾸지 않는다."""
-    scope = allowed_scope(actor, "notes.draft.read")
-    mine = Q(note__responsible_user_id=actor.user_id) | Q(note__author_user_id=actor.user_id)
-    visible = Q(note__project_id__in=scope.any_ids) | (Q(note__project_id__in=scope.self_ids) & mine)
+    visible = Q(note__responsible_user_id=actor.user_id) | Q(note__author_user_id=actor.user_id)
     drafts = (
         NoteWorkingCopy.objects.filter(visible, work_date=work_date, note__lifecycle_state="ACTIVE")
         .select_related("note__project", "primary_experiment", "primary_formulation_version__formulation")
@@ -441,17 +439,17 @@ def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
 def list_handover(actor: ActorContext, project_id) -> dict:
     """담당 인계 화면(AT-051). 관리자에게 작성 중 노트의 번호·작성자·담당자만 보여준다 — 초안 내용은 없다(A-29)."""
     from apps.accounts.models import User
+    from apps.authorization.models import PermissionGrant
 
-    authorize(actor, "projects.manage", ResourceRef("project", project_id))
+    authorize(actor, "notes.transfer", ResourceRef("project", project_id))
 
     def person(u):
         return {"id": str(u.id), "display_name": u.display_name, "is_active": u.is_active}
 
     qs = Note.objects.filter(project_id=project_id, lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"]) \
         .select_related("author_user", "responsible_user").order_by("display_number")
-    # ponytail: 활성 사용자 전체를 훑는다 — 소규모 실험실 기준, 사용자가 수천 명이면 권한 테이블 조인으로 바꾼다
-    candidates = [u for u in User.objects.filter(is_active=True).order_by("display_name")
-                  if holds(u.id, "notes.create", project_id) and not holds(u.id, "notes.review", project_id)]
+    author_ids = PermissionGrant.objects.filter(action="role.author", scope_type="SYSTEM").values("user_id")
+    candidates = User.objects.filter(is_active=True, id__in=author_ids).order_by("display_name")
     return {
         "notes": [{"note_id": str(n.id), "display_number": n.display_number, "workflow_state": n.workflow_state,
                    "author": person(n.author_user), "responsible": person(n.responsible_user)} for n in qs],
@@ -465,12 +463,14 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
     if not (meta.reason or "").strip():
         raise ValidationFailedError(fields={"reason": "인계 사유를 입력하세요."})
     note = get_or_404(Note, note_id, "note_id")
-    authorize(actor, "projects.manage", _project_ref(note))
+    authorize(actor, "notes.transfer", _project_ref(note))
+    if note.lifecycle_state != "ACTIVE" or note.workflow_state not in ("DRAFT", "RETURNED"):
+        raise StateConflictError("작성 중이거나 반려된 노트만 인계할 수 있습니다.")
     to_user = User.objects.filter(id=to_user_id, is_active=True).first()
     if to_user is None:
         raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있습니다."})
-    if holds(to_user.id, "notes.review", note.project_id):
-        raise ValidationFailedError(fields={"to_user_id": "Approver에게는 초안을 인계할 수 없습니다. Author를 선택하세요."})
+    if not has_role(to_user.id, "role.author"):
+        raise ValidationFailedError(fields={"to_user_id": "Author에게만 인계할 수 있습니다."})
     with transaction.atomic():
         locked = Note.objects.select_for_update().get(id=note.id)
         ResponsibilityTransfer.objects.create(

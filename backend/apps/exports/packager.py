@@ -16,7 +16,6 @@ from apps.exports.services import EXPIRY, _authorize_scope
 from apps.notes.contracts import STATEMENTS
 from apps.notes.models import NoteRevision
 from apps.notes.services import can_view_revision
-from apps.notes.submission import RESTRICTED_NAME, _can_collection, redact_snapshot
 
 KIND = {"AUTHOR_SUBMIT": "작성자 확인", "REVIEW_APPROVE": "검토 확인"}
 
@@ -78,17 +77,17 @@ def build_export(export_id) -> None:
     actor = _requester(job)
     revisions = list(NoteRevision.objects.filter(id__in=job.fixed_revision_ids).select_related("note").order_by("note__seq", "revision_no"))
     try:
-        _authorize_scope(actor, job.project_id, job.mode)
-        if job.mode == "GENERAL" and not all(can_view_revision(actor, r) for r in revisions):
+        _authorize_scope(actor, job.project_id)
+        if not all(can_view_revision(actor, r) for r in revisions):
             raise PermissionDeniedError()
     except PermissionDeniedError:
         ExportJob.objects.filter(id=job.id).update(status="FAILED", error_code="PERMISSION_REVOKED")
         return
 
-    buf, restrictions, manifest_revs, manifest_atts = io.BytesIO(), [], [], []
+    buf, manifest_revs, manifest_atts = io.BytesIO(), [], []
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for rev in revisions:
-            snap = rev.snapshot_json if job.mode == "ARCHIVE" else redact_snapshot(actor, rev.snapshot_json)
+            snap = rev.snapshot_json
             base = f"notes/{_safe(snap['display_number'])}-v{rev.revision_no}"
             attestations = _attestations(rev)
             z.writestr(f"{base}.json", json.dumps({"revision_id": str(rev.id), "revision_no": rev.revision_no,
@@ -96,17 +95,13 @@ def build_export(export_id) -> None:
                                                    "snapshot": snap, "attestations": attestations}, ensure_ascii=False, indent=2))
             z.writestr(f"{base}.md", _markdown(rev, snap, attestations))
             manifest_revs.append({"note_id": str(rev.note_id), "display_number": snap["display_number"], "revision_no": rev.revision_no,
-                                  "snapshot_hash": rev.snapshot_hash, "redacted": any(a.get("restricted") for a in snap.get("attachments", [])),
+                                  "snapshot_hash": rev.snapshot_hash, "redacted": False,
                                   "path": f"{base}.json", "markdown_path": f"{base}.md"})
             if not job.include_attachments:
                 continue
             for a in rev.snapshot_json.get("attachments", []):
                 av = AssetVersion.objects.select_related("asset", "scan").filter(id=a["asset_version_id"]).first()
-                allowed = av is not None and av.scan.state == "CLEAN" and (
-                    job.mode == "ARCHIVE" or _can_collection(actor, "assets.download", av.asset.collection_id))
-                if not allowed:
-                    restrictions.append({"type": "attachment", "reason": "NO_DOWNLOAD_PERMISSION", "display": RESTRICTED_NAME,
-                                         "revision": f"{snap['display_number']} v{rev.revision_no}", "sha256": a["sha256"]})
+                if av is None or av.scan.state != "CLEAN":
                     continue
                 path = f"attachments/{av.id}-{_safe(av.original_filename)}"
                 if path not in z.namelist():
@@ -115,16 +110,16 @@ def build_export(export_id) -> None:
         manifest = {
             "export_id": str(job.id), "created_at": timezone.now().isoformat(), "requester_id": str(job.requester_id),
             "mode": job.mode, "scope": {"type": job.scope_type, "id": str(job.scope_id)},
-            "complete": job.mode == "ARCHIVE" or not restrictions,
+            "complete": True,
             "attachments_included": job.include_attachments, "history_included": job.include_history,
-            "revisions": manifest_revs, "attachments": manifest_atts, "restrictions": restrictions,
-            "notice": "앱 내부 확인 기록이며 외부 시점인증이 아닙니다. 제한 항목이 있으면 완전본이 아닙니다.",
+            "revisions": manifest_revs, "attachments": manifest_atts, "restrictions": [],
+            "notice": "앱 내부 확인 기록이며 외부 시점인증이 아닙니다.",
         }
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
     data = buf.getvalue()
     key = f"exports/{job.id}.zip"
     storage.write_derived(key, data)
     ExportJob.objects.filter(id=job.id).update(
-        status="SUCCEEDED", package_key=key, package_hash=hashlib.sha256(data).hexdigest(), restriction_manifest=restrictions,
+        status="SUCCEEDED", package_key=key, package_hash=hashlib.sha256(data).hexdigest(), restriction_manifest=[],
         complete=manifest["complete"], expires_at=timezone.now() + EXPIRY,
     )

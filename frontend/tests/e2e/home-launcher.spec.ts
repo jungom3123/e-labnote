@@ -1,7 +1,7 @@
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
 // AT-082: 로그인하면 1단계 홈, 타일로 2단계 화면, 홈 버튼으로 돌아온다.
 test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async ({ browser }) => {
@@ -78,7 +78,7 @@ test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내�
 // 검토 전용 세션에서 검토 권한이 없으면 검토하기는 권한 안내. 새로 누르면 안내를 바꾸고 4초를 다시 잰다
 test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다", async ({ browser }) => {
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
-  const noGrants = { json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } };
+  const noGrants = { json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } };
 
   await phone.route("**/api/v1/me/capabilities", (r) => r.fulfill(noGrants));
   await loginAs(phone, E2E_MEMBER);
@@ -106,10 +106,10 @@ test("흐린 타일 안내는 권한 다시 읽기가 느려도 바로 뜬다", 
   await page.route("**/api/v1/me/capabilities", async (r) => {
     if (calls++ > 0) await new Promise((done) => setTimeout(done, 3000));
 
-    await r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } });
+    await r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } });
   });
   await loginAs(page, E2E_USER);
-  const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "측정 결과" });
+  const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
 
   await expect(analytics).toHaveAttribute("aria-disabled", "true");
   await analytics.click({ force: true });
@@ -122,20 +122,20 @@ test("권한을 못 읽으면 권한이 필요한 아이콘을 흐리게 보인�
   const grid = page.getByRole("navigation", { name: "모든 화면" });
 
   await expect(grid.getByRole("link")).toHaveCount(12);
-  await expect(grid.getByRole("link", { name: "측정 결과" })).toHaveAttribute("aria-disabled", "true");
+  await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
   await expect(grid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 });
 
 // 권한은 로그인 때 한 번 읽으므로, 흐린 아이콘을 누르면 다시 읽어 그새 받은 권한(예: 프로젝트 생성)이면 연다
 test("흐린 아이콘을 누르면 권한을 다시 읽고 이제 쓸 수 있으면 연다", async ({ page }) => {
-  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } }));
+  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } }));
   await loginAs(page, E2E_USER);
-  const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "측정 결과" });
+  const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
 
   await expect(analytics).toHaveAttribute("aria-disabled", "true");
   await page.unroute("**/api/v1/me/capabilities");
   await analytics.click({ force: true });
-  await expect(page).toHaveURL(/#\/analytics$/);
+  await expect(page).toHaveURL(/#\/operations$/);
   await expect(page.getByText("접근 권한이 없는 화면입니다.")).toHaveCount(0);
 });
 
@@ -145,12 +145,7 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
   await loginAs(writer, E2E_USER);
   const projectId = (await createProject(writer, { code: "HL-1", name: "홈 알림" })).json.data.id;
   const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const g = (await apiCall(writer, "GET", `/users/${m.id}/permission-grants`)).json.data;
-
-  await apiCall(writer, "PUT", `/users/${m.id}/permission-grants`, {
-    grants: [...g.grants, ...["notes.review", "notes.read"].map((action) => ({ action, scope_type: "PROJECT", scope_id: projectId, ownership: "ANY" }))],
-    expected_authz_epoch: g.authz_epoch, reason: "홈 알림 시험",
-  });
+  await setRoles(writer, E2E_MEMBER.login, { approver: true });
 
   const c = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-07" })).json.data;
 
@@ -228,8 +223,8 @@ test("모든 화면 팝오버는 Esc·바깥 클릭·이동으로 닫힌다", as
   await expect(pop).toHaveCount(0);
 
   await button.click();
-  await pop.getByRole("link", { name: "측정 결과" }).click();
-  await expect(page).toHaveURL(/#\/analytics$/);
+  await pop.getByRole("link", { name: "서버·백업" }).click();
+  await expect(page).toHaveURL(/#\/operations$/);
   await expect(pop).toHaveCount(0);
 });
 
@@ -597,7 +592,7 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
 
 // A-46: 편집 모드에서는 흐린 타일도 다른 타일과 똑같이 집고, 안내를 띄우지 않는다
 test("편집 모드에서 흐린 타일을 누르면 안내 없이 집는다", async ({ page }) => {
-  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, grants: [] } } }));
+  await page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles: { manager: false, approver: false, author: false } } } }));
   await loginAs(page, E2E_USER);
 
   const edit = await enterEdit(page);
@@ -756,4 +751,41 @@ test("배치를 읽는 동안에는 화면 설정을 열 수 없다", async ({ p
   await expect(open).toBeDisabled();
   release();
   await expect(open).toBeEnabled();
+});
+
+// AT-093 (T35): 홈 흐림은 역할로 정한다. 열람 화면(템플릿·측정 결과·변경 이력 등)은 역할과 무관하게 열린다.
+type Caps = { roles: { manager: boolean; approver: boolean; author: boolean } };
+
+test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·백업만 흐려진다", async ({ page }) => {
+  const stub = (roles: Caps["roles"]) => page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles } } }));
+  const none = { manager: false, approver: false, author: false };
+  await stub(none);
+  await loginAs(page, E2E_USER);
+  const grid = page.getByRole("navigation", { name: "모든 화면" });
+  const dimmed = async () => (await grid.getByRole("link").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-disabled") === "true").map((e) => e.textContent?.trim()))).sort();
+
+  await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
+  expect(await dimmed()).toEqual(["검토하기", "노트 쓰기", "사용자·권한", "서버·백업"].sort());
+
+  const cases: [Caps["roles"], string][] = [
+    [{ ...none, approver: true }, "검토하기"],
+    [{ ...none, author: true }, "노트 쓰기"],
+  ];
+
+  for (const [roles, open] of cases) {
+    await page.unroute("**/api/v1/me/capabilities");
+    await stub(roles);
+    await page.reload();
+    await expect(grid.getByRole("link", { name: open })).not.toHaveAttribute("aria-disabled", /.*/);
+    await expect(grid.getByRole("link", { name: "사용자·권한" })).toHaveAttribute("aria-disabled", "true");
+
+    if (roles.approver) await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
+  }
+
+  await page.unroute("**/api/v1/me/capabilities");
+  await stub({ ...none, manager: true });
+  await page.reload();
+  await expect(grid.getByRole("link", { name: "사용자·권한" })).not.toHaveAttribute("aria-disabled", /.*/);
+  await expect(grid.getByRole("link", { name: "서버·백업" })).not.toHaveAttribute("aria-disabled", /.*/);
+  await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 노트 쓰기만 흐림
 });

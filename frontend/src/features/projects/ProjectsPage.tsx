@@ -8,7 +8,7 @@ const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
   ARCHIVED: [{ to: "ACTIVE", label: "복원" }],
 };
 
-export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
+export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -79,8 +79,7 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
             );
           })}
         </nav>
-        {canCreate && (
-          <>
+        <>
             <hr />
             <form onSubmit={addFolder}>
               <label>새 폴더 이름 <input name="name" required /></label>
@@ -100,17 +99,16 @@ export function ProjectsPage({ canCreate }: { canCreate: boolean }) {
               <FormatSelect name="formulation_format" defaultValue="" />
               <button type="submit" className="primary">프로젝트 생성</button>
             </form>
-          </>
-        )}
+        </>
       </div>
       {project && <hr />}
-      {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} />}
+      {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} isManager={isManager} />}
       {error && <p role="alert" style={{ gridColumn: "1 / -1" }}>{error}</p>}
     </main>
   );
 }
 
-function ProjectDetail({ project, folders, run }: { project: Project; folders: Folder[]; run: <T>(fn: () => Promise<T>) => Promise<void> }) {
+function ProjectDetail({ project, folders, run, isManager }: { project: Project; folders: Folder[]; run: <T>(fn: () => Promise<T>) => Promise<void>; isManager: boolean }) {
   const [folderId, setFolderId] = useState(project.folder_id ?? "");
   const [reason, setReason] = useState("");
   const [format, setFormat] = useState(project.formulation_format ?? "");
@@ -140,7 +138,7 @@ function ProjectDetail({ project, folders, run }: { project: Project; folders: F
         <small style={{ display: "block" }}>첫 배합번호를 발급한 뒤에는 바꿀 수 없습니다.</small>
       </div>
       <Handover projectId={project.id} />
-      {!project.is_common && (
+      {isManager && !project.is_common && (
         <div>
           <label>상태 변경 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           {NEXT[project.status].map((n) => (
@@ -161,7 +159,7 @@ type HandoverView = { notes: { note_id: string; display_number: string; workflow
 
 const who = (p: Person) => p.display_name + (p.is_active ? "" : " (비활성)");
 
-/** 담당 인계(AT-051): 관리 권한이 있을 때만 보인다. 초안 내용은 보이지 않고 번호·작성자·담당자만 나온다(A-29). */
+/** 담당 인계(AT-051): Manager일 때만 보인다(GET이 실패하면 숨김). 초안 내용은 보이지 않고 번호·작성자·담당자만 나온다(A-29). */
 function Handover({ projectId }: { projectId: string }) {
   const [view, setView] = useState<HandoverView | null>(null);
   const [error, setError] = useState("");

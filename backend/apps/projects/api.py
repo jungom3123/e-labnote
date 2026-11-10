@@ -54,18 +54,6 @@ def lifecycle(request, pid):
     return mutation(services.change_project_state(actor_of(request), pid, data, command_meta(request)))
 
 
-@api_view(["GET", "PUT"])
-def members(request, pid):
-    actor = actor_of(request)
-    if request.method == "GET":
-        return ok(services.list_members(actor, pid))
-    d = body(request)
-    user_ids = d.get("user_ids")
-    if not isinstance(user_ids, list):
-        raise DomainError(fields={"user_ids": "목록이어야 합니다."})
-    return mutation(services.replace_members(actor, pid, user_ids, version(d, "expected_version"), command_meta(request)))
-
-
 @api_view(["GET", "POST"])
 def folders(request):
     actor = actor_of(request)
@@ -91,7 +79,6 @@ urlpatterns = [
     path("projects", projects),
     path("projects/<uuid:pid>", project),
     path("projects/<uuid:pid>/lifecycle", lifecycle),
-    path("projects/<uuid:pid>/members", members),
     path("folders", folders),
     path("folders/<uuid:fid>", folder),
 ]
