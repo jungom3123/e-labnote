@@ -1,7 +1,7 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { api, ApiError, JsonBody, newRequestKey } from "../../api/client";
 import { AssetsPanel } from "../assets/AssetsPanel";
-import { listProjects, Project } from "../projects/api";
+import { ExperimentsPanel } from "../experiments/ExperimentsPanel";
 
 type Collection = { id: string; scope: "PERSONAL" | "PROJECT" | "LAB"; name: string };
 
@@ -10,8 +10,6 @@ type Material = { id: string; code: string; name: string; supplier_name: string 
 type Lot = { id: string; supplier_lot_code: string; received_date: string | null };
 
 type Formulation = { id: string; code: string; name: string; latest_version: number | null };
-
-type Experiment = { id: string; code: string; title: string };
 
 const SCOPE: Record<Collection["scope"], string> = { PERSONAL: "개인", PROJECT: "프로젝트", LAB: "실험실" };
 
@@ -63,27 +61,21 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function CatalogPage() {
+export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean }) {
   const [collections, reloadCollections] = useLoad<Collection>("/collections");
   const [collId, setCollId] = useState("");
   const [materials, reloadMaterials] = useLoad<Material>(collId ? `/materials?collection_id=${collId}` : null);
   const [materialId, setMaterialId] = useState("");
   const [lots, reloadLots] = useLoad<Lot>(materialId ? `/material-lots?material_id=${materialId}` : null);
   const [formulations, reloadFormulations] = useLoad<Formulation>(collId ? `/formulations?collection_id=${collId}` : null);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [projectId, setProjectId] = useState("");
-  const [experiments, reloadExperiments] = useLoad<Experiment>(projectId ? `/experiments?project_id=${projectId}` : null);
-
-  useEffect(() => {
-    listProjects().then(setProjects, () => setProjects([]));
-  }, []);
-
   const post = (path: string, data: JsonBody, reload: () => void) => api.post(path, data, newRequestKey()).then(reload);
 
   return (
     <main className="page">
       <h1>실험·원료 등록하기</h1>
       <p>원료·로트·배합·문서의 출처 관계만 관리합니다. 재고 수량·보관 위치는 다루지 않습니다.</p>
+
+      <ExperimentsPanel canWrite={canWrite} />
 
       <Panel title="자료 묶음">
         <label>
@@ -135,23 +127,6 @@ export function CatalogPage() {
           </Panel>
         </>
       )}
-
-      <Panel title="실험번호">
-        <label>
-          실험 프로젝트
-          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            <option value="">선택</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-          </select>
-        </label>
-        {projectId && (
-          <>
-            <ul>{experiments.map((x) => <li key={x.id}>{x.code} · {x.title}</li>)}</ul>
-            <AddForm label="실험 등록" fields={[["code", "실험번호"], ["title", "실험 제목"]]}
-              onSubmit={(d) => post("/experiments", { project_id: projectId, code: d.code, title: d.title }, reloadExperiments)} />
-          </>
-        )}
-      </Panel>
     </main>
   );
 }

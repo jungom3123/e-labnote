@@ -13,8 +13,11 @@ MAX_LIMIT = 100
 
 def visible_documents(actor: ActorContext):
     """제출 노트·원본은 전체, 초안은 본인(작성자 또는 담당자) 것만."""
+    from apps.assets.services import hidden_versions
+
     mine = Q(author_id=actor.user_id) | Q(responsible_id=actor.user_id)
-    return SearchDocument.objects.filter(Q(kind__in=["NOTE", "ASSET"]) | (Q(kind="DRAFT") & mine))
+    hidden = hidden_versions(actor.user_id).values("id")  # 제출 전 실험 첨부(O-36)
+    return SearchDocument.objects.filter(Q(kind__in=["NOTE", "ASSET"]) | (Q(kind="DRAFT") & mine)).exclude(asset_version_id__in=hidden)
 
 
 def _snippet(text: str, q: str, width: int = 60) -> str:

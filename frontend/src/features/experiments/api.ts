@@ -1,0 +1,96 @@
+import { api, type JsonBody } from "../../api/client";
+
+export type Slot = { id: string; name: string };
+
+export type RunFormulation = {
+  formulation_id: string; code: string; version_id: string; version_no: number; latest_version_no: number;
+  table_id: string; table_code: string | null; table_name: string;
+};
+
+export type Run = { id: string; run_no: number; label: string; has_results: boolean; formulations: Record<string, RunFormulation | null> };
+
+export type Attachment = {
+  id: string; asset_id: string; asset_version_id: string; filename: string; caption: string;
+  scan_state: "PENDING" | "CLEAN" | "QUARANTINED" | "FAILED"; byte_size: number;
+};
+
+export type Experiment = {
+  id: string; project_id: string; project_code: string; code: string; title: string; status: "DRAFT" | "SUBMITTED";
+  work_date: string | null; purpose: string; method: string; conclusion: string; slots: Slot[]; runs: Run[];
+  warnings: { code: "EMPTY_SLOT"; run_id: string; run_no: number; slot_id: string }[]; attachments: Attachment[];
+  owner: { id: string; display_name: string }; created_at: string; row_version: number;
+};
+
+export type ExperimentSummary = {
+  id: string; project_id: string; project_code: string; code: string; title: string; status: "DRAFT" | "SUBMITTED";
+  work_date: string | null; owner: { id: string; display_name: string }; run_count: number; row_version: number;
+};
+
+export type Unresolved = { text: string; reason: "NOT_FOUND" | "NO_VERSION" | "AMBIGUOUS" | "NEED_TABLE" | "BAD_RANGE"; message: string };
+
+export type FormulationHit = {
+  formulation_id: string; code: string; table_id: string; table_code: string | null; table_name: string; latest_version_id: string | null; latest_version_no: number | null;
+};
+
+export type LinkBody = { slot_id: string; text?: string; table_id?: string; formulation_ids?: string[]; run_id?: string; clear?: boolean };
+
+const e = (id: string) => `/experiments/${id}`;
+
+export const listExperiments = (o: { projectId?: string; q?: string; mine?: boolean }) => {
+  const p = new URLSearchParams();
+
+  if (o.projectId) p.set("project_id", o.projectId);
+
+  if (o.q) p.set("q", o.q);
+
+  if (o.mine) p.set("mine", "1");
+
+  return api.get<ExperimentSummary[]>(`/experiments?${p}`);
+};
+
+export const createExperiment = (body: JsonBody, key: string) => api.post<{ id: string; code: string }>("/experiments", body, key);
+
+export const getExperiment = (id: string) => api.get<Experiment>(e(id));
+
+export const patchExperiment = (id: string, version: number, fields: JsonBody, key: string) =>
+  api.patch<{ version: number }>(e(id), { expected_row_version: version, ...fields }, key);
+
+
+export const submitExperiment = (id: string, version: number, key: string) => api.post<Experiment>(`${e(id)}/submit`, { expected_row_version: version }, key);
+
+export const discardExperiment = (id: string, reason: string, key: string) => api.post(`${e(id)}/discard`, { reason }, key);
+
+export const putSlots = (id: string, version: number, slots: { id?: string; name: string }[], key: string) =>
+  api.put<Experiment>(`${e(id)}/slots`, { expected_row_version: version, slots }, key);
+
+
+export const loadFrom = (id: string, version: number, sourceId: string, key: string) =>
+  api.post<{ experiment: Experiment; slots_kept: boolean }>(`${e(id)}/load-from`, { expected_row_version: version, source_id: sourceId }, key);
+
+
+export const linkFormulations = (id: string, version: number, body: LinkBody, key: string) =>
+  api.post<{ experiment: Experiment; unresolved: Unresolved[] }>(`${e(id)}/formulation-links`, { expected_row_version: version, ...body }, key);
+
+
+export const deleteRun = (id: string, runId: string, version: number, key: string) =>
+  api.del<Experiment>(`${e(id)}/runs/${runId}?expected_row_version=${version}`, key);
+
+
+export const searchFormulations = (projectId: string, q: string, tableId?: string) =>
+  api.get<FormulationHit[]>(`/projects/${projectId}/formulations?q=${encodeURIComponent(q)}${tableId ? `&table_id=${tableId}` : ""}`);
+
+
+export const addAttachment = (id: string, assetVersionId: string, key: string) =>
+  api.post<Experiment>(`${e(id)}/attachments`, { asset_version_id: assetVersionId, caption: "" }, key);
+
+
+export const removeAttachment = (id: string, attachmentId: string, key: string) => api.del<Experiment>(`${e(id)}/attachments/${attachmentId}`, key);
+
+/** 업로드 시작 → 바이트 전송 → 완료. 반환값은 붙일 원본 버전 ID. */
+export async function uploadAttachment(id: string, file: File, key: string) {
+  const { id: uid } = await api.post<{ id: string }>(`${e(id)}/attachment-uploads`, { filename: file.name, byte_size: file.size }, key);
+  await api.putBytes(`/assets/uploads/${uid}/content`, file);
+  const done = await api.post<{ version_id: string }>(`/assets/uploads/${uid}/complete`, {}, `${key}-c`);
+
+  return done.version_id;
+}

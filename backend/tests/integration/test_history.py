@@ -160,21 +160,21 @@ def test_compare_is_open_to_any_logged_in_user_but_not_for_unknown_ids(world, ma
 
 def test_audit_scope_is_separated(world, make_user):
     from apps.audit import queries
-    from apps.catalog.services import register_experiment
+    from tests.conftest import new_experiment
 
     v, rev = finalized(world)
-    register_experiment(actor_for(world.admin), {"project_id": world.other_project, "code": "E", "title": "다른 프로젝트"}, meta())
+    new_experiment(world.admin, world.other_project, title="다른 프로젝트")
 
     everything = queries.list_events(actor_for(world.admin), {})
     actions = {e["action"] for e in everything}
-    assert {"note.submitted", "review.approved", "experiment.registered"} <= actions
+    assert {"note.submitted", "review.approved", "experiment.created"} <= actions
 
     auditor = make_user("auditor")  # 변경 이력은 로그인 사용자 모두 열람(O-19 임시 기준)
     scoped = queries.list_events(actor_for(auditor), {"project_id": str(world.project)})
     assert {"note.submitted", "review.approved"} <= {e["action"] for e in scoped}
-    assert "experiment.registered" not in {e["action"] for e in scoped}
+    assert "experiment.created" not in {e["action"] for e in scoped}
     assert all("snapshot" not in e and "text" not in e for e in scoped)  # 본문을 감사 조회에 복제하지 않는다
-    assert "experiment.registered" in {e["action"] for e in queries.list_events(actor_for(auditor), {"project_id": str(world.other_project)})}
+    assert "experiment.created" in {e["action"] for e in queries.list_events(actor_for(auditor), {"project_id": str(world.other_project)})}
     assert queries.list_events(actor_for(world.reader), {"project_id": str(world.project)})
 
 

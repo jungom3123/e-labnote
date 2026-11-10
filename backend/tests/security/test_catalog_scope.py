@@ -1,7 +1,7 @@
 """T04·T35 — 자료 권한: 누구나 열람·새로 등록, 수정은 만든 사람만, PROJECT 묶음은 그 프로젝트 Author (NFR-001, FR-009 / AT-093)."""
 import pytest
 
-from tests.conftest import actor_for, grant_author, meta
+from tests.conftest import actor_for, grant_author, meta, new_experiment
 
 pytestmark = pytest.mark.django_db
 
@@ -10,6 +10,12 @@ def cat():
     from apps.catalog import services
 
     return services
+
+
+def experiments():
+    from apps.catalog import experiments
+
+    return experiments
 
 
 @pytest.fixture
@@ -81,14 +87,14 @@ def test_project_scoped_collection_and_experiments_need_system_author(admin, mak
     a = actor_for(admin)
     pa = create_project(a, ProjectInput("A", "A"), meta())
     pb = create_project(a, ProjectInput("B", "B"), meta())
-    eb = cat().register_experiment(a, {"project_id": pb, "code": "E", "title": "B 실험"}, meta())
+    eb = new_experiment(admin, pb, title="B 실험")
     member = make_user()
     grant_author(member, pa)
-    assert [e["id"] for e in cat().list_experiments(actor_for(member), pb)] == [str(eb)]  # 열람은 누구나
-    assert cat().get_experiment(actor_for(member), eb)
+    assert [e["id"] for e in experiments().list_experiments(actor_for(member), pb)] == [str(eb)]  # 열람은 누구나(제출된 실험)
+    assert experiments().get_experiment(actor_for(member), eb)
     with pytest.raises(PermissionDeniedError):  # Author가 아니면 어느 프로젝트에도 등록 불가
-        cat().register_experiment(actor_for(make_user(approver=True)), {"project_id": pb, "code": "E2", "title": "x"}, meta())
-    cat().register_experiment(actor_for(member), {"project_id": pb, "code": "E3", "title": "시스템 Author"}, meta())
+        experiments().register_experiment(actor_for(make_user(approver=True)), {"project_id": pb, "title": "x"}, meta())
+    experiments().register_experiment(actor_for(member), {"project_id": pb, "title": "시스템 Author"}, meta())
     # PROJECT 범위 묶음: 프로젝트 생성자·Manager만 만들고, 안에는 Author만 등록
     with pytest.raises(PermissionDeniedError):
         cat().create_collection(actor_for(member), {"scope": "PROJECT", "project_id": pa, "name": "남의"}, meta())

@@ -84,6 +84,9 @@ def build_export(export_id) -> None:
         ExportJob.objects.filter(id=job.id).update(status="FAILED", error_code="PERMISSION_REVOKED")
         return
 
+    from apps.assets.services import hidden_versions
+
+    hidden = hidden_versions(actor.user_id).values("id")  # 요청자가 볼 수 없는 제출 전 실험 첨부는 담지 않는다(O-36)
     buf, manifest_revs, manifest_atts = io.BytesIO(), [], []
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for rev in revisions:
@@ -100,7 +103,7 @@ def build_export(export_id) -> None:
             if not job.include_attachments:
                 continue
             for a in rev.snapshot_json.get("attachments", []):
-                av = AssetVersion.objects.select_related("asset", "scan").filter(id=a["asset_version_id"]).first()
+                av = AssetVersion.objects.select_related("asset", "scan").exclude(id__in=hidden).filter(id=a["asset_version_id"]).first()
                 if av is None or av.scan.state != "CLEAN":
                     continue
                 path = f"attachments/{av.id}-{_safe(av.original_filename)}"

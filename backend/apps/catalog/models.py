@@ -38,18 +38,33 @@ class Collection(models.Model):
         ]
 
 
+def default_slots():
+    return [{"id": "s1", "name": ""}]
+
+
 class Experiment(models.Model):
+    """실험 기록(T30). 초안(DRAFT)은 만든 사람만, 제출(SUBMITTED) 뒤에는 로그인 전원이 본다. VOID = 폐기한 초안(기록은 남김)."""
+
     id = _id()
     project = models.ForeignKey("projects.Project", on_delete=models.PROTECT, related_name="experiments")
     code = models.CharField(max_length=100)
-    title = models.CharField(max_length=300)
-    registration_status = models.CharField(max_length=20, default="REGISTERED")
+    title = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=20, default="DRAFT")
+    work_date = models.DateField(null=True, blank=True)  # 실험일(번호의 날짜 부분). 옛 행은 NULL
+    purpose = models.TextField(blank=True, default="")
+    method = models.TextField(blank=True, default="")
+    conclusion = models.TextField(blank=True, default="")
+    slots = models.JSONField(default=default_slots)  # 배합 칸 [{id, name}]
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     row_version = models.IntegerField(default=0)
+    run_seq = models.IntegerField(default=0)  # 마지막으로 발급한 차시 번호(차시를 지워도 번호를 다시 쓰지 않는다)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["project", "code"], name="uniq_experiment_code")]
+        constraints = [
+            models.UniqueConstraint(fields=["project", "code"], name="uniq_experiment_code"),
+            models.CheckConstraint(condition=Q(status__in=["DRAFT", "SUBMITTED", "VOID"]), name="experiment_status"),
+        ]
 
 
 class Material(models.Model):
@@ -173,6 +188,35 @@ class ExecutionRecord(models.Model):
     executed_date = models.DateField()
     record_status = models.CharField(max_length=20, default="RECORDED")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    run_no = models.IntegerField(default=0)  # 차시 번호(실험 안에서 유일, 지워도 다시 쓰지 않는다)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["experiment", "run_no"], name="uniq_run_no")]
+
+
+class ExecutionFormulation(models.Model):
+    """차시 x 배합 칸 = 배합 버전 하나(T30). 행이 없으면 빈 칸."""
+
+    execution = models.ForeignKey(ExecutionRecord, on_delete=models.PROTECT, related_name="formulations")
+    slot_id = models.CharField(max_length=10)
+    formulation_version = models.ForeignKey(FormulationVersion, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["execution", "slot_id"], name="uniq_run_slot")]
+
+
+class ExperimentAttachment(models.Model):
+    """실험 첨부. 연결을 지워도 원본 바이트는 남는다."""
+
+    id = _id()
+    experiment = models.ForeignKey(Experiment, on_delete=models.PROTECT, related_name="attachments")
+    asset_version = models.ForeignKey("assets.AssetVersion", on_delete=models.PROTECT, related_name="+")
+    caption = models.CharField(max_length=200, blank=True)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["experiment", "asset_version"], name="uniq_experiment_attachment")]
 
 
 class ExecutionMaterial(models.Model):

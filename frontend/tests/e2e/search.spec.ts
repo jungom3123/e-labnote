@@ -5,16 +5,18 @@ import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제출본만 보고 남의 초안은 보지 못한다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   const projectId = (await createProject(page, { code: "SRCH-1", name: "검색" })).json.data.id;
-  const exp = (await apiCall(page, "POST", "/experiments", { project_id: projectId, code: "0077", title: "검색 실험" })).json.data.id;
+  const created = (await apiCall(page, "POST", "/experiments", { project_id: projectId, work_date: "2026-06-01", title: "검색 실험" })).json.data;
+  const exp = created.id;
+  const code: string = created.code; // 번호는 서버가 붙인다(A-63)
   const a = (await apiCall(page, "POST", "/notes", { project_id: projectId, work_date: "2026-06-01" })).json.data;
   await apiCall(page, "PATCH", `/notes/${a.note_id}/draft`, {
     __ifMatch: a.etag, title: "번호로 연결한 기록", primary_experiment_state: "LINKED", primary_experiment_id: exp,
   });
   const b = (await apiCall(page, "POST", "/notes", { project_id: projectId, work_date: "2026-06-01" })).json.data;
-  await apiCall(page, "PATCH", `/notes/${b.note_id}/draft`, { __ifMatch: b.etag, title: "본문에 언급", result_summary: "0077 실험 참고" });
+  await apiCall(page, "PATCH", `/notes/${b.note_id}/draft`, { __ifMatch: b.etag, title: "본문에 언급", result_summary: `${code} 실험 참고` });
 
   await openScreen(page, "노트 찾기");
-  await page.getByLabel("검색어").fill("0077");
+  await page.getByLabel("검색어").fill(code);
   await page.getByRole("button", { name: "검색" }).click();
   const results = page.getByRole("region", { name: "검색 결과" });
   await expect(results.getByRole("status")).toHaveText("총 2건");
@@ -24,7 +26,7 @@ test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제
   const other = await (await browser.newContext()).newPage();
   await loginAs(other, E2E_MEMBER);
   await openScreen(other, "노트 찾기");
-  await other.getByLabel("검색어").fill("0077");
+  await other.getByLabel("검색어").fill(code);
   await other.getByRole("button", { name: "검색" }).click();
   await expect(other.getByRole("region", { name: "검색 결과" }).getByRole("status")).toHaveText("총 0건"); // 두 노트 모두 초안이다(A-29). 제출·승인된 기록은 로그인 사용자 모두 검색한다(AT-086);
 });

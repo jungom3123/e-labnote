@@ -77,13 +77,14 @@ def test_project_export_with_history(world):
 
 def test_snapshot_keeps_reference_values_after_catalog_changes(world):
     """AT-022: 실험 제목 등 자료 최신본을 고쳐도 과거 제출 스냅샷의 당시 코드·표시값은 그대로다."""
-    from apps.catalog.services import get_experiment, register_experiment, update_experiment
+    from apps.catalog.experiments import get_experiment, update_experiment
+    from apps.catalog.models import Experiment
     from apps.notes.services import get_revision
 
     a = actor_for(world.admin)
-    exp = register_experiment(a, {"project_id": world.project, "code": "0012", "title": "당시 실험명"}, meta())
+    exp = Experiment.objects.create(project_id=world.project, code="0012", title="당시 실험명", status="SUBMITTED", created_by_id=world.admin.id).id
     v = complete_draft(world, primary_experiment_state="LINKED", primary_experiment_id=str(exp), experiment_none_reason=None)
     rev = submit(world, v)
-    update_experiment(a, exp, "바뀐 실험명", get_experiment(a, exp)["row_version"], meta())
+    update_experiment(a, exp, {"title": "바뀐 실험명"}, get_experiment(a, exp)["row_version"], meta())
     snap = get_revision(actor_for(world.reader), v.note_id, rev.id)["snapshot"]
     assert snap["primary_experiment"] == {"id": str(exp), "code": "0012", "title": "당시 실험명"}

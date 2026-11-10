@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
 import { loginAs, openScreen } from "./helpers";
 
-test("원료·로트를 등록하고 앞자리 0 실험번호를 보존한다", async ({ page }) => {
+test("원료·로트를 등록한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "실험·원료");
 
@@ -24,8 +24,4 @@ test("원료·로트를 등록하고 앞자리 0 실험번호를 보존한다", 
   await lots.getByLabel("공급사 로트").fill("0012A");
   await lots.getByRole("button", { name: "로트 등록" }).click();
   await expect(lots.getByRole("alert")).toContainText("이미 등록된 로트");
-
-  const exps = page.getByRole("region", { name: "실험번호" });
-  await exps.getByLabel("실험 프로젝트").selectOption({ label: "COMMON · 공통 업무" });
-  await expect(exps.getByLabel("실험번호")).toBeVisible();
 });

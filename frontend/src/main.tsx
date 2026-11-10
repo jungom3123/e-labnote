@@ -7,6 +7,7 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { loadMe, logout, Me } from "./features/auth/session";
 import { PermissionsPage } from "./features/permissions/PermissionsPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
+import { ExperimentDetailPage } from "./features/experiments/ExperimentDetailPage";
 import { CatalogPage } from "./features/catalog/CatalogPage";
 import { FormulationTablePage } from "./features/formulation-table/FormulationTablePage";
 import { AnalyticsPage } from "./features/analytics/AnalyticsPage";
@@ -100,7 +101,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const reviewOnly = me.mode === "REVIEW_ONLY";
   const home = hash === "" || hash === "#/";
   // 검토 전용 세션이 작성·관리 주소를 직접 열면 안내만 한다(편의, 서버가 다시 거부)
-  const blocked = reviewOnly && LAUNCHER.some((i) => i.href === hash && !i.review);
+  const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === hash && !i.review) || hash.startsWith("#/experiments/"));
   const ready = !layout.loading && caps !== undefined;
   const block = (i: LauncherItem) => blockOf(i, reviewOnly, rolesOf(caps));
 
@@ -150,7 +151,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
           {hash === "#/projects" && <ProjectsPage isManager={rolesOf(caps).manager} />}
           {hash === "#/formulations" && <FormulationTablePage canWrite={rolesOf(caps).author} userId={me.id} />}
           {hash === "#/analytics" && <AnalyticsPage />}
-          {hash === "#/catalog" && <CatalogPage />}
+          {hash === "#/catalog" && <CatalogPage userId={me.id} canWrite={rolesOf(caps).author} />}
+          {hash.startsWith("#/experiments/") && <ExperimentDetailPage key={hash} experimentId={hash.slice("#/experiments/".length)} userId={me.id} canWrite={rolesOf(caps).author} />}
           {hash === "#/templates" && <TemplatesPage canWrite={rolesOf(caps).author} />}
         </>
       )}

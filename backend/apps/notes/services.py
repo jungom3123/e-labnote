@@ -95,7 +95,10 @@ def _require_editable(actor, note: Note) -> None:
 
 # ---- 표현 ----
 
-def _experiment_view(e):
+def _experiment_view(e, viewer_id=None):
+    """보는 사람이 볼 수 없는 초안 실험(인계 뒤 남의 초안)은 자리 표시만 준다."""
+    if e and e.status != "SUBMITTED" and e.created_by_id != viewer_id:
+        return {"id": str(e.id), "code": "", "title": "비공개 초안 실험"}
     return {"id": str(e.id), "code": e.code, "title": e.title} if e else None
 
 
@@ -121,7 +124,7 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "interpretation": d.interpretation, "formulation_description": d.formulation_description,
         "body_json": body_doc.to_doc(d.body_json), "body_schema_version": body_doc.SCHEMA_VERSION,
         "template_version_id": str(d.template_version_id) if d.template_version_id else None,
-        "primary_experiment_state": d.primary_experiment_state, "primary_experiment": _experiment_view(d.primary_experiment),
+        "primary_experiment_state": d.primary_experiment_state, "primary_experiment": _experiment_view(d.primary_experiment, note.responsible_user_id),
         "experiment_none_reason": d.experiment_none_reason,
         "primary_formulation_state": d.primary_formulation_state,
         "primary_formulation": _formulation_view(d.primary_formulation_version),
@@ -287,7 +290,9 @@ def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list
 
     def experiment(value):
         try:
-            e = Experiment.objects.filter(id=UUID(str(value))).first()
+            from apps.catalog.experiments import visible
+
+            e = visible(actor).filter(id=UUID(str(value))).first()  # 남의 초안 실험은 없는 것과 같다(A-69)
         except ValueError:
             e = None
         if e is None or e.project_id != note.project_id:

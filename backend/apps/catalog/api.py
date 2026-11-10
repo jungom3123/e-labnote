@@ -1,8 +1,11 @@
 from django.urls import path
 from rest_framework.decorators import api_view
 
+from apps.catalog import experiments as x
 from apps.catalog import services as s
+from apps.catalog.models import Experiment
 from apps.core.auth import actor_of, command_meta
+from apps.core.errors import DomainError
 from apps.core.http import body, created, mutation, ok, query, version
 from apps.imports import table
 
@@ -20,13 +23,83 @@ def _list_or_create(lister, param, creator):
     return view
 
 
+def _expected(request) -> int:
+    d = body(request)
+    return version(d, "expected_row_version")
+
+
+@api_view(["GET", "POST"])
+def experiments(request):
+    actor = actor_of(request)
+    if request.method == "GET":
+        p = request.query_params
+        return ok(x.list_experiments(actor, p.get("project_id") or None, p.get("q"), p.get("mine") == "1"))
+    eid = x.register_experiment(actor, body(request), command_meta(request))
+    return ok({"id": str(eid), "code": Experiment.objects.get(id=eid).code}, status=201)
+
+
 @api_view(["GET", "PATCH"])
 def experiment(request, eid):
     actor = actor_of(request)
     if request.method == "GET":
-        return ok(s.get_experiment(actor, eid))
+        return ok(x.get_experiment(actor, eid))
     d = body(request)
-    return mutation(s.update_experiment(actor, eid, d.get("title"), version(d, "expected_row_version"), command_meta(request)))
+    return mutation(x.update_experiment(actor, eid, d, version(d, "expected_row_version"), command_meta(request)))
+
+
+@api_view(["POST"])
+def experiment_submit(request, eid):
+    return ok(x.submit_experiment(actor_of(request), eid, _expected(request), command_meta(request)))
+
+
+@api_view(["POST"])
+def experiment_discard(request, eid):
+    r = x.discard_experiment(actor_of(request), eid, body(request), command_meta(request))
+    return ok({"id": str(r.resource_id), "status": "VOID", "row_version": r.version})
+
+
+@api_view(["PUT"])
+def experiment_slots(request, eid):
+    return ok(x.put_slots(actor_of(request), eid, body(request), _expected(request), command_meta(request)))
+
+
+@api_view(["POST"])
+def experiment_load_from(request, eid):
+    return ok(x.load_from(actor_of(request), eid, body(request).get("source_id"), _expected(request), command_meta(request)))
+
+
+@api_view(["POST"])
+def experiment_links(request, eid):
+    return ok(x.link_formulations(actor_of(request), eid, body(request), _expected(request), command_meta(request)))
+
+
+@api_view(["DELETE"])
+def experiment_run(request, eid, rid):
+    raw = request.query_params.get("expected_row_version", "")
+    if not raw.lstrip("-").isdigit():
+        raise DomainError("expected_row_version가 필요합니다.")
+    return ok(x.delete_run(actor_of(request), eid, rid, int(raw), command_meta(request)))
+
+
+@api_view(["POST"])
+def attachment_uploads(request, eid):
+    return created(x.begin_attachment_upload(actor_of(request), eid, body(request), command_meta(request)))
+
+
+@api_view(["POST"])
+def attachments(request, eid):
+    return ok(x.add_attachment(actor_of(request), eid, body(request), command_meta(request)))
+
+
+@api_view(["DELETE"])
+def attachment(request, eid, aid):
+    return ok(x.remove_attachment(actor_of(request), eid, aid, command_meta(request)))
+
+
+@api_view(["GET"])
+def project_formulations(request, pid):
+    p = request.query_params
+    return ok(x.list_project_formulations(actor_of(request), pid, p.get("q"), p.get("table_id") or None))
 
 
 @api_view(["POST"])
@@ -72,8 +145,18 @@ def _create_only(creator):
 
 urlpatterns = [
     path("collections", _list_or_create(s.list_collections, None, s.create_collection)),
-    path("experiments", _list_or_create(s.list_experiments, "project_id", s.register_experiment)),
+    path("experiments", experiments),
     path("experiments/<uuid:eid>", experiment),
+    path("experiments/<uuid:eid>/submit", experiment_submit),
+    path("experiments/<uuid:eid>/discard", experiment_discard),
+    path("experiments/<uuid:eid>/slots", experiment_slots),
+    path("experiments/<uuid:eid>/load-from", experiment_load_from),
+    path("experiments/<uuid:eid>/formulation-links", experiment_links),
+    path("experiments/<uuid:eid>/runs/<uuid:rid>", experiment_run),
+    path("experiments/<uuid:eid>/attachment-uploads", attachment_uploads),
+    path("experiments/<uuid:eid>/attachments", attachments),
+    path("experiments/<uuid:eid>/attachments/<uuid:aid>", attachment),
+    path("projects/<uuid:pid>/formulations", project_formulations),
     path("materials", materials),
     path("material-lots", _list_or_create(s.list_lots, "material_id", s.register_lot)),
     path("material-lots/<uuid:lid>/trace", lot_trace),

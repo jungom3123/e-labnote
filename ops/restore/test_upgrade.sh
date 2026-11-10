@@ -24,6 +24,17 @@ git -C "$ROOT" worktree add --detach "$OLD" "$OLD_REF" >/dev/null
 export SQLITE_PATH="$WORK/old.sqlite3" ASSET_ROOT="$WORK/old-assets"
 old migrate --noinput -v 0
 old seed_synthetic
+# 옛 실험·수행(차시)·배합 버전 합성 데이터: 0006 이관 확인이 빈 검사가 되지 않게 한다(T30)
+old shell -c "
+from apps.accounts.models import User
+from apps.catalog.models import Collection, ExecutionRecord, Experiment, Formulation, FormulationVersion
+from apps.projects.models import Project
+admin, p = User.objects.get(login_name='drill-admin'), Project.objects.first()
+c = Collection.objects.create(scope='PROJECT', name='drill', project=p)
+v = FormulationVersion.objects.create(formulation=Formulation.objects.create(collection=c, code='DRILL-F1', name='x'), version_no=1, registration_status='REFERENCE_ONLY', created_by=admin)
+e = Experiment.objects.create(project=p, code='0077', title='옛 실험', created_by=admin)
+[ExecutionRecord.objects.create(experiment=e, formulation_version=v, executed_date=d, created_by=admin) for d in ('2026-10-02', '2026-10-01')]
+"
 old backup_create --target "$WORK/backup"
 FINGERPRINT_OUT="$WORK/before.json" old shell -c "$(cat "$HERE/fingerprint.py")"
 
@@ -34,6 +45,7 @@ new migrate --noinput -v 0
 new shell -c "from apps.authorization.models import PermissionGrant as G; n = G.objects.filter(action='role.manager', user__is_active=True).count(); print('role.manager rows:', n); raise SystemExit(0 if n else 'FAIL: 0004 적용 뒤 Manager가 없다(createsuperuser 필요)')"
 new shell -c "from apps.catalog.models import MeasurementResult as M; n = M.objects.filter(item__isnull=True).count(); raise SystemExit(0 if n == 0 else f'FAIL: item 미연결 측정 결과 {n}건')"
 new shell -c "from apps.catalog.models import Collection as C; bad = C.objects.filter(is_formulation_table=True).exclude(table_position=1, table_role='').count(); raise SystemExit(0 if bad == 0 else f'FAIL: 0005 적용 뒤 기존 배합표 기본값이 다르다 {bad}건')"
+new shell -c "from apps.catalog.models import Experiment as E, ExecutionRecord as X, ExecutionFormulation as F; seeded = E.objects.count() + X.objects.count(); bad = E.objects.exclude(status='SUBMITTED').count() + X.objects.filter(run_no=0).count() + X.objects.filter(formulation_version__isnull=False).exclude(id__in=F.objects.values('execution_id')).count(); raise SystemExit(0 if seeded > 0 and bad == 0 and E.objects.filter(code='0077').exists() else f'FAIL: 0006 적용 뒤 옛 실험·차시 이관 누락 {bad}건 (시드 {seeded}건)')"
 FINGERPRINT_OUT="$WORK/upgraded.json" new shell -c "$(cat "$HERE/fingerprint.py")"
 cmp "$WORK/before.json" "$WORK/upgraded.json" || { echo "FAIL: 마이그레이션 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
 new shell -c "$(cat "$HERE/read_check.py")"
@@ -43,6 +55,7 @@ export SQLITE_PATH="$WORK/restored.sqlite3" ASSET_ROOT="$WORK/restored-assets"
 new migrate --noinput -v 0
 new backup_restore --source "$WORK/backup"
 new restore_verify --source "$WORK/backup" --evidence "$WORK/evidence.json"
+new shell -c "from apps.catalog.models import Experiment as E, ExecutionRecord as X, ExecutionFormulation as F; e = E.objects.get(code='0077'); runs = list(X.objects.filter(experiment=e).order_by('run_no')); ok = e.status == 'SUBMITTED' and [r.run_no for r in runs] == list(range(1, len(runs) + 1)) and len(runs) == 2 and e.run_seq == 2 and F.objects.filter(execution__experiment=e, slot_id='s1').count() == 2 and E.objects.exclude(status='SUBMITTED').count() == 0; raise SystemExit(0 if ok else f'FAIL: 복원(2B) 뒤 옛 실험 변환이 다르다 status={e.status} runs={[r.run_no for r in runs]} run_seq={e.run_seq}')"
 FINGERPRINT_OUT="$WORK/restored.json" new shell -c "$(cat "$HERE/fingerprint.py")"
 cmp "$WORK/before.json" "$WORK/restored.json" || { echo "FAIL: 복원 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
 new shell -c "$(cat "$HERE/read_check.py")"

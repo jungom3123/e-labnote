@@ -29,6 +29,8 @@ Note ── 0..1 NoteWorkingCopy ── 여러 DraftCheckpoint
 Collection ── Material / MaterialLot / Formulation / SourceDocument / Asset
 Formulation ── FormulationVersion ── FormulationComponent
 Experiment ── ExecutionRecord ── Sample ── MeasurementResult ── 0..1 MeasurementItem (T28)
+Experiment ── ExecutionRecord(차시, run_no) ── ExecutionFormulation(칸별) ── FormulationVersion (T30)
+Experiment ── ExperimentAttachment ── AssetVersion (T30)
 MeasurementTemplate ── MeasurementTemplateVersion(item_ids → MeasurementItem, 연구실 공통)
 MaterialLot ── DocumentLink ── SourceDocumentVersion (예: COA)
 
@@ -68,7 +70,7 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 
 | 엔터티 | 주요 필드 | MVP 범위 |
 |---|---|---|
-| Experiment | id, project_id, code, title, registration_status, created_by | 실험 고유 객체. UNIQUE(project_id, code). 여러 노트가 참조 가능. 제목 수정은 Author |
+| Experiment | id, project_id, code, title, ~~registration_status~~ status(T30), work_date, purpose, method, conclusion, slots, run_seq, row_version, created_by | 실험 고유 객체. UNIQUE(project_id, code). 여러 노트가 참조 가능. **T30(`catalog/0006`):** `status` `DRAFT`/`SUBMITTED`/`VOID`(CHECK `experiment_status`, 기본 `DRAFT`, 옛 `REGISTERED` 행은 `SUBMITTED`). 실험번호는 서버 발급 `T`+`work_date` `yymmdd`, 같은 프로젝트·같은 날 둘째부터 `-2`…(A-63, `Project` 행 잠금, 유일 범위 프로젝트·번호·실험일 불변 A-73). `work_date`는 실험일(규칙 8, 옛 행 NULL). `title`(300자)·`purpose`·`method`·`conclusion`(각 20,000자) 빈칸 허용. `slots` = 배합 칸 JSON `[{id, name}]` 1~6개(기본 `s1`). `run_seq` = 마지막 발급 차시 번호(재사용 없음). `row_version`은 첨부를 뺀 모든 쓰기가 올린다. 별도 버전 테이블 없음, 변경은 감사기록에 필드·해시·길이만(A-74). 수정·제출·폐기는 만든 사람만(A-52·A-72·A-75) |
 | Material | id, collection_id, code, name, supplier_name, grade, aliases | 원료·제품 식별. 수량·위치 필드 없음 |
 | MaterialLot | id, material_id, supplier_lot_code, received_date, notes | 원료 로트 추적. 필요 시 내부 로트 코드 별도. 재고 거래 없음 |
 | Formulation | id, collection_id, code, code_key, seq, name, active | 배합의 지속적인 ID. 코드 유일성은 collection 범위. code_key(공백 제거)도 유일(D-18). seq는 표 순서(T29: 배합표 행은 **프로젝트의 모든 배합표** 기준 최대 + 1). 배합표 행의 배합번호는 **프로젝트 범위 유일**이며 `Project` 행 잠금 안에서 서비스가 검사한다(DB 제약은 collection 범위 그대로, D-34 ①). 프로젝트 배합표는 `Collection.is_formulation_table`(T29부터 프로젝트당 여러 개). 새 버전 권한: T29부터 소유자 = 감사기록 행위자 `creator_of`(`formulation.registered`, 없으면 `formulation.issued`)이고 Author ∧ (소유자 없음 ∨ 본인)(D-34 ⑤) |
@@ -79,7 +81,9 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 | ExtractionInsert (T17) | id, note_id, asset_version_id, extractor_id, extractor_version, segment_ids, locators, draft_version_after | 불변. 확인 후 본문에 넣은 추출 조각과 원본 위치 |
 | Note.copy_mode (T18) | copied_from_id, copy_mode(NEW_EXPERIMENT/FOLLOW_UP) | 복제·후속 기록의 원본 노트 연결. 결과·서명·검토는 옮기지 않음 |
 | Collection 배합표 필드 (T16·T29) | is_formulation_table, table_columns[{id,name,kind,material_id?}], table_unit(%/g), table_role(T29), table_position(T29) | T29(`catalog/0005`)에서 `one_formulation_table` 제약을 지워 **프로젝트당 배합표 여러 개**. `table_role`은 역할 표기(상도·하도 등 자유 글자, 50자, 기본 `""`, 번호에 넣지 않음 — ~~O-28~~ A-65, 소유자가 고치거나 비움 — A-67), **`table_code`(2026-11-11, A-65·D-35, 설계 제안)**는 표 약어(영문자·숫자 1~10자, 프로젝트 안 대소문자 무시 유일, 생성 때 필수·불변, 기존 기본 표는 `NULL`). 코드가 있는 표의 번호는 `{project_abbr}-{table_code}-{NNN}`이고 **일련번호 범위 = 그 표**(코드 없는 기존 표만 프로젝트 범위, D-34 ①). 표 소유자 = 표 생성 감사기록 행위자 → `Project.created_by` → 없으면 Author 누구나(A-66). 표는 삭제하지 않는다(A-67). `table_position`은 프로젝트 안 순서(기본 1, 새 표는 최대 + 1). **기본 표 = `table_position` 최솟값**(동률이면 `name`). 열의 `material_id`는 원료 열(NUMBER 고정)이고 `name`은 추가 시점 원료 이름 스냅샷(O-30 → 확정 A-68), 기존 열은 키 없음. 행 값은 FormulationVersion.frozen_metadata(cells·remark·unit·source, 복사는 `source.copied_from`) |
-| ExecutionRecord | id, experiment_id, formulation_version_id, executed_date, record_status, created_by | 실제 수행 기록. 기준 배합 버전 연결 |
+| ExecutionRecord | id, experiment_id, formulation_version_id, executed_date, record_status, run_no(T30), created_by | 실제 수행 기록 = 실험의 **차시**(T30). `run_no`는 `UNIQUE(experiment, run_no)` `uniq_run_no`, 지운 번호를 다시 쓰지 않는다. `formulation_version_id`는 T30부터 읽지·쓰지 않는다(값은 `ExecutionFormulation(s1)`로 이관, 열 삭제는 D-29 정리 때) |
+| ExecutionFormulation (T30) | id, execution_id, slot_id, formulation_version_id | 차시 × 배합 칸 = 배합 버전 하나(`UNIQUE(execution, slot_id)` `uniq_run_slot`, 둘 다 PROTECT). 행이 없으면 빈 칸. 연결 시점 최신 버전 고정, 같은 프로젝트 배합만 |
+| ExperimentAttachment (T30) | id, experiment_id, asset_version_id, caption, added_by, added_at | `UNIQUE(experiment, asset_version)`. 원본은 LAB 묶음 `실험 첨부`에 올린다. 연결을 지워도 원본 바이트는 남는다(규칙 7). 제출 전 실험의 첨부 원본과 붙이지 않은 원본은 올린 사람만 본다(A-77) |
 | ExecutionMaterial | execution_id, material_lot_id, actual_value, unit | 실제 기록 출처. 작성만으로 재고를 차감하지 않음 |
 | Sample | id, experiment_id, execution_id, code, description | 시료 식별·실험 연결. 보관 위치 없음 |
 | MeasurementResult | id, sample_id, metric_name, **item_id (T28, nullable → T31에서 NOT NULL)**, value_decimal, unit, value_status, method, conditions, source_version_id, source_locator, origin_key | 결과 값·단위·조건·출처. 값 없음 상태를 숫자 0으로 대체하지 않음. `item_id`는 `measurements.MeasurementItem` PROTECT FK로, 등록 시 `norm_key(metric_name)`과 같은 키의 항목이 있으면 서버가 자동 연결하고 없으면 NULL(`metric_name`·`unit`·CHECK 제약은 그대로, §5.1) |

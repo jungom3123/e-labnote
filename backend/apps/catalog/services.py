@@ -7,7 +7,7 @@ from apps.audit.services import append_event
 from apps.authorization.policy import SYSTEM
 from apps.authorization.services import authorize
 from apps.catalog.models import (
-    Collection, DocumentLotLink, ExecutionMaterial, ExecutionRecord, Experiment, Formulation,
+    Collection, DocumentLotLink, ExecutionFormulation, ExecutionMaterial, ExecutionRecord, Experiment, Formulation,
     FormulationComponent, FormulationVersion, Material, MaterialLot, MeasurementResult, Sample,
     SourceDocument, SourceDocumentVersion,
 )
@@ -117,58 +117,6 @@ def list_collections(actor: ActorContext) -> list:
     ]
 
 
-# ---- 실험 (프로젝트 범위) ----
-
-def _experiment_view(e: Experiment) -> dict:
-    return {"id": str(e.id), "project_id": str(e.project_id), "code": e.code, "title": e.title,
-            "registration_status": e.registration_status, "row_version": e.row_version}
-
-
-def register_experiment(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    project = _project_write(actor, data.get("project_id"))
-    code, title = norm_code(data.get("code")), text(data.get("title"), "title")
-
-    def apply():
-        e = _unique_create(
-            Experiment, {"code": "이 프로젝트에 이미 등록된 실험번호입니다."},
-            project=project, code=code, title=title, created_by_id=actor.user_id,
-        )
-        _audit(actor, "experiment.registered", "experiment", e.id, meta)
-        return e.id, 0
-
-    return run_once(actor, "experiments.create", f"{project.id}:{code}", meta, {"title": title}, apply).resource_id
-
-
-def list_experiments(actor: ActorContext, project_id) -> list:
-    project = _project_read(actor, project_id)
-    return [_experiment_view(e) for e in Experiment.objects.filter(project=project).order_by("code")]
-
-
-def get_experiment(actor: ActorContext, experiment_id) -> dict:
-    e = _get(Experiment, experiment_id, "experiment_id")
-    authorize(actor, "notes.read", ResourceRef("project", e.project_id))
-    return _experiment_view(e)
-
-
-def update_experiment(actor: ActorContext, experiment_id, title, expected_version: int, meta: CommandMeta):
-    """제목만 수정한다. 과거 노트 스냅샷의 당시 표시값은 바뀌지 않는다."""
-    e = _get(Experiment, experiment_id, "experiment_id")
-    authorize(actor, "notes.create", ResourceRef("project", e.project_id))
-    title = text(title, "title")
-
-    def apply():
-        locked = Experiment.objects.select_for_update().get(id=e.id)
-        if locked.row_version != expected_version:
-            raise StateConflictError()
-        locked.title = title
-        locked.row_version += 1
-        locked.save(update_fields=["title", "row_version"])
-        _audit(actor, "experiment.updated", "experiment", e.id, meta)
-        return e.id, locked.row_version
-
-    return run_once(actor, "experiments.update", str(e.id), meta, {"title": title, "v": expected_version}, apply)
-
-
 # ---- 원료·로트 ----
 
 def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
@@ -248,10 +196,12 @@ def trace_lot(actor: ActorContext, lot_id) -> dict:
          "revision_code": link.document_version.revision_code}
         for link in lot.document_links.select_related("document_version__document")
     ]
-    executions = [
+    from apps.catalog.experiments import visible
+
+    executions = [  # 남의 초안 실험은 빠진다(A-69)
         {"execution_id": str(em.execution_id), "experiment_code": em.execution.experiment.code,
          "executed_date": em.execution.executed_date.isoformat()}
-        for em in lot.executions.select_related("execution__experiment")
+        for em in lot.executions.select_related("execution__experiment").filter(execution__experiment__in=visible(actor))
     ]
     return {"id": str(lot.id), "material_code": lot.material.code, "supplier_lot_code": lot.supplier_lot_code,
             "documents": docs, "executions": executions}
@@ -367,10 +317,9 @@ def add_document_version(actor: ActorContext, document_id, data: dict, meta: Com
         authorize(actor, "catalog.read", ResourceRef("collection", lot.material.collection_id))
     asset_version = None
     if data.get("asset_version_id"):
-        from apps.assets.models import AssetVersion
+        from apps.assets.services import readable_version
 
-        asset_version = _get(AssetVersion, data["asset_version_id"], "asset_version_id")
-        authorize(actor, "assets.read", ResourceRef("collection", asset_version.asset.collection_id))
+        asset_version = readable_version(actor, data["asset_version_id"])  # 숨긴 원본은 404
         if asset_version.scan.state != "CLEAN":
             raise ValidationFailedError(fields={"asset_version_id": "안전 검사를 통과한 원본만 연결할 수 있습니다."})
 
@@ -403,9 +352,9 @@ def list_documents(actor: ActorContext, collection_id) -> list:
 # ---- 수행·시료·측정 (실험의 프로젝트 범위) ----
 
 def _experiment_write(actor, experiment_id) -> Experiment:
-    e = _get(Experiment, experiment_id, "experiment_id")
-    _project_write(actor, e.project_id)
-    return e
+    from apps.catalog.experiments import writable
+
+    return writable(actor, experiment_id)  # 남의 초안은 404, 쓰기는 만든 사람만
 
 
 def record_execution(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
@@ -426,7 +375,13 @@ def record_execution(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID
         materials.append((lot, raw, text(m.get("unit"), f"materials.{i}.unit", max_len=30)))
 
     def apply():
-        ex = ExecutionRecord.objects.create(experiment=e, formulation_version=fv, executed_date=executed, created_by_id=actor.user_id)
+        from apps.catalog.experiments import _bump, _new_run
+
+        locked = Experiment.objects.select_for_update().get(id=e.id)
+        ex = _new_run(actor, locked, executed)
+        if fv:  # 옛 끝점의 배합은 첫 칸에 둔다
+            ExecutionFormulation.objects.create(execution=ex, slot_id=locked.slots[0]["id"], formulation_version=fv)
+        _bump(locked)
         for lot, raw, unit in materials:
             ExecutionMaterial.objects.create(execution=ex, material_lot=lot, actual_value=raw, unit=unit)
         _audit(actor, "execution.recorded", "execution", ex.id, meta)
@@ -456,7 +411,7 @@ def register_sample(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
 
 def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     sample = _get(Sample, data.get("sample_id"), "sample_id")
-    _project_write(actor, sample.experiment.project_id)
+    _experiment_write(actor, sample.experiment_id)
     status = data.get("value_status")
     if status not in MeasurementResult.STATUSES:
         raise ValidationFailedError(fields={"value_status": "값 상태를 선택하세요."})
@@ -485,8 +440,9 @@ def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UU
 
 
 def list_samples(actor: ActorContext, experiment_id) -> list:
-    e = _get(Experiment, experiment_id, "experiment_id")
-    authorize(actor, "notes.read", ResourceRef("project", e.project_id))
+    from apps.catalog.experiments import readable
+
+    e = readable(actor, experiment_id)
     return [
         {"id": str(s.id), "code": s.code, "execution_id": str(s.execution_id) if s.execution_id else None,
          "measurements": [

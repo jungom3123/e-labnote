@@ -12,10 +12,9 @@ ITEMS = ["title", "purpose", "body", "formulation_description"]
 @pytest.fixture
 def source(world):
     """실험이 연결된 확정 노트."""
-    from apps.catalog.services import register_experiment
+    from tests.conftest import new_experiment
 
-    w = actor_for(world.writer)
-    exp = register_experiment(w, {"project_id": str(world.project), "code": "E-1", "title": "점도"}, meta())
+    exp = new_experiment(world.writer, world.project, title="점도")
     v = complete_draft(world, purpose="점도 비교", formulation_description="기준 배합", interpretation="해석",
                        primary_experiment_state="LINKED", primary_experiment_id=str(exp), experiment_none_reason=None,
                        body_json={"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "방법"}]}]})
