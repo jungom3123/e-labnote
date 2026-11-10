@@ -11,9 +11,16 @@ def _target(kw):
     return kw.get("tid") or kw["pid"]
 
 
-@api_view(["GET"])
+@api_view(["GET", "PATCH"])  # DELETE는 두지 않는다(405)
 def formulation_table(request, **kw):
+    if request.method == "PATCH":
+        return ok(table.update_table(actor_of(request), _target(kw), body(request), command_meta(request)))
     return ok(table.get_table(actor_of(request), _target(kw)))
+
+
+@api_view(["POST"])
+def table_copy(request, tid):
+    return ok(table.copy_table(actor_of(request), tid, body(request), command_meta(request)), status=201)
 
 
 @api_view(["GET", "POST"])
@@ -75,6 +82,7 @@ def extraction_inserts(request, note_id):
 urlpatterns = [
     path("projects/<uuid:pid>/formulation-tables", formulation_tables),
     path("formulation-tables/<uuid:tid>", formulation_table),
+    path("formulation-tables/<uuid:tid>/copy", table_copy),
     path("formulation-tables/<uuid:tid>/paste-preview", paste_preview),
     path("formulation-tables/<uuid:tid>/pastes", paste_commit),
     path("formulation-tables/<uuid:tid>/columns", columns),

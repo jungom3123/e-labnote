@@ -119,6 +119,9 @@ def test_existing_numbers_block_commit_unless_skipped(world):
 
 def test_unit_must_be_percent_or_gram(world):
     from apps.core.errors import ValidationFailedError
+    from tests.integration.test_formulation_numbers import own_default_table
+
+    own_default_table(world)
 
     with pytest.raises(ValidationFailedError):
         commit(world, unit="kg")

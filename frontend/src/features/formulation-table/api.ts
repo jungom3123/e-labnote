@@ -15,11 +15,13 @@ export type Row = {
 };
 
 export type Table = {
-  table_id: string | null; project_id: string; project_code: string; name: string; role: string; position: number;
+  table_id: string | null; project_id: string; project_code: string; name: string; role: string; code: string | null; owner: Owner | null; position: number;
   format: string; unit: string; columns: Column[]; rows: Row[];
 };
 
-export type TableSummary = { id: string; name: string; role: string; position: number; unit: string };
+export type Owner = { id: string; display_name: string };
+
+export type TableSummary = { id: string; name: string; role: string; code: string | null; owner: Owner | null; position: number; unit: string };
 
 export type Material = { id: string; code: string; name: string; supplier_name: string; grade: string; aliases: string[]; collection_id: string };
 
@@ -34,8 +36,13 @@ const tbl = (tableId: string) => `/formulation-tables/${tableId}`;
 export const getTable = (projectId: string) => api.get<Table>(base(projectId));
 export const listTables = (projectId: string) => api.get<TableSummary[]>(`/projects/${projectId}/formulation-tables`);
 
-export const createTable = (projectId: string, body: { name: string; role: string }, key: string) =>
+export const createTable = (projectId: string, body: { name: string; role: string; code: string }, key: string) =>
   api.post<TableSummary>(`/projects/${projectId}/formulation-tables`, body, key);
+
+export const updateTable = (tableId: string, body: { name: string; role: string }) => api.patch(tbl(tableId), body, newRequestKey());
+
+export const copyTable = (tableId: string, body: { name: string; role: string; code: string }, key: string) =>
+  api.post<{ table_id: string }>(`${tbl(tableId)}/copy`, body, key);
 
 export const getTableById = (tableId: string) => api.get<Table>(tbl(tableId));
 export const searchMaterials = (q: string) => api.get<Material[]>(`/materials?q=${encodeURIComponent(q)}`);

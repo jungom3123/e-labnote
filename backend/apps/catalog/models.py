@@ -24,6 +24,7 @@ class Collection(models.Model):
     table_columns = models.JSONField(default=list)  # 배합표 열 [{id, name, kind: NUMBER/TEXT, material_id?}] (화면 구성, 값은 버전에 고정)
     table_unit = models.CharField(max_length=4, blank=True)  # 숫자 열 단위 % / g (A-23)
     table_role = models.CharField(max_length=50, blank=True, default="")  # 상도·하도 등 표 역할(T29, 번호에는 넣지 않는다)
+    table_code = models.CharField(max_length=10, null=True, blank=True)  # 표 코드(번호 `약어-표코드-NNN`). 옛 기본 표는 NULL, 만든 뒤 바꾸지 않는다
     table_position = models.IntegerField(default=1)  # 프로젝트 안 표 순서. 가장 작은 표가 기본 표
 
     class Meta:

@@ -3,7 +3,7 @@ import { ApiError, newRequestKey } from "../../api/client";
 import { useSubmitKey } from "../measurements/api";
 import { listProjects, Project } from "../projects/api";
 import {
-  addColumn, addRow, Column, commitPaste, createTable, getTable, getTableById, listTables, Preview, previewPaste, Row, saveRow, setUnit, Table, TableSummary,
+  addColumn, addRow, Column, commitPaste, copyTable, createTable, getTable, getTableById, listTables, Preview, previewPaste, Row, saveRow, setUnit, Table, TableSummary, updateTable,
 } from "./api";
 import { MaterialCombobox } from "./MaterialCombobox";
 
@@ -20,6 +20,8 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  // 쓰기 컨트롤: Author이면서 표 소유자(소유자 없는 옛 표는 Author 누구나). 서버가 다시 검사한다
+  const writable = canWrite && (!table?.owner || table.owner.id === userId);
   const wanted = useRef(""); // 고른 표 ID. 비면 첫 표
   const seq = useRef(0); // 늦게 온 옛 응답이 새 선택을 덮지 않게
 
@@ -82,22 +84,29 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
         </select>
       </label>
       {projectId && (
-        <TableSwitcher tables={tables} value={wanted.current} canWrite={canWrite} busy={busy} projectId={projectId}
+        <TableSwitcher tables={tables} current={table} canAuthor={canWrite} isOwner={writable} busy={busy} projectId={projectId}
           onSwitch={(id) => { wanted.current = id; void load(); }}
-          onCreate={async (name, role, key) => { const t = await createTable(projectId, { name, role }, key); wanted.current = t.id; await load(); }} />
+          onSubmit={async (mode, f, key) => {
+            if (mode === "create") wanted.current = (await createTable(projectId, f, key)).id;
+            else if (mode === "copy" && table?.table_id) wanted.current = (await copyTable(table.table_id, f, key)).table_id;
+            else if (table?.table_id) await updateTable(table.table_id, { name: f.name, role: f.role });
+
+            await load();
+          }} />
       )}
-      {projectId && tables.length === 0 && table && <p>배합표가 없습니다. 첫 행이나 열을 추가하면 {table.project_code} 배합표가 만들어집니다.</p>}
-      {table && (
+      {projectId && tables.length === 0 && <p>배합표가 없습니다. 먼저 [배합표 추가]에서 표 약어를 정해 배합표를 만드세요.</p>}
+      {table && tables.length > 0 && (
         <>
           <div role="group" aria-label="단위" style={{ display: "flex", gap: 8, alignItems: "center", margin: "12px 0" }}>
             <span>단위</span>
             {["%", "g"].map((u) => (
-              <button key={u} aria-pressed={table.unit === u} className={table.unit === u ? "primary" : ""} disabled={!canWrite || busy}
+              <button key={u} aria-pressed={table.unit === u} className={table.unit === u ? "primary" : ""} disabled={!writable || busy}
                 onClick={() => run(() => setUnit(table, u))}>{u}</button>
             ))}
           </div>
-          <TableGrid key={table.table_id ?? "default"} table={table} run={run} busy={busy} canWrite={canWrite} userId={userId} />
-          {canWrite && <PastePanel table={table} onDone={(t) => run(async () => t, (m) => m)} />}
+          {canWrite && !writable && table.owner && <p>이 배합표는 {table.owner.display_name}만 작성할 수 있습니다. 복사해서 쓰세요.</p>}
+          <TableGrid key={table.table_id ?? "default"} table={table} run={run} busy={busy} canWrite={writable} />
+          {writable && <PastePanel table={table} onDone={(t) => run(async () => t, (m) => m)} />}
         </>
       )}
       {notice && <p role="status">{notice}</p>}
@@ -106,25 +115,37 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   );
 }
 
-function TableSwitcher({ tables, value, canWrite, busy, projectId, onSwitch, onCreate }: {
-  tables: TableSummary[]; value: string; canWrite: boolean; busy: boolean; projectId: string;
-  onSwitch: (id: string) => void; onCreate: (name: string, role: string, key: string) => Promise<void>;
+type Mode = "create" | "copy" | "edit";
+
+type Form = { name: string; role: string; code: string };
+
+function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, onSwitch, onSubmit }: {
+  tables: TableSummary[]; current: Table | null; canAuthor: boolean; isOwner: boolean; busy: boolean; projectId: string;
+  onSwitch: (id: string) => void; onSubmit: (mode: Mode, f: Form, key: string) => Promise<void>;
 }) {
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const [role, setRole] = useState("");
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [f, setF] = useState<Form>({ name: "", role: "", code: "" });
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const submit = useSubmitKey();
+  const value = current?.table_id ?? "";
+  const named = current?.table_id && current.owner !== null; // 이름·역할 수정은 소유자가 있는 표만
 
-  useEffect(() => { setAdding(false); setError(""); }, [projectId]);
+  useEffect(() => { setMode(null); setError(""); }, [projectId, value]);
 
-  async function create() {
+  function open(m: Mode) {
+    setError(""); setMode(m);
+    setF(m === "create" ? { name: "", role: "", code: "" } : m === "copy" ? { name: `${current?.name ?? ""} 복사`, role: current?.role ?? "", code: "" } : { name: current?.name ?? "", role: current?.role ?? "", code: "" });
+  }
+
+  async function go() {
+    if (!mode) return;
+
     setError(""); setWorking(true);
 
     try {
-      await onCreate(name.trim(), role.trim(), submit.keyFor(JSON.stringify([name.trim(), role.trim()])));
-      submit.done(); setName(""); setRole(""); setAdding(false);
+      await onSubmit(mode, { name: f.name.trim(), role: f.role.trim(), code: f.code.trim() }, submit.keyFor(JSON.stringify([mode, value, f])));
+      submit.done(); setMode(null);
     } catch (e) { setError(message(e)); } finally { setWorking(false); }
   }
 
@@ -134,17 +155,24 @@ function TableSwitcher({ tables, value, canWrite, busy, projectId, onSwitch, onC
         <label>
           배합표
           <select aria-label="배합표 선택" value={value} onChange={(e) => onSwitch(e.target.value)}>
-            {tables.map((t) => <option key={t.id} value={t.id}>{t.role ? `${t.name} · ${t.role}` : t.name}</option>)}
+            {tables.map((t) => <option key={t.id} value={t.id}>{[t.code, t.name, t.role].filter(Boolean).join(" · ")}</option>)}
           </select>
         </label>
       )}
-      {canWrite && !adding && <button disabled={busy} onClick={() => setAdding(true)}>배합표 추가</button>}
-      {canWrite && adding && (
+      {canAuthor && !mode && (
         <>
-          <label>새 배합표 이름 <input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></label>
-          <label>역할(선택) <input value={role} maxLength={50} placeholder="상도·하도" onChange={(e) => setRole(e.target.value)} /></label>
-          <button className="primary" disabled={working || !name.trim()} onClick={create}>만들기</button>
-          <button disabled={working} onClick={() => setAdding(false)}>취소</button>
+          <button disabled={busy} onClick={() => open("create")}>배합표 추가</button>
+          {named && current.table_id && <button disabled={busy} onClick={() => open("copy")}>배합표 복사</button>}
+          {named && isOwner && <button disabled={busy} onClick={() => open("edit")}>이름·역할 수정</button>}
+        </>
+      )}
+      {canAuthor && mode && (
+        <>
+          <label>{mode === "edit" ? "배합표 이름" : "새 배합표 이름"} <input value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label>역할(선택) <input value={f.role} maxLength={50} placeholder="상도·하도" onChange={(e) => setF({ ...f, role: e.target.value })} /></label>
+          {mode !== "edit" && <label>표 약어 <input value={f.code} maxLength={10} placeholder="영문·숫자 10자 이내" onChange={(e) => setF({ ...f, code: e.target.value })} /></label>}
+          <button className="primary" disabled={working || !f.name.trim() || (mode !== "edit" && !f.code.trim())} onClick={go}>{mode === "edit" ? "저장" : "만들기"}</button>
+          <button disabled={working} onClick={() => setMode(null)}>취소</button>
         </>
       )}
       {error && <p role="alert">{error}</p>}
@@ -152,7 +180,7 @@ function TableSwitcher({ tables, value, canWrite, busy, projectId, onSwitch, onC
   );
 }
 
-function TableGrid({ table, run, busy, canWrite, userId }: { table: Table; run: Run; busy: boolean; canWrite: boolean; userId: string }) {
+function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; busy: boolean; canWrite: boolean }) {
   const [colName, setColName] = useState("");
   const [colKind, setColKind] = useState<Column["kind"]>("NUMBER");
   const [serial, setSerial] = useState("");
@@ -173,7 +201,7 @@ function TableGrid({ table, run, busy, canWrite, userId }: { table: Table; run: 
         </thead>
         <tbody>
           {table.rows.map((r) => (
-            <RowEditor key={`${r.formulation_id}-${r.version_no}`} row={r} columns={table.columns} run={run} busy={busy} canWrite={canWrite} userId={userId}
+            <RowEditor key={`${r.formulation_id}-${r.version_no}`} row={r} columns={table.columns} run={run} busy={busy} canWrite={canWrite}
               onCopy={() => run(async () => {
                 const res = await addRow(table, { copy_from: r.formulation_id }, submit.keyFor(`copy:${r.formulation_id}`));
 
@@ -212,11 +240,10 @@ function TableGrid({ table, run, busy, canWrite, userId }: { table: Table; run: 
   );
 }
 
-function RowEditor({ row, columns, run, busy, canWrite, userId, onCopy }: { row: Row; columns: Column[]; run: Run; busy: boolean; canWrite: boolean; userId: string; onCopy: () => void }) {
+function RowEditor({ row, columns, run, busy, canWrite, onCopy }: { row: Row; columns: Column[]; run: Run; busy: boolean; canWrite: boolean; onCopy: () => void }) {
   const [cells, setCells] = useState<Record<string, string>>(row.cells);
   const [remark, setRemark] = useState(row.remark);
   const dirty = JSON.stringify(cells) !== JSON.stringify(row.cells) || remark !== row.remark;
-  const others = !!row.owner_id && !!userId && row.owner_id !== userId;
 
   return (
     <tr>
@@ -232,10 +259,9 @@ function RowEditor({ row, columns, run, busy, canWrite, userId, onCopy }: { row:
       <td>
         {canWrite && (
           <>
-            <button disabled={!dirty || busy || others} onClick={() => run(() => saveRow(row.formulation_id, { cells, remark, expected_version_no: row.version_no }), () => `${row.code} 저장했습니다.`)}>
+            <button disabled={!dirty || busy} onClick={() => run(() => saveRow(row.formulation_id, { cells, remark, expected_version_no: row.version_no }), () => `${row.code} 저장했습니다.`)}>
               저장
             </button>
-            {others && <small> 만든 사람만 고칠 수 있습니다</small>}
             <button aria-label={`${row.code} 복사`} disabled={busy || !row.version_id} onClick={onCopy}>복사</button>
           </>
         )}

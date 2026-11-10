@@ -41,9 +41,27 @@ def setup_format(world, fmt):
 
     v = get_project(actor_for(world.admin), world.project)["row_version"]
     update_project(actor_for(world.admin), world.project, {"formulation_format": fmt}, v, meta())
+    own_default_table(world)
+
+
+def own_default_table(world):
+    """코드 없는 옛 기본 표를 writer 소유로 만든다(표 코드 없이는 새로 만들 수 없으므로 옛 데이터를 흉내 낸다). 이미 있으면 그대로."""
+    from apps.audit.services import append_event
+    from apps.catalog.models import Collection
+    from apps.catalog.numbering import formulation_table
+    from apps.core.contracts import ResourceRef
+    from apps.projects.models import Project
+
+    project = Project.objects.get(id=world.project)
+    if Collection.objects.filter(project=project, is_formulation_table=True).exists():
+        return Collection.objects.filter(project=project, is_formulation_table=True).order_by("table_position").first().id
+    table = formulation_table(project)
+    append_event(actor_for(world.writer), "formulation_table.created", ResourceRef("collection", table.id), meta(), after_ref=table.name)
+    return table.id
 
 
 def issue(world, user=None, **data):
+    own_default_table(world)
     from apps.imports.table import issue_formulation
 
     return issue_formulation(actor_for(user or world.writer), world.project, data, meta())["code"]
@@ -82,6 +100,7 @@ def test_auto_serial_skips_values_already_taken(world):
 
 
 def test_last_row_not_matching_format_restarts_at_one(world):
+    own_default_table(world)
     from apps.catalog.numbering import register_legacy_code
 
     setup_format(world, "HASH")
@@ -90,6 +109,7 @@ def test_last_row_not_matching_format_restarts_at_one(world):
 
 
 def test_whitespace_variants_are_the_same_number(world):
+    own_default_table(world)
     from apps.catalog.numbering import register_legacy_code
     from apps.core.errors import ValidationFailedError
 
@@ -102,6 +122,7 @@ def test_whitespace_variants_are_the_same_number(world):
 
 def test_format3_cannot_be_chosen_but_existing_format3_continues_as_serial(world):
     """AT-099: 형식 3 신규 선택 422(A-49). DB에 이미 있는 형식 3 프로젝트는 기존 번호를 읽고 새 행은 약어-일련번호."""
+    own_default_table(world)
     from apps.catalog.numbering import register_legacy_code
     from apps.core.errors import ValidationFailedError
     from apps.imports.table import get_table

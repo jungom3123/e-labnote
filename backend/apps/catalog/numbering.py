@@ -63,6 +63,11 @@ def formulation_table(project: Project) -> Collection:
         project=project, is_formulation_table=True, scope="PROJECT", name=f"{project.code} 배합표")
 
 
+def table_codes_taken(project: Project) -> list:
+    return [c.casefold() for c in Collection.objects.filter(project=project, is_formulation_table=True, table_code__isnull=False)
+            .values_list("table_code", flat=True)]
+
+
 def project_codes(project: Project) -> list:
     """프로젝트의 모든 배합표 행 번호를 발급 순으로."""
     return list(Formulation.objects.filter(collection__project=project, collection__is_formulation_table=True)

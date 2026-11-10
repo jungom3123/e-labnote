@@ -3,7 +3,7 @@ import pytest
 from django.db import connection
 
 from tests.conftest import actor_for, meta
-from tests.integration.test_formulation_numbers import setup_format
+from tests.integration.test_formulation_numbers import own_default_table, setup_format
 from tests.integration.test_formulation_table import HEADER, ROWS
 from tests.integration.test_submission import world  # noqa: F401
 
@@ -16,12 +16,13 @@ def t():
     return table
 
 
-def new_table(world, name="하도", role="하도", user=None):
-    return t().create_table(actor_for(user or world.writer), world.project, {"name": name, "role": role}, meta())
+def new_table(world, name="하도", role="하도", code="L", user=None):
+    return t().create_table(actor_for(user or world.writer), world.project, {"name": name, "role": role, "code": code}, meta())
 
 
 def default_id(world):
-    return t().default_table(actor_for(world.writer), world.project)
+    """옛 기본 표(코드 없음, 기존 번호 규칙)."""
+    return own_default_table(world)
 
 
 def material(world, code="AC-100", name="아크릴 수지", aliases=("acrylic",)):
@@ -38,16 +39,30 @@ def issue(world, tid, **data):
 
 # ---- AT-100 ----
 
-def test_tables_are_ordered_and_numbers_continue_across_tables(world):
+def test_tables_are_ordered_and_serial_is_per_table_code(world):
     tid1 = default_id(world)
-    assert [issue(world, tid1)["code"], issue(world, tid1)["code"]] == ["P-1-001", "P-1-002"]
-    two = new_table(world)
-    assert two["position"] == 2 and two["role"] == "하도" and two["unit"] == ""
-    assert [x["position"] for x in t().list_tables(actor_for(world.writer), world.project)] == [1, 2]
-    assert issue(world, two["id"])["code"] == "P-1-003"  # 번호는 프로젝트 범위
-    assert [r["code"] for r in t().get_table(actor_for(world.writer), two["id"])["rows"]] == ["P-1-003"]
-    # 기본 표(별칭)는 position 1 표
+    assert [issue(world, tid1)["code"], issue(world, tid1)["code"]] == ["P-1-001", "P-1-002"]  # 옛 기본 표 규칙
+    lower, upper = new_table(world), new_table(world, "상도", "상도", "u")
+    assert (lower["position"], lower["code"], lower["role"], lower["unit"]) == (2, "L", "하도", "")
+    assert lower["owner"]["id"] == str(world.writer.id)
+    assert [x["position"] for x in t().list_tables(actor_for(world.writer), world.project)] == [1, 2, 3]
+    assert [issue(world, lower["id"])["code"] for _ in range(2)] == ["P-1-L-001", "P-1-L-002"]
+    assert issue(world, upper["id"])["code"] == "P-1-u-001"  # 표마다 001부터
+    assert issue(world, upper["id"], serial=20)["code"] == "P-1-u-020" and issue(world, upper["id"])["code"] == "P-1-u-021"
+    assert [r["code"] for r in t().get_table(actor_for(world.writer), lower["id"])["rows"]] == ["P-1-L-001", "P-1-L-002"]
     assert [r["code"] for r in t().get_table(actor_for(world.writer), world.project)["rows"]] == ["P-1-001", "P-1-002"]
+    assert t().get_table(actor_for(world.writer), tid1)["code"] is None
+
+
+def test_table_code_validation(world):
+    from apps.core.errors import ValidationFailedError
+
+    new_table(world, code="Ab")
+    for bad in ("", "a-b", "a b", "x" * 11, "AB"):  # 하이픈·공백·길이·대소문자 무시 중복
+        with pytest.raises(ValidationFailedError) as e:
+            new_table(world, code=bad)
+        assert "code" in e.value.fields, bad
+    assert new_table(world, code=" 하도1 ")["code"] == "하도1"
 
 
 def test_paste_into_second_table_rejects_codes_of_first_table(world):
@@ -79,7 +94,7 @@ def test_table_create_validation_and_inactive_project(world):
     from apps.core.errors import StateConflictError, ValidationFailedError
     from apps.projects.models import Project
 
-    for bad in ({"name": ""}, {"name": "x" * 201}, {"name": "a", "role": "r" * 51}):
+    for bad in ({"name": "", "code": "A"}, {"name": "x" * 201, "code": "A"}, {"name": "a", "role": "r" * 51, "code": "A"}):
         with pytest.raises(ValidationFailedError):
             t().create_table(actor_for(world.writer), world.project, bad, meta())
     Project.objects.filter(id=world.project).update(status="CLOSED")
@@ -87,16 +102,59 @@ def test_table_create_validation_and_inactive_project(world):
         new_table(world)
 
 
-def test_register_formulation_enforces_project_wide_number_uniqueness(world):
+def test_generic_catalog_paths_reject_formulation_table_collections(world):
     from apps.catalog import services as cat
     from apps.core.errors import ValidationFailedError
 
-    tid = default_id(world)
     two = new_table(world)["id"]
     w = actor_for(world.writer)
-    cat.register_formulation(w, {"collection_id": str(tid), "code": "X-1", "name": "a"}, meta())
+    for call in (
+        lambda: cat.register_formulation(w, {"collection_id": str(two), "code": "X-1", "name": "a"}, meta()),
+        lambda: cat.register_material(w, {"collection_id": str(two), "code": "M", "name": "m"}, meta()),
+        lambda: cat.register_document(w, {"collection_id": str(two), "type": "COA", "title": "t"}, meta()),
+    ):
+        with pytest.raises(ValidationFailedError) as e:
+            call()
+        assert "collection_id" in e.value.fields
+
+
+def test_alias_without_any_table_asks_to_create_one_first(world):
+    from apps.core.errors import StateConflictError
+
+    with pytest.raises(StateConflictError):
+        t().add_column(actor_for(world.writer), world.project, {"name": "x", "kind": "TEXT"}, meta())
+    assert t().list_tables(actor_for(world.writer), world.project) == []
+
+
+def test_next_number_skips_codes_already_taken_in_project(world):
+    from apps.catalog.numbering import register_legacy_code
+    from apps.catalog.models import Collection
+
+    tb = new_table(world, code="L")
+    register_legacy_code(world.project, "P-1-L-001", Collection.objects.get(id=tb["id"]))
+    own_default_table(world)
+    # 다른 표에 이미 쓰인 L-002를 가진 경우: 새 표 L에서 001 다음이 막히지 않고 계속 올라간다
+    register_legacy_code(world.project, "P-1-L-002", Collection.objects.filter(project=world.project).exclude(id=tb["id"]).first())
+    assert issue(world, tb["id"])["code"] == "P-1-L-003"
+
+
+def test_table_code_charset_and_casefold(world):
+    from apps.core.errors import ValidationFailedError
+
+    assert new_table(world, code="Ab1가")["code"] == "Ab1가"
+    for bad in ("é", "a_b", "一二", "ab1가".upper() + "가" * 7):
+        with pytest.raises(ValidationFailedError):
+            new_table(world, code=bad)
     with pytest.raises(ValidationFailedError):
-        cat.register_formulation(w, {"collection_id": str(two), "code": "X -1", "name": "b"}, meta())
+        new_table(world, code="AB1가")
+
+
+def test_list_tables_owner_lookup_is_batched(world, django_assert_max_num_queries):
+    for c in "ABCDE":
+        new_table(world, code=c)
+    with django_assert_max_num_queries(12):
+        out = t().list_tables(actor_for(world.writer), world.project)
+    assert len(out) == 5 and all(x["owner"]["id"] == str(world.writer.id) for x in out)
 
 
 @pytest.mark.skipif("connection.vendor != 'postgresql'", reason="실제 병렬 트랜잭션은 PostgreSQL에서만 의미 있다(ELN_TEST_PG=1)")
@@ -205,7 +263,7 @@ def test_blank_row_creates_number_and_version_atomically(world):
     r = issue(world, tid, cells={a["id"]: "16.449"}, remark="건조 30분")
     assert (r["code"], r["version_no"]) == ("P-1-001", 1)
     row = t().get_table(w, tid)["rows"][0]
-    assert row["cells"] == {a["id"]: "16.449"} and row["remark"] == "건조 30분" and row["owner_id"] == str(world.writer.id)
+    assert row["cells"] == {a["id"]: "16.449"} and row["remark"] == "건조 30분" and "owner_id" not in row
 
 
 def test_copy_makes_new_number_and_version_one_and_leaves_source(world):
@@ -250,7 +308,45 @@ def test_issue_is_idempotent_and_audited(world):
         t().issue_formulation(w, tid, {"cells": {a["id"]: "2"}}, m)
     issued = AuditEvent.objects.get(action="formulation.issued", after_ref=r1["code"])
     assert issued.before_ref == "P-1-001"
-    assert AuditEvent.objects.filter(action="formulation_table.created").count() == 0
+    assert AuditEvent.objects.filter(action="formulation_table.created").count() == 1  # 자동으로 만든 기본 표
     new_table(world)
-    assert AuditEvent.objects.filter(action="formulation_table.created").count() == 1
+    assert AuditEvent.objects.filter(action="formulation_table.created").count() == 2
     assert AuditEvent.objects.filter(action="formulation.version_created").count() == 2
+
+
+# ---- 표 수정·복사 ----
+
+def test_update_table_name_role_only_and_no_code_change(world):
+    from apps.core.errors import ValidationFailedError
+
+    tb = new_table(world)
+    w = actor_for(world.writer)
+    out = t().update_table(w, tb["id"], {"name": "", "role": None}, meta())
+    assert (out["name"], out["role"], out["code"]) == ("", "", "L")
+    assert t().update_table(w, tb["id"], {"name": "새 이름", "role": "상도"}, meta())["role"] == "상도"
+    with pytest.raises(ValidationFailedError) as e:
+        t().update_table(w, tb["id"], {"code": "Z"}, meta())
+    assert "code" in e.value.fields
+
+
+def test_copy_table_copies_columns_and_latest_values_with_new_numbers(world):
+    from apps.catalog.models import Collection, FormulationComponent
+    from apps.core.errors import ValidationFailedError
+
+    w = actor_for(world.writer)
+    mid = material(world)
+    src = new_table(world, "원본", "상도", "S")["id"]
+    col = t().add_column(w, src, {"material_id": str(mid)}, meta())
+    t().set_unit(w, src, {"unit": "%"}, meta())
+    r1 = issue(world, src, cells={col["id"]: "1"})
+    issue(world, src)  # 번호만 있는 행
+    t().save_row(w, r1["formulation_id"], {"cells": {col["id"]: "2"}, "remark": "r", "expected_version_no": 1}, meta())
+    out = t().copy_table(w, src, {"name": "복사", "code": "C"}, meta())
+    new = t().get_table(w, out["table_id"])
+    assert (new["code"], new["unit"], new["columns"]) == ("C", "%", t().get_table(w, src)["columns"])
+    assert [r["code"] for r in new["rows"]] == ["P-1-C-001", "P-1-C-002"]
+    assert new["rows"][0]["cells"] == {col["id"]: "2"} and new["rows"][0]["remark"] == "r" and new["rows"][1]["version_no"] is None
+    assert FormulationComponent.objects.get(formulation_version_id=new["rows"][0]["version_id"]).material_id == mid
+    assert len(t().get_table(w, src)["rows"]) == 2 and Collection.objects.get(id=out["table_id"]).table_position == 2
+    with pytest.raises(ValidationFailedError):
+        t().copy_table(w, src, {"name": "또", "code": "c"}, meta())  # 코드 중복(대소문자 무시)

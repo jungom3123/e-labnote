@@ -15,9 +15,9 @@ def t():
 
 @pytest.fixture
 def rows(world, make_user):
-    """writer가 만든 행(값 있음)과 번호만 있는 행."""
+    """writer가 소유한 표 하나(코드 W)와 그 안의 값 있는 행·번호만 있는 행."""
     w = actor_for(world.writer)
-    tid = t().default_table(w, world.project)
+    tid = t().create_table(w, world.project, {"name": "표", "code": "W"}, meta())["id"]
     col = t().add_column(w, tid, {"name": "NMP", "kind": "NUMBER"}, meta())
     t().set_unit(w, tid, {"unit": "g"}, meta())
     valued = t().issue_formulation(w, tid, {"cells": {col["id"]: "1"}}, meta())
@@ -27,28 +27,36 @@ def rows(world, make_user):
     return type("R", (), {"tid": tid, "col": col, "valued": valued, "bare": bare, "other": other, "approver": approver})
 
 
+PASTE = "구분" + chr(9) + "양" + chr(10) + "X1" + chr(9) + "3"
+
+
 def save(row_id, user, col, value="2", expected=1):
     return t().save_row(actor_for(user), row_id, {"cells": {col["id"]: value}, "expected_version_no": expected}, meta())
 
 
-def test_only_the_creator_edits_a_row(world, rows):
+def test_only_the_table_owner_writes_inside_a_table(world, rows):
+    """AT-102: 표 안의 모든 쓰기 = Author ∧ 표 소유자. 행 단위 소유자는 없다."""
     from apps.core.errors import PermissionDeniedError
 
-    with pytest.raises(PermissionDeniedError):
-        save(rows.valued["formulation_id"], rows.other, rows.col)
+    o = actor_for(rows.other)
+    calls = (
+        lambda: save(rows.valued["formulation_id"], rows.other, rows.col),
+        lambda: save(rows.bare["formulation_id"], rows.other, rows.col, expected=None),
+        lambda: t().add_column(o, rows.tid, {"name": "y", "kind": "TEXT"}, meta()),
+        lambda: t().set_unit(o, rows.tid, {"unit": "%"}, meta()),
+        lambda: t().issue_formulation(o, rows.tid, {}, meta()),
+        lambda: t().issue_formulation(o, rows.tid, {"copy_from": rows.valued["formulation_id"]}, meta()),
+        lambda: t().commit_paste(o, rows.tid, {"text": PASTE, "unit": "g"}, meta()),
+        lambda: t().update_table(o, rows.tid, {"name": "탈취"}, meta()),
+    )
+    for call in calls:
+        with pytest.raises(PermissionDeniedError):
+            call()
     assert save(rows.valued["formulation_id"], world.writer, rows.col)["version_no"] == 2
+    assert t().get_table(o, rows.tid)["owner"]["id"] == str(world.writer.id)  # 열람은 누구나
 
 
-def test_number_only_row_is_owned_by_its_issuer(world, rows):
-    """D-26(첫 버전 소유자)을 대체: 번호만 있는 행도 발급한 사람(creator_of)만 값을 넣는다."""
-    from apps.core.errors import PermissionDeniedError
-
-    with pytest.raises(PermissionDeniedError):
-        save(rows.bare["formulation_id"], rows.other, rows.col, expected=None)
-    assert save(rows.bare["formulation_id"], world.writer, rows.col, expected=None)["version_no"] == 1
-
-
-def test_generic_formulation_version_endpoint_uses_same_owner(world, rows):
+def test_generic_formulation_version_endpoint_uses_table_owner(world, rows):
     from apps.catalog import services as cat
     from apps.core.errors import PermissionDeniedError
 
@@ -58,19 +66,34 @@ def test_generic_formulation_version_endpoint_uses_same_owner(world, rows):
     cat.create_formulation_version(actor_for(world.writer), rows.valued["formulation_id"], body, meta())
 
 
-def test_copy_and_paste_owner_is_the_actor(world, rows):
+def test_any_author_can_create_and_copy_tables_and_owns_the_copy(world, rows):
     from apps.core.errors import PermissionDeniedError
 
     o = actor_for(rows.other)
-    copy = t().issue_formulation(o, rows.tid, {"copy_from": rows.valued["formulation_id"]}, meta())  # 누구나 복사
-    assert t().get_table(o, rows.tid)["rows"][-1]["owner_id"] == str(rows.other.id)
-    assert save(copy["formulation_id"], rows.other, rows.col, expected=1)["version_no"] == 2
+    mine = t().create_table(o, world.project, {"name": "내 표", "code": "O"}, meta())
+    assert mine["owner"]["id"] == str(rows.other.id)
+    copied = t().copy_table(o, rows.tid, {"name": "복사", "code": "K"}, meta())["table_id"]  # 원본 소유자가 아니어도 복사
+    assert [r["code"] for r in t().get_table(o, copied)["rows"]] == ["P-1-K-001", "P-1-K-002"]
+    row = t().get_table(o, copied)["rows"][0]
+    assert save(row["formulation_id"], rows.other, rows.col, expected=1)["version_no"] == 2
     with pytest.raises(PermissionDeniedError):
-        save(copy["formulation_id"], world.writer, rows.col, expected=2)
-    text = "구분\t양\nP-1-100\t3"
-    t().commit_paste(o, rows.tid, {"text": text, "unit": "g"}, meta())
-    pasted = next(r for r in t().get_table(o, rows.tid)["rows"] if r["code"] == "P-1-100")
-    assert pasted["owner_id"] == str(rows.other.id)
+        save(row["formulation_id"], world.writer, rows.col, expected=2)  # 이제 복사한 사람 소유
+    t().update_table(o, mine["id"], {"role": "하도"}, meta())
+
+
+def test_legacy_default_table_falls_back_to_project_creator(world):
+    """이벤트 없는 옛 기본 표: 프로젝트 만든 사람(admin)만, 만든 사람이 없으면 Author 누구나."""
+    from apps.catalog.numbering import register_legacy_code
+    from apps.core.errors import PermissionDeniedError
+    from apps.projects.models import Project
+
+    register_legacy_code(world.project, "OLD-1")  # 감사기록 없이 기본 표 생성
+    with pytest.raises(PermissionDeniedError):
+        t().default_table(actor_for(world.writer), world.project, meta())
+    assert t().default_table(actor_for(world.admin), world.project, meta())
+    Project.objects.filter(id=world.project).update(created_by=None)
+    assert t().get_table(actor_for(world.writer), world.project)["owner"] is None
+    assert t().default_table(actor_for(world.writer), world.project, meta())
 
 
 def test_approver_cannot_write_anything(world, rows):
@@ -78,11 +101,12 @@ def test_approver_cannot_write_anything(world, rows):
 
     a = actor_for(rows.approver)
     calls = (
-        lambda: t().create_table(a, world.project, {"name": "x"}, meta()),
+        lambda: t().create_table(a, world.project, {"name": "x", "code": "X"}, meta()),
+        lambda: t().copy_table(a, rows.tid, {"name": "x", "code": "X"}, meta()),
+        lambda: t().update_table(a, rows.tid, {"name": "x"}, meta()),
         lambda: t().add_column(a, rows.tid, {"name": "y", "kind": "TEXT"}, meta()),
         lambda: t().set_unit(a, rows.tid, {"unit": "%"}, meta()),
         lambda: t().issue_formulation(a, rows.tid, {}, meta()),
-        lambda: t().issue_formulation(a, rows.tid, {"copy_from": rows.valued["formulation_id"]}, meta()),
         lambda: save(rows.valued["formulation_id"], rows.approver, rows.col),
     )
     for call in calls:
@@ -114,16 +138,22 @@ def test_http_contract_and_error_codes(world, rows):
     w = login("writer")
     res = w.get(f"/api/v1/projects/{pid}/formulation-tables")
     assert res.status_code == 200 and res.json()["data"][0]["position"] == 1
-    made = w.post(f"/api/v1/projects/{pid}/formulation-tables", {"name": "하도", "role": "하도"}, key="k1")
+    made = w.post(f"/api/v1/projects/{pid}/formulation-tables", {"name": "하도", "role": "하도", "code": "L"}, key="k1")
     assert made.status_code == 201 and made.json()["data"]["position"] == 2
     got = w.get(f"/api/v1/formulation-tables/{tid}").json()["data"]
-    assert got["format"] == "PROJECT_SERIAL" and got["columns"][0]["material_id"] is None and "owner_id" in got["rows"][0]
+    assert got["format"] == "PROJECT_SERIAL" and got["columns"][0]["material_id"] is None and got["code"] == "W"
+    assert got["owner"]["display_name"]
+    assert w.patch(f"/api/v1/formulation-tables/{tid}", {"name": ""}, key="kp1").json()["data"]["name"] == ""
+    assert code_of(w.patch(f"/api/v1/formulation-tables/{tid}", {"code": "Q"}, key="kp2")) == "VALIDATION_FAILED"
+    assert w.delete(f"/api/v1/formulation-tables/{tid}", key="kd").status_code == 405
+    cp = w.post(f"/api/v1/formulation-tables/{tid}/copy", {"name": "c", "code": "CP"}, key="kc")
+    assert cp.status_code == 201 and cp.json()["data"]["table_id"]
     new = w.post(f"/api/v1/formulation-tables/{tid}/rows", {"cells": {rows.col["id"]: "5"}, "remark": ""}, key="k2")
     assert new.status_code == 201 and new.json()["data"]["version_no"] == 1
     # 기본 표 별칭 경로가 그대로 동작
     assert w.get(f"/api/v1/projects/{pid}/formulation-table").json()["data"]["table_id"] == str(tid)
     assert w.post(f"/api/v1/projects/{pid}/formulation-table/rows", {}, key="k3").status_code == 201
-    # 남의 행 저장 403, 원료 검색 200
+    # 남의 표의 행 저장 403, 원료 검색 200
     o = login("other")
     res = o.put(f"/api/v1/formulation-table/rows/{rows.valued['formulation_id']}",
                 {"cells": {rows.col["id"]: "9"}, "expected_version_no": 1}, key="k4")

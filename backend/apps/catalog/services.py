@@ -41,14 +41,28 @@ def creator_of(created_action: str, resource_id):
     return AuditEvent.objects.filter(action=created_action, resource_id=resource_id).values_list("actor_id", flat=True).first()
 
 
+def table_owner(table: Collection):
+    """배합표 소유자 = 표 생성·복사 감사기록의 행위자(T35 creator_of). 옛 기본 표는 프로젝트 만든 사람, 그것도 없으면 None(= Author 누구나)."""
+    return (creator_of("formulation_table.created", table.id) or creator_of("formulation_table.copied", table.id)
+            or table.project.created_by_id)
+
+
 def formulation_owner(f: Formulation):
-    """배합의 소유자 = 등록·발급 감사기록의 행위자(T35 creator_of). 기록이 없는 옛 행은 None(= Author 누구나)."""
-    return creator_of("formulation.registered", f.id) or creator_of("formulation.issued", f.id)
+    """배합의 소유자. 배합표의 행은 표 소유자(행 단위 소유자 없음), 그 밖은 등록 감사기록 행위자."""
+    return table_owner(f.collection) if f.collection.is_formulation_table else creator_of("formulation.registered", f.id)
 
 
 def _collection(actor, coll_id, action) -> Collection:
     coll = _get(Collection, coll_id, "collection_id")
     authorize(actor, action, _coll_target(coll))
+    return coll
+
+
+def _plain_collection(actor, coll_id) -> Collection:
+    """자료 등록용 묶음. 프로젝트 배합표는 표 끝점(소유자·번호 규칙)으로만 쓴다(T29)."""
+    coll = _collection(actor, coll_id, "catalog.manage")
+    if coll.is_formulation_table:
+        raise ValidationFailedError(fields={"collection_id": "배합표에는 배합표 화면에서만 추가할 수 있습니다."})
     return coll
 
 
@@ -158,7 +172,7 @@ def update_experiment(actor: ActorContext, experiment_id, title, expected_versio
 # ---- 원료·로트 ----
 
 def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _collection(actor, data.get("collection_id"), "catalog.manage")
+    coll = _plain_collection(actor, data.get("collection_id"))
     code = norm_code(data.get("code"))
     fields = dict(
         name=text(data.get("name"), "name"),
@@ -246,17 +260,11 @@ def trace_lot(actor: ActorContext, lot_id) -> dict:
 # ---- 배합 ----
 
 def register_formulation(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _collection(actor, data.get("collection_id"), "catalog.manage")
+    coll = _plain_collection(actor, data.get("collection_id"))
     code, name = norm_code(data.get("code")), text(data.get("name"), "name")
 
     def apply():
-        if coll.is_formulation_table:  # 번호는 프로젝트 범위 유일(T29): 프로젝트 잠금 안에서 모든 표를 검사한다
-            from apps.catalog.numbering import register_legacy_code
-
-            Project.objects.select_for_update().get(id=coll.project_id)
-            f = register_legacy_code(coll.project_id, code, coll)
-        else:
-            f = _unique_create(Formulation, {"code": "이 자료실에 이미 있는 배합 코드입니다."}, collection=coll, code=code, name=name)
+        f = _unique_create(Formulation, {"code": "이 자료실에 이미 있는 배합 코드입니다."}, collection=coll, code=code, name=name)
         _audit(actor, "formulation.registered", "formulation", f.id, meta)
         return f.id, 0
 
@@ -330,7 +338,7 @@ def list_formulation_versions(actor: ActorContext, formulation_id) -> list:
 # ---- 문서 (SDS/TDS/COA 등) ----
 
 def register_document(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _collection(actor, data.get("collection_id"), "catalog.manage")
+    coll = _plain_collection(actor, data.get("collection_id"))
     dtype = data.get("type")
     if dtype not in SourceDocument.TYPES:
         raise ValidationFailedError(fields={"type": "문서 종류를 선택하세요."})
