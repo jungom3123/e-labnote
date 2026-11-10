@@ -1,6 +1,4 @@
 """T22 — FR-026 / AT-077, AT-078 (A-22, A-26, A-27, D-18, D-19, D-23)."""
-import datetime as dt
-
 import pytest
 
 from tests.conftest import actor_for, meta
@@ -26,11 +24,14 @@ def test_parse_and_render_three_formats():
     assert render("PROJECT_EXP", "PAM", "T260401", 7, 2) == "PAM-T260401-07"
 
 
-def test_experiment_part_defaults_to_work_date():
-    from apps.catalog.numbering import experiment_part
+def test_project_serial_parse_render_and_isolation_from_format3():
+    """AT-099: 새 형식 `약어-일련번호`(A-63)."""
+    from apps.catalog.numbering import parse, render
 
-    assert experiment_part("", dt.date(2026, 4, 1)) == "T260401"
-    assert experiment_part(" 내 실험 3 ", dt.date(2026, 4, 1)) == "내실험3"
+    assert parse("PROJECT_SERIAL", "PAM", "PAM-011") == ("", 11, 3)
+    assert parse("PROJECT_SERIAL", "PAM", "pam-011") == ("", 11, 3) and parse("PROJECT_SERIAL", "PAM", "PAM - 011") == ("", 11, 3)
+    assert parse("PROJECT_SERIAL", "PAM", "PAM-T260401-11") is None  # 형식 3 번호를 오인식하지 않는다
+    assert render("PROJECT_SERIAL", "PAM", "", 11, 3) == "PAM-011"
 
 
 # ---- 발급 ----
@@ -40,19 +41,39 @@ def setup_format(world, fmt):
 
     v = get_project(actor_for(world.admin), world.project)["row_version"]
     update_project(actor_for(world.admin), world.project, {"formulation_format": fmt}, v, meta())
+    own_default_table(world)
+
+
+def own_default_table(world):
+    """코드 없는 옛 기본 표를 writer 소유로 만든다(표 코드 없이는 새로 만들 수 없으므로 옛 데이터를 흉내 낸다). 이미 있으면 그대로."""
+    from apps.audit.services import append_event
+    from apps.catalog.models import Collection
+    from apps.catalog.numbering import formulation_table
+    from apps.core.contracts import ResourceRef
+    from apps.projects.models import Project
+
+    project = Project.objects.get(id=world.project)
+    if Collection.objects.filter(project=project, is_formulation_table=True).exists():
+        return Collection.objects.filter(project=project, is_formulation_table=True).order_by("table_position").first().id
+    table = formulation_table(project)
+    append_event(actor_for(world.writer), "formulation_table.created", ResourceRef("collection", table.id), meta(), after_ref=table.name)
+    return table.id
 
 
 def issue(world, user=None, **data):
-    from apps.catalog.numbering import issue_formulation
+    own_default_table(world)
+    from apps.imports.table import issue_formulation
 
     return issue_formulation(actor_for(user or world.writer), world.project, data, meta())["code"]
 
 
-def test_issue_requires_format(world):
-    from apps.core.errors import ValidationFailedError
+def test_no_format_issues_project_serial_without_storing_it(world):
+    """AT-099: 형식을 고르지 않은 프로젝트는 `약어-일련번호`(3자리)로 발급하고 형식은 저장하지 않는다."""
+    from apps.projects.models import Project
 
-    with pytest.raises(ValidationFailedError):
-        issue(world)
+    assert [issue(world), issue(world)] == ["P-1-001", "P-1-002"]
+    assert issue(world, serial=20) == "P-1-020" and issue(world) == "P-1-021"
+    assert Project.objects.get(id=world.project).formulation_format is None
 
 
 def test_serial_follows_last_row_and_skips_used(world):
@@ -79,6 +100,7 @@ def test_auto_serial_skips_values_already_taken(world):
 
 
 def test_last_row_not_matching_format_restarts_at_one(world):
+    own_default_table(world)
     from apps.catalog.numbering import register_legacy_code
 
     setup_format(world, "HASH")
@@ -87,6 +109,7 @@ def test_last_row_not_matching_format_restarts_at_one(world):
 
 
 def test_whitespace_variants_are_the_same_number(world):
+    own_default_table(world)
     from apps.catalog.numbering import register_legacy_code
     from apps.core.errors import ValidationFailedError
 
@@ -97,14 +120,30 @@ def test_whitespace_variants_are_the_same_number(world):
         register_legacy_code(world.project, "F5")
 
 
-def test_format3_uses_work_date_and_restarts_per_experiment(world):
-    setup_format(world, "PROJECT_EXP")
-    d = "2026-04-01"
-    assert issue(world, work_date=d) == "P-1-T260401-01"
-    assert issue(world, work_date=d) == "P-1-T260401-02"
-    assert issue(world, experiment_code="T250107") == "P-1-T250107-01"
-    assert issue(world, experiment_code="A-1", serial=5) == "P-1-A-1-05"
-    assert issue(world, experiment_code="A-1") == "P-1-A-1-06"
+def test_format3_cannot_be_chosen_but_existing_format3_continues_as_serial(world):
+    """AT-099: 형식 3 신규 선택 422(A-49). DB에 이미 있는 형식 3 프로젝트는 기존 번호를 읽고 새 행은 약어-일련번호."""
+    own_default_table(world)
+    from apps.catalog.numbering import register_legacy_code
+    from apps.core.errors import ValidationFailedError
+    from apps.imports.table import get_table
+    from apps.projects.models import Project
+    from apps.projects.services import get_project
+
+    with pytest.raises(ValidationFailedError):
+        setup_format(world, "PROJECT_EXP")
+    Project.objects.filter(id=world.project).update(formulation_format="PROJECT_EXP")
+    register_legacy_code(world.project, "P-1-T260401-11")
+    register_legacy_code(world.project, "P-1-T260402-01")
+    assert [issue(world), issue(world)] == ["P-1-012", "P-1-013"]
+    assert get_table(actor_for(world.writer), world.project)["format"] == "PROJECT_SERIAL"
+    assert get_project(actor_for(world.admin), world.project)["formulation_format_stored"] == "PROJECT_EXP"
+
+
+def test_experiment_code_is_rejected(world):
+    from apps.core.errors import ValidationFailedError
+
+    with pytest.raises(ValidationFailedError):
+        issue(world, experiment_code="T250107")
 
 
 def test_format_locked_after_first_number(world):
@@ -133,7 +172,7 @@ def test_reviewer_cannot_issue(world):
 
 
 def test_same_request_key_issues_once(world):
-    from apps.catalog.numbering import issue_formulation
+    from apps.imports.table import issue_formulation
 
     setup_format(world, "F")
     m = meta("same-key")

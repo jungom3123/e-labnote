@@ -1,42 +1,77 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, newRequestKey } from "../../api/client";
+import { useSubmitKey } from "../measurements/api";
 import { listProjects, Project } from "../projects/api";
-import { addColumn, addRow, Column, commitPaste, getTable, Preview, previewPaste, Row, saveRow, setUnit, Table } from "./api";
+import {
+  addColumn, addRow, Column, commitPaste, copyTable, createTable, getTable, getTableById, listTables, Preview, previewPaste, Row, saveRow, setUnit, Table, TableSummary, updateTable,
+} from "./api";
+import { MaterialCombobox } from "./MaterialCombobox";
 
 const message = (cause: unknown) => (cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause));
 
-// SC-12: 프로젝트 배합표. 기존 시트 붙여넣기 이관(1회성) + 입력 폼(행·열 추가, 단위 % / g).
-export function FormulationTablePage() {
+type Run = <T>(fn: () => Promise<T>, done?: (r: T) => string) => Promise<boolean>;
+
+// SC-12: 프로젝트 배합표. 표 여러 개, 원료 열, 빈 행 저장·행 복사, 기존 시트 붙여넣기 이관. 쓰기 컨트롤은 Author에게만 보이고 서버가 다시 검사한다.
+export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; userId: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
+  const [tables, setTables] = useState<TableSummary[]>([]);
   const [table, setTable] = useState<Table | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  // 쓰기 컨트롤: Author이면서 표 소유자(소유자 없는 옛 표는 Author 누구나). 서버가 다시 검사한다
+  const writable = canWrite && (!table?.owner || table.owner.id === userId);
+  const wanted = useRef(""); // 고른 표 ID. 비면 첫 표
+  const seq = useRef(0); // 늦게 온 옛 응답이 새 선택을 덮지 않게
 
   useEffect(() => { listProjects().then(setProjects, () => setProjects([])); }, []);
 
   async function load(id = projectId) {
     setError("");
 
-    if (!id) return setTable(null);
+    if (!id) {
+      seq.current++;
+      setTables([]);
 
-    try { setTable(await getTable(id)); } catch (e) { setError(message(e)); }
-  }
+      return setTable(null);
+    }
 
-  useEffect(() => { void load(); }, [projectId]);
-
-  async function run<T>(fn: () => Promise<T>, done?: string) {
-    setError(""); setNotice("");
+    const n = ++seq.current;
 
     try {
-      await fn();
+      const list = await listTables(id);
+      const pick = list.find((t) => t.id === wanted.current) ?? list[0];
+      const next = pick ? await getTableById(pick.id) : await getTable(id);
 
-      if (done) setNotice(done);
+      if (n !== seq.current) return;
+
+      wanted.current = pick?.id ?? "";
+      setTables(list);
+      setTable(next);
+    } catch (e) { setError(message(e)); }
+  }
+
+  useEffect(() => { wanted.current = ""; void load(); }, [projectId]);
+
+  const run: Run = async (fn, done) => {
+    setError(""); setNotice(""); setBusy(true);
+
+    try {
+      const r = await fn();
+
+      if (done) setNotice(done(r));
       await load();
+
+      return true;
     } catch (e) {
       setError(message(e));
+
+      return false;
+    } finally {
+      setBusy(false);
     }
-  }
+  };
 
   return (
     <main className="page">
@@ -48,18 +83,30 @@ export function FormulationTablePage() {
           {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
         </select>
       </label>
-      {table && (
+      {projectId && (
+        <TableSwitcher tables={tables} current={table} canAuthor={canWrite} isOwner={writable} busy={busy} projectId={projectId}
+          onSwitch={(id) => { wanted.current = id; void load(); }}
+          onSubmit={async (mode, f, key) => {
+            if (mode === "create") wanted.current = (await createTable(projectId, f, key)).id;
+            else if (mode === "copy" && table?.table_id) wanted.current = (await copyTable(table.table_id, f, key)).table_id;
+            else if (table?.table_id) await updateTable(table.table_id, { name: f.name, role: f.role });
+
+            await load();
+          }} />
+      )}
+      {projectId && tables.length === 0 && <p>배합표가 없습니다. 먼저 [배합표 추가]에서 표 약어를 정해 배합표를 만드세요.</p>}
+      {table && tables.length > 0 && (
         <>
           <div role="group" aria-label="단위" style={{ display: "flex", gap: 8, alignItems: "center", margin: "12px 0" }}>
             <span>단위</span>
             {["%", "g"].map((u) => (
-              <button key={u} aria-pressed={table.unit === u} className={table.unit === u ? "primary" : ""}
-                onClick={() => run(() => setUnit(table.project_id, u))}>{u}</button>
+              <button key={u} aria-pressed={table.unit === u} className={table.unit === u ? "primary" : ""} disabled={!writable || busy}
+                onClick={() => run(() => setUnit(table, u))}>{u}</button>
             ))}
-            {!table.format && <small>배합번호 형식이 없어 행 추가를 할 수 없습니다. 프로젝트 화면에서 형식을 고르세요.</small>}
           </div>
-          <TableGrid table={table} run={run} />
-          <PastePanel table={table} onDone={(t) => run(async () => t, t)} />
+          {canWrite && !writable && table.owner && <p>이 배합표는 {table.owner.display_name}만 작성할 수 있습니다. 복사해서 쓰세요.</p>}
+          <TableGrid key={table.table_id ?? "default"} table={table} run={run} busy={busy} canWrite={writable} />
+          {writable && <PastePanel table={table} onDone={(t) => run(async () => t, (m) => m)} />}
         </>
       )}
       {notice && <p role="status">{notice}</p>}
@@ -68,12 +115,77 @@ export function FormulationTablePage() {
   );
 }
 
-function TableGrid({ table, run }: { table: Table; run: <T>(fn: () => Promise<T>, done?: string) => Promise<void> }) {
+type Mode = "create" | "copy" | "edit";
+
+type Form = { name: string; role: string; code: string };
+
+function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, onSwitch, onSubmit }: {
+  tables: TableSummary[]; current: Table | null; canAuthor: boolean; isOwner: boolean; busy: boolean; projectId: string;
+  onSwitch: (id: string) => void; onSubmit: (mode: Mode, f: Form, key: string) => Promise<void>;
+}) {
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [f, setF] = useState<Form>({ name: "", role: "", code: "" });
+  const [error, setError] = useState("");
+  const [working, setWorking] = useState(false);
+  const submit = useSubmitKey();
+  const value = current?.table_id ?? "";
+  const named = current?.table_id && current.owner !== null; // 이름·역할 수정은 소유자가 있는 표만
+
+  useEffect(() => { setMode(null); setError(""); }, [projectId, value]);
+
+  function open(m: Mode) {
+    setError(""); setMode(m);
+    setF(m === "create" ? { name: "", role: "", code: "" } : m === "copy" ? { name: `${current?.name ?? ""} 복사`, role: current?.role ?? "", code: "" } : { name: current?.name ?? "", role: current?.role ?? "", code: "" });
+  }
+
+  async function go() {
+    if (!mode) return;
+
+    setError(""); setWorking(true);
+
+    try {
+      await onSubmit(mode, { name: f.name.trim(), role: f.role.trim(), code: f.code.trim() }, submit.keyFor(JSON.stringify([mode, value, f])));
+      submit.done(); setMode(null);
+    } catch (e) { setError(message(e)); } finally { setWorking(false); }
+  }
+
+  return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", margin: "8px 0" }}>
+      {tables.length > 0 && (
+        <label>
+          배합표
+          <select aria-label="배합표 선택" value={value} onChange={(e) => onSwitch(e.target.value)}>
+            {tables.map((t) => <option key={t.id} value={t.id}>{[t.code, t.name, t.role].filter(Boolean).join(" · ")}</option>)}
+          </select>
+        </label>
+      )}
+      {canAuthor && !mode && (
+        <>
+          <button disabled={busy} onClick={() => open("create")}>배합표 추가</button>
+          {named && current.table_id && <button disabled={busy} onClick={() => open("copy")}>배합표 복사</button>}
+          {named && isOwner && <button disabled={busy} onClick={() => open("edit")}>이름·역할 수정</button>}
+        </>
+      )}
+      {canAuthor && mode && (
+        <>
+          <label>{mode === "edit" ? "배합표 이름" : "새 배합표 이름"} <input value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label>역할(선택) <input value={f.role} maxLength={50} placeholder="상도·하도" onChange={(e) => setF({ ...f, role: e.target.value })} /></label>
+          {mode !== "edit" && <label>표 약어 <input value={f.code} maxLength={10} placeholder="영문·숫자 10자 이내" onChange={(e) => setF({ ...f, code: e.target.value })} /></label>}
+          <button className="primary" disabled={working || !f.name.trim() || (mode !== "edit" && !f.code.trim())} onClick={go}>{mode === "edit" ? "저장" : "만들기"}</button>
+          <button disabled={working} onClick={() => setMode(null)}>취소</button>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; busy: boolean; canWrite: boolean }) {
   const [colName, setColName] = useState("");
   const [colKind, setColKind] = useState<Column["kind"]>("NUMBER");
-  const [experiment, setExperiment] = useState("");
   const [serial, setSerial] = useState("");
-  const exp = table.format === "PROJECT_EXP";
+  const submit = useSubmitKey();
+  const taken = table.columns.flatMap((c) => (c.material_id ? [c.material_id] : []));
 
   return (
     <section aria-label="배합 구성">
@@ -88,31 +200,47 @@ function TableGrid({ table, run }: { table: Table; run: <T>(fn: () => Promise<T>
           </tr>
         </thead>
         <tbody>
-          {table.rows.map((r) => <RowEditor key={`${r.formulation_id}-${r.version_no}`} row={r} columns={table.columns} run={run} />)}
+          {table.rows.map((r) => (
+            <RowEditor key={`${r.formulation_id}-${r.version_no}`} row={r} columns={table.columns} run={run} busy={busy} canWrite={canWrite}
+              onCopy={() => run(async () => {
+                const res = await addRow(table, { copy_from: r.formulation_id }, submit.keyFor(`copy:${r.formulation_id}`));
+
+                submit.done();
+
+                return res.code;
+              }, (code) => `${code}로 복사했습니다.`)} />
+          ))}
+          {canWrite && <NewRow table={table} run={run} busy={busy} />}
         </tbody>
       </table>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 8 }}>
-        {exp && <label>실험번호(비우면 오늘 T+yymmdd) <input value={experiment} onChange={(e) => setExperiment(e.target.value)} /></label>}
-        <label>일련번호 직접 입력(선택) <input inputMode="numeric" value={serial} onChange={(e) => setSerial(e.target.value)} style={{ width: 96 }} /></label>
-        <button disabled={!table.format} onClick={() => run(async () => {
-          await addRow(table.project_id, { experiment_code: exp ? experiment : undefined, serial: serial ? Number(serial) : undefined });
-          setSerial("");
-        })}>행 (+)</button>
-        <label>새 열 이름 <input value={colName} onChange={(e) => setColName(e.target.value)} /></label>
-        <label>
-          종류
-          <select value={colKind} onChange={(e) => /* SAFETY: 선택지는 Column["kind"] 값으로만 만든다. */ setColKind(e.target.value as Column["kind"])}>
-            <option value="NUMBER">숫자(양)</option>
-            <option value="TEXT">글자</option>
-          </select>
-        </label>
-        <button disabled={!colName.trim()} onClick={() => run(async () => { await addColumn(table.project_id, colName.trim(), colKind); setColName(""); })}>열 (+)</button>
-      </div>
+      {canWrite && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 8 }}>
+          <label>일련번호 직접 입력(선택) <input inputMode="numeric" value={serial} onChange={(e) => setSerial(e.target.value)} style={{ width: 96 }} /></label>
+          <button disabled={busy} onClick={() => run(async () => {
+            await addRow(table, serial ? { serial: Number(serial) } : {}, submit.keyFor(`row:${serial}`));
+            submit.done(); setSerial("");
+          })}>행 (+)</button>
+          <MaterialCombobox taken={taken} disabled={busy}
+            onPick={(m) => run(async () => { await addColumn(table, { material_id: m.id }, submit.keyFor(`col:${m.id}`)); submit.done(); })} />
+          <label>원료가 아닌 열 이름 <input value={colName} onChange={(e) => setColName(e.target.value)} /></label>
+          <label>
+            종류
+            <select value={colKind} onChange={(e) => /* SAFETY: 선택지는 Column["kind"] 값으로만 만든다. */ setColKind(e.target.value as Column["kind"])}>
+              <option value="NUMBER">숫자(양)</option>
+              <option value="TEXT">글자</option>
+            </select>
+          </label>
+          <button disabled={busy || !colName.trim()} onClick={() => run(async () => {
+            await addColumn(table, { name: colName.trim(), kind: colKind }, submit.keyFor(`name:${colName.trim()}:${colKind}`));
+            submit.done(); setColName("");
+          })}>열 (+)</button>
+        </div>
+      )}
     </section>
   );
 }
 
-function RowEditor({ row, columns, run }: { row: Row; columns: Column[]; run: <T>(fn: () => Promise<T>, done?: string) => Promise<void> }) {
+function RowEditor({ row, columns, run, busy, canWrite, onCopy }: { row: Row; columns: Column[]; run: Run; busy: boolean; canWrite: boolean; onCopy: () => void }) {
   const [cells, setCells] = useState<Record<string, string>>(row.cells);
   const [remark, setRemark] = useState(row.remark);
   const dirty = JSON.stringify(cells) !== JSON.stringify(row.cells) || remark !== row.remark;
@@ -122,17 +250,66 @@ function RowEditor({ row, columns, run }: { row: Row; columns: Column[]; run: <T
       <th scope="row">{row.code}</th>
       {columns.map((c) => (
         <td key={c.id}>
-          <input aria-label={`${row.code} ${c.name}`} value={cells[c.id] ?? ""} inputMode={c.kind === "NUMBER" ? "decimal" : undefined}
+          <input aria-label={`${row.code} ${c.name}`} value={cells[c.id] ?? ""} inputMode={c.kind === "NUMBER" ? "decimal" : undefined} readOnly={!canWrite}
             onChange={(e) => setCells({ ...cells, [c.id]: e.target.value })} style={{ width: c.kind === "NUMBER" ? 88 : 128 }} />
         </td>
       ))}
-      <td><input aria-label={`${row.code} 비고`} value={remark} onChange={(e) => setRemark(e.target.value)} style={{ width: 160 }} /></td>
+      <td><input aria-label={`${row.code} 비고`} value={remark} readOnly={!canWrite} onChange={(e) => setRemark(e.target.value)} style={{ width: 160 }} /></td>
       <td>{row.version_no ? `v${row.version_no}` : "—"}</td>
       <td>
-        <button disabled={!dirty} onClick={() => run(() => saveRow(row.formulation_id, { cells, remark, expected_version_no: row.version_no }), `${row.code} 저장했습니다.`)}>
-          저장
-        </button>
+        {canWrite && (
+          <>
+            <button disabled={!dirty || busy} onClick={() => run(() => saveRow(row.formulation_id, { cells, remark, expected_version_no: row.version_no }), () => `${row.code} 저장했습니다.`)}>
+              저장
+            </button>
+            <button aria-label={`${row.code} 복사`} disabled={busy || !row.version_id} onClick={onCopy}>복사</button>
+          </>
+        )}
       </td>
+    </tr>
+  );
+}
+
+// 마지막 빈 행: 값을 넣고 행을 떠나거나 Enter를 누르면 번호와 값이 한 번에 만들어진다.
+function NewRow({ table, run, busy }: { table: Table; run: Run; busy: boolean }) {
+  const [cells, setCells] = useState<Record<string, string>>({});
+  const [remark, setRemark] = useState("");
+  const submit = useSubmitKey();
+  const first = useRef<HTMLInputElement>(null);
+  const inFlight = useRef(false);
+  const noUnit = !table.unit && table.columns.some((c) => c.kind === "NUMBER");
+  const filled = remark.trim() !== "" || Object.values(cells).some((v) => v.trim() !== "");
+
+  async function save() {
+    if (!filled || inFlight.current || busy || noUnit) return;
+
+    inFlight.current = true;
+    const body = { cells, remark };
+
+    const ok = await run(async () => {
+      await addRow(table, body, submit.keyFor(JSON.stringify(body)));
+      submit.done(); setCells({}); setRemark("");
+    });
+
+    inFlight.current = false;
+
+    if (ok) first.current?.focus();
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } };
+
+  return (
+    <tr onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) void save(); }}>
+      <th scope="row">(새 행)</th>
+      {table.columns.map((c, i) => (
+        <td key={c.id}>
+          <input ref={i === 0 ? first : undefined} aria-label={`새 행 ${c.name}`} disabled={busy || noUnit} value={cells[c.id] ?? ""} inputMode={c.kind === "NUMBER" ? "decimal" : undefined}
+            onKeyDown={onKeyDown} onChange={(e) => setCells({ ...cells, [c.id]: e.target.value })} style={{ width: c.kind === "NUMBER" ? 88 : 128 }} />
+        </td>
+      ))}
+      <td><input aria-label="새 행 비고" disabled={busy || noUnit} value={remark} onKeyDown={onKeyDown} onChange={(e) => setRemark(e.target.value)} style={{ width: 160 }} /></td>
+      <td>—</td>
+      <td>{noUnit && <small>단위(% / g)를 먼저 고르세요</small>}</td>
     </tr>
   );
 }
@@ -151,14 +328,14 @@ function PastePanel({ table, onDone }: { table: Table; onDone: (notice: string) 
   async function runPreview(col = numberColumn) {
     setError("");
 
-    try { setPreview(await previewPaste(table.project_id, text, col)); } catch (e) { setError(message(e)); }
+    try { setPreview(await previewPaste(table, text, col)); } catch (e) { setError(message(e)); }
   }
 
   async function commit() {
     setError("");
 
     try {
-      const r = await commitPaste(table.project_id, { text, unit, number_column: preview?.number_column ?? null, skip_error_rows: skip }, key);
+      const r = await commitPaste(table, { text, unit, number_column: preview?.number_column ?? null, skip_error_rows: skip }, key);
       setText(""); setPreview(null); setKey(newRequestKey());
       onDone(`${r.created}개 행을 등록했습니다.${r.skipped.length ? ` 건너뛴 행 ${r.skipped.length}개.` : ""}`);
     } catch (e) { setError(message(e)); }

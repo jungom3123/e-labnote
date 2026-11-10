@@ -13,11 +13,12 @@ export type Project = {
   formulation_format: FormulationFormat | null;
 };
 
-export type FormulationFormat = "HASH" | "F" | "PROJECT_EXP";
+export type FormulationFormat = "HASH" | "F" | "PROJECT_SERIAL" | "PROJECT_EXP";
 
 export const FORMAT_LABEL: Record<FormulationFormat, string> = {
   HASH: "# 21",
   F: "F1",
+  PROJECT_SERIAL: "약어-일련번호 (PAM-011)",
   PROJECT_EXP: "약어-실험번호-배합번호",
 };
 

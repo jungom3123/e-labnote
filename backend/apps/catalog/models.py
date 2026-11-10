@@ -21,12 +21,14 @@ class Collection(models.Model):
     owner_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
     project = models.ForeignKey("projects.Project", null=True, on_delete=models.PROTECT, related_name="+")
     is_formulation_table = models.BooleanField(default=False)  # 프로젝트 배합표(T16·T22)
-    table_columns = models.JSONField(default=list)  # 배합표 열 [{id, name, kind: NUMBER/TEXT}] (화면 구성, 값은 버전에 고정)
+    table_columns = models.JSONField(default=list)  # 배합표 열 [{id, name, kind: NUMBER/TEXT, material_id?}] (화면 구성, 값은 버전에 고정)
     table_unit = models.CharField(max_length=4, blank=True)  # 숫자 열 단위 % / g (A-23)
+    table_role = models.CharField(max_length=50, blank=True, default="")  # 상도·하도 등 표 역할(T29, 번호에는 넣지 않는다)
+    table_code = models.CharField(max_length=10, null=True, blank=True)  # 표 코드(번호 `약어-표코드-NNN`). 옛 기본 표는 NULL, 만든 뒤 바꾸지 않는다
+    table_position = models.IntegerField(default=1)  # 프로젝트 안 표 순서. 가장 작은 표가 기본 표
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["project"], condition=Q(is_formulation_table=True), name="one_formulation_table"),
             models.CheckConstraint(
                 condition=Q(scope="PERSONAL", owner_user__isnull=False, project__isnull=True)
                 | Q(scope="PROJECT", project__isnull=False, owner_user__isnull=True)
@@ -97,7 +99,9 @@ class Formulation(models.Model):
     def save(self, *args, **kwargs):
         self.code_key = code_key(self.code)
         if not self.seq:
-            last = Formulation.objects.filter(collection_id=self.collection_id).aggregate(m=models.Max("seq"))["m"]
+            c = Collection.objects.filter(id=self.collection_id).values("project_id", "is_formulation_table").first()
+            scope = {"collection__project_id": c["project_id"], "collection__is_formulation_table": True}                 if c and c["project_id"] and c["is_formulation_table"] else {"collection_id": self.collection_id}  # 배합표 seq는 프로젝트 범위(T29)
+            last = Formulation.objects.filter(**scope).aggregate(m=models.Max("seq"))["m"]
             self.seq = (last or 0) + 1
         super().save(*args, **kwargs)
 

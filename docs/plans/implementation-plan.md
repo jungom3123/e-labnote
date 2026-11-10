@@ -446,7 +446,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
 - **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
-- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28(2026-11-11) 외에는 아직 구현하지 않았다.
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29(2026-11-11) 외에는 아직 구현하지 않았다.
 
 #### T35. 권한 최소화
 
@@ -472,6 +472,19 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [ ] 커밋: `feat: measurement item master and templates (T28, FR-028)`
 
 > **T28 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 350 passed·6 skipped, `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과, 프론트 typecheck 통과·lint 오류 0, `npm run test:e2e` 66 passed. `ELN_TEST_PG=1` 미실행. 코드 리뷰 지적(중복 제출 방지, 긴 정규화 키 422, `include_inactive` 판정, N+1, 자동완성 응답 경쟁, 제안 목록 접근성, 감사 전·후 분리)은 같은 변경에서 반영 — 백엔드 `pytest -q` 건수(기준선 331 passed·6 skipped 대비), `makemigrations --check`, `ops/restore/test_upgrade.sh`, 프론트 typecheck·lint·`npm run test:e2e` 건수, `ELN_TEST_PG=1` 실행 여부(T35와 같이 이 PC에서 못 돌리면 그렇게 적는다)를 채운다. 커밋: (기입). 명세와 달리 구현한 점 두 가지 — 항목 생성의 중복 키 검사를 `run_once` 안에서 수행해 같은 요청키·같은 본문 재전송은 422가 아니라 첫 결과를 재생하고, 감사기록 `measurement_item.updated`의 전·후 요약(`필드:전→후`)을 `before_ref`에 저장 — 는 [명세 11장](../design/t28-measurement-items-spec.md)에 적었다. 문서는 명세 8장대로 같은 날 갱신했다(데이터 모델 §2·§4.2·§5.1·§11·§12, API·권한 §2·§4·§6·§9, 아키텍처 §3·§4, 결정 기록 D-33·O-26·A-50 비고, 기획안 계획 §2·§4·§5, 추적표, AT-095~AT-098, PRD FR-028, CHANGELOG, CLAUDE.md 첫 단락).
+
+#### T29. 배합 페이지 보강
+
+- **요구사항:** FR-029(A-49 번호 분리·형식 3 신규 선택 금지, A-63 `약어-일련번호`, A-52·A-57·A-61 권한, A-58 퇴사자 자료), FR-026·FR-021·FR-009, NFR-008(기존 단일 배합표 호환), AT-099~AT-103 · **선행:** T28 · **설계:** [T29 배합 페이지 명세](../design/t29-formulation-page-spec.md)(구현 모델 D-34, 임시 기준 O-27~O-30, 구현 편차 10장)
+- **경로(백엔드):** `backend/apps/catalog/{models,numbering,services,api}.py`, `backend/apps/catalog/migrations/0005_formulation_tables.py`(제약 삭제 + `table_role`·`table_position`), `backend/apps/imports/{table,api,insert}.py`(표 목록·생성, 표 단위 열·단위·행·붙여넣기, `issue_formulation`, `save_row` 소유자 검사, 기본 표 선택), `backend/apps/projects/services.py`(`validate_format`·`formulation_format_stored`), `backend/apps/authorization/policy.py`(`_collection_rule`, `POLICY_VERSION = "2026-11-11.3"`), `ops/restore/test_upgrade.sh`(0005 확인 줄) · **(프론트):** `frontend/src/features/formulation-table/{api.ts,FormulationTablePage.tsx,MaterialCombobox.tsx}`, `frontend/src/features/projects/{api.ts,ProjectsPage.tsx}`, `frontend/src/main.tsx`
+- **인터페이스:** `validate_format(fmt, choosing=True)`, `issue_format(project)`, `formulation_owner(f) = creator_of("formulation.registered") or creator_of("formulation.issued")`. 끝점 `GET·POST /projects/{id}/formulation-tables`, `GET /formulation-tables/{tid}`, `POST /formulation-tables/{tid}/columns·rows·paste-preview·pastes`, `PUT /formulation-tables/{tid}/unit`, `GET /materials?q=`. `/projects/{id}/formulation-table/*`는 기본 표 별칭(쓰기는 표 ID·프로젝트 ID 모두 받음). 계약은 명세 5장·API 문서 §6
+- **시험 파일:** `backend/tests/integration/test_formulation_numbers.py`(AT-099), `backend/tests/integration/test_formulation_tables.py`(AT-100~AT-102), `backend/tests/integration/test_formulation_table.py`(기존 시험 갱신), `backend/tests/security/test_formulation_permissions.py`(AT-102 권한), `frontend/tests/e2e/formulation-page.spec.ts`(AT-103), `import-wizard.spec.ts` 회귀
+- [x] 시험: `PROJECT_SERIAL` 해석·생성, 형식 없음·형식 3 프로젝트의 발급, 형식 3 선택 422; 배합표 여러 개·프로젝트 범위 번호·동시 발급·기본 표; 원료 검색(별칭·공백)·원료 열·`FormulationComponent.material`; 빈 행 저장·복사·요청키 재생; 만든 사람만 수정(번호만 있는 행은 발급자, 붙여넣기는 붙여넣은 사람), Approver·REVIEW_ONLY·비로그인 거부; e2e 표 추가 → 원료 열 → 빈 행 → 복사 → 두 번째 표 번호 이어짐.
+- [x] 구현: `Collection` 필드 2개·제약 삭제·마이그레이션, 번호 형식 `PROJECT_SERIAL`·프로젝트 범위 발급, 표 단위 끝점, 원료 검색 뷰, 규칙표 1줄, 표 전환기·원료 콤보박스·마지막 빈 행·복사 버튼·형식 선택지.
+- [ ] 검증: `(cd backend && .venv/Scripts/python -m pytest -q && .venv/Scripts/python manage.py makemigrations --check) && bash ops/restore/test_upgrade.sh && (cd frontend && npm run typecheck && npm run lint && npm run test:e2e)`
+- [ ] 커밋: `feat: formulation page with multiple tables, material columns and row copy (T29, FR-029)`
+
+> **T29 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 pytest 377 passed·7 skipped(배합표 약어·표 소유자·표 복사 결정 A-65~A-67 반영 후), makemigrations --check 변경 없음, test_upgrade.sh 통과, 프론트 typecheck 통과·lint 오류 0. `npm run test:e2e` 67 passed. `ELN_TEST_PG=1` 미실행(두 스레드 동시 발급 시험은 PG 전용이라 skip). 코드 리뷰 지적(옛 등록 경로의 프로젝트 범위 번호 중복, 응답 순서, 한글 조합 중 Enter, 남의 행 저장 버튼, 콤보박스 blur)은 같은 변경에서 반영. 명세와 달리 구현한 점 — 배합 소유자를 첫 버전 `created_by`(D-26) 대신 감사기록 행위자 `creator_of`로 판정(번호만 있는 행도 발급자만), 붙여넣기 행마다 `formulation.registered`, `issue_formulation`을 `imports/table.py`로 이동, 쓰기 끝점이 표 ID·프로젝트 ID 모두 받음, 행 발급 응답에 호환용 `id`, 프로젝트 응답에 `formulation_format_stored`, 빈 행은 행 밖 blur·Enter에서 저장(AT-103은 Tab 두 번), 별칭 검색은 e2e 밖 — 는 [명세 10장](../design/t29-formulation-page-spec.md)에 적었다. 문서는 명세 8장대로 같은 날 갱신했다(결정 기록 D-34·O-27~O-30·A-18·A-27·A-49·A-63·D-23·D-26 비고, 데이터 모델 §3·§4, API·권한 §2·§6·§9, 아키텍처 모듈 표, T35 명세 §3, 기능 명세 SC-12·8.8, 기획안 계획 §2·§4·§6, 추적표, AT-099~AT-103, PRD FR-029, CHANGELOG, CLAUDE.md 첫 단락).
 
 ## 8. 개발 순서와 병렬화 경계
 

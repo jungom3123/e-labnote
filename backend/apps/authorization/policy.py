@@ -4,7 +4,7 @@ from uuid import UUID
 
 from apps.core.contracts import ResourceRef
 
-POLICY_VERSION = "2026-11-11.2"
+POLICY_VERSION = "2026-11-11.3"
 SYSTEM = ResourceRef("system", UUID(int=0))
 
 ROLE_MANAGER, ROLE_APPROVER, ROLE_AUTHOR = "role.manager", "role.approver", "role.author"
@@ -36,8 +36,8 @@ def _author_creator_or_new(r, t, o, u): return r.author and (o is None or o == u
 
 
 def _collection_rule(r, t, o, u):
-    """PROJECT 범위 묶음(target=project)은 Author, 그 밖은 새로 만들면 누구나·고치면 만든 사람만."""
-    return r.author if t.resource_type == "project" else _creator_or_any(r, t, o, u)
+    """PROJECT 범위 묶음(target=project)은 Author ∧ (소유자 없음 ∨ 본인), 그 밖은 새로 만들면 누구나·고치면 만든 사람만."""
+    return _author_creator_or_new(r, t, o, u) if t.resource_type == "project" else _creator_or_any(r, t, o, u)
 
 
 RULES: dict = {

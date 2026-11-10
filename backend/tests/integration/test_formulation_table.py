@@ -119,6 +119,9 @@ def test_existing_numbers_block_commit_unless_skipped(world):
 
 def test_unit_must_be_percent_or_gram(world):
     from apps.core.errors import ValidationFailedError
+    from tests.integration.test_formulation_numbers import own_default_table
+
+    own_default_table(world)
 
     with pytest.raises(ValidationFailedError):
         commit(world, unit="kg")
@@ -134,7 +137,7 @@ def test_reviewer_cannot_paste(world):
 # ---- 입력 폼 ----
 
 def test_form_add_row_column_and_save_versions(world):
-    from apps.catalog.numbering import issue_formulation
+    from apps.imports.table import issue_formulation
     from apps.core.errors import StateConflictError
     from apps.imports.table import add_column, save_row, set_unit
 
@@ -159,7 +162,7 @@ def test_form_add_row_column_and_save_versions(world):
 
 
 def test_form_rejects_text_in_number_column(world):
-    from apps.catalog.numbering import issue_formulation
+    from apps.imports.table import issue_formulation
     from apps.core.errors import ValidationFailedError
     from apps.imports.table import add_column, save_row
 

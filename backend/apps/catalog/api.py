@@ -1,10 +1,10 @@
 from django.urls import path
 from rest_framework.decorators import api_view
 
-from apps.catalog import numbering
 from apps.catalog import services as s
 from apps.core.auth import actor_of, command_meta
 from apps.core.http import body, created, mutation, ok, query, version
+from apps.imports import table
 
 
 def _list_or_create(lister, param, creator):
@@ -31,7 +31,16 @@ def experiment(request, eid):
 
 @api_view(["POST"])
 def issue_formulation(request, pid):
-    return ok(numbering.issue_formulation(actor_of(request), pid, body(request), command_meta(request)), status=201)
+    actor = actor_of(request)
+    return ok(table.issue_formulation(actor, pid, body(request), command_meta(request)), status=201)  # 기본 표(별칭)
+
+
+@api_view(["GET", "POST"])
+def materials(request):
+    actor = actor_of(request)
+    if request.method == "GET":
+        return ok(s.list_materials(actor, request.query_params.get("collection_id") or None, request.query_params.get("q")))
+    return created(s.register_material(actor, body(request), command_meta(request)))
 
 
 @api_view(["GET", "POST"])
@@ -65,7 +74,7 @@ urlpatterns = [
     path("collections", _list_or_create(s.list_collections, None, s.create_collection)),
     path("experiments", _list_or_create(s.list_experiments, "project_id", s.register_experiment)),
     path("experiments/<uuid:eid>", experiment),
-    path("materials", _list_or_create(s.list_materials, "collection_id", s.register_material)),
+    path("materials", materials),
     path("material-lots", _list_or_create(s.list_lots, "material_id", s.register_lot)),
     path("material-lots/<uuid:lid>/trace", lot_trace),
     path("formulations", _list_or_create(s.list_formulations, "collection_id", s.register_formulation)),

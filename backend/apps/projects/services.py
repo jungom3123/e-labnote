@@ -29,6 +29,7 @@ def _view(p: Project) -> dict:
         "id": str(p.id), "code": p.code, "name": p.name, "status": p.status, "is_common": p.is_common,
         "folder_id": str(p.folder_id) if p.folder_id else None, "row_version": p.row_version,
         "formulation_format": p.formulation_format,
+        "formulation_format_stored": p.formulation_format,  # T29 계약: 형식 3(PROJECT_EXP) 프로젝트를 읽기 전용으로 보이는 용도
     }
 
 

@@ -69,7 +69,7 @@ def insert_table(actor: ActorContext, note_id, data: dict, meta: CommandMeta) ->
     _require_editable(actor, note)
     source = get_or_404(Project, data.get("source_project_id"), "source_project_id")
     authorize(actor, "notes.read", ResourceRef("project", source.id))  # 고른 값만 대상 노트에 공개한다
-    table = Collection.objects.filter(project=source, is_formulation_table=True).first()
+    table = Collection.objects.filter(project=source, is_formulation_table=True).order_by("table_position", "name").first()
     if table is None:
         raise ValidationFailedError(fields={"source_project_id": "이 프로젝트에는 배합표가 없습니다."})
     version_ids, column_ids = _ids(data.get("version_ids"), "version_ids"), _ids(data.get("column_ids"), "column_ids")

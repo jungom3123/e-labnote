@@ -148,7 +148,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}
           {hash === "#/projects" && <ProjectsPage isManager={rolesOf(caps).manager} />}
-          {hash === "#/formulations" && <FormulationTablePage />}
+          {hash === "#/formulations" && <FormulationTablePage canWrite={rolesOf(caps).author} userId={me.id} />}
           {hash === "#/analytics" && <AnalyticsPage />}
           {hash === "#/catalog" && <CatalogPage />}
           {hash === "#/templates" && <TemplatesPage canWrite={rolesOf(caps).author} />}

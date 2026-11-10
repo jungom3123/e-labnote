@@ -41,9 +41,28 @@ def creator_of(created_action: str, resource_id):
     return AuditEvent.objects.filter(action=created_action, resource_id=resource_id).values_list("actor_id", flat=True).first()
 
 
+def table_owner(table: Collection):
+    """배합표 소유자 = 표 생성·복사 감사기록의 행위자(T35 creator_of). 옛 기본 표는 프로젝트 만든 사람, 그것도 없으면 None(= Author 누구나)."""
+    return (creator_of("formulation_table.created", table.id) or creator_of("formulation_table.copied", table.id)
+            or table.project.created_by_id)
+
+
+def formulation_owner(f: Formulation):
+    """배합의 소유자. 배합표의 행은 표 소유자(행 단위 소유자 없음), 그 밖은 등록 감사기록 행위자."""
+    return table_owner(f.collection) if f.collection.is_formulation_table else creator_of("formulation.registered", f.id)
+
+
 def _collection(actor, coll_id, action) -> Collection:
     coll = _get(Collection, coll_id, "collection_id")
     authorize(actor, action, _coll_target(coll))
+    return coll
+
+
+def _plain_collection(actor, coll_id) -> Collection:
+    """자료 등록용 묶음. 프로젝트 배합표는 표 끝점(소유자·번호 규칙)으로만 쓴다(T29)."""
+    coll = _collection(actor, coll_id, "catalog.manage")
+    if coll.is_formulation_table:
+        raise ValidationFailedError(fields={"collection_id": "배합표에는 배합표 화면에서만 추가할 수 있습니다."})
     return coll
 
 
@@ -153,7 +172,7 @@ def update_experiment(actor: ActorContext, experiment_id, title, expected_versio
 # ---- 원료·로트 ----
 
 def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _collection(actor, data.get("collection_id"), "catalog.manage")
+    coll = _plain_collection(actor, data.get("collection_id"))
     code = norm_code(data.get("code"))
     fields = dict(
         name=text(data.get("name"), "name"),
@@ -170,11 +189,25 @@ def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
     return run_once(actor, "materials.create", f"{coll.id}:{code}", meta, fields, apply).resource_id
 
 
-def list_materials(actor: ActorContext, collection_id) -> list:
-    coll = _collection(actor, collection_id, "catalog.read")
+def list_materials(actor: ActorContext, collection_id=None, q=None) -> list:
+    """collection_id가 있으면 그 자료실, 없으면 전체. q는 코드·이름·별칭 부분 일치(공백·대소문자 무시), 최대 20건(T29)."""
+    if collection_id:
+        qs = Material.objects.filter(collection=_collection(actor, collection_id, "catalog.read"))
+    else:
+        authorize(actor, "catalog.read", SYSTEM)
+        qs = Material.objects.all()
+    rows = qs.order_by("name" if q or not collection_id else "code", "code")
+    key = norm_key(q)
+    if key:
+        # shortcut: 원료 전체 로드 후 파이썬 필터(연구실 규모 수백 건 전제), 수천 건을 넘으면 code·name DB 검색으로 바꾼다
+        rows = [m for m in rows if any(key in norm_key(v) for v in (m.code, m.name, *m.aliases))][:20]
+    elif not collection_id:
+        # shortcut: 자료실·검색어 없는 전체 조회는 이름순 50건만(호출하는 화면 없음), 필요해지면 페이지 나누기
+        rows = rows[:50]
     return [
-        {"id": str(m.id), "code": m.code, "name": m.name, "supplier_name": m.supplier_name, "grade": m.grade, "aliases": m.aliases}
-        for m in Material.objects.filter(collection=coll).order_by("code")
+        {"id": str(m.id), "code": m.code, "name": m.name, "supplier_name": m.supplier_name, "grade": m.grade,
+         "aliases": m.aliases, "collection_id": str(m.collection_id)}
+        for m in rows
     ]
 
 
@@ -227,7 +260,7 @@ def trace_lot(actor: ActorContext, lot_id) -> dict:
 # ---- 배합 ----
 
 def register_formulation(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _collection(actor, data.get("collection_id"), "catalog.manage")
+    coll = _plain_collection(actor, data.get("collection_id"))
     code, name = norm_code(data.get("code")), text(data.get("name"), "name")
 
     def apply():
@@ -249,7 +282,7 @@ def list_formulations(actor: ActorContext, collection_id) -> list:
 
 def create_formulation_version(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta) -> VersionRef:
     f = _get(Formulation, formulation_id, "formulation_id")
-    authorize(actor, "catalog.manage", _coll_target(f.collection), owner_id=creator_of("formulation.registered", f.id))
+    authorize(actor, "catalog.manage", _coll_target(f.collection), owner_id=formulation_owner(f))
     status = data.get("registration_status")
     components = data.get("components") or []
     if status not in ("REFERENCE_ONLY", "STRUCTURED"):
@@ -305,7 +338,7 @@ def list_formulation_versions(actor: ActorContext, formulation_id) -> list:
 # ---- 문서 (SDS/TDS/COA 등) ----
 
 def register_document(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _collection(actor, data.get("collection_id"), "catalog.manage")
+    coll = _plain_collection(actor, data.get("collection_id"))
     dtype = data.get("type")
     if dtype not in SourceDocument.TYPES:
         raise ValidationFailedError(fields={"type": "문서 종류를 선택하세요."})
