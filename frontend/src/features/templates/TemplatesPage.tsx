@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import type { LegacyBody } from "../body/doc";
+import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
 
 type Collection = { id: string; scope: string; name: string };
 
@@ -10,7 +11,7 @@ type FieldRow = { label: string; type: "text" | "number" | "date" };
 
 const TYPE_LABEL: Record<FieldRow["type"], string> = { text: "글", number: "숫자", date: "날짜" };
 
-export function TemplatesPage() {
+export function TemplatesPage({ canWrite = true }: { canWrite?: boolean }) {
   const [collections, setCollections] = useState<Collection[]>([]);
   const [collId, setCollId] = useState("");
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -88,6 +89,7 @@ export function TemplatesPage() {
         </>
       )}
       {error && <p role="alert">{error}</p>}
+      <MeasurementTemplatesPanel canWrite={canWrite} />
     </main>
   );
 }

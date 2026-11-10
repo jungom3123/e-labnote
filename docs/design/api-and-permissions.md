@@ -1,8 +1,8 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author + A-61 Author·Approver 배타 반영) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md)
+> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author + A-61 Author·Approver 배타 + T28 측정 항목·템플릿 반영) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md), [T28 측정 항목 명세](t28-measurement-items-spec.md)
 
-이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다. 2026-11-11 A-57(D-31)로 Author가 프로젝트별 역할에서 시스템 전체 역할이 됐고, 같은 날 A-61(D-32)로 모든 계정이 Author로 시작하며 Author·Approver는 계정마다 하나만 갖는다(구현 진행 중, [T35 명세 11·12장](t35-minimal-permissions-spec.md)).
+이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다. 2026-11-11 A-57(D-31)로 Author가 프로젝트별 역할에서 시스템 전체 역할이 됐고, 같은 날 A-61(D-32)로 모든 계정이 Author로 시작하며 Author·Approver는 계정마다 하나만 갖는다(구현 진행 중, [T35 명세 11·12장](t35-minimal-permissions-spec.md)). 2026-11-11 T28로 측정 항목·측정 템플릿 끝점과 action `measurements.manage`가 추가됐다(4장 끝, [T28 명세 5장](t28-measurement-items-spec.md)).
 
 ## 1. 공통 규약
 
@@ -46,7 +46,7 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 
 | action | 규칙 | 뜻 |
 |---|---|---|
-| `notes.read`, `catalog.read`, `assets.read`, `assets.download`, `audit.read`, `projects.create`, `exports.create` | 로그인 | 제출본·자료·원본·변경 이력(O-19 임시 기준) 열람, 프로젝트 생성, 내보내기 생성 |
+| `notes.read`, `catalog.read`, `assets.read`, `assets.download`, `audit.read`, `projects.create`, `exports.create` | 로그인 | 제출본·자료·원본·변경 이력(O-19 임시 기준) 열람, 프로젝트 생성, 내보내기 생성. `catalog.read`는 측정 항목·측정 템플릿 열람도 포함(T28) |
 | `assets.upload` | 새 원본: 로그인 / 기존 원본의 새 버전: `Asset.owner_user` | 원본 업로드 |
 | `notes.draft.read` | 소유자(작성자 또는 담당자) | 초안 열람(A-29). 다른 사람은 Manager라도 404 |
 | `notes.create` | Author(어느 프로젝트든, 공통 업무 포함, A-57) | 노트·실험·배합표 행·시료·측정 등록, 배합번호 발급 |
@@ -56,8 +56,9 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | `notes.archive`, `notes.transfer`, `projects.archive`, `permissions.manage`, `users.manage`, `operations.view` | Manager | 남의 초안 폐기, 담당 인계, 프로젝트 보관·종료·복원, 역할 지정, 계정 관리, 운영 화면 |
 | `projects.update` | 프로젝트 생성자(`created_by`) 또는 Manager | 프로젝트 정보 수정, 빈 프로젝트 삭제, PROJECT 범위 묶음 생성 |
 | `catalog.manage`, `templates.manage` | PROJECT 범위 묶음(배합표): Author / 그 밖: 새 항목은 로그인, 기존 항목의 새 버전·사용 중지는 만든 사람(등록 감사기록의 행위자: `template.created`·`formulation.registered`). 기본 템플릿 지정은 묶음 전체 속성이라 묶음 소유자(PERSONAL은 주인, PROJECT는 Author, LAB은 Manager) | 자료·템플릿 등록·개정 |
+| `measurements.manage` (T28) | Author **이고** (`owner_id`가 None — 새 항목·새 템플릿 — 또는 `owner_id == 본인`). 이관으로 생긴 항목(`created_by` NULL)은 `owner_id=None`이라 Author 누구나 | 측정 항목 생성·수정(이름·단위·등급 선택지·사용 중지), 측정 템플릿 생성·새 버전·사용 중지. Approver는 못 만든다(A-61). `created_by`를 모델에 기록하므로 D-26처럼 감사기록을 뒤지지 않는다(D-33). REVIEW_ONLY 세션은 쓰기 403 `MODE_RESTRICTED` |
 
-삭제된 action: `projects.manage`(→ `projects.update`·`projects.archive`), `projects.members.manage`, `assets.copy_out`, `exports.archive_all`. 정책 버전 `2026-11-10.1` → A-57 구현 뒤 `2026-11-11.1`(D-31, 설계 제안).
+삭제된 action: `projects.manage`(→ `projects.update`·`projects.archive`), `projects.members.manage`, `assets.copy_out`, `exports.archive_all`. 정책 버전 `2026-11-10.1` → A-57 구현 뒤 `2026-11-11.1`(D-31, 설계 제안) → T28 `measurements.manage` 추가 뒤 `2026-11-11.2`.
 
 초안 공개(A-29 확정): 작성자·담당자만 열람한다. 유일한 예외는 공식 담당 인계(A-30)이며 인계 대상은 Author다(A-57, 프로젝트 무관). ~~Author와 Approver는 한 사람이 겸할 수 있다(A-53, D-24 대체).~~ Author와 Approver는 한 계정이 함께 가질 수 없다 — 계정마다 둘 중 하나이며 Manager가 토글한다(A-61, 2026-11-11). 자기 검토는 금지이며 최초 작성자·담당자·실제 제출자가 검토자로 지정되거나 결정하는 것을 서버가 거부한다. 담당 인계는 DRAFT·RETURNED 노트만 된다(그 밖은 409). 마지막 활성 Manager의 Manager 해제는 대체 Manager 없이는 막는다. 만든 사람이 비활성화된 템플릿·배합은 아무도 고치지 않는다 — Author가 복사하거나 새로 만든다(A-58).
 
@@ -108,6 +109,14 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | GET / POST | /templates | 접근 가능한 템플릿 조회/생성(새 템플릿은 로그인 사용자, PROJECT 묶음이면 Author) |
 | POST | /templates/{id}/versions | 새로운 불변 템플릿 버전 생성(만든 사람) |
 | POST | /templates/{id}/retire | 사용 중지(만든 사람) |
+| GET | /measurement-items?q=&include_inactive= | **T28.** `catalog.read`(로그인, REVIEW_ONLY 포함). `q`는 `key LIKE norm_key(q)%` 또는 `name ICONTAINS q`(공백·대소문자·전각만 다른 이름을 같은 항목으로 찾음). 기본은 `active`만, `include_inactive=1`이면 사용 중지 포함. `name` 순, 페이징 없음. 항목 모양 `{id, name, key, unit, kind, grade_options, active, created_by(uuid 또는 null), created_at}` |
+| POST | /measurement-items | **T28.** `measurements.manage`(Author), CSRF, Idempotency-Key. `{name, unit, kind: NUMBER\|GRADE, grade_options[]}` → 201 `{id}`. 422 필드별: `name` 필수·200자, `kind` 값, NUMBER는 `unit` 필수·`grade_options` 비움, GRADE는 `grade_options` 2개 이상·중복 없음·각 1~50자. **중복 키**(사용 중지 항목 포함, 이름·단위가 모두 같을 때 — 같은 이름·다른 단위는 별개 항목, A-62) → 422 `{"name": "같은 이름의 항목이 이미 있습니다: {기존 name} ({기존 unit 또는 '단위 없음'})"}`. 같은 요청키 재전송은 재생(중복 검사는 `run_once` 안, T28 명세 11장), 다른 본문 409 `IDEMPOTENCY_MISMATCH` |
+| PATCH | /measurement-items/{id} | **T28.** `measurements.manage` + 만든 사람(`created_by` NULL인 이관 항목은 Author 누구나). `{name?, unit?, grade_options?, active?}` 1개 이상 → `{resource_id, version: 0, replayed}`. `kind` 포함·알 수 없는 키·빈 본문 422, NUMBER 항목에 `grade_options` 422, 중복 키 422(위와 같은 문구), 이름·단위 변경 시 `key` 재계산. 사용 중지 항목도 수정 가능(되살리기). 감사기록 `measurement_item.updated`(`before_ref`에 `필드:전→후` 요약) |
+| GET | /measurement-templates?include_inactive= | **T28.** `catalog.read`. `[{id, name, active, created_by, latest_version_no, latest_version_id(또는 null)}]`, `name` 순 |
+| POST | /measurement-templates | **T28.** `measurements.manage`(Author). `{name}` → 201 `{id}`. 이름 유일성 없음 |
+| GET | /measurement-templates/{id} | **T28.** `catalog.read`. `{id, name, active, created_by, created_at, versions: [{id, version_no, created_by, created_at, items: [항목…]}]}` — `versions`는 번호 오름차순, `items`는 `item_ids` 순서의 **현재** 항목 값(사용 중지 항목 포함, 없는 ID는 `(삭제된 항목)`으로 표시) |
+| POST | /measurement-templates/{id}/versions | **T28.** `measurements.manage` + 만든 사람. `{item_ids: [uuid…]}` → 201 `{id, version_no}`. 422: 비어 있음·중복·존재하지 않음·사용 중지 항목 포함. 사용 중지 템플릿 409 `STATE_CONFLICT`. 번호는 `select_for_update` 뒤 `max+1`. 감사기록 `measurement_template.version_created` |
+| POST | /measurement-templates/{id}/retire | **T28.** `measurements.manage` + 만든 사람. `{reason?}` → `{resource_id, version: 0, replayed}`. 멱등(이미 중지면 그대로 200). 되돌리기 끝점 없음. 감사기록 `measurement_template.retired` |
 
 **삭제된 끝점(404):** `GET·PUT /users/{id}/permission-grants`, `POST /permissions/preview`, `GET·PUT /projects/{id}/members`.
 
@@ -214,10 +223,10 @@ Content-Type: application/json
 | GET | /notifications/summary | 메뉴 배지용 안 읽은 수·표시 여부 |
 | POST | /notifications/read | 내 알림 여러 건(`ids`) 또는 전부 읽음. 응답 알림에는 `state`·`group` 포함 |
 | POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + notes.create(Author) |
-| GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 로그인 사용자 |
+| GET | /analytics/metrics?project_id · /analytics/measurements?project_id&metric_name[&experiment_code] | 측정 항목 목록 · 원본 결과 기준 집계(단위별 요약·제외 개수·경고). 로그인 사용자. T28에서도 `metric_name` 기준 그대로(T33에서 교체) |
 | POST | /notes/{id}/table-inserts | 고른 행·열을 본문 표로 삽입(`expected_draft_version`, 요청키). 노트 수정 권한 |
 | POST | /projects/{id}/formulation-numbers | 행 (+): 프로젝트 형식에 맞는 다음 배합번호 발급(`experiment_code`·`work_date`·`serial` 선택). 권한 notes.create(Author) |
-| GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록(Author) |
+| GET / POST | /executions, /samples, /measurement-results | 수행·시료·측정 출처 등록(Author). **T28:** `POST /measurement-results`의 요청(`metric_name` 자유 문자열)·응답은 그대로이고, 서버가 `norm_key(metric_name)`과 같은 키의 측정 항목이 있으면 `item`을 연결한다(없으면 NULL). `GET /experiments/{id}/samples`의 측정 항목에 `item_id`(uuid 또는 null) 추가 |
 | GET / POST | /source-documents | SDS/MSDS/TDS/COA/원본 문서 메타데이터 |
 | POST | /source-documents/{id}/versions | 원본 AssetVersion을 연결한 개정본(로그인 사용자, D-26) |
 | POST | /assets/uploads | 업로드 세션 생성, 대상 collection·길이·형식(기존 원본의 새 버전은 `owner_user`만) |
@@ -272,9 +281,9 @@ Idempotency-Key는 사용자·동작·대상에 결합한다. 같은 키·같은
 
 ## 9. 감사 이벤트 최소 목록
 
-`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`.
+`user.invited`, `user.deactivated`, `auth.login`, `auth.reauthenticated`, `permission.changed`, `project.lifecycle_changed`, `template.version_created`, `note.created`, `note.draft_saved`, `note.submitted`, `note.amendment_started`, `review.approved`, `review.returned`, `comment.created`, `comment.revised`, `comment.withdrawn`, `asset.uploaded`, `asset.downloaded`, `asset.scan_failed`, `import.committed`, `export.created`, `export.downloaded`, `backup.completed`, `restore.drill_completed`, `operations.backup_requested`, `auth.password_reset_requested`, `user.password_reset_link_issued`, `measurement_item.created`, `measurement_item.updated`, `measurement_template.created`, `measurement_template.version_created`, `measurement_template.retired`(T28).
 
-`permission.changed`는 역할 변경(T35)에 남긴다(`before_ref`/`after_ref`에 `authz_epoch`, 사유 필수). 프로젝트 생성은 역할을 바꾸지 않으므로(A-57·D-31) 기록하지 않는다. 계정 생성 때의 기본 Author(A-61)는 변경이 아니라 기본값이므로 `user.invited`만 남긴다.
+`permission.changed`는 역할 변경(T35)에 남긴다(`before_ref`/`after_ref`에 `authz_epoch`, 사유 필수). 프로젝트 생성은 역할을 바꾸지 않으므로(A-57·D-31) 기록하지 않는다. 계정 생성 때의 기본 Author(A-61)는 변경이 아니라 기본값이므로 `user.invited`만 남긴다. `measurement_item.updated`는 바뀐 필드를 `before_ref`에 `name:점도→점도(25℃)` 식 요약으로 남긴다(항목 이름 수정이 과거 템플릿 버전의 표시를 바꾸므로 전·후를 추적하기 위해, T28 명세 11장).
 
 알림은 노트 외 대상도 가진다. 모든 항목에 `target_type`·`target_id`·`subject`가 있고, `BACKUP_DUE`(system, 마지막 유효 스냅샷이 24시간을 넘으면 Manager에게 하루 1회, 서울 날짜 기준)와 `PASSWORD_RESET_REQUESTED`(user, Manager)는 `group: "system"`이며 끌 수 없다. 재설정 요청의 `PROCESSED` 여부는 감사기록(`user.password_reset_link_issued`·`auth.password_set`)으로 판단한다.
 

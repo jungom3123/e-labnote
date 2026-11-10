@@ -71,6 +71,8 @@ def test_rule_table_per_role(make_user):
         c = ResourceRef("collection", A)
         ok(nobody, action, c); ok(nobody, action, c, nobody.id); denied(nobody, action, c, other.id)
         ok(author, action, proj(A)); denied(nobody, action, proj(A)); ok(author, action, proj(B))
+    ok(author, "measurements.manage"); ok(author, "measurements.manage", owner=author.id); denied(author, "measurements.manage", owner=other.id)
+    denied(approver, "measurements.manage"); denied(manager, "measurements.manage")  # Manager 단독은 Author가 아니다
     for removed in ("projects.manage", "projects.members.manage", "assets.copy_out", "exports.archive_all", "no.such.action"):
         denied(manager, removed)                              # 규칙표에 없으면 기본 거부
 

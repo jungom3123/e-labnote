@@ -13,9 +13,9 @@ test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }
   await expect(page.getByRole("heading", { name: "템플릿 만들기" })).toBeVisible();
   await page.getByLabel("자료 묶음").selectOption({ label: "양식" });
   await page.getByLabel("새 템플릿 이름").fill("합성 기록");
-  await page.getByRole("button", { name: "템플릿 만들기" }).click();
+  await page.getByRole("button", { name: "템플릿 만들기", exact: true }).click();
 
-  const list = page.getByRole("list", { name: "템플릿 목록" });
+  const list = page.getByRole("list", { name: "템플릿 목록", exact: true });
   await expect(list).toContainText("합성 기록 · 버전 없음");
 
   for (const [i, text] of ["목적:", "목적과 결과:"].entries()) {

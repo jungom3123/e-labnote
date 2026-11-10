@@ -151,7 +151,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
           {hash === "#/formulations" && <FormulationTablePage />}
           {hash === "#/analytics" && <AnalyticsPage />}
           {hash === "#/catalog" && <CatalogPage />}
-          {hash === "#/templates" && <TemplatesPage />}
+          {hash === "#/templates" && <TemplatesPage canWrite={rolesOf(caps).author} />}
         </>
       )}
       {/* 흐린 타일 안내(A-46). 늘 있는 알림 영역이라야 화면 읽기 프로그램이 바뀐 글을 읽는다 */}
