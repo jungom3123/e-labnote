@@ -27,8 +27,8 @@
 | 배합 행 자동번호 | 형식 3종 자동 발급(A-18·A-22), 행 추가는 버튼 + 실험코드/일련번호 입력(`FormulationTablePage.tsx:98`) | "빈 행에 값 입력 = 행 생성 + 번호 발급" |
 | 배합 행 복사 | 없음 | 기존 행 값으로 새 배합(새 번호, 버전 1) 만들기 |
 | 실험 페이지 | `Experiment`는 code·title뿐(`catalog/models.py:39`). `ExecutionRecord`는 실행당 배합 1개, `Sample`·`MeasurementResult` 있음 | 목적·방법및조건·고찰 필드, 실험 ↔ 배합 다대다, 이전 실험 불러오기, 실험 화면 자체 |
-| 결과 데이터 표 | `MeasurementResult`(metric_name 자유 문자열, 숫자·상태). 숫자 아닌 값은 `MEASURED`로 못 넣음(CHECK `measurement_value_status`) | 측정 템플릿, 등급형 값(우수/양호/불량), 표 입력 UI |
-| 측정 항목 이름 통일 | `analytics.list_metrics`가 기존 이름 목록을 줌 | 항목 마스터 + 정규화 키(`core.norm_code` 재사용) + 자동완성 |
+| 결과 데이터 표 | `MeasurementResult`(metric_name 자유 문자열, 숫자·상태). 숫자 아닌 값은 `MEASURED`로 못 넣음(CHECK `measurement_value_status`). T28로 `item` FK(nullable) 추가 | 등급형 값(우수/양호/불량) CHECK 변경, 표 입력 UI, `item` NOT NULL 전환(T31) |
+| 측정 항목 이름 통일 | ~~`analytics.list_metrics`가 기존 이름 목록을 줌~~ **T28 해소(2026-11-11)**: `measurements.MeasurementItem`(연구실 공통, 정규화 키 `norm_key` 유일) + 측정 템플릿·불변 버전 + `GET /measurement-items?q=` 자동완성, 기존 `metric_name`은 `catalog/0004`가 항목으로 묶어 연결 | — ([T28 명세](../design/t28-measurement-items-spec.md)) |
 | 보고서 생성·초안·제출·검토 | 노트 초안(`NoteWorkingCopy`)·제출 개정본(`NoteRevision`, 불변)·검토(`reviews`)·노트 복제(`notes/copies.py`) | 실험 선택 → 항목 체크 → 본문에 복사하는 "발췌" 흐름, `_V2` 이름 표시 |
 | 측정 결과 비교 | `AnalyticsPage.tsx` + `analytics/services.py:aggregate_measurements`(프로젝트·항목 하나씩 집계) | 행(배합)·열(항목) 피벗, 여러 실험 합치기, 레퍼런스 표시, 보기 저장 |
 
@@ -49,7 +49,7 @@
 
 | 순서 | 작업 | 백엔드 | 프론트 | 의존 |
 |---|---|---|---|---|
-| T28 | 측정 항목 마스터·측정 템플릿 | `MeasurementItem`, `MeasurementTemplate`/`Version`(불변), 정규화 키 중복 경고, 기존 `metric_name` 이관 | 템플릿 화면에 "측정 템플릿" 영역, 항목 자동완성 | 없음 |
+| T28 | 측정 항목 마스터·측정 템플릿 — **구현(2026-11-11)**, [T28 명세](../design/t28-measurement-items-spec.md), AT-095~AT-098 | `MeasurementItem`, `MeasurementTemplate`/`Version`(불변), 정규화 키 중복 경고, 기존 `metric_name` 이관 | 템플릿 화면에 "측정 템플릿" 영역, 항목 자동완성 | 없음 |
 | T29 | 배합 페이지 보강 | 열에 `material_id` 저장, 원료 검색 API(검색어), 빈 행 저장 시 번호 발급, 행 복사 명령 | 열 추가 = 원료 콤보박스, 마지막 빈 행 입력, 행 복사 버튼 | 없음 (T34와 이어짐) |
 | T30 | 실험 페이지 | `Experiment`에 목적·방법및조건·고찰 필드(빈칸 허용), `ExperimentFormulation`(실험, 배합 버전, 역할), 이전 실험에서 목적·배합·방법 불러오기, 첨부 | 실험 목록 + 실험 상세 화면(새 런처 아이콘 또는 기존 `실험·원료` 분리) | T29(배합 고르기) |
 | T31 | 실험 결과 표 | 시료 ↔ 배합 버전 연결, 템플릿 선택 시 연결 배합마다 시료 자동 생성, 표 저장(셀 → `MeasurementResult`), 등급형 값 제약 변경 | 표 입력(행 자동, 열 = 템플릿 항목 + 추가), 빈칸 허용 | T28·T30 |
@@ -70,7 +70,7 @@
 | 원료 콤보박스 자동완성("아크릴" → 목록) | T29 | 기획안의 "열 추가 = 원료 마스터에서 선택"과 같은 기능 |
 | 실험 조건은 자유 텍스트로 **실험**에 붙음 | T30 | `방법및조건` 필드가 그것 |
 | 실험 복사 후 **배합만 교체** | T30 | "이전 실험에서 불러오기"로 목적·방법을 가져오고 배합만 새로 고름 |
-| 프로젝트 유형별 **측정 항목 기본값** + 수정 가능 | T28·T31 | 프로젝트(또는 유형)에 기본 측정 템플릿 지정, 실험 표에서 열 추가 가능 |
+| 프로젝트 유형별 **측정 항목 기본값** + 수정 가능 | T28·T31 | 프로젝트(또는 유형)에 기본 측정 템플릿 지정, 실험 표에서 열 추가 가능. T28에서는 넣지 않았고 T31에서 `Project.default_measurement_template` 한 필드로(T28 명세 1장) |
 | 행 클릭 시 **상세 팝업**, 사진 드래그 첨부 | T30 | 실험 상세에 첨부 영역(기존 `assets`, 50 MiB·형식 제한 A-41) |
 | 승인본 불변, 재승인 시 같은 번호에 리비전 | T32 | 이미 구현. 보고서 이름 `_V{n}` 표시만 추가 |
 | 홈 아이콘 유지 + **브라우저식 탭**, **좌우 분할**, 칸별 **확대·축소**(Danny 보충) | T34 | 열린 탭 목록(같은 화면은 탭 하나로 이동), 탭 전환은 숨기기만, 좌우 2분할 + 경계선 끌기, 칸별 CSS `zoom`(최소 60%), 탭·배율은 `sessionStorage`(A-40). A-44 상단바 규칙 갱신 필요. 휴대폰은 분할 없음 |

@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "apps.authorization",
     "apps.projects",
     "apps.catalog",
+    "apps.measurements",
     "apps.templates",
     "apps.jobs",
     "apps.assets",

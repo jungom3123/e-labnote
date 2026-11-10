@@ -195,6 +195,8 @@ class MeasurementResult(models.Model):
     id = _id()
     sample = models.ForeignKey(Sample, on_delete=models.PROTECT, related_name="measurements")
     metric_name = models.CharField(max_length=200)
+    # T28: nullable. T31에서 NOT NULL로 바꾼다.
+    item = models.ForeignKey("measurements.MeasurementItem", null=True, on_delete=models.PROTECT, related_name="results")
     value_text = models.CharField(max_length=50, blank=True)
     value_decimal = models.DecimalField(max_digits=30, decimal_places=10, null=True)
     unit = models.CharField(max_length=30)

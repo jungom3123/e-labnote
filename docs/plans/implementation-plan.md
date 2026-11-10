@@ -1,6 +1,6 @@
 # 구현 계획
 
-> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-10 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
 
 아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
 
@@ -41,6 +41,7 @@ eln/
       authorization/            # grant·정책·쿼리 범위
       projects/                 # 폴더·프로젝트
       catalog/                  # 실험·원료·로트·배합·시료·측정
+      measurements/             # T28 측정 항목 마스터·측정 템플릿
       templates/                # 템플릿 버전
       assets/                   # 원본·검사·추출
       notes/                    # 초안·체크포인트·제출 스냅샷
@@ -445,7 +446,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
 - **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
-- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35 외에는 아직 구현하지 않았다.
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28(2026-11-11) 외에는 아직 구현하지 않았다.
 
 #### T35. 권한 최소화
 
@@ -458,6 +459,19 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [ ] 커밋: `feat: role-based minimal permissions (T35, A-52~A-55)`
 
 > **T35 작업 기록 (2026-11-10):** 시험 결과(SQLite): 백엔드 `pytest -q` 331 passed·6 skipped(기준선 333에서 옛 권한 시험 삭제·뒤집기 후 새 시험 추가), `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과, 프론트 typecheck 통과·lint 오류 0, `npm run test:e2e` 64 passed. `ELN_TEST_PG=1`은 이 PC에서 pg_ctl 시작 시간 초과로 돌리지 못했다. 보안 검토 지적 5건과 코드 리뷰 지적은 같은 변경에서 반영했다([명세](../design/t35-minimal-permissions-spec.md) 10장). 문서는 명세 8장대로 같은 날 갱신했다(API·권한 §2·§4·§6, 아키텍처 §6, 데이터 모델 §3·§4.1·§8, 홈 런처 설계 §4, 추적표, AT-086~AT-093, 결정 기록 D-26~D-30·O-23~O-25, CHANGELOG, CLAUDE.md 규칙 7).
+
+#### T28. 측정 항목 마스터·측정 템플릿
+
+- **요구사항:** FR-028(A-50 "결과 열은 측정 템플릿 항목", A-56 "원료·템플릿은 연구실 공통 하나"), NFR-008(구버전 `metric_name` 이관 호환), AT-095~AT-098 · **선행:** T35 · **설계:** [T28 측정 항목 명세](../design/t28-measurement-items-spec.md)(구현 모델 D-33, 임시 기준 O-26, 구현 편차 11장)
+- **경로(백엔드):** 새 앱 `backend/apps/measurements/{__init__,models,services,api}.py`·`migrations/0001_initial.py`; `backend/apps/catalog/migrations/0004_measurement_item_fk.py`(FK 추가 + `metric_name` 이관); `backend/apps/catalog/models.py`(`MeasurementResult.item`), `backend/apps/catalog/services.py`(`record_measurement` 자동 연결·`list_samples` `item_id`); `backend/apps/core/validation.py`(`norm_key`); `backend/apps/authorization/policy.py`(`measurements.manage`, `POLICY_VERSION = "2026-11-11.2"`); `backend/config/{settings,urls}.py`; `ops/restore/test_upgrade.sh`(미연결 결과 0건 확인). **경로(프론트):** `frontend/src/features/measurements/{api.ts,MeasurementTemplatesPanel.tsx,ItemPicker.tsx}`, `frontend/src/features/templates/TemplatesPage.tsx`(패널 삽입), `frontend/src/main.tsx`.
+- **인터페이스:** `norm_key(value) -> str`(NFKC → 소문자 → 공백 제거); `authorize(actor, "measurements.manage", SYSTEM, owner_id)`(`owner_id=None`은 생성, 그 밖은 `created_by`). 끝점 `GET·POST /measurement-items`, `PATCH /measurement-items/{id}`, `GET·POST /measurement-templates`, `GET /measurement-templates/{id}`, `POST /measurement-templates/{id}/versions`·`/retire`(계약은 명세 5장·API 문서 §4). `POST /measurement-results` 요청·응답 불변, `item` 자동 연결.
+- **시험 파일:** `backend/tests/integration/test_measurement_items.py`(AT-095·AT-097), `backend/tests/integration/test_measurement_templates.py`(AT-096), `backend/tests/security/test_measurements_permissions.py`(AT-095 권한), `frontend/tests/e2e/measurement-templates.spec.ts`(AT-098)
+- [x] 시험: 정규화 키 중복 422·`q` 접두 검색; NUMBER/GRADE 검증; 만든 사람만 PATCH·이관 항목은 Author 누구나; Approver·REVIEW_ONLY 열람만; 요청키 재생·불일치 409; 템플릿 버전 순서·불변·사용 중지 409·멱등; `catalog/0004` 이관(항목 2개, 재실행 멱등)과 `record_measurement` 자동 연결·`list_samples` `item_id`; e2e 항목 생성 → 중복 안내 → 템플릿 버전 1·2 → 사용 중지.
+- [x] 구현: 모델 3개·마이그레이션 2개·서비스·API·규칙표 action·`norm_key`·`record_measurement` 한 줄·템플릿 화면의 "측정 템플릿" 영역·항목 자동완성(`ItemPicker`). 런처 타일 추가 없음.
+- [ ] 검증: `(cd backend && .venv/Scripts/python -m pytest -q) && bash ops/restore/test_upgrade.sh && (cd frontend && npm run typecheck && npm run lint && npm run test:e2e)`
+- [ ] 커밋: `feat: measurement item master and templates (T28, FR-028)`
+
+> **T28 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 350 passed·6 skipped, `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과, 프론트 typecheck 통과·lint 오류 0, `npm run test:e2e` 66 passed. `ELN_TEST_PG=1` 미실행. 코드 리뷰 지적(중복 제출 방지, 긴 정규화 키 422, `include_inactive` 판정, N+1, 자동완성 응답 경쟁, 제안 목록 접근성, 감사 전·후 분리)은 같은 변경에서 반영 — 백엔드 `pytest -q` 건수(기준선 331 passed·6 skipped 대비), `makemigrations --check`, `ops/restore/test_upgrade.sh`, 프론트 typecheck·lint·`npm run test:e2e` 건수, `ELN_TEST_PG=1` 실행 여부(T35와 같이 이 PC에서 못 돌리면 그렇게 적는다)를 채운다. 커밋: (기입). 명세와 달리 구현한 점 두 가지 — 항목 생성의 중복 키 검사를 `run_once` 안에서 수행해 같은 요청키·같은 본문 재전송은 422가 아니라 첫 결과를 재생하고, 감사기록 `measurement_item.updated`의 전·후 요약(`필드:전→후`)을 `before_ref`에 저장 — 는 [명세 11장](../design/t28-measurement-items-spec.md)에 적었다. 문서는 명세 8장대로 같은 날 갱신했다(데이터 모델 §2·§4.2·§5.1·§11·§12, API·권한 §2·§4·§6·§9, 아키텍처 §3·§4, 결정 기록 D-33·O-26·A-50 비고, 기획안 계획 §2·§4·§5, 추적표, AT-095~AT-098, PRD FR-028, CHANGELOG, CLAUDE.md 첫 단락).
 
 ## 8. 개발 순서와 병렬화 경계
 

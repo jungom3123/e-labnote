@@ -32,6 +32,7 @@ cp "$WORK/old.sqlite3" "$WORK/upgraded.sqlite3"; cp -r "$WORK/old-assets" "$WORK
 export SQLITE_PATH="$WORK/upgraded.sqlite3" ASSET_ROOT="$WORK/upgraded-assets"
 new migrate --noinput -v 0
 new shell -c "from apps.authorization.models import PermissionGrant as G; n = G.objects.filter(action='role.manager', user__is_active=True).count(); print('role.manager rows:', n); raise SystemExit(0 if n else 'FAIL: 0004 적용 뒤 Manager가 없다(createsuperuser 필요)')"
+new shell -c "from apps.catalog.models import MeasurementResult as M; n = M.objects.filter(item__isnull=True).count(); raise SystemExit(0 if n == 0 else f'FAIL: item 미연결 측정 결과 {n}건')"
 FINGERPRINT_OUT="$WORK/upgraded.json" new shell -c "$(cat "$HERE/fingerprint.py")"
 cmp "$WORK/before.json" "$WORK/upgraded.json" || { echo "FAIL: 마이그레이션 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
 new shell -c "$(cat "$HERE/read_check.py")"

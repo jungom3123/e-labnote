@@ -14,7 +14,8 @@ from apps.catalog.models import (
 from apps.core.contracts import ActorContext, CommandMeta, ResourceRef, VersionRef
 from apps.core.errors import StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
-from apps.core.validation import date_or_none, decimal_text, get_or_404 as _get, norm_code, text, uuid_of  # noqa: F401
+from apps.core.validation import date_or_none, decimal_text, get_or_404 as _get, norm_code, norm_key, text, uuid_of  # noqa: F401
+from apps.measurements.models import MeasurementItem
 from apps.projects.models import Project
 
 
@@ -440,8 +441,10 @@ def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UU
         source_locator=text(data.get("source_locator"), "source_locator", required=False, max_len=200),
     )
 
+    item = MeasurementItem.objects.filter(key=norm_key(fields["metric_name"])).first()  # 요청키 payload에는 넣지 않는다
+
     def apply():
-        m = MeasurementResult.objects.create(sample=sample, value_status=status, value_text=raw, value_decimal=d, **fields)
+        m = MeasurementResult.objects.create(sample=sample, value_status=status, value_text=raw, value_decimal=d, item=item, **fields)
         _audit(actor, "measurement.recorded", "measurement", m.id, meta)
         return m.id, 0
 
@@ -455,7 +458,8 @@ def list_samples(actor: ActorContext, experiment_id) -> list:
         {"id": str(s.id), "code": s.code, "execution_id": str(s.execution_id) if s.execution_id else None,
          "measurements": [
              {"id": str(m.id), "metric_name": m.metric_name, "value": m.value_text or None, "unit": m.unit,
-              "value_status": m.value_status, "method": m.method}
+              "value_status": m.value_status, "method": m.method,
+              "item_id": str(m.item_id) if m.item_id else None}
              for m in s.measurements.order_by("metric_name")
          ]}
         for s in e.samples.order_by("code")

@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -28,7 +28,8 @@ Note ── 0..1 NoteWorkingCopy ── 여러 DraftCheckpoint
 
 Collection ── Material / MaterialLot / Formulation / SourceDocument / Asset
 Formulation ── FormulationVersion ── FormulationComponent
-Experiment ── ExecutionRecord ── Sample ── MeasurementResult
+Experiment ── ExecutionRecord ── Sample ── MeasurementResult ── 0..1 MeasurementItem (T28)
+MeasurementTemplate ── MeasurementTemplateVersion(item_ids → MeasurementItem, 연구실 공통)
 MaterialLot ── DocumentLink ── SourceDocumentVersion (예: COA)
 
 NoteRevision ── 고정된 ReferenceManifest 및 첨부 AssetVersion
@@ -81,7 +82,7 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 | ExecutionRecord | id, experiment_id, formulation_version_id, executed_date, record_status, created_by | 실제 수행 기록. 기준 배합 버전 연결 |
 | ExecutionMaterial | execution_id, material_lot_id, actual_value, unit | 실제 기록 출처. 작성만으로 재고를 차감하지 않음 |
 | Sample | id, experiment_id, execution_id, code, description | 시료 식별·실험 연결. 보관 위치 없음 |
-| MeasurementResult | id, sample_id, metric_name, value_decimal, unit, value_status, method, conditions, source_version_id, source_locator, origin_key | 결과 값·단위·조건·출처. 값 없음 상태를 숫자 0으로 대체하지 않음 |
+| MeasurementResult | id, sample_id, metric_name, **item_id (T28, nullable → T31에서 NOT NULL)**, value_decimal, unit, value_status, method, conditions, source_version_id, source_locator, origin_key | 결과 값·단위·조건·출처. 값 없음 상태를 숫자 0으로 대체하지 않음. `item_id`는 `measurements.MeasurementItem` PROTECT FK로, 등록 시 `norm_key(metric_name)`과 같은 키의 항목이 있으면 서버가 자동 연결하고 없으면 NULL(`metric_name`·`unit`·CHECK 제약은 그대로, §5.1) |
 | SourceDocument | id, collection_id, type, title, material_id, supplier_name | SDS/MSDS/TDS/COA/RAW/OTHER. 생성자 필드 없음 → 새 개정본 추가는 로그인 사용자 누구나(D-26) |
 | SourceDocumentVersion | id, document_id, revision_code, issued_date, asset_version_id | 문서 개정본 불변. 최신본과 과거 참조본 동시 유지 |
 | DocumentLotLink | document_version_id, material_lot_id | COA 등 특정 문서와 로트의 연결 |
@@ -96,6 +97,18 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 | TemplateVersion | id, template_id, version_no, schema_version, field_schema, initial_body, created_by | 불변. UNIQUE(template_id, version_no) |
 
 노트는 사용한 TemplateVersion을 가리키고 생성 당시 기본 내용을 작업 초안에 복사한다. 템플릿 최신 버전을 조회해서 기존 노트 렌더링을 바꾸지 않는다.
+
+### 5.1 측정 항목·측정 템플릿 (T28, 2026-11-11, `apps.measurements`)
+
+노트 템플릿과 **별개 모델**이다(기획안 §3.2). `Collection`에 묶지 않는다 — 연구실 공통 하나(A-56). 세부·근거는 [T28 명세 2장](t28-measurement-items-spec.md), 설계 판단은 D-33.
+
+| 엔터티 | 주요 필드 | 규칙 |
+|---|---|---|
+| MeasurementItem | id, name(200), key(200), unit(30, blank), kind(NUMBER/GRADE), grade_options(JSON list), active, created_by(**nullable**, PROTECT), created_at | `UNIQUE(key)` `uniq_measurement_item_key`, CHECK `measurement_item_kind`. `key = norm_key(name)` = NFKC → 소문자 → 모든 공백 제거(단위 제외, O-26). 삭제 금지(`delete()` 예외), 사용 중지만. 이름을 바꾸면 key 재계산. **`created_by` NULL = `metric_name` 이관으로 생긴 항목**이며 "만든 사람"이 없어 Author 누구나 고친다(D-26의 "첫 버전 작성자" 판정과 다른 점) |
+| MeasurementTemplate | id, name(200), active, created_by(NOT NULL, PROTECT), created_at | 삭제 금지, 사용 중지만. 이름 유일성 없음. `is_default` 없음(프로젝트별 기본 템플릿은 T31) |
+| MeasurementTemplateVersion | id, template_id, version_no, item_ids(JSON list of UUID str, 순서 보존), created_by, created_at | 불변(`ImmutableModel`). `UNIQUE(template_id, version_no)` `uniq_measurement_template_version`. 생성 시 `item_ids`는 1개 이상·중복 없음·모두 존재하고 `active`인 항목. 항목 **ID**를 가리키므로 스냅샷이 아니다 — 항목 이름·단위를 고치면 모든 버전이 새 값으로 보인다(감사기록 `measurement_item.updated`에 전·후 요약) |
+
+`item_ids`를 중간 테이블이 아니라 JSON으로 두는 이유는 `Collection.table_columns`·`NoteTableInsert.formulation_version_ids` 선례와 같고 버전이 불변이라 조인 갱신이 없기 때문이다. DB 수준 참조 무결성은 없지만 항목 삭제가 금지되어 ID가 사라지지 않는다. 마이그레이션 `catalog/0004_measurement_item_fk`는 `MeasurementResult.metric_name`을 정규화 키로 묶어 항목을 만들고(이름·단위는 다수결, 동률 사전순) 모든 결과의 `item`을 채운다. 되돌림은 FK만 지우고 항목은 남긴다(해 없음).
 
 ## 6. 노트·작업 초안·제출 개정본
 
@@ -209,11 +222,12 @@ IdempotencyRecord의 최소 처리 영수증은 해당 업무 기록 보존기�
 | 남의 초안이 검색 개수에 포함되지 않음 | 정책이 적용된 DB 검색 |
 | 복사·집계가 재고 동작을 유발하지 않음 | 재고 모델·이벤트 자체를 만들지 않음 |
 | 사용자마다 `role.author`·`role.approver` 중 정확히 하나(A-61) | 권한 서비스(`set_roles`·계정 생성)·마이그레이션. DB 제약 아님 |
+| 측정 항목 정규화 키 유일(T28, `uniq_measurement_item_key`), 템플릿 버전 번호 유일(`uniq_measurement_template_version`) | DB 유일 제약 + 서비스의 사전 검사(422)·`IntegrityError → 422`. 항목·템플릿은 삭제 금지(모델 `delete()` 예외), 버전은 불변 |
 
 B-tree 후보: 프로젝트·상태·업무일·작성자·코드·원본 버전 참조. 텍스트 GIN 후보: SearchDocument.text의 pg_trgm. 실제 실행계획·성능 시험 후 적용한다. 외부 자료 근거는 [S03](../references/sources.md#s03)을 참고한다.
 
 ## 12. 마이그레이션과 내보내기
 
-새 필드 도입은 기본값·기존 데이터 변환·이전 코드 호환·롤백 또는 복구 가능성을 정의한다. 제출 스냅샷 JSON의 schema_version별 읽기 경로를 보존하고 새 스키마로 과거 원본을 덮어쓰지 않는다. 데이터만 바꾸는 마이그레이션도 되돌릴 수 없으면 그렇게 적는다(예: `authorization/0004_roles`는 옛 grant를 지우므로 적용 전 백업 필수. A-57의 `role.author` PROJECT→SYSTEM 이관과 A-61의 Author·Approver 배타 정리(둘 다 → Approver, 둘 다 아님 → Author)도 같다, D-31·D-32).
+새 필드 도입은 기본값·기존 데이터 변환·이전 코드 호환·롤백 또는 복구 가능성을 정의한다. 제출 스냅샷 JSON의 schema_version별 읽기 경로를 보존하고 새 스키마로 과거 원본을 덮어쓰지 않는다. 데이터만 바꾸는 마이그레이션도 되돌릴 수 없으면 그렇게 적는다(예: `authorization/0004_roles`는 옛 grant를 지우므로 적용 전 백업 필수. A-57의 `role.author` PROJECT→SYSTEM 이관과 A-61의 Author·Approver 배타 정리(둘 다 → Approver, 둘 다 아님 → Author)도 같다, D-31·D-32). `catalog/0004_measurement_item_fk`(T28)의 데이터 이관은 되돌려도 만든 측정 항목이 남는다(FK만 제거, 해 없음).
 
 구조화 내보내기는 UUID·표시 번호·원본 버전·날짜·단위·스키마 버전을 포함한다. CSV 등 표시 파일은 부가 자료이며 JSON과 원본이 없는 상태를 전체 데이터 이전 완료라고 부르지 않는다. 내보내기 패키지에는 요청자가 볼 수 있는 모든 첨부 원본이 들어가며(A-55), `restrictions`는 빈 목록이다.

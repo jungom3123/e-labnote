@@ -14,6 +14,11 @@ def norm_code(value, field="code") -> str:
     return code
 
 
+def norm_key(value) -> str:
+    """측정 항목 이름의 중복 판정 키. NFKC → 소문자 → 모든 공백 제거(프론트 clientKey와 같은 식). 단위는 넣지 않는다."""
+    return "".join(unicodedata.normalize("NFKC", str(value or "")).lower().split())
+
+
 def text(value, field, required=True, max_len=300) -> str:
     v = str(value or "").strip()
     if (required and not v) or len(v) > max_len:

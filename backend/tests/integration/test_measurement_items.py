@@ -1,0 +1,168 @@
+"""T28 — FR-028 / AT-095(항목 마스터), AT-097(이관·자동 연결). 권한은 security/test_measurements_permissions.py."""
+import importlib
+
+import pytest
+
+from tests.conftest import actor_for, meta
+
+pytestmark = pytest.mark.django_db
+BASE = "/api/v1/measurement-items"
+
+
+def login(api, user):
+    a = api()
+    assert a.login(user.login_name).status_code == 200
+    return a
+
+
+def make(a, name="점도", unit="cP", kind="NUMBER", grades=None, key=None):
+    return a.post(BASE, {"name": name, "unit": unit, "kind": kind, "grade_options": grades or []}, key=key or f"k-{name}-{kind}")
+
+
+def test_norm_key_absorbs_space_case_and_fullwidth():
+    from apps.core.validation import norm_key
+
+    assert norm_key(" 점 도 ") == norm_key("점도") == "점도"
+    assert norm_key("ＶＩＳＣＯＳＩＴＹ") == norm_key("viscosity") == "viscosity"
+    assert norm_key("점도(25℃)") != norm_key("점도")  # 기호·괄호는 보존
+
+
+def test_create_validates_and_rejects_duplicates(make_user, api):
+    a = login(api, make_user("w1"))
+    r = make(a)
+    assert r.status_code == 201
+    item_id = r.json()["data"]["id"]
+    dup = make(a, name=" 점 도 ", unit="mPa·s", key="k2")
+    assert dup.status_code == 422 and dup.json()["error"]["fields"]["name"] == "같은 이름의 항목이 이미 있습니다: 점도 (cP)"
+    assert make(a, name="ＶＩＳＣ", unit="x").status_code == 201
+    assert make(a, name="VISC", unit="x", key="k3").status_code == 422
+    # 필드 검증
+    assert make(a, name="a", unit="").json()["error"]["fields"] == {"unit": "숫자 항목에는 단위가 필요합니다."}
+    assert make(a, name="b", kind="X").json()["error"]["fields"] == {"kind": "NUMBER 또는 GRADE여야 합니다."}
+    assert "grade_options" in make(a, name="c", unit="", kind="GRADE", grades=["우수"]).json()["error"]["fields"]
+    assert "grade_options" in make(a, name="d", unit="", kind="GRADE", grades=["우수", "우수"]).json()["error"]["fields"]
+    assert "grade_options" in make(a, name="e", unit="u", grades=["우수", "불량"]).json()["error"]["fields"]
+    assert make(a, name="외관", unit="", kind="GRADE", grades=["우수", "양호", "불량"]).status_code == 201
+    # 사용 중지된 항목과 겹쳐도 같다
+    assert a.patch(f"{BASE}/{item_id}", {"active": False}, key="off").status_code == 200
+    assert make(a, name="점도", key="k4").status_code == 422
+
+
+def test_search_uses_normalized_prefix_and_hides_inactive(make_user, api):
+    a = login(api, make_user("w2"))
+    make(a, name="Viscosity 60rpm", unit="cP")
+    off = make(a, name="Viscosity old", unit="cP").json()["data"]["id"]
+    a.patch(f"{BASE}/{off}", {"active": False}, key="off")
+    names = lambda q: [i["name"] for i in a.get(f"{BASE}?q={q}").json()["data"]]  # noqa: E731
+    assert names("viscosity") == ["Viscosity 60rpm"] and names("VIS cos") == ["Viscosity 60rpm"]
+    assert len(a.get(f"{BASE}?q=viscosity&include_inactive=1").json()["data"]) == 2
+    assert len(a.get(BASE).json()["data"]) == 1
+
+
+def test_patch_rules_and_idempotency(make_user, api):
+    a = login(api, make_user("w3"))
+    gid = make(a, name="외관", unit="", kind="GRADE", grades=["우수", "불량"]).json()["data"]["id"]
+    nid = make(a).json()["data"]["id"]
+    assert a.patch(f"{BASE}/{gid}", {"kind": "NUMBER"}, key="p1").json()["error"]["fields"] == {"kind": "종류는 바꿀 수 없습니다."}
+    assert a.patch(f"{BASE}/{gid}", {}, key="p2").status_code == 422
+    assert a.patch(f"{BASE}/{gid}", {"zzz": 1}, key="p3").status_code == 422
+    assert a.patch(f"{BASE}/{nid}", {"grade_options": ["a", "b"]}, key="p4").status_code == 422
+    assert a.patch(f"{BASE}/{gid}", {"grade_options": ["우수", "양호", "불량"]}, key="p5").status_code == 200
+    assert a.patch(f"{BASE}/{nid}", {"name": "외 관"}, key="p6").status_code == 422  # 다른 항목과 키 충돌
+    r1 = a.patch(f"{BASE}/{nid}", {"name": "점도(25℃)"}, key="p7")
+    r2 = a.patch(f"{BASE}/{nid}", {"name": "점도(25℃)"}, key="p7")
+    assert (r1.json()["data"]["replayed"], r2.json()["data"]["replayed"]) == (False, True)
+    assert a.patch(f"{BASE}/{nid}", {"name": "다른"}, key="p7").status_code == 409
+    item = [i for i in a.get(BASE).json()["data"] if i["id"] == nid][0]
+    from apps.core.validation import norm_key
+
+    assert item["key"] == norm_key("점도(25℃)")
+    assert a.patch(f"{BASE}/00000000-0000-4000-8000-000000000000", {"active": False}, key="p8").status_code == 404
+    assert a.patch(f"{BASE}/{nid}", {"active": False}).status_code == 400  # Idempotency-Key 없음
+    # 같은 요청키 재전송
+    first, again = make(a, name="새", key="same"), make(a, name="새", key="same")
+    assert first.status_code == again.status_code == 201 and first.json()["data"]["id"] == again.json()["data"]["id"]
+
+
+def test_create_replay_returns_same_item(make_user, api):
+    a = login(api, make_user("w4"))
+    i1, i2 = make(a, key="r1").json()["data"]["id"], make(a, key="r1").json()["data"]["id"]
+    assert i1 == i2
+    assert make(a, name="점도", unit="다름", key="r1").status_code == 409
+
+
+def test_migration_groups_metric_names_and_is_idempotent(make_user):
+    from apps.catalog import services as c
+    from apps.catalog.models import MeasurementResult
+    from apps.measurements.models import MeasurementItem
+    from apps.projects.contracts import ProjectInput
+    from apps.projects.services import create_project
+    from django.apps import apps as registry
+
+    admin = make_user("adm", admin=True)
+    a = actor_for(admin)
+    p = create_project(a, ProjectInput("P-1", "합성"), meta())
+    e = c.register_experiment(a, {"project_id": str(p), "code": "E-1", "title": "t"}, meta())
+    s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
+    for name, unit in (("점도", "cP"), ("점 도", "cP"), ("점도", "mPa·s"), ("경도", "H")):
+        c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "1", "value_status": "MEASURED", "unit": unit}, meta())
+    assert MeasurementResult.objects.filter(item__isnull=False).count() == 0
+    mig = importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk")
+    mig.link_metric_names(registry, None)
+    mig.link_metric_names(registry, None)
+    items = {i.key: i for i in MeasurementItem.objects.all()}
+    assert set(items) == {"점도", "경도"} and all(i.created_by_id is None and i.kind == "NUMBER" for i in items.values())
+    assert (items["점도"].name, items["점도"].unit) == ("점도", "cP")  # 최빈 원문·최빈 단위
+    assert MeasurementResult.objects.filter(item__isnull=True).count() == 0
+    # 이관 뒤 자동 연결: 키가 같으면 기존 항목, 모르는 이름은 NULL
+    for name in ("점 도", "모름"):
+        m = c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "2", "value_status": "MEASURED", "unit": "cP"}, meta())
+        assert MeasurementResult.objects.get(id=m).item_id == (items["점도"].id if name == "점 도" else None)
+    listed = c.list_samples(a, e)[0]["measurements"]
+    assert {x["item_id"] for x in listed} == {str(items["점도"].id), str(items["경도"].id), None}
+    # 이관 항목(created_by NULL)은 Author 누구나 고친다
+    other = make_user("w5")
+    from apps.measurements import services as ms
+
+    assert ms.update_item(actor_for(other), items["경도"].id, {"unit": "HB"}, meta()).replayed is False
+
+
+def test_include_inactive_is_a_real_boolean(make_user, api):
+    a = login(api, make_user("w6"))
+    off = make(a).json()["data"]["id"]
+    a.patch(f"{BASE}/{off}", {"active": False}, key="off")
+    count = lambda q: len(a.get(f"{BASE}{q}").json()["data"])  # noqa: E731
+    assert [count(q) for q in ("", "?include_inactive=0", "?include_inactive=false", "?include_inactive=1", "?include_inactive=true")] == [0, 0, 0, 1, 1]
+
+
+def test_overlong_normalized_key_is_422_and_audit_has_before_after(make_user, api):
+    a = login(api, make_user("w7"))
+    long_name = "㈜" * 100  # 200자지만 NFKC로 300자가 된다
+    assert make(a, name=long_name).json()["error"]["fields"] == {"name": "값을 확인하세요."}
+    iid = make(a).json()["data"]["id"]
+    assert a.patch(f"{BASE}/{iid}", {"name": long_name}, key="long").status_code == 422
+    assert a.patch(f"{BASE}/{iid}", {"unit": "mPa"}, key="u").status_code == 200
+    from apps.audit.models import AuditEvent
+
+    ev = AuditEvent.objects.get(action="measurement_item.updated")
+    assert (ev.before_ref, ev.after_ref) == ("unit=cP", "unit=mPa")
+
+
+def test_migration_truncates_overlong_legacy_key(make_user):
+    from apps.catalog import services as c
+    from apps.catalog.models import MeasurementResult
+    from apps.measurements.models import MeasurementItem
+    from apps.projects.contracts import ProjectInput
+    from apps.projects.services import create_project
+
+    a = actor_for(make_user("adm2", admin=True))
+    p = create_project(a, ProjectInput("P-2", "합성"), meta())
+    e = c.register_experiment(a, {"project_id": str(p), "code": "E-1", "title": "t"}, meta())
+    s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
+    c.record_measurement(a, {"sample_id": str(s), "metric_name": "㈜" * 100, "value": "1", "value_status": "MEASURED", "unit": "x"}, meta())
+    from django.db import connection
+    from django.db.migrations.loader import MigrationLoader
+
+    historical = MigrationLoader(connection).project_state(("catalog", "0004_measurement_item_fk")).apps  # 실제 이관과 같이 save() 재정의 없는 모델
+    importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk").link_metric_names(historical, None)
+    assert len(MeasurementItem.objects.get().key) == 200 and MeasurementResult.objects.filter(item__isnull=True).count() == 0
