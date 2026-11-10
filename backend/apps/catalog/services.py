@@ -41,6 +41,11 @@ def creator_of(created_action: str, resource_id):
     return AuditEvent.objects.filter(action=created_action, resource_id=resource_id).values_list("actor_id", flat=True).first()
 
 
+def formulation_owner(f: Formulation):
+    """배합의 소유자 = 등록·발급 감사기록의 행위자(T35 creator_of). 기록이 없는 옛 행은 None(= Author 누구나)."""
+    return creator_of("formulation.registered", f.id) or creator_of("formulation.issued", f.id)
+
+
 def _collection(actor, coll_id, action) -> Collection:
     coll = _get(Collection, coll_id, "collection_id")
     authorize(actor, action, _coll_target(coll))
@@ -170,11 +175,25 @@ def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
     return run_once(actor, "materials.create", f"{coll.id}:{code}", meta, fields, apply).resource_id
 
 
-def list_materials(actor: ActorContext, collection_id) -> list:
-    coll = _collection(actor, collection_id, "catalog.read")
+def list_materials(actor: ActorContext, collection_id=None, q=None) -> list:
+    """collection_id가 있으면 그 자료실, 없으면 전체. q는 코드·이름·별칭 부분 일치(공백·대소문자 무시), 최대 20건(T29)."""
+    if collection_id:
+        qs = Material.objects.filter(collection=_collection(actor, collection_id, "catalog.read"))
+    else:
+        authorize(actor, "catalog.read", SYSTEM)
+        qs = Material.objects.all()
+    rows = qs.order_by("name" if q or not collection_id else "code", "code")
+    key = norm_key(q)
+    if key:
+        # shortcut: 원료 전체 로드 후 파이썬 필터(연구실 규모 수백 건 전제), 수천 건을 넘으면 code·name DB 검색으로 바꾼다
+        rows = [m for m in rows if any(key in norm_key(v) for v in (m.code, m.name, *m.aliases))][:20]
+    elif not collection_id:
+        # shortcut: 자료실·검색어 없는 전체 조회는 이름순 50건만(호출하는 화면 없음), 필요해지면 페이지 나누기
+        rows = rows[:50]
     return [
-        {"id": str(m.id), "code": m.code, "name": m.name, "supplier_name": m.supplier_name, "grade": m.grade, "aliases": m.aliases}
-        for m in Material.objects.filter(collection=coll).order_by("code")
+        {"id": str(m.id), "code": m.code, "name": m.name, "supplier_name": m.supplier_name, "grade": m.grade,
+         "aliases": m.aliases, "collection_id": str(m.collection_id)}
+        for m in rows
     ]
 
 
@@ -231,7 +250,13 @@ def register_formulation(actor: ActorContext, data: dict, meta: CommandMeta) -> 
     code, name = norm_code(data.get("code")), text(data.get("name"), "name")
 
     def apply():
-        f = _unique_create(Formulation, {"code": "이 자료실에 이미 있는 배합 코드입니다."}, collection=coll, code=code, name=name)
+        if coll.is_formulation_table:  # 번호는 프로젝트 범위 유일(T29): 프로젝트 잠금 안에서 모든 표를 검사한다
+            from apps.catalog.numbering import register_legacy_code
+
+            Project.objects.select_for_update().get(id=coll.project_id)
+            f = register_legacy_code(coll.project_id, code, coll)
+        else:
+            f = _unique_create(Formulation, {"code": "이 자료실에 이미 있는 배합 코드입니다."}, collection=coll, code=code, name=name)
         _audit(actor, "formulation.registered", "formulation", f.id, meta)
         return f.id, 0
 
@@ -249,7 +274,7 @@ def list_formulations(actor: ActorContext, collection_id) -> list:
 
 def create_formulation_version(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta) -> VersionRef:
     f = _get(Formulation, formulation_id, "formulation_id")
-    authorize(actor, "catalog.manage", _coll_target(f.collection), owner_id=creator_of("formulation.registered", f.id))
+    authorize(actor, "catalog.manage", _coll_target(f.collection), owner_id=formulation_owner(f))
     status = data.get("registration_status")
     components = data.get("components") or []
     if status not in ("REFERENCE_ONLY", "STRUCTURED"):

@@ -134,7 +134,7 @@ def test_reviewer_cannot_paste(world):
 # ---- 입력 폼 ----
 
 def test_form_add_row_column_and_save_versions(world):
-    from apps.catalog.numbering import issue_formulation
+    from apps.imports.table import issue_formulation
     from apps.core.errors import StateConflictError
     from apps.imports.table import add_column, save_row, set_unit
 
@@ -159,7 +159,7 @@ def test_form_add_row_column_and_save_versions(world):
 
 
 def test_form_rejects_text_in_number_column(world):
-    from apps.catalog.numbering import issue_formulation
+    from apps.imports.table import issue_formulation
     from apps.core.errors import ValidationFailedError
     from apps.imports.table import add_column, save_row
 

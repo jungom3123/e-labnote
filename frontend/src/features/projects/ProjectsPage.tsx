@@ -130,7 +130,9 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
         </button>
       </div>
       <div>
-        <FormatSelect value={format} onChange={(e) => setFormat(e.target.value)} />
+        {project.formulation_format === "PROJECT_EXP"
+          ? <p>형식 3(약어-실험번호-배합번호) · 기존 번호 유지, 새 행은 약어-일련번호(A-49)</p>
+          : <FormatSelect value={format} onChange={(e) => setFormat(e.target.value)} />}
         <button disabled={!format || format === project.formulation_format}
           onClick={() => run(() => api.patch(`/projects/${project.id}`, { formulation_format: format, expected_row_version: project.row_version }, newRequestKey()))}>
           형식 저장
@@ -215,8 +217,8 @@ function FormatSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
     <label>
       배합번호 형식
       <select {...props} style={{ display: "block", maxWidth: "100%" }}>
-        <option value="">나중에 정함</option>
-        {/* SAFETY: FORMAT_LABEL은 Record<FormulationFormat, string>이라 키가 모두 FormulationFormat이다. */ (Object.keys(FORMAT_LABEL) as FormulationFormat[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+        <option value="">기본: 약어-일련번호</option>
+        {/* SAFETY: FORMAT_LABEL은 Record<FormulationFormat, string>이라 키가 모두 FormulationFormat이다. */ (Object.keys(FORMAT_LABEL) as FormulationFormat[]).filter((f) => f !== "PROJECT_EXP").map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
       </select>
     </label>
   );

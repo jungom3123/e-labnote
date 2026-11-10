@@ -64,7 +64,7 @@ DB가 업무 상태의 기준이다. 파일 저장소에는 식별자 기반 불
 | catalog | 실험·배합 버전·원료·로트·시료·측정·문서 | 버전 고정 참조 |
 | measurements (T28) | 측정 항목 마스터(`MeasurementItem`, 정규화 키 유일)·측정 템플릿·불변 버전(`item_ids`). 노트 템플릿(`templates`)과 별개 | 항목 조회·제안. FK는 `catalog.MeasurementResult.item → measurements` **한 방향**이며 `measurements`는 `catalog`를 import하지 않는다 |
 | assets | 원본·파일 검사·추출본 | 원본 접근·파생본(로그인 사용자 전원 열람, A-55) |
-| imports | P1 표 선택·확인·고정 사본 | 노트에 삽입 가능한 선택 스냅샷 |
+| imports | P1 표 선택·확인·고정 사본. `table.py`는 T29부터 프로젝트당 배합표 여러 개·표 단위 끝점(열·단위·행 발급·복사·붙여넣기)과 배합번호 발급(`issue_formulation`)을 맡는다 | 노트에 삽입 가능한 선택 스냅샷(기본 표만, T32 전까지) |
 | search | 검색 문서와 위치 정보 | 권한 필터(초안은 본인만)가 적용된 검색 결과 |
 | exports | 범위 고정·패키지·다운로드 | 내보내기 패키지(원본 포함) |
 | audit / jobs / operations | 감사 이벤트·작업 수명주기·상태 | 추적·재시도·복구 근거 |

@@ -101,7 +101,7 @@
 | `permissions.manage` | MANAGER | authorization/services.py(역할 편집) · catalog/services.py:68(LAB 묶음) |
 | `users.manage` | MANAGER | accounts/services.py:33,40(`list_users`),182 |
 | `operations.view` | MANAGER | operations/services.py:194,213,222,232,279,298 |
-| `catalog.manage` · `templates.manage` | target이 `project`(PROJECT 범위 묶음) → AUTHOR; target이 `collection` → CREATOR_OR_ANY | catalog/services.py:33,172,243,320 · templates/services.py:63,76,94,110 |
+| `catalog.manage` · `templates.manage` | target이 `project`(PROJECT 범위 묶음) → AUTHOR ∧ (소유자 없음 ∨ 본인)(T29, 2026-11-11, D-34 ⑥ — 배합 소유자는 `creator_of("formulation.registered")`, 없으면 `formulation.issued`); target이 `collection` → CREATOR_OR_ANY | catalog/services.py:33,172,243,320 · templates/services.py:63,76,94,110 · imports/table.py:`save_row`(T29) |
 | **삭제** `projects.manage` `projects.members.manage` `assets.copy_out` `exports.archive_all` | 규칙표에 없음 → 거부 | 호출부도 함께 삭제(4장) |
 
 `mode_policy.REVIEW_ONLY_ACTIONS`는 그대로 둔다(`notes.read`·`notes.draft.read`·`notes.review`·`comments.write`·`catalog.read`·`assets.read`). 검토 전용 세션에서 `assets.download`·`audit.read`·`notes.create` 등은 여전히 `MODE_RESTRICTED`다.
