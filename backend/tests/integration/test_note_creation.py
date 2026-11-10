@@ -118,7 +118,7 @@ def test_same_experiment_in_many_notes_but_not_other_project(admin, project, pro
     for _ in range(2):
         v = create(admin, project)
         save(admin, v, linked)
-        assert notes().get_draft(a, v.note_id)["primary_experiment"]["code"] == "T260401"
+        assert notes().get_draft(a, v.note_id)["primary_experiment"]["code"] == "P-1-T260401"
     v = create(admin, project)
     with pytest.raises(ValidationFailedError):
         save(admin, v, {"primary_experiment_state": "LINKED", "primary_experiment_id": str(other)})

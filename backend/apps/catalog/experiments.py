@@ -89,10 +89,14 @@ def _clip(parts: list, sep: str = ",") -> str:
 # ---- 번호 (A-63) ----
 
 def next_experiment_code(project: Project, work_date) -> str:
-    """Project 행 잠금 안에서 부른다. `-1`은 발급하지 않고, 빈 번호를 메우지 않고 최댓값 + 1."""
-    base = f"T{work_date:%y%m%d}"
+    """Project 행 잠금 안에서 부른다. `-1`은 발급하지 않고, 빈 번호를 메우지 않고 최댓값 + 1.
+
+    번호는 `약어-T yymmdd`(A-78). 약어 없는 옛 `T260401`도 같은 날 쓴 번호로 센다."""
+    day = f"T{work_date:%y%m%d}"
+    pat = rf"(?:{re.escape(code_key(project.code))}-)?{day}(?:-(\d+))?"
     ns = [int(m[1] or 1) for c in Experiment.objects.filter(project=project).values_list("code", flat=True)
-          if (m := re.fullmatch(re.escape(base) + r"(?:-(\d+))?", code_key(c), re.IGNORECASE))]
+          if (m := re.fullmatch(pat, code_key(c), re.IGNORECASE))]
+    base = f"{project.code}-{day}"
     return base if not ns else f"{base}-{max(ns) + 1}"
 
 

@@ -65,5 +65,5 @@ def test_metric_list_and_experiment_filter(data):
     from apps.analytics.services import list_metrics
 
     assert list_metrics(actor_for(data.world.writer), str(data.world.project)) == ["점도"]
-    r = agg(data, experiment_codes=["T261001"])
-    assert [p["experiment_code"] for p in r["points"]] == ["T261001"]
+    r = agg(data, experiment_codes=["P-1-T261001"])
+    assert [p["experiment_code"] for p in r["points"]] == ["P-1-T261001"]

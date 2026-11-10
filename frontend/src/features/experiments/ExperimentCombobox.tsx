@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { ExperimentSummary, listExperiments } from "./api";
 
-export const expLabel = (x: ExperimentSummary) => `${x.project_code} · ${x.code}${x.title ? ` · ${x.title}` : ""}`;
+// 새 번호는 약어를 품는다(A-78, `PAM-T260401`). 약어 없는 옛 번호만 `PAM · 0077`로 보인다
+export const expNo = (x: Pick<ExperimentSummary, "project_code" | "code">) => (x.code.startsWith(`${x.project_code}-`) ? x.code : `${x.project_code} · ${x.code}`);
+export const expLabel = (x: ExperimentSummary) => `${expNo(x)}${x.title ? ` · ${x.title}` : ""}`;
 
 /** 실험 검색 콤보박스(MaterialCombobox와 같은 WAI-ARIA list autocomplete). 고르면 onPick(실험), 글자를 고치면 onPick(null). */
 export function ExperimentCombobox({ label, disabled, excludeId, onPick }: { label: string; disabled?: boolean; excludeId?: string; onPick: (x: ExperimentSummary | null) => void }) {

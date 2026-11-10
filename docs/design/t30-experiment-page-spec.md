@@ -1,6 +1,6 @@
 # T30 실험 페이지 구현 명세
 
-> 설계 제안 · 갱신: 2026-11-11 · 관련: [기획안 구현 계획 §1 실험·§2·§3(1·6·7)·§4 T30·§5·§8.1](../plans/sketch-pages-plan.md), [결정 기록 A-29·A-30·A-41·A-44~A-46·A-49·A-50·A-52·A-55·A-57·A-58·A-61·A-63·A-65·A-66·A-69·A-70·D-28·D-33·D-35](../decisions/decision-log.md), [T35 권한 최소화 명세 §3](t35-minimal-permissions-spec.md), [T29 명세](t29-formulation-page-spec.md), [T28 명세](t28-measurement-items-spec.md), [데이터 모델 §4](data-model.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md)
+> 설계 제안 · 갱신: 2026-11-11 · 관련: [기획안 구현 계획 §1 실험·§2·§3(1·6·7)·§4 T30·§5·§8.1](../plans/sketch-pages-plan.md), [결정 기록 A-29·A-30·A-41·A-44~A-46·A-49·A-50·A-52·A-55·A-57·A-58·A-61·A-63·A-78·A-65·A-66·A-69·A-70·D-28·D-33·D-35](../decisions/decision-log.md), [T35 권한 최소화 명세 §3](t35-minimal-permissions-spec.md), [T29 명세](t29-formulation-page-spec.md), [T28 명세](t28-measurement-items-spec.md), [데이터 모델 §4](data-model.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md)
 
 백엔드와 프론트엔드가 **병렬로** 작업하기 위한 작업 지시서다. 둘 사이의 계약은 6장(API 계약)이며, 프론트는 6장의 JSON을 Playwright `route`로 스텁해 먼저 만들 수 있다. 확정 결정(A-50 실험 페이지·배합 칸·차시, A-63 실험번호, A-65 배합번호, A-69 초안 열람, A-70 로트 없음, A-52·A-57·A-61 권한)을 코드 단위로 옮긴 것이고, 결정에 포함되지 않은 세부는 12장에 임시 기준과 함께 적었다(O-31~O-36). 이 문서의 구현 모델은 결정 기록에 **D-36(설계 제안)**으로 올린다(11장). 7~9장은 착수 때의 **계획**이다. 2026-11-11 구현을 마쳤고, 12장 O-31~O-36은 같은 날 A-72~A-77로 확정됐으며, 계획과 달라진 점은 13장에 적었다.
 
@@ -78,8 +78,9 @@ def next_experiment_code(project, work_date) -> str:
 | 항목 | 규칙 |
 |---|---|
 | 날짜 | 요청의 `work_date`, 없으면 서울 오늘(`today_seoul`). 서버 기록시각(`created_at`)과 별개(규칙 8). 과거·미래 날짜 모두 허용(계획한 실험) |
-| 범위 | **프로젝트**(기존 `UNIQUE(project, code)` 그대로). 다른 프로젝트에는 같은 `T260401`이 있을 수 있어 화면은 `프로젝트약어 · 번호`로 보인다(O-32) |
-| 옛 번호와 충돌 | 옛 행이 마침 `T260401` 꼴이면 '쓴 번호'로 센다 |
+| 모양 | `프로젝트약어-T yymmdd`(`PAM-T260401`, 둘째부터 `PAM-T260401-2`) — A-78(2026-11-11)로 약어를 번호에 넣는다 |
+| 범위 | **프로젝트**(기존 `UNIQUE(project, code)` 그대로). 화면은 약어를 품은 번호를 그대로 보이고, 약어 없는 옛 번호만 `프로젝트약어 · 번호`로 보인다(O-32) |
+| 옛 번호와 충돌 | 옛 행이 `T260401`(약어 없음) 또는 `PAM-T260401` 꼴이면 '쓴 번호'로 센다 |
 | 동시 발급 | `Project` 행 `select_for_update`로 직렬화(T29·AT-078 방식), DB 유일 제약이 마지막 방어 |
 | 직접 입력 | 없다. `POST /experiments`에 `code`가 오면 422 `{"code": "실험번호는 자동으로 붙습니다(A-63)."}` |
 | 변경 | 번호·실험일·프로젝트는 만든 뒤 바꾸지 않는다. 날짜를 잘못 골랐으면 새 실험을 만들고 불러온다(O-32·O-34) |
@@ -185,7 +186,7 @@ Approver는 `author`가 아니라 모든 쓰기가 403 `PERMISSION_DENIED`(A-61)
 ### 6.1 실험 보기(`ExperimentView`)
 
 ```json
-{"id": "uuid", "project_id": "uuid", "project_code": "PAM", "code": "T260401-2", "title": "",
+{"id": "uuid", "project_id": "uuid", "project_code": "PAM", "code": "PAM-T260401-2", "title": "",
  "status": "DRAFT", "work_date": "2026-04-01", "purpose": "", "method": "", "conclusion": "",
  "slots": [{"id": "s1", "name": "상도"}, {"id": "s3fa91c20", "name": "하도"}],
  "runs": [{"id": "uuid", "run_no": 1, "label": "PAM-U-001 / —", "has_results": false,
@@ -214,7 +215,7 @@ GET /experiments?project_id=uuid&q=글자&mine=1          모두 선택. notes.r
 POST /experiments                                        notes.create (Author), 프로젝트 ACTIVE
      {"project_id": "uuid", "work_date": "2026-04-01", "title": "", "copy_from": "uuid"}
                                                          project_id만 필수
-→ 201 {"data": {"id": "uuid", "code": "T260401-2"}}      status DRAFT, 칸 1개(copy_from이면 6.5 규칙)
+→ 201 {"data": {"id": "uuid", "code": "PAM-T260401-2"}}      status DRAFT, 칸 1개(copy_from이면 6.5 규칙)
      422 {"code": "실험번호는 자동으로 붙습니다(A-63)."} · {"work_date": "YYYY-MM-DD 형식이어야 합니다."} · {"title": …300자}
      404 project_id 없음 · copy_from이 없거나 보이지 않는 실험
      409 STATE_CONFLICT 프로젝트가 ACTIVE가 아님
@@ -418,12 +419,12 @@ AT 번호는 AT-104부터(마지막 사용 AT-103). 합성 데이터만 쓴다. 
 
 | AT | 우선 | FR | 이름 | 확인 내용 | 어디서 |
 |---|---|---|---|---|---|
-| AT-104 | P2 | FR-030 | 실험번호 자동 발급 (T30, A-63) | `work_date 2026-04-01` 첫 실험 `T260401`, 둘째 `T260401-2`, 셋째 `T260401-3`; 다른 날은 다시 접미사 없이; 다른 프로젝트는 따로 `T260401`; `work_date` 없으면 서울 오늘; 옛 행 코드가 `T260401`이면 새 실험은 `T260401-2`; `code`를 보내면 422; 같은 요청키·같은 본문 재전송은 같은 `id`·`code`(실험 하나), 다른 본문은 409; 두 Author 동시 생성에도 번호가 안 겹친다; `PATCH`에 `work_date`·`code`는 422; 프로젝트가 ACTIVE가 아니면 409; 옛 번호(`0077`)는 0006 뒤에도 그대로 읽힌다 | pytest `test_experiments.py` |
+| AT-104 | P2 | FR-030 | 실험번호 자동 발급 (T30, A-63) | `work_date 2026-04-01` 첫 실험 `P-1-T260401`, 둘째 `P-1-T260401-2`, 셋째 `P-1-T260401-3`(A-78); 다른 날은 다시 접미사 없이; 다른 프로젝트는 따로 `P-2-T260401`; `work_date` 없으면 서울 오늘; 옛 행 코드가 `T260501`이면 새 실험은 `P-2-T260501-2`; `code`를 보내면 422; 같은 요청키·같은 본문 재전송은 같은 `id`·`code`(실험 하나), 다른 본문은 409; 두 Author 동시 생성에도 번호가 안 겹친다; `PATCH`에 `work_date`·`code`는 422; 프로젝트가 ACTIVE가 아니면 409; 옛 번호(`0077`)는 0006 뒤에도 그대로 읽힌다 | pytest `test_experiments.py` |
 | AT-105 | P1 | FR-030, FR-032 | 실험 초안은 작성자만·제출 뒤 전원 (T30, A-69) | 다른 Author·Approver·Manager가 남의 초안에 `GET /experiments/{id}` 404, 목록·`q` 검색에 없음, 모든 쓰기 404, `copy_from`·`load-from` 원본으로 404, `GET /samples` 404, 분석 집계·로트 추적에 안 나옴, 노트 대표 실험 연결 422; 본인은 모두 보임. 본인 초안을 연결한 노트 제출은 422, 실험 제출 뒤 통과. 제출 뒤 다른 사람 `GET` 200·쓰기 403 `PERMISSION_DENIED`; 만든 사람은 제출 뒤에도 PATCH·칸·연결 200이고 `experiment.updated` 감사기록; 두 번째 제출 409; Approver(만든 사람이 역할이 바뀐 경우 포함) 쓰기 403; REVIEW_ONLY 쓰기 403 `MODE_RESTRICTED`; 비로그인 403 `AUTHENTICATION_REQUIRED`; 비활성 작성자의 초안은 아무에게도 404이고 행은 남아 있다; 0006 적용 뒤 옛 실험은 모두 `SUBMITTED` | pytest `tests/security/test_experiment_permissions.py`, `test_upgrade.sh` |
 | AT-106 | P2 | FR-030 | 실험 필드·배합 칸·불러오기 (T30, A-50) | 제목·목적·방법·고찰을 모두 비운 채 저장·제출 가능; 20,001자 422; 낡은 `expected_row_version` 409이고 값이 안 바뀜; 같은 값 PATCH는 버전·감사기록 그대로; `experiment.updated`의 ref에 본문 글자가 없고 `필드#해시/길이` 꼴. 새 실험은 칸 1개; `PUT slots`로 추가·이름·순서; 0개·7개·51자·모르는 id 422; 배합이 든 칸 삭제 422, 빈 칸 삭제 200. `copy_from`: 목적·방법·칸 구성이 같고 제목·고찰·차시·첨부는 비어 있음, 원본 불변; `load-from`: 차시가 있으면 `slots_kept true`이고 칸 그대로, 자기 자신 422; 다른 프로젝트의 제출된 실험에서 불러오기 200 | pytest `test_experiments.py` |
 | AT-107 | P2 | FR-030, FR-029 | 배합 연결 명령·번호 입력 문법 (T30, A-50·A-65) | `parse_entries`: `PAM-U-001, PAM-U-003` · `PAM-U-001~003` · `PAM-U-001~PAM-U-003` · `1-3`·`1~3`·`2`(기준 표) · `pam-u-001`·`PAM - U - 001`·전각 `，`가 아닌 `;`·줄바꿈 구분 · `# 21`·`F6`; 표가 둘인데 `table_id` 없이 `1-3` → `NEED_TABLE`; `PAM-U-003~001`·51개 범위 → `BAD_RANGE`; `PAM-U-001~005`에서 004가 없으면 004만 `unresolved`(`text` `PAM-U-004`)이고 나머지 4개 저장; 없는 번호만 보내면 200·버전 그대로·감사기록 없음; 번호만 있는 배합 `NO_VERSION`; 다른 프로젝트 번호 `NOT_FOUND`. 넣기: 1칸 실험에 3개 → 차시 1~3, 2칸에서 둘째 칸 3개 → 같은 차시에 채워짐, 넷째는 새 차시; `warnings`에 빈 칸. 고정 버전: 연결 뒤 배합에 새 버전을 넣어도 차시는 `version_no 1`·`latest_version_no 2`, 같은 칸에 다시 놓으면 2. `run_id` + 2개 → 422·무변화; `clear` → 빈 칸; `text`+`formulation_ids` 422; 101개 422; 시료가 있는 차시의 채워진 칸 교체·비우기·차시 삭제 409, 빈 칸 채우기 200; 차시 삭제 뒤 `run_no`를 다시 쓰지 않음; 같은 요청키 재전송에 차시가 늘지 않음. `GET /projects/{id}/formulations?q=`: 부분 일치·20건·`table_id`. 감사기록 `experiment.formulation_linked`·`_unlinked`·`run_deleted`. 이관: 옛 `ExecutionRecord`의 배합이 `s1` 칸으로 보이고 `POST /executions`의 `formulation_version_id`도 같은 자리에 저장 | pytest `test_experiment_links.py`, `test_upgrade.sh` |
 | AT-108 | P2 | FR-030, FR-010 | 실험 첨부 (T30, A-41·A-55) | `attachment-uploads` → 전송 → 완료 → `attachments`로 붙이면 보기에 파일명·`scan_state`; 같은 원본 두 번 = 한 줄; 허용 밖 형식 415, 50 MiB 초과 413; 만든 사람이 아니면 업로드 시작부터 403(남의 초안이면 404); `DELETE` 뒤 목록에서 빠지지만 `AssetVersion`은 남고 내려받기 200; 첨부는 `row_version`을 안 올림; 감사기록 `experiment.attachment_added`·`_removed` | pytest `test_experiments.py` |
-| AT-109 | P2 | FR-030 | 실험 페이지 e2e (T30) | 프로젝트 `COAT-1`, 배합표 `상도`(코드 `U`) 3행·`하도`(코드 `L`) 2행을 API로 준비 → `실험·원료` → `새 실험`(프로젝트·실험일 `2026-04-01`) → 주소 `#/experiments/…`, 머리 `[T260401]`, `초안 · 나만 볼 수 있습니다` → 목적 입력 후 Tab → `저장됨` → `배합 칸 추가`, 이름 `상도`·`하도` → `배합번호 입력`에 `COAT-1-U-0` 입력 → listbox에 `COAT-1-U-001` → 입력을 `COAT-1-U-001~003, COAT-1-U-009`로 바꿔 `넣기` → 차시 1~3이 생기고 칩 `COAT-1-U-009 — 없는 배합번호입니다.`, 상태 `배합이 빈 칸이 3개 있습니다…` → `넣을 칸` `하도`, 배합표 `하도`, `1-2` `넣기` → 차시 1·2 이름 `COAT-1-U-001 / COAT-1-L-001` 꼴 → png 한 장 첨부 → 목록에 파일명 → 새로 고침해도 그대로 → 목록으로 돌아가 `새 실험`(같은 날, `이전 실험에서 불러오기`로 방금 실험) → `[T260401-2]`, 목적이 채워져 있고 칸 `상도`·`하도`, 차시 없음. `catalog.spec.ts`(원료·로트)는 실험번호 3줄만 빼고 그대로 통과 | e2e `experiment-page.spec.ts` |
+| AT-109 | P2 | FR-030 | 실험 페이지 e2e (T30) | 프로젝트 `COAT-1`, 배합표 `상도`(코드 `U`) 3행·`하도`(코드 `L`) 2행을 API로 준비 → `실험·원료` → `새 실험`(프로젝트·실험일 `2026-04-01`) → 주소 `#/experiments/…`, 머리 `[COAT-1-T260401]`, `초안 · 나만 볼 수 있습니다` → 목적 입력 후 Tab → `저장됨` → `배합 칸 추가`, 이름 `상도`·`하도` → `배합번호 입력`에 `COAT-1-U-0` 입력 → listbox에 `COAT-1-U-001` → 입력을 `COAT-1-U-001~003, COAT-1-U-009`로 바꿔 `넣기` → 차시 1~3이 생기고 칩 `COAT-1-U-009 — 없는 배합번호입니다.`, 상태 `배합이 빈 칸이 3개 있습니다…` → `넣을 칸` `하도`, 배합표 `하도`, `1-2` `넣기` → 차시 1·2 이름 `COAT-1-U-001 / COAT-1-L-001` 꼴 → png 한 장 첨부 → 목록에 파일명 → 새로 고침해도 그대로 → 목록으로 돌아가 `새 실험`(같은 날, `이전 실험에서 불러오기`로 방금 실험) → `[COAT-1-T260401-2]`, 목적이 채워져 있고 칸 `상도`·`하도`, 차시 없음. `catalog.spec.ts`(원료·로트)는 실험번호 3줄만 빼고 그대로 통과 | e2e `experiment-page.spec.ts` |
 | AT-110 | P2 | FR-030, FR-032, NFR(접근성) | 실험 공개 범위·키보드 집어 놓기 e2e (T30, A-69·WCAG 2.5.7) | 사용자 A의 초안을 사용자 B가 목록에서 못 보고 주소를 직접 열면 "찾을 수 없습니다" → A가 `제출(모두에게 공개)` → 확인 → `제출됨 · 모두 볼 수 있습니다` → B가 열면 읽기 전용(입력 `readOnly`, `넣기`·`제출` 버튼 없음) → A는 제출 뒤에도 고찰을 고쳐 `저장됨`. 키보드만으로: `배합 목록`에 포커스 → ↓·Space로 두 행 집기 → Tab으로 `상도 칸에 놓기` → Enter → 차시 두 개와 상태 `2개를 상도 칸에 넣었습니다.`; 한 행만 집고 `차시 1 상도에 놓기` → Enter → 그 칸만 바뀜. 마우스 끌기는 쓰지 않는다 | e2e `experiment-page.spec.ts` |
 
 검증 명령: `(cd backend && .venv/Scripts/python -m pytest -q && .venv/Scripts/python manage.py makemigrations --check) && bash ops/restore/test_upgrade.sh && (cd frontend && npm run typecheck && npm run lint && npm run test:e2e)`. `ELN_TEST_PG=1`은 돌릴 수 있으면 돌리고(번호 동시 발급·`run_no` 유일 제약이 걸린다), 못 돌리면 기록에 적는다. 기존 시험의 "앞자리 0 실험번호 보존"은 API 등록 대신 **옛 행을 직접 만들어 읽기**로 바꾼다(삭제가 아니라 기대값 변경 — A-63).

@@ -201,4 +201,4 @@ def test_parallel_experiment_numbers_do_not_collide(make_user):
     results = _parallel(6, lambda i: experiments.register_experiment(a, {"project_id": str(p), "work_date": "2026-04-01"}, meta()))
     assert all(r[0] == "ok" for r in results), results
     codes = sorted(Experiment.objects.filter(project_id=p).values_list("code", flat=True))
-    assert codes == ["T260401", "T260401-2", "T260401-3", "T260401-4", "T260401-5", "T260401-6"]
+    assert codes == ["P-1-T260401", "P-1-T260401-2", "P-1-T260401-3", "P-1-T260401-4", "P-1-T260401-5", "P-1-T260401-6"]

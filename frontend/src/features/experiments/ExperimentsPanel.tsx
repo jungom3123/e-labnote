@@ -3,7 +3,7 @@ import { ApiError } from "../../api/client";
 import { useSubmitKey } from "../measurements/api";
 import { listProjects, Project } from "../projects/api";
 import { createExperiment, ExperimentSummary, listExperiments } from "./api";
-import { ExperimentCombobox } from "./ExperimentCombobox";
+import { ExperimentCombobox, expNo } from "./ExperimentCombobox";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 const errText = (e: Error) => (e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : "요청을 처리하지 못했습니다.");
@@ -70,7 +70,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
         <tbody>
           {rows.map((x) => (
             <tr key={x.id}>
-              <td><a href={`#/experiments/${x.id}`}>{x.project_code} · {x.code}</a></td>
+              <td><a href={`#/experiments/${x.id}`}>{expNo(x)}</a></td>
               <td>{x.title}</td><td>{x.work_date ?? "—"}</td><td>{x.owner.display_name}</td>
               <td>{x.status === "DRAFT" ? "초안" : "제출됨"}</td><td>{x.run_count}</td>
             </tr>

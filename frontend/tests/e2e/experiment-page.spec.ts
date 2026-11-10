@@ -32,7 +32,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
   await form.getByRole("button", { name: "만들기" }).click();
 
   await expect(page).toHaveURL(/#\/experiments\//);
-  await expect(page.getByRole("heading", { name: "[T260401]" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "[XPG-1-T260401]" })).toBeVisible();
   await expect(page.getByText("초안 · 나만 볼 수 있습니다")).toBeVisible();
 
   await page.getByLabel("목적").fill("도막 접착력 확인");
@@ -79,7 +79,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
   await page.getByRole("option", { name: /T260401/ }).click();
   await form2.getByRole("button", { name: "만들기" }).click();
 
-  await expect(page.getByRole("heading", { name: "[T260401-2]" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "[XPG-1-T260401-2]" })).toBeVisible();
   await expect(page.getByLabel("목적")).toHaveValue("도막 접착력 확인");
   await expect(page.getByLabel("칸 1 이름")).toHaveValue("상도");
   await expect(page.getByLabel("칸 2 이름")).toHaveValue("하도");

@@ -47,7 +47,7 @@ def test_legacy_experiment_code_is_kept_and_new_codes_are_issued(admin, project)
     with pytest.raises(ValidationFailedError):
         experiments.register_experiment(a, {"project_id": project, "code": "0013"}, meta())
     new = experiments.register_experiment(a, {"project_id": project, "work_date": "2026-04-01"}, meta())
-    assert experiments.get_experiment(a, new)["code"] == "T260401"
+    assert experiments.get_experiment(a, new)["code"] == "P-1-T260401"
 
 
 def test_case_and_hyphen_are_not_merged(admin, coll):
@@ -140,7 +140,7 @@ def test_material_lot_coa_and_experiment_links(admin, project, coll):
     trace = cat().trace_lot(a, lot)
     assert trace["supplier_lot_code"] == "0012A"
     assert trace["documents"] == [{"document_version_id": str(dv), "type": "COA", "revision_code": "R1"}]
-    assert trace["executions"][0]["experiment_code"] == "T261002"
+    assert trace["executions"][0]["experiment_code"] == "P-1-T261002"
     with pytest.raises(ProtectedError):  # 사용 중인 참조는 삭제되지 않는다
         Material.objects.get(id=mat).delete()
 
@@ -187,6 +187,6 @@ def test_catalog_api_roundtrip(api, admin, project):
     mats = a.get(f"/api/v1/materials?collection_id={coll}").json()["data"]
     assert [m["code"] for m in mats] == ["M-1"]
     exp = a.post("/api/v1/experiments", {"project_id": str(project), "work_date": "2026-04-01", "title": "t"}, key="e1")
-    assert exp.status_code == 201 and exp.json()["data"]["code"] == "T260401"
+    assert exp.status_code == 201 and exp.json()["data"]["code"] == "P-1-T260401"
     assert a.post("/api/v1/experiments", {"project_id": str(project), "code": "0012"}, key="e2").status_code == 422
-    assert [x["code"] for x in a.get(f"/api/v1/experiments?project_id={project}").json()["data"]] == ["T260401"]  # 만든 사람은 자기 초안을 본다
+    assert [x["code"] for x in a.get(f"/api/v1/experiments?project_id={project}").json()["data"]] == ["P-1-T260401"]  # 만든 사람은 자기 초안을 본다
