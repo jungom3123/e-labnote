@@ -23,7 +23,7 @@ class MeasurementItem(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["key"], name="uniq_measurement_item_key"),
-            models.CheckConstraint(condition=models.Q(kind__in=["NUMBER", "GRADE"]), name="measurement_item_kind"),
+            models.CheckConstraint(condition=models.Q(kind__in=["NUMBER", "GRADE", "TEXT"]), name="measurement_item_kind"),
         ]
 
     def save(self, *args, **kwargs):

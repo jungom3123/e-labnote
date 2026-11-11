@@ -16,7 +16,7 @@ async function makeTable(page: Page, projectId: string, name: string, code: stri
   }
 }
 
-const runRow = (page: Page, n: number) => page.getByRole("table", { name: "차시" }).locator("tr", { has: page.getByRole("rowheader", { name: new RegExp(`^차시 ${n}(\\s|$)`) }) });
+const runRow = (page: Page, n: number) => page.getByRole("table", { name: "시험 행" }).locator("tr", { has: page.getByRole("rowheader", { name: new RegExp(`^No\\.${n}(\\s|$)`) }) });
 
 // T30 / AT-109: 실험 만들기 → 필드 → 배합 칸 → 번호 입력(자동완성·범위·없는 번호) → 첨부 → 불러오기
 test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실험에서 불러온다", async ({ page }) => {
@@ -52,7 +52,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
   await expect(page.getByRole("listbox", { name: "배합 제안" })).toContainText("XPG-1-U-001");
   await entry.fill("XPG-1-U-001~003, XPG-1-U-009");
   await page.getByRole("button", { name: "넣기" }).click();
-  await expect(page.getByRole("rowheader", { name: /^차시 3/ })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /^No\.3(\s|$)/ })).toBeVisible();
   await expect(page.getByRole("alert", { name: "넣지 못한 번호" })).toContainText("XPG-1-U-009 — 없는 배합번호입니다.");
   await expect(page.getByRole("status", { name: "빈 칸 경고" })).toContainText("배합이 빈 칸이 3개 있습니다");
 
@@ -68,7 +68,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
 
   await page.reload();
   await expect(page.getByRole("region", { name: "첨부" })).toContainText("도막.png");
-  await expect(page.getByRole("rowheader", { name: /^차시 3/ })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /^No\.3(\s|$)/ })).toBeVisible();
 
   // 같은 날 두 번째 실험: 이전 실험에서 불러오기
   await page.evaluate(() => { location.hash = "#/catalog"; });
@@ -83,7 +83,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
   await expect(page.getByLabel("목적")).toHaveValue("도막 접착력 확인");
   await expect(page.getByLabel("칸 1 이름")).toHaveValue("상도");
   await expect(page.getByLabel("칸 2 이름")).toHaveValue("하도");
-  await expect(page.getByText("차시가 없습니다")).toBeVisible();
+  await expect(page.getByText("행이 없습니다")).toBeVisible();
 });
 
 // T30 / AT-110: 초안은 작성자만, 제출 뒤 전원 열람(작성자만 수정), 키보드만으로 집어 놓기, 초안 폐기
@@ -127,11 +127,11 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await page.getByRole("button", { name: "상도 칸에 놓기" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status", { name: "배합 넣기 결과" })).toHaveText("2개를 상도 칸에 넣었습니다.");
-  await expect(page.getByRole("rowheader", { name: /^차시 2/ })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toBeVisible();
 
   await list.focus();
   await page.keyboard.press("Space"); // 활성 행(두 번째)만 다시 집는다
-  await page.getByRole("button", { name: "차시 1 상도에 놓기" }).focus();
+  await page.getByRole("button", { name: "No.1 상도에 놓기" }).focus();
   await page.keyboard.press("Enter");
   await expect(runRow(page, 1)).toContainText("XPG-2-U-002");
   await expect(runRow(page, 1)).not.toContainText("XPG-2-U-001");

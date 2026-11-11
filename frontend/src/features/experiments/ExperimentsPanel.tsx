@@ -66,7 +66,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
       </div>
       {listError && <p role="alert">{listError}</p>}
       <table aria-label="실험 목록">
-        <thead><tr><th>번호</th><th>제목</th><th>실험일</th><th>작성자</th><th>상태</th><th>차시 수</th></tr></thead>
+        <thead><tr><th>번호</th><th>제목</th><th>실험일</th><th>작성자</th><th>상태</th><th>No. 수</th></tr></thead>
         <tbody>
           {rows.map((x) => (
             <tr key={x.id}>

@@ -1,4 +1,5 @@
 """자료 식별자와 관계 (FR-009). 코드는 앞뒤 공백 제거·유니코드 NFC만 정규화한다(앞자리 0·대소문자·하이픈 보존)."""
+import re
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -394,6 +395,8 @@ def record_execution(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID
 def register_sample(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     e = _experiment_write(actor, data.get("experiment_id"))
     code = norm_code(data.get("code"))
+    if re.fullmatch(r"R\d+(-T\d*)?", code, re.IGNORECASE):  # 결과 표가 쓰는 시료번호(T31)
+        raise ValidationFailedError(fields={"code": "R1, R2-T처럼 결과 표가 쓰는 시료번호는 쓸 수 없습니다."})
     execution = None
     if data.get("execution_id"):
         execution = _get(ExecutionRecord, data["execution_id"], "execution_id")
@@ -412,6 +415,8 @@ def register_sample(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
 def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     sample = _get(Sample, data.get("sample_id"), "sample_id")
     _experiment_write(actor, sample.experiment_id)
+    if sample.is_table:
+        raise ValidationFailedError(fields={"sample_id": "결과 표 시료에는 결과 표로 입력하세요."})
     status = data.get("value_status")
     if status not in MeasurementResult.STATUSES:
         raise ValidationFailedError(fields={"value_status": "값 상태를 선택하세요."})
@@ -430,6 +435,8 @@ def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UU
     )
 
     item = MeasurementItem.objects.filter(key=item_key(fields["metric_name"], fields["unit"])).first()  # 요청키 payload에는 넣지 않는다
+    if item is None:  # 마스터는 manage 권한·감사기록이 있는 길로만 늘린다(T31)
+        raise ValidationFailedError(fields={"metric_name": "측정 항목에 없는 이름·단위입니다. 측정 템플릿 화면에서 항목을 먼저 만드세요."})
 
     def apply():
         m = MeasurementResult.objects.create(sample=sample, value_status=status, value_text=raw, value_decimal=d, item=item, **fields)

@@ -118,3 +118,13 @@ def new_experiment(user, project, *, submit=True, **data):
     if submit:
         experiments.submit_experiment(a, eid, 0, meta())
     return eid
+
+
+def ensure_item(actor, name, unit="", kind="NUMBER"):
+    """레거시 POST /measurement-results가 쓸 측정 항목을 먼저 만든다(항목이 없으면 422). 이미 있으면 그대로."""
+    from apps.core.validation import item_key
+    from apps.measurements import services
+    from apps.measurements.models import MeasurementItem
+
+    if not MeasurementItem.objects.filter(key=item_key(name, unit)).exists():
+        services.create_item(actor, {"name": name, "unit": unit, "kind": kind}, meta())

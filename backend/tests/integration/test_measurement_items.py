@@ -1,4 +1,5 @@
 """T28 — FR-028 / AT-095(항목 마스터), AT-097(이관·자동 연결). 권한은 security/test_measurements_permissions.py."""
+import contextlib
 import importlib
 
 import pytest
@@ -13,6 +14,27 @@ def login(api, user):
     a = api()
     assert a.login(user.login_name).status_code == 200
     return a
+
+
+@contextlib.contextmanager
+def at_0006():
+    """catalog를 0006으로 되돌려(item NULL 허용) 이관 전 DB를 만들고, 끝나면 최신으로 되돌린다. transaction=True 시험에서만 쓴다."""
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
+    MigrationExecutor(connection).migrate([("catalog", "0006_experiment_page")])
+    try:
+        yield
+    finally:
+        MigrationExecutor(connection).migrate(latest)
+
+
+def legacy_result(sample, name, unit, value="1"):
+    from apps.catalog.models import MeasurementResult
+
+    return MeasurementResult.objects.create(sample_id=sample, metric_name=name.strip(), item=None, unit=unit.strip(), value_text=value,
+                                            value_decimal=value, value_status="MEASURED")
 
 
 def make(a, name="점도", unit="cP", kind="NUMBER", grades=None, key=None):
@@ -39,7 +61,7 @@ def test_create_validates_and_rejects_duplicates(make_user, api):
     assert make(a, name="VISC", unit="x", key="k3").status_code == 422
     # 필드 검증
     assert make(a, name="a", unit="").json()["error"]["fields"] == {"unit": "숫자 항목에는 단위가 필요합니다."}
-    assert make(a, name="b", kind="X").json()["error"]["fields"] == {"kind": "NUMBER 또는 GRADE여야 합니다."}
+    assert make(a, name="b", kind="X").json()["error"]["fields"] == {"kind": "NUMBER, GRADE 또는 TEXT여야 합니다."}
     assert "grade_options" in make(a, name="c", unit="", kind="GRADE", grades=["우수"]).json()["error"]["fields"]
     assert "grade_options" in make(a, name="d", unit="", kind="GRADE", grades=["우수", "우수"]).json()["error"]["fields"]
     assert "grade_options" in make(a, name="e", unit="u", grades=["우수", "불량"]).json()["error"]["fields"]
@@ -95,6 +117,7 @@ def test_create_replay_returns_same_item(make_user, api):
     assert make(a, name="점도", unit="다름", key="r1").status_code == 409
 
 
+@pytest.mark.django_db(transaction=True)
 def test_migration_groups_metric_names_and_is_idempotent(make_user):
     from apps.catalog import services as c
     from apps.catalog.models import MeasurementResult
@@ -108,24 +131,32 @@ def test_migration_groups_metric_names_and_is_idempotent(make_user):
     p = create_project(a, ProjectInput("P-1", "합성"), meta())
     e = new_experiment(admin, p)
     s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
-    for name, unit in (("점도", "cP"), ("점 도", " cp "), ("점도", "mPa·s"), ("경도", "H")):
-        c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "1", "value_status": "MEASURED", "unit": unit}, meta())
-    assert MeasurementResult.objects.filter(item__isnull=False).count() == 0
     mig = importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk")
-    mig.link_metric_names(registry, None)
-    mig.link_metric_names(registry, None)
+    with at_0006():
+        for name, unit in (("점도", "cP"), ("점 도", " cp "), ("점도", "mPa·s"), ("경도", "H")):
+            legacy_result(s, name, unit)
+        assert MeasurementResult.objects.filter(item__isnull=False).count() == 0
+        mig.link_metric_names(registry, None)
+        mig.link_metric_names(registry, None)
     items = {i.key: i for i in MeasurementItem.objects.all()}
     k = {"cP": "점도cp", "mPa": "점도mpa·s", "H": "경도h"}
     assert set(items) == set(k.values()) and all(i.created_by_id is None and i.kind == "NUMBER" for i in items.values())  # 단위가 다르면 별개 항목
     assert (items[k["cP"]].name, items[k["cP"]].unit) == ("점 도", "cP")  # 동률이면 사전순 첫째
     assert {r.unit: r.item_id for r in MeasurementResult.objects.filter(metric_name="점도")} == {"cP": items[k["cP"]].id, "mPa·s": items[k["mPa"]].id}
     assert MeasurementResult.objects.filter(item__isnull=True).count() == 0
-    # 이관 뒤 자동 연결: 이름+단위 키가 같으면 기존 항목, 모르는 이름·단위는 NULL
-    for name, unit, want in (("점 도", "cP", k["cP"]), ("점도", "Gardner", None), ("모름", "cP", None)):
-        m = c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "2", "value_status": "MEASURED", "unit": unit}, meta())
-        assert MeasurementResult.objects.get(id=m).item_id == (items[want].id if want else None)
+    # 이관 뒤 자동 연결: 이름+단위 키가 같으면 기존 항목, 모르는 이름·단위는 422(항목을 마스터에서 먼저 만든다, T31)
+    from apps.core.errors import ValidationFailedError
+
+    m = c.record_measurement(a, {"sample_id": str(s), "metric_name": "점 도", "value": "2", "value_status": "MEASURED", "unit": "cP"}, meta())
+    assert MeasurementResult.objects.get(id=m).item_id == items[k["cP"]].id
+    n_items = MeasurementItem.objects.count()
+    for name, unit in (("점도", "Gardner"), ("모름", "cP")):
+        with pytest.raises(ValidationFailedError) as err:
+            c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "2", "value_status": "MEASURED", "unit": unit}, meta())
+        assert err.value.fields == {"metric_name": "측정 항목에 없는 이름·단위입니다. 측정 템플릿 화면에서 항목을 먼저 만드세요."}
+    assert MeasurementItem.objects.count() == n_items  # 마스터를 늘리지 않는다
     listed = c.list_samples(a, e)[0]["measurements"]
-    assert {x["item_id"] for x in listed} == {str(i.id) for i in items.values()} | {None}
+    assert {x["item_id"] for x in listed} == {str(i.id) for i in items.values()}
     # 이관 항목(created_by NULL)은 Author 누구나 고친다
     other = make_user("w5")
     from apps.measurements import services as ms
@@ -154,6 +185,7 @@ def test_overlong_normalized_key_is_422_and_audit_has_before_after(make_user, ap
     assert (ev.before_ref, ev.after_ref) == ("unit=cP", "unit=mPa")
 
 
+@pytest.mark.django_db(transaction=True)
 def test_migration_truncates_overlong_legacy_key(make_user):
     from apps.catalog import services as c
     from apps.catalog.models import MeasurementResult
@@ -166,10 +198,11 @@ def test_migration_truncates_overlong_legacy_key(make_user):
     p = create_project(a, ProjectInput("P-2", "합성"), meta())
     e = new_experiment(adm2, p)
     s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
-    c.record_measurement(a, {"sample_id": str(s), "metric_name": "㈜" * 100, "value": "1", "value_status": "MEASURED", "unit": "x"}, meta())
     from django.db import connection
     from django.db.migrations.loader import MigrationLoader
 
-    historical = MigrationLoader(connection).project_state(("catalog", "0004_measurement_item_fk")).apps  # 실제 이관과 같이 save() 재정의 없는 모델
-    importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk").link_metric_names(historical, None)
-    assert len(MeasurementItem.objects.get().key) == 202 and MeasurementResult.objects.filter(item__isnull=True).count() == 0
+    with at_0006():
+        legacy_result(s, "㈜" * 100, "x")
+        historical = MigrationLoader(connection).project_state(("catalog", "0004_measurement_item_fk")).apps  # 실제 이관과 같이 save() 재정의 없는 모델
+        importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk").link_metric_names(historical, None)
+        assert len(MeasurementItem.objects.get().key) == 202 and MeasurementResult.objects.filter(item__isnull=True).count() == 0
