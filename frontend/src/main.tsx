@@ -26,6 +26,8 @@ import { HomePage } from "./features/home/HomePage";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
 import { screenTitle, TopBar } from "./features/nav/TopBar";
+import { TabBar } from "./features/workspace/TabBar";
+import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
 
 type Caps = { policy_version: string; authz_epoch: number; roles: Roles };
 
@@ -59,7 +61,7 @@ function App() {
 
   if (me === null) return <LoginPage onLogin={setMe} />;
 
-  return <Signed me={me} hash={hash} onLogout={() => { clearAllRecovery(); logout().finally(() => setMe(null)); }} />;
+  return <Signed me={me} hash={hash} onLogout={() => { clearAllRecovery(); clearWorkspace(); logout().finally(() => setMe(null)); }} />;
 }
 
 /** 로그인한 뒤의 화면. 사용자가 바뀌면 새로 마운트되어 권한·배지·홈 배치를 다시 읽는다. */
@@ -73,6 +75,18 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const [badge, setBadge] = useState<{ unread: number; show_badge: boolean } | null>(null);
   // 홈 그리드와 "모든 화면" 팝오버가 같은 배치를 쓰도록 한 번만 읽는다
   const layout = useHomeLayout();
+
+  // 4초 안내(흐린 타일·탭 한도·탭 새로 고침이 같이 쓴다)
+  const flash = (msg: string) => {
+    clearTimeout(noticeTimer.current);
+    setNotice(msg);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), 4000);
+  };
+
+  // 내 것이 아닌 작업 공간 값(로그아웃 없이 끝난 세션이 남긴 것)은 지운다
+  useEffect(() => clearWorkspace(me.id), []);
+
+  const ws = useWorkspace(me.id, hash, screenTitle, flash);
 
   // 권한은 프로젝트·자료 생성 등으로 늘 수 있어 화면을 옮길 때마다 다시 읽는다. 다시 읽기가 실패하면 마지막 값을 둔다
   const loadCaps = () => {
@@ -101,8 +115,6 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
   const reviewOnly = me.mode === "REVIEW_ONLY";
   const home = hash === "" || hash === "#/";
-  // 검토 전용 세션이 작성·관리 주소를 직접 열면 안내만 한다(편의, 서버가 다시 거부)
-  const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === hash && !i.review) || hash.startsWith("#/experiments/") || hash.startsWith("#/reports/"));
   const ready = !layout.loading && caps !== undefined;
   const block = (i: LauncherItem) => blockOf(i, reviewOnly, rolesOf(caps));
 
@@ -125,39 +137,62 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     location.hash = i.href;
   }
 
+  // 화면 고르기. 열린 탭마다 자기 주소로 부른다(T34). 검토 전용 세션이 작성·관리 주소를 열면 안내만 한다(편의, 서버가 다시 거부)
+  const screenFor = (h: string) => {
+    const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === h && !i.review) || h.startsWith("#/experiments/") || h.startsWith("#/reports/"));
+    const author = rolesOf(caps).author;
+
+    if (blocked) return <main className="page"><p>이 화면은 검토 전용 모드에서 열 수 없습니다.</p></main>;
+
+    if (h === "#/reviews") return <ReviewInbox />;
+
+    if (h === "#/notifications") return <NotificationsPage />;
+
+    if (h === "#/search") return <SearchPage />;
+
+    if (h.startsWith("#/notes/")) {
+      const [noteId, , revisionId] = h.slice("#/notes/".length).split("/");
+
+      return <NoteHistoryPage key={h} noteId={noteId} revisionId={revisionId} userId={me.id} reviewOnly={reviewOnly} />;
+    }
+
+    if (reviewOnly) return null;
+
+    if (h === "#/daily") return <ReportsPage canWrite={author} />;
+
+    if (h.startsWith("#/reports/")) return <ReportEditPage key={h} noteId={h.slice("#/reports/".length)} userId={me.id} />;
+
+    if (h === "#/permissions") return <PermissionsPage />;
+
+    if (h === "#/audit") return <AuditPage />;
+
+    if (h === "#/operations") return <OperationsPage />;
+
+    if (h === "#/projects") return <ProjectsPage isManager={rolesOf(caps).manager} />;
+
+    if (h === "#/formulations") return <FormulationTablePage canWrite={author} userId={me.id} />;
+
+    if (h === "#/analytics") return <ComparisonPage userId={me.id} canWrite={author} />;
+
+    if (h === "#/catalog") return <CatalogPage userId={me.id} canWrite={author} />;
+
+    if (h.startsWith("#/experiments/")) return <ExperimentDetailPage key={h} experimentId={h.slice("#/experiments/".length)} userId={me.id} canWrite={author} />;
+
+    if (h === "#/templates") return <TemplatesPage canWrite={author} />;
+
+    return null;
+  };
+
   return (
     <>
-      {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked} />}
+      {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} /></TopBar>}
       {reviewOnly && (
         <p role="status" aria-label="세션 모드" className="notice info" style={{ borderRadius: 0 }}>
           검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.
         </p>
       )}
       {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} />}
-      {blocked && <main className="page"><p>이 화면은 검토 전용 모드에서 열 수 없습니다.</p></main>}
-      {hash === "#/reviews" && <ReviewInbox />}
-      {hash === "#/notifications" && <NotificationsPage />}
-      {hash === "#/search" && <SearchPage />}
-      {hash.startsWith("#/notes/") && (() => {
-        const [noteId, , revisionId] = hash.slice("#/notes/".length).split("/");
-
-        return <NoteHistoryPage key={hash} noteId={noteId} revisionId={revisionId} userId={me.id} reviewOnly={reviewOnly} />;
-      })()}
-      {!reviewOnly && (
-        <>
-          {hash === "#/daily" && <ReportsPage canWrite={rolesOf(caps).author} />}
-          {hash.startsWith("#/reports/") && <ReportEditPage key={hash} noteId={hash.slice("#/reports/".length)} userId={me.id} />}
-          {hash === "#/permissions" && <PermissionsPage />}
-          {hash === "#/audit" && <AuditPage />}
-          {hash === "#/operations" && <OperationsPage />}
-          {hash === "#/projects" && <ProjectsPage isManager={rolesOf(caps).manager} />}
-          {hash === "#/formulations" && <FormulationTablePage canWrite={rolesOf(caps).author} userId={me.id} />}
-          {hash === "#/analytics" && <ComparisonPage userId={me.id} canWrite={rolesOf(caps).author} />}
-          {hash === "#/catalog" && <CatalogPage userId={me.id} canWrite={rolesOf(caps).author} />}
-          {hash.startsWith("#/experiments/") && <ExperimentDetailPage key={hash} experimentId={hash.slice("#/experiments/".length)} userId={me.id} canWrite={rolesOf(caps).author} />}
-          {hash === "#/templates" && <TemplatesPage canWrite={rolesOf(caps).author} />}
-        </>
-      )}
+      <Workspace w={ws} render={screenFor} />
       {/* 흐린 타일 안내(A-46). 늘 있는 알림 영역이라야 화면 읽기 프로그램이 바뀐 글을 읽는다 */}
       <p role="status" aria-live="polite" className="toast">{notice}</p>
     </>

@@ -5,6 +5,7 @@ import { copyNote } from "../clipboard/copy";
 import { ExportPanel } from "../exports/ExportPanel";
 import { todaySeoul } from "../daily-notes/api";
 import { experimentsLine, Revision } from "../reviews/api";
+import { useTab } from "../workspace/Workspace";
 
 type Diff = {
   fields: { field: string; before: unknown; after: unknown }[];
@@ -59,6 +60,9 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
   }
 
   const snap = selected?.snapshot;
+  const tab = useTab();
+
+  useEffect(() => { if (snap?.display_number) tab?.setTitle(snap.display_number); }, [snap?.display_number]);
 
   return (
     <main className="page">

@@ -10,6 +10,8 @@ import { ExperimentCombobox } from "./ExperimentCombobox";
 import { FormulationEntry, slotName } from "./FormulationEntry";
 import { FormulationPicker, Pick } from "./FormulationPicker";
 import { ColumnsBody, ResultTable, SaveResult } from "./ResultTable";
+import { DROP_EVENT, type DropDetail } from "../workspace/formulationDrag";
+import { useTab } from "../workspace/Workspace";
 
 type Field = "title" | "purpose" | "method" | "conclusion";
 
@@ -45,8 +47,14 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const savedRef = useRef<Fields>({ title: "", purpose: "", method: "", conclusion: "" });
   const chain = useRef<Promise<unknown>>(Promise.resolve()); // 쓰기는 앞 요청이 끝난 뒤 하나씩(row_version 하나로 직렬화)
   const seq = useRef(0);
+  const tab = useTab();
+  const formRef = useRef<HTMLElement>(null);
+  const placeRef = useRef<(slot: Slot, ids: string[], runId?: string, runNo?: number, fromDrop?: boolean) => Promise<boolean>>(async () => false);
+
+  const busyRef = useRef(0);
 
   expRef.current = exp;
+  busyRef.current = busy;
 
   function apply(e: Experiment) {
     verRef.current = e.row_version;
@@ -90,6 +98,42 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   useEffect(() => { load(); }, [experimentId]);
 
   const writable = !!exp && canWrite && exp.owner.id === userId;
+
+  useEffect(() => { if (exp) tab?.setTitle(exp.code); }, [exp?.code]);
+
+  // 배합표 행 끌어다 놓기(T34): 집어 놓기와 같은 place()를 부른다
+  useEffect(() => {
+    const el = formRef.current;
+
+    if (!el || !writable) return;
+
+    const onDrop = (ev: Event) => {
+      // SAFETY: DROP_EVENT는 startFormulationDrag만 CustomEvent<DropDetail>로 보내고, target은 놓을 자리 요소다.
+      const { items, projectId, done } = (ev as CustomEvent<DropDetail>).detail;
+      // SAFETY: 위와 같다.
+      const d = (ev.target as Element).closest<HTMLElement>("[data-formulation-drop]")?.dataset;
+      const e = expRef.current;
+      const slot = e?.slots.find((x) => x.id === d?.slotId);
+
+      if (!e || !slot || busyRef.current > 0) return done(false); // 버튼과 같은 잠금
+
+      if (projectId !== e.project_id) {
+        setLinkMsg("다른 프로젝트의 배합은 놓을 수 없습니다.");
+
+        return done(false);
+      }
+
+      const run = d?.runId ? e.runs.find((r) => r.id === d.runId) : undefined;
+
+      if (d?.runId && !run) return done(false);
+
+      void placeRef.current(slot, items.map((i) => i.id), run?.id, run?.run_no, true).then(done);
+    };
+
+    el.addEventListener(DROP_EVENT, onDrop);
+
+    return () => el.removeEventListener(DROP_EVENT, onDrop);
+  }, [state, writable]);
 
   useEffect(() => {
     if (!exp || !writable) return;
@@ -192,12 +236,16 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
     return r.unresolved;
   }
 
-  const place = async (slot: Slot, ids: string[], runId?: string, runNo?: number) => {
+  const place = async (slot: Slot, ids: string[], runId?: string, runNo?: number, fromDrop = false) => {
     const r = await link({ slot_id: slot.id, formulation_ids: ids, run_id: runId },
       (n) => (runId ? `No.${runNo}의 ${slotName(slot)} 칸에 놓았습니다.` : `${n}개를 ${slotName(slot)} 칸에 넣었습니다.`));
 
-    if (r) setPicked([]);
+    if (r && !fromDrop) setPicked([]); // 끌어다 놓기는 집어 둔 선택을 건드리지 않는다
+
+    return !!r;
   };
+
+  placeRef.current = place;
 
   async function doSubmit() {
     setConfirm(null);
@@ -211,7 +259,10 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
     const r = await write(() => discardExperiment(experimentId, reason.trim(), newRequestKey()).then(() => true));
 
-    if (r) location.hash = "#/catalog";
+    if (r) {
+      tab?.close();
+      location.hash = "#/catalog";
+    }
   }
 
   async function doLoad() {
@@ -293,7 +344,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       {text("method", "방법 및 조건")}
       {text("conclusion", "고찰 및 결론")}
 
-      <section aria-label="배합" className="panel">
+      <section aria-label="배합" className="panel" ref={formRef}>
         <h2>배합</h2>
         <p role="status" aria-label="빈 칸 경고">
           {exp.warnings.length > 0 && `배합이 빈 칸이 ${exp.warnings.length}개 있습니다. 결과 입력 전에 채우세요.`}
@@ -303,7 +354,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
             <tr>
               <th scope="col">No.</th>
               {exp.slots.map((s, i) => (
-                <th scope="col" key={`${s.id}:${s.name}`}>
+                <th scope="col" key={`${s.id}:${s.name}`} {...(writable ? { "data-formulation-drop": "", "data-slot-id": s.id } : {})}>
                   <input aria-label={`칸 ${i + 1} 이름`} placeholder="배합" defaultValue={s.name} readOnly={!writable} maxLength={50}
                     onBlur={(e) => {
                       const v = e.currentTarget.value;
@@ -332,7 +383,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                   const f = r.formulations[s.id];
 
                   return (
-                    <td key={s.id}>
+                    <td key={s.id} {...(writable ? { "data-formulation-drop": "", "data-slot-id": s.id, "data-run-id": r.id } : {})}>
                       {f ? <>{f.code} v{f.version_no}{f.latest_version_no > f.version_no && ` · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
                       {writable && f && (
                         <> <button type="button" disabled={working} aria-label={`No.${r.run_no} ${slotName(s)} 비우기`}

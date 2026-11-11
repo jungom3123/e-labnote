@@ -538,6 +538,19 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 > **T33 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 493 passed·9 skipped, `makemigrations --check` 변경 없음. `ELN_TEST_PG=1`은 비교 표 시험 파일 2개만 돌려 23 passed(PG 전체는 미실행). `ops/restore/test_upgrade.sh`는 옛 데이터 변환이 없어 대상이 아니며 커밋 전 실행에서 통과했다. e2e 전체 73 passed, secret scan 0건. 명세와 달리 구현한 점 — pivot·CSV는 요청키 없음·저장 명령은 요청키 필수, `comparison.exported` 대상 `ResourceRef("comparison", UUID(int=0))`, 권한 검사가 본문 검사보다 먼저(PUT은 소유자 404·403이 `expected_row_version` 형식 검사 400보다 먼저), 직접 입력 셀 키 정규화, 조회 사이 배합 연결이 바뀐 차시 건너뛰기, `row_count`는 500행 자르기 전 개수, 기존 보안 시험 하나의 이름·범위 변경, 프론트 `api.postBlob`·직접 입력 칸 `aria-label` 단위 포함·피벗 호출 조건·삭제 404 처리 — 는 [명세 12장](../design/t33-result-comparison-spec.md)에 적었다. 결정 O-47~O-51(명세 초안)은 A-90~A-94로 확정, 남은 결정 필요 없음. 문서는 명세 10장대로 같은 날 갱신했다.
 
+#### T34. 탭·분할·배율 + 배합 끌어다 놓기
+
+- **요구사항:** FR-033(A-96~A-99), FR-030·FR-029(A-50 드롭), NFR-006, FR-010(A-40), AT-132~AT-136 · **선행:** T29·T30 · **설계:** [T34 작업 공간 명세](../design/t34-workspace-tabs-spec.md)(구현 모델 D-40, 초안 O-52~O-55 → A-96~A-99, 구현 편차 12장)
+- **경로(백엔드):** 없음 · **(프론트):** 새 폴더 `frontend/src/features/workspace/`(`state.ts`, `state.test.ts`, `Workspace.tsx`, `TabBar.tsx`, `formulationDrag.ts`), 고침 `main.tsx`(`screenFor(hash)`·로그아웃 때 지우기), `features/nav/TopBar.tsx`(둘째 줄), `styles.css`, `features/daily-notes/NoteCard.tsx`, `features/analytics/ComparisonPage.tsx`, `features/reports/ReportEditPage.tsx`, `features/history/NoteHistoryPage.tsx`, `features/formulation-table/FormulationTablePage.tsx`, `features/experiments/ExperimentDetailPage.tsx`, `features/assets/AssetsPanel.tsx`·`features/operations/OperationsPage.tsx`(보일 때만 주기 요청)
+- **인터페이스:** `useTab(): TabApi | null`(`split`·`visible`·`setTitle`·`setDirty`·`close`), `DROP_EVENT = "eln:formulation-drop"`·`startFormulationDrag(e, items, projectId, done)`·놓을 자리 `data-formulation-drop`, `state.ts`의 `tabKey`·`open`·`close`·`toggleSplit`·`setRatio`·`setZoom`·`load`·`dump`. 서버 끝점·권한 변경 없음(끌기는 `POST /experiments/{eid}/formulation-links` 그대로)
+- **시험 파일:** 새 파일 vitest `frontend/src/features/workspace/state.test.ts`(AT-135), e2e `frontend/tests/e2e/workspace-tabs.spec.ts`(AT-132~AT-135), `frontend/tests/e2e/formulation-drop.spec.ts`(AT-136), 기존 `report-page.spec.ts`에 새로 고침 한 번(A-98)
+- [x] 시험: 탭 열기·전환·상태 유지·새로 고침·닫기·8개 한도, 탭 키보드·이름, 분할·경계선·배율·휴대폰, `sessionStorage` 저장·지우기·깨진 값, 배합 끌어다 놓기(여러 행·차시 칸·422·취소·다른 프로젝트·배율 60 %).
+- [x] 구현: 작업 공간(탭 줄·한 칸/두 칸·경계선·칸별 배율·탭별 새로 고침·미저장 확인), 배합 끌어다 놓기(분할 중 선택 칸·번호 칸 끌기, 실험 배합 칸 머리글·차시 칸에 놓기).
+- [x] 검증: `(cd frontend && npm run typecheck && npm run lint && npx vitest run && npm run test:e2e) && git diff --stat backend/`(백엔드 변경 없음 확인, 회귀 `pytest -q` 한 번)
+- [x] 커밋: (기입)
+
+> **T34 작업 기록 (2026-11-11):** 시험 결과(SQLite, 2026-11-11): 백엔드 `pytest -q` 493 passed·9 skipped, `makemigrations --check` 변경 없음, `test_upgrade.sh` 통과, secret scan 0건, 프론트 typecheck·lint 오류 0, vitest 23 passed, e2e 전체 83 passed. 명세와 달리 구현한 점 — `TabApi.visible`과 보일 때만 도는 주기 요청(`AssetsPanel` 2초·`OperationsPage` 30초, 백업 진행 5초는 그대로), 렌더 중 `open(state, hash)`로 보기 끌어내기와 방금 닫은 탭 재열기 방지, `NoteCard` 미저장에 `auth` 포함·로그아웃 때 저장 멈춤 플래그, 마지막 탭 Delete 뒤 홈 첫 타일 포커스, `forget()`의 스크롤·nonce 정리, `aria-controls`는 보이는 탭에만, 칸 초점은 DOM 캡처 리스너, 분할을 풀어도 배율 유지, 끌기 세부(`pointerId`·선택 유지·쓰기 중 놓기 무시 등), 서버 422 문구 `한 행의 한 칸에는…`, e2e 준비의 `GET` 뒤 `PUT …/slots`, 기존 e2e 하나(`report-page.spec.ts`) 수정 — 는 [명세 12장](../design/t34-workspace-tabs-spec.md)에 적었다. 결정 O-52~O-55(명세 초안)는 A-96~A-99로 확정, 남은 결정 필요 없음. 문서는 명세 10장대로 같은 날 갱신했다.
+
 ## 8. 개발 순서와 병렬화 경계
 
 T01→T02→T03→T04를 기본 기반으로 삼고, T05는 권한 계약 이후 독립 작업 가능하다. T06 원본 보관과 T07~T09 노트 흐름은 파일·권한 계약을 먼저 고정한다. 검색·내보내기는 불변 버전 모델이 나온 뒤 만든다. T13 복구는 MVP 출시 전에 반드시 완료한다.

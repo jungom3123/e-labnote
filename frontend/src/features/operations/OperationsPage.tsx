@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { Bars, Meter, Sparkline, type Level } from "./charts";
+import { useTab } from "../workspace/Workspace";
 
 type Status = Level;
 
@@ -239,7 +240,11 @@ export function OperationsPage() {
   }, [running]);
 
   // 화면이 보이는 동안 30초마다 상태 카드만 다시 읽는다(DB 응답 시간 추세용). 실패는 다음 주기에 다시 시도한다.
+  const visible = useTab()?.visible ?? true; // 숨은 탭에서는 멈춘다(A-98)
+
   useEffect(() => {
+    if (!visible) return;
+
     const refresh = () => {
       if (document.visibilityState === "visible") loadStatus().catch(() => undefined);
     };
@@ -251,7 +256,7 @@ export function OperationsPage() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
+  }, [visible]);
 
   async function refreshTargets() {
     setError("");
