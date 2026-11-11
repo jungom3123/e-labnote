@@ -1,8 +1,8 @@
 # T33 측정 결과 비교 구현 명세
 
-> 설계 제안(미구현 · 확정 결정 A-90~A-94 반영 · 구현 모델 D-39 · 남은 결정 필요 없음, 11장) · 갱신: 2026-11-11 · 관련: [기획안 구현 계획 §1 측정 결과·§2·§4 T33·§8.1](../plans/sketch-pages-plan.md), [결정 기록 A-50·A-52·A-55·A-56·A-61·A-62·A-69·A-72·A-74·A-78·A-80~A-82·A-89·A-90~A-94·D-33·D-36·D-37·D-39](../decisions/decision-log.md), [T31 명세](t31-experiment-results-spec.md), [T30 명세](t30-experiment-page-spec.md), [T28 명세](t28-measurement-items-spec.md), [T29 명세](t29-formulation-page-spec.md), [T35 명세 §3](t35-minimal-permissions-spec.md), [PRD FR-032·FR-024](../product/prd.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md)
+> 설계 제안(확정 결정 A-90~A-94 반영, 구현 2026-11-11·편차는 12장, 구현 모델 D-39, 남은 결정 필요 없음, 11장) · 갱신: 2026-11-11 · 관련: [기획안 구현 계획 §1 측정 결과·§2·§4 T33·§8.1](../plans/sketch-pages-plan.md), [결정 기록 A-50·A-52·A-55·A-56·A-61·A-62·A-69·A-72·A-74·A-78·A-80~A-82·A-89·A-90~A-94·D-33·D-36·D-37·D-39](../decisions/decision-log.md), [T31 명세](t31-experiment-results-spec.md), [T30 명세](t30-experiment-page-spec.md), [T28 명세](t28-measurement-items-spec.md), [T29 명세](t29-formulation-page-spec.md), [T35 명세 §3](t35-minimal-permissions-spec.md), [PRD FR-032·FR-024](../product/prd.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md)
 
-백엔드와 프론트엔드가 **병렬로** 작업하기 위한 작업 지시서다. 둘 사이의 계약은 5장(API 계약)이며, 프론트는 5장의 JSON을 Playwright `route`로 스텁해 먼저 만들 수 있다. 확정 결정(A-56 "측정 결과 화면 → 배합 × 측정 항목 비교 표", A-62 단위가 다르면 다른 항목, A-69 초안은 작성자만·제출 뒤 로그인 전원, A-81 셀 원문 그대로, A-82 행 전체 이름 `실험번호#번호` + 배합 열)을 코드 단위로 옮긴 것이다. 이 명세 초안의 결정 필요 다섯 가지(O-47~O-51)는 **2026-11-11 책임자가 A-90(요약은 남기고 그래프는 없앤다)·A-91(저장한 표는 전원 열람·만든 사람만 수정)·A-92(살아 있는 보기 + 행 하나씩 빼기)·A-93(직접 입력 행)·A-94(CSV)로 확정**했고 11장에 반영 내용을 적었다. 구현 모델은 **D-39(설계 제안)**이다. 이 명세는 코드를 읽고 썼을 뿐 **아무것도 실행하지 않았다.**
+백엔드와 프론트엔드가 **병렬로** 작업하기 위한 작업 지시서다. 둘 사이의 계약은 5장(API 계약)이며, 프론트는 5장의 JSON을 Playwright `route`로 스텁해 먼저 만들 수 있다. 확정 결정(A-56 "측정 결과 화면 → 배합 × 측정 항목 비교 표", A-62 단위가 다르면 다른 항목, A-69 초안은 작성자만·제출 뒤 로그인 전원, A-81 셀 원문 그대로, A-82 행 전체 이름 `실험번호#번호` + 배합 열)을 코드 단위로 옮긴 것이다. 이 명세 초안의 결정 필요 다섯 가지(O-47~O-51)는 **2026-11-11 책임자가 A-90(요약은 남기고 그래프는 없앤다)·A-91(저장한 표는 전원 열람·만든 사람만 수정)·A-92(살아 있는 보기 + 행 하나씩 빼기)·A-93(직접 입력 행)·A-94(CSV)로 확정**했고 11장에 반영 내용을 적었다. 구현 모델은 **D-39(설계 제안)**이다. 이 명세는 코드를 읽고 썼을 뿐 **아무것도 실행하지 않았다.** 구현(2026-11-11)과 시험 결과는 12장에 적었다.
 
 ## 0. 작업 분담과 파일 범위 (모듈 경계)
 
@@ -409,3 +409,31 @@ createComparison(name, def, key) → Comparison   updateComparison(id, version, 
 | **A-94** (O-51) | 내보내기는 **CSV(UTF-8 BOM)** | 4.7, 5.2, 7.2 ⑥, AT-128. 임시 기준 그대로 확정 |
 
 남은 결정 필요 항목은 없다. 새로 생긴 "확인 필요"(코드 확인이면 풀리는 것, 책임자 결정 아님)는 둘이다: `ResourceRef`가 ID 없는 대상을 받는지(4.8), API 클라이언트가 JSON 아닌 응답을 돌려주는지(7.2 ⑥).
+
+## 12. 구현 편차 (2026-11-11)
+
+구현하면서 위 장들과 다르게 하거나 위 장에서 "확인 필요"로 남긴 것을 정한 점이다. 모두 **설계 제안**(D-39의 세부)이다.
+
+| # | 곳 | 구현 |
+|---|---|---|
+| 1 | 5.1·5.2 요청키 | `POST /comparisons/pivot`·`/comparisons/pivot.csv`는 요청키(`Idempotency-Key`)를 받지 않는다(조회). `POST`·`PUT`·`DELETE /comparisons…`는 요청키가 **필수**다. `POST /comparisons`는 201과 `ComparisonView` 전체를 돌려주고, `DELETE`는 204다 |
+| 2 | 4.8 `comparison.exported` 대상 | "확인 필요" 해소: `ResourceRef`는 UUID를 요구한다. 내보내기는 대상 ID가 없으므로 `ResourceRef("comparison", UUID(int=0))`(모두 0인 UUID)를 쓴다 |
+| 3 | 3장·5장 검사 순서 | 권한 검사가 본문 검사(422)보다 먼저다 — 피벗은 `catalog.read`, CSV는 `exports.create`, 만들기는 `measurements.manage`를 본문을 읽기 전에 판정한다. `PUT`은 표 조회(404)와 만든 사람 검사(403)를 `expected_row_version` 형식 검사(400)보다 먼저 한다. 버전 불일치는 그대로 409 |
+| 4 | 5.1 직접 입력 셀 키 | 셀 키는 UUID로 정규화한다(대문자·하이픈 없는 꼴도 받아 표준 소문자 꼴로 저장). UUID가 아닌 키는 "표에 없는 항목입니다."와 같은 422 |
+| 5 | 4.2 실험 행 | 차시를 찾는 조회와 칸 연결을 읽는 조회 사이에 배합 연결이 바뀌어 요청 배합에 더는 걸리지 않는 차시는 건너뛴다(오류 없이) |
+| 6 | 4.2·5.1 `row_count` | `formulations[].row_count`는 뺀 행을 제외하고 **500행 자르기 전**에 센다(잘려도 그 배합의 실제 행 수를 알린다) |
+| 7 | 8장 기존 시험 교체 | `security/test_experiment_permissions.py`의 초안 누출 시험은 옛 집계 대신 피벗을 부르려 했으나, 그 시험의 실험(`cast`)에 배합이 없어 피벗에 걸리지 않는다. 그래서 시료·로트 추적 확인만 남기고 이름을 `test_draft_does_not_leak_to_samples_trace_and_notes`로 바꿨다. 피벗에서 초안이 새지 않음은 `security/test_comparison_permissions.py`(AT-126)가 확인한다 |
+| 8 | 7.2 ⑥ CSV 받기 | "확인 필요" 해소: 기존 API 클라이언트는 JSON만 돌려주므로 `frontend/src/api/client.ts`에 원본 응답을 Blob으로 돌려주는 `api.postBlob`을 더했다(CSRF 처리는 기존 `post`와 같다) |
+| 9 | 7.2 ④ 직접 입력 칸 이름 | 셀 입력의 `aria-label`에 단위를 넣는다: `{행 이름} {항목명 (단위)}`(머리글과 같은 표기 — 이름이 같고 단위가 다른 두 열을 구분하기 위해) |
+| 10 | 7.2 피벗 호출 조건 | 배합·항목·직접 입력 행 중 **하나라도** 있으면 피벗을 부른다(명세는 "배합도 직접 입력 행도 없으면 부르지 않음") — 항목만 넣은 상태에서도 열 머리글이 응답대로 보이게 |
+| 11 | 7.2 ① 삭제 | 삭제 요청이 404면(다른 창에서 이미 지움) 오류로 보이지 않고 지워진 것으로 처리한다 |
+
+**확인 필요 둘 해소:** 4.8의 `ResourceRef`(2행), 7.2 ⑥의 JSON 아닌 응답(8행).
+
+**시험 결과(2026-11-11):**
+
+- 백엔드(SQLite): `pytest -q` 493 passed, 9 skipped.
+- `ELN_TEST_PG=1`(내장 PostgreSQL): 비교 표 시험 파일 2개(`test_comparisons.py`·`security/test_comparison_permissions.py`)만 돌려 23 passed — PG 전체는 미실행.
+- `manage.py makemigrations --check`: 변경 없음.
+- `bash ops/restore/test_upgrade.sh`: 실행 결과 기록 없음(옛 데이터 변환이 없어 대상 아님, 2.3).
+- e2e: `npx playwright test` 전체 73 passed(SQLite). `ops/restore/test_upgrade.sh` 통과, secret scan 0건.

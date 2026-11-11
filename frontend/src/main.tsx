@@ -10,7 +10,7 @@ import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { ExperimentDetailPage } from "./features/experiments/ExperimentDetailPage";
 import { CatalogPage } from "./features/catalog/CatalogPage";
 import { FormulationTablePage } from "./features/formulation-table/FormulationTablePage";
-import { AnalyticsPage } from "./features/analytics/AnalyticsPage";
+import { ComparisonPage } from "./features/analytics/ComparisonPage";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { ReportEditPage } from "./features/reports/ReportEditPage";
@@ -152,7 +152,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
           {hash === "#/operations" && <OperationsPage />}
           {hash === "#/projects" && <ProjectsPage isManager={rolesOf(caps).manager} />}
           {hash === "#/formulations" && <FormulationTablePage canWrite={rolesOf(caps).author} userId={me.id} />}
-          {hash === "#/analytics" && <AnalyticsPage />}
+          {hash === "#/analytics" && <ComparisonPage userId={me.id} canWrite={rolesOf(caps).author} />}
           {hash === "#/catalog" && <CatalogPage userId={me.id} canWrite={rolesOf(caps).author} />}
           {hash.startsWith("#/experiments/") && <ExperimentDetailPage key={hash} experimentId={hash.slice("#/experiments/".length)} userId={me.id} canWrite={rolesOf(caps).author} />}
           {hash === "#/templates" && <TemplatesPage canWrite={rolesOf(caps).author} />}

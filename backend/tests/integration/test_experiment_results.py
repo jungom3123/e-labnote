@@ -433,17 +433,33 @@ def test_register_sample_rejects_codes_the_result_table_uses(fx):
         assert cat.register_sample(fx.w, {"experiment_id": str(fx.eid), "code": code}, meta())
 
 
-def test_analytics_uses_only_decimals_and_survives_text_values(fx):
-    from apps.analytics.services import aggregate_measurements
+def link_runs(fx):
+    """fx의 차시 둘에 새 배합 하나(상도 표)를 붙이고 비교 표 조회 함수 pv(actor, *item_ids)와 배합 ID를 돌려준다."""
+    from apps.analytics import comparisons as cmp
+    from apps.catalog import services as cat
+    from apps.catalog.models import ExecutionFormulation, FormulationVersion
+    from tests.integration.test_formulation_tables import issue, new_table
 
+    t = new_table(fx.world, "상도", "상도", "U")
+    r = issue(fx.world, t["id"])
+    fid = r.get("formulation_id") or r["id"]
+    v = cat.create_formulation_version(fx.w, fid, {"registration_status": "REFERENCE_ONLY"}, meta())
+    for run in fx.runs:
+        ExecutionFormulation.objects.create(execution_id=run, slot_id="s1", formulation_version=FormulationVersion.objects.get(id=v.id))
+
+    def pv(actor, *items):
+        return cmp.pivot(actor, cmp.clean({"formulation_ids": [str(fid)], "item_ids": list(items), "excluded_run_ids": [], "manual_rows": []}))
+
+    return pv
+
+
+def test_pivot_summary_uses_only_decimals_and_survives_text_values(fx):
     cols(fx, 0, extra=[fx.gard])
     cells(fx, 1, (0, fx.visc, "10.7"), (1, fx.visc, "<5"), (0, fx.gard, "Z6"), (0, fx.look, "우수"))
-    q = {"project_id": str(fx.world.project), "metric_name": "점도"}
-    r = aggregate_measurements(fx.w, q)
-    assert [p["value"] for p in r["points"]] == ["10.7"] and r["excluded"] == {"BELOW_LIMIT": 1}
-    assert r["summary"] == [{"unit": "cP", "count": 1, "min": "10.7", "max": "10.7", "mean": "10.7"}]
-    r = aggregate_measurements(fx.w, {**q, "metric_name": "Gardner"})
-    assert [p["value"] for p in r["points"]] == ["Z6"] and r["summary"] == []
-    assert aggregate_measurements(fx.w, {**q, "metric_name": "외관"})["summary"] == []
+    pv = link_runs(fx)
+    p = pv(fx.w, fx.visc, fx.gard, fx.look)
+    assert p["summary"] == {fx.visc: {"count": 1, "min": "10.7", "max": "10.7", "mean": "10.7"}}  # 한계 표기·글자·등급은 요약에서 뺀다
+    assert p["rows"][0]["cells"][fx.gard]["value"] == "Z6" and p["rows"][1]["cells"][fx.visc]["status"] == "BELOW_LIMIT"
     cells(fx, 2, (1, fx.visc, "N/D"))
-    assert aggregate_measurements(fx.w, q)["excluded"] == {"NOT_MEASURED": 1}
+    p = pv(fx.w, fx.visc)
+    assert p["summary"][fx.visc]["count"] == 1 and p["rows"][1]["cells"][fx.visc]["status"] == "NOT_MEASURED"

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { asKind, createItem, itemKey, errorText, itemLabel, searchItems, splitOptions, useSubmitKey, type Item } from "./api";
 
 /** 항목 검색(200 ms 디바운스) + 없으면 바로 새 항목 만들기. */
-export function ItemPicker({ taken, onPick, onCreated }: { taken: string[]; onPick: (i: Item) => void; onCreated: () => void }) {
+export function ItemPicker({ taken, onPick, onCreated, canCreate = true }: { taken: string[]; onPick: (i: Item) => void; onCreated: () => void; canCreate?: boolean }) {
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Item[]>([]);
   const [making, setMaking] = useState(false);
@@ -70,14 +70,14 @@ export function ItemPicker({ taken, onPick, onCreated }: { taken: string[]; onPi
               </li>
             );
           })}
-          {!exact && (
+          {canCreate && !exact && (
             <li>
               <button type="button" onClick={() => setMaking(true)}>"{q.trim()}" 새 항목 만들기</button>
             </li>
           )}
         </ul>
       )}
-      {making && (
+      {canCreate && making && (
         <div className="panel quiet">
           <label>새 항목 단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
           <label>새 항목 종류

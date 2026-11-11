@@ -52,6 +52,24 @@ export const api = {
   patch: <T>(path: string, body: JsonBody, key: string, extra: Record<string, string> = {}) =>
     request<T>("PATCH", path, body, { ...keyed(key), ...extra }),
   del: <T>(path: string, key: string) => request<T>("DELETE", path, undefined, keyed(key)),
+  // JSON 본문을 보내고 JSON이 아닌 응답(CSV 등)을 Blob으로 받는다.
+  postBlob: async (path: string, body: JsonBody): Promise<Blob> => {
+    if (!csrfToken()) await fetch("/api/v1/auth/csrf", { credentials: "same-origin" });
+
+    const res = await fetch(`/api/v1${path}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+      const e = (await res.json().catch(() => null))?.error;
+      throw new ApiError(res.status, e?.code ?? "UNKNOWN", e?.message ?? "요청을 처리할 수 없습니다.", e?.fields);
+    }
+
+    return res.blob();
+  },
   // 원시 바이트 전송(업로드). JSON 본문이 아니다.
   putBytes: async (path: string, data: Blob) => {
     const res = await fetch(`/api/v1${path}`, {

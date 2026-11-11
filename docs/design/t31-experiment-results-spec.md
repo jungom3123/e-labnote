@@ -18,7 +18,7 @@
 
 **목표.** 실험 상세(SC-15)에 **결과 데이터 표**를 넣는다. 행 = 차시(`ExecutionRecord`, T30), 열 = 실험이 고른 **측정 템플릿 버전의 항목** + 실험에서 **더 넣은 항목**, 셀 = 입력한 글자 그대로(숫자·`<5` 같은 한계 표기·등급·글자·기호, A-81), 빈칸 허용(A-50). 값은 기존 `Sample`·`MeasurementResult`에 저장해 분석(`apps/analytics`)·로트 추적·`GET /samples`가 그대로 동작한다. 측정 항목 종류 **TEXT**를 더하고(A-64) 결과 값 제약을 바꾼다(2.2). `MeasurementResult.item`을 NOT NULL로 만든다.
 
-**범위 밖 — 뒤 작업.** 비교 표·피벗·`analytics` 교체(**T33**), 보고서 발췌(**T32** — 구현 2026-11-11, [T32 명세](t32-report-page-spec.md)), 끌어다 놓기·탭(**T34**), 프로젝트별 기본 측정 템플릿(A-79로 **두지 않음**), 방법·조건·출처 위치(`method`·`conditions`·`source_locator` — 옛 끝점만), 엑셀 붙여넣기·내보내기, `metric_name`·`unit` 열 삭제(T33 뒤 `Collection` 정리 때), 원료 로트(A-70). 미구현 기능의 메뉴·자리 표시는 만들지 않는다.
+**범위 밖 — 뒤 작업.** 비교 표·피벗·`analytics` 교체(**T33** — 구현 2026-11-11, 옛 집계 삭제(A-90), [T33 명세](t33-result-comparison-spec.md)), 보고서 발췌(**T32** — 구현 2026-11-11, [T32 명세](t32-report-page-spec.md)), 끌어다 놓기·탭(**T34**), 프로젝트별 기본 측정 템플릿(A-79로 **두지 않음**), 방법·조건·출처 위치(`method`·`conditions`·`source_locator` — 옛 끝점만), 엑셀 붙여넣기·내보내기, `metric_name`·`unit` 열 삭제(T33 뒤 `Collection` 정리 때), 원료 로트(A-70). 미구현 기능의 메뉴·자리 표시는 만들지 않는다.
 
 ## 2. 데이터 모델·마이그레이션
 
@@ -121,6 +121,8 @@ Approver·다른 Author·REVIEW_ONLY·비로그인의 오류 코드는 T30 5장�
 - `register_sample`(`POST /samples`): 가드 없음. 옛 끝점이 `R1`을 먼저 만들어도 표가 `get_or_create`로 그 시료를 쓴다(무해).
 
 ### 4.6 분석(`apps/analytics`) 유지
+
+> **T33 구현(2026-11-11):** 아래 옛 집계(`aggregate_measurements`·`/analytics/*`)는 A-90으로 삭제됐다. 비교 표 요약은 T33이 `item` 기준·`MEASURED` 숫자만으로 다시 계산한다([T33 명세](t33-result-comparison-spec.md) 4.6).
 
 분석의 집계 대상 = **`MEASURED`이고 `value_decimal`이 있는 행**. `aggregate_measurements`는 이미 `MEASURED`가 아닌 행을 `excluded`로 세므로 `BELOW_LIMIT`·`NOT_MEASURED`(글자)는 자동 제외된다. GRADE·TEXT의 `MEASURED`(`decimal None`)가 `summary`의 `min()`을 깨뜨리므로 **두 줄 변경**: `values = [pt["decimal"] for pt in points if pt["unit"] == unit and pt["decimal"] is not None]`, 비면 그 단위 요약을 건너뛴다. `points[].value`(원문)는 그대로 돌려준다. `list_metrics`는 `metric_name` 집합이라 표가 스냅샷을 넣으므로 그대로 동작한다. T33이 `item` 기준으로 교체할 때까지의 최소 변경이다.
 
@@ -258,12 +260,12 @@ saveCells(id, version, cells: { run_id; item_id; value: string | null }[], key) 
 | **`item` NOT NULL 전환이 운영 DB에서 실패**(0004 뒤 옛 끝점으로 들어온 결과) | 0007 ②가 같은 규칙으로 먼저 채운다. `test_upgrade.sh`가 미연결 결과를 심어 2A·2B에서 확인. 적용 전 백업 |
 | **CHECK 교체로 옛 행이 걸림** | 새 CHECK는 옛 CHECK보다 느슨하다(MEASURED에 `value_text`만, NOT_MEASURED·INVALID에 `decimal NULL`만 요구). AT-111이 옛 행 5종으로 확인 |
 | **글자·기호 입력 허용(A-81)으로 오타 숫자(`1O.7`)가 조용히 집계에서 빠짐** | 셀에 `집계 제외` 보조 글자(7.1 ③)와 `data-status`로 바로 보인다. 분석 `excluded`에 개수가 잡힌다. 거부는 결정에 반한다 |
-| **분석 화면 500**: 글자 값 `MEASURED`가 `summary` 계산을 깨뜨림 | 4.6의 2줄, AT-113. T33이 교체할 때까지 |
+| **분석 화면 500**: 글자 값 `MEASURED`가 `summary` 계산을 깨뜨림 | 4.6의 2줄, AT-113. T33이 교체할 때까지. **T33 구현(2026-11-11), 옛 집계 삭제(A-90)** |
 | **값 있는 차시의 배합 교체(A-80)로 값과 배합이 어긋남** | 책임자 결정. 감사기록 `(결과 유지)`로 뒤에 추적 가능. 보고서 사본(A-71)은 넣은 시점 값·배합을 보존 |
 | **차시 삭제로 값이 사라짐(A-80)** | 화면 확인 문구(개수), 감사기록에 개수·차시 이름. 옛 시료·로트가 있으면 여전히 409(규칙 10) |
 | **표용 시료에 옛 끝점이 중복 행을 넣음** → 셀이 둘 | 4.5 가드 422. 가드 전 데이터는 없다(표용 시료는 T31이 처음 만든다) |
 | **값 덮어쓰기로 이전 값 소실** | 감사기록 `results_changed`에 전·후 원문(200자, 넘치면 `…+N`). A-74와 같은 수준 |
-| **항목 이름·단위를 나중에 고치면** 열 머리글은 바뀌고 저장된 `metric_name`·`unit` 스냅샷은 옛 값 | 표는 마스터 값(열), 분석은 스냅샷(`metric_name`)을 쓰므로 둘이 달라 보일 수 있다. T33이 `item` 기준으로 통일. 지금은 D-33 ⑤ 그대로 |
+| **항목 이름·단위를 나중에 고치면** 열 머리글은 바뀌고 저장된 `metric_name`·`unit` 스냅샷은 옛 값 | 표는 마스터 값(열), 분석은 스냅샷(`metric_name`)을 쓰므로 둘이 달라 보일 수 있다. T33이 `item` 기준으로 통일. 지금은 D-33 ⑤ 그대로. **T33 구현(2026-11-11): 비교 표는 `item` 기준(마스터 값), 옛 집계 삭제(A-90)** |
 | **셀마다 `row_version` 증가** → 두 창이면 409 잦음 | 쓰는 사람은 만든 사람 하나(T30 10장과 같은 수용). 직렬 큐·다시 불러오기 |
 | **`ExperimentView`가 커짐**(셀 전부 포함) | 차시 수십 × 열 40 이하. 코드 주석 `shortcut: 보기 하나에 셀 전부, 차시 100개를 넘으면 결과 표를 따로 조회` |
 | PostgreSQL 미실행 | T30과 같은 제약. SQLite 결과만 적고 PG 미실행을 기록 |

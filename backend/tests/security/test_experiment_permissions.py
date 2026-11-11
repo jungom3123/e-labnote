@@ -83,8 +83,7 @@ def test_inactive_creator_draft_stays_hidden_but_kept(cast):
 
 # ---- 초안 실험이 새지 않아야 하는 곳 ----
 
-def test_draft_does_not_leak_to_samples_analytics_trace_and_notes(cast):
-    from apps.analytics.services import aggregate_measurements, list_metrics
+def test_draft_does_not_leak_to_samples_trace_and_notes(cast):
     from apps.catalog import services as cat
     from apps.core.errors import NotFoundError, ValidationFailedError
 
@@ -99,13 +98,10 @@ def test_draft_does_not_leak_to_samples_analytics_trace_and_notes(cast):
 
     ensure_item(w, "점도", "cP")
     cat.record_measurement(w, {"sample_id": str(sample), "metric_name": "점도", "value": "5", "unit": "cP", "value_status": "MEASURED"}, meta())
-    q = {"project_id": str(cast.world.project), "metric_name": "점도"}
-    assert len(cat.list_samples(w, cast.eid)) == 1 and len(aggregate_measurements(w, q)["points"]) == 1
-    assert len(cat.trace_lot(w, lot)["executions"]) == 1 and list_metrics(w, cast.world.project) == ["점도"]
+    assert len(cat.list_samples(w, cast.eid)) == 1 and len(cat.trace_lot(w, lot)["executions"]) == 1
     for who in (other, actor_for(cast.people["manager"])):
         with pytest.raises(NotFoundError):
             cat.list_samples(who, cast.eid)
-        assert aggregate_measurements(who, q)["points"] == [] and list_metrics(who, cast.world.project) == []
         assert cat.trace_lot(who, lot)["executions"] == []
     for call in (lambda: cat.register_sample(other, {"experiment_id": str(cast.eid), "code": "S2"}, meta()),
                  lambda: cat.record_execution(other, {"experiment_id": str(cast.eid), "executed_date": "2026-04-01"}, meta()),
@@ -114,7 +110,7 @@ def test_draft_does_not_leak_to_samples_analytics_trace_and_notes(cast):
             call()
     # 제출하면 모두에게 보인다
     ex().submit_experiment(w, cast.eid, 1, meta())
-    assert len(aggregate_measurements(other, q)["points"]) == 1 and len(cat.trace_lot(other, lot)["executions"]) == 1
+    assert len(cat.trace_lot(other, lot)["executions"]) == 1
     assert len(cat.list_samples(other, cast.eid)) == 1
 
 
