@@ -525,6 +525,19 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 > **T32 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 475 passed·9 skipped, `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과(대표 실험 `LINKED`·`NONE` 시드의 2A·2B 확인 포함). `ELN_TEST_PG=1`은 구현 1차(리뷰 수정 전) 전체 478 passed, 리뷰 수정 뒤에는 관련 시험 파일 4개만 돌려 67 passed(수정 뒤 PG 전체는 미실행). e2e: 73 passed(전체). 명세와 달리 구현한 점 — `PATCH /users/{uid}` 사유는 본문 `reason`, 검토자 후보 새 경로 `GET /reviewers`, `has_my_draft`는 현재 담당자일 때만, 목록 정렬 기준과 큰 열 미적재, 프로젝트 없는 보고서의 프로젝트 상태 검사 생략, `ExportJob.project_id` NULL 허용(`exports/0002`), 감사 조회의 프로젝트별 한계와 미제출 보고서 이벤트 숨김(보안 리뷰), 발췌 `insert_at` 범위 처리·노트 잠금·요청키 재전송, 목록 `q`·날짜 한도와 이니셜 동시 입력 422, 개정본 비교의 `schema 1`·`2` 정규화, 첫 계정 이니셜 절차, 화면 구성(타일 `보고서`, `#/reports/{id}`, `DailyWorkspace`·`cardStore` 삭제, 배합표 불러오기 창의 프로젝트 선택, 프로젝트 없는 보고서 인계 영역) — 는 [명세 12장](../design/t32-report-page-spec.md)에 적었다. 결정 O-40~O-43(명세 초안)은 A-83~A-86으로 확정, 새 O-44~O-46은 임시 기준으로 구현. 문서는 명세 10장대로 같은 날 갱신했다.
 
+#### T33. 측정 결과 비교
+
+- **요구사항:** FR-032(A-56 비교 표, A-90~A-94), FR-024(A-90: 그래프 삭제, 요약 행), AT-125~AT-131(AT-068·AT-069 대체) · **선행:** T28·T31 · **설계:** [T33 측정 결과 비교 명세](../design/t33-result-comparison-spec.md)(구현 모델 D-39, 초안 O-47~O-51 → A-90~A-94, 구현 편차 12장)
+- **경로(백엔드):** 새 파일 `backend/apps/analytics/{models,comparisons}.py` + `migrations/0001_initial.py`, `analytics/api.py`(경로 교체), 삭제 `analytics/services.py` · **(프론트):** 새 파일 `frontend/src/features/analytics/{ComparisonPage.tsx,api.ts}`, 삭제 `AnalyticsPage.tsx`, `main.tsx`, `features/measurements/ItemPicker.tsx`(`canCreate`), `api/client.ts`(`postBlob`)
+- **인터페이스:** `comparisons.clean(data)`(피벗·CSV·저장 공용 검사), `pivot(actor, definition)`, `to_csv(pivot)`, `_summary`·`_safe`. 끝점 `POST /comparisons/pivot`·`/comparisons/pivot.csv`, `GET·POST /comparisons`, `GET·PUT·DELETE /comparisons/{cid}`(계약은 명세 5장·12장, API 문서 §6). 새 action 없음, 정책 버전 그대로. 옛 `/analytics/*` 삭제
+- **시험 파일:** 새 파일 `backend/tests/integration/test_comparisons.py`(AT-125·AT-127·AT-128·AT-130·AT-131), `backend/tests/security/test_comparison_permissions.py`(AT-126), 기존 3곳을 피벗 호출로 교체(`test_experiment_results.py`, `security/test_experiment_results_permissions.py`, `security/test_experiment_permissions.py`), 삭제 `test_analytics.py`; e2e 새 파일 `frontend/tests/e2e/result-comparison.spec.ts`(AT-129), 삭제 `analytics.spec.ts`
+- [x] 시험: 피벗(차시 = 행·순서·배합 열·열 = 항목·단위 다른 열·`available_items`·한도·뺀 행), 공개 범위(남의 초안·내 초안·`VOID`·저장한 표를 남이 열 때·Approver·검토 전용), 저장·불러오기·버전·요청키·감사, CSV(BOM·인용·수식 주입·요약 네 줄), 요약(`MEASURED` 숫자만·유효숫자 6자리), 직접 입력 행(해석·한도·원문 저장).
+- [x] 구현: `SavedComparison`·마이그레이션 1개, 구성 검사·피벗·요약·CSV·저장 명령, 끝점 6개 경로, 비교 표 화면(배합·항목 넣기, 행 빼기·되돌리기, 직접 입력 행, 요약 행, 저장한 표, CSV).
+- [x] 검증: `(cd backend && .venv/Scripts/python -m pytest -q && .venv/Scripts/python manage.py makemigrations --check) && (cd frontend && npm run typecheck && npm run lint && npm run test:e2e)`
+- [x] 커밋: `feat: result comparison table with saved views, manual rows and CSV (T33, FR-032)`
+
+> **T33 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 493 passed·9 skipped, `makemigrations --check` 변경 없음. `ELN_TEST_PG=1`은 비교 표 시험 파일 2개만 돌려 23 passed(PG 전체는 미실행). `ops/restore/test_upgrade.sh`는 옛 데이터 변환이 없어 대상이 아니며 커밋 전 실행에서 통과했다. e2e 전체 73 passed, secret scan 0건. 명세와 달리 구현한 점 — pivot·CSV는 요청키 없음·저장 명령은 요청키 필수, `comparison.exported` 대상 `ResourceRef("comparison", UUID(int=0))`, 권한 검사가 본문 검사보다 먼저(PUT은 소유자 404·403이 `expected_row_version` 형식 검사 400보다 먼저), 직접 입력 셀 키 정규화, 조회 사이 배합 연결이 바뀐 차시 건너뛰기, `row_count`는 500행 자르기 전 개수, 기존 보안 시험 하나의 이름·범위 변경, 프론트 `api.postBlob`·직접 입력 칸 `aria-label` 단위 포함·피벗 호출 조건·삭제 404 처리 — 는 [명세 12장](../design/t33-result-comparison-spec.md)에 적었다. 결정 O-47~O-51(명세 초안)은 A-90~A-94로 확정, 남은 결정 필요 없음. 문서는 명세 10장대로 같은 날 갱신했다.
+
 ## 8. 개발 순서와 병렬화 경계
 
 T01→T02→T03→T04를 기본 기반으로 삼고, T05는 권한 계약 이후 독립 작업 가능하다. T06 원본 보관과 T07~T09 노트 흐름은 파일·권한 계약을 먼저 고정한다. 검색·내보내기는 불변 버전 모델이 나온 뒤 만든다. T13 복구는 MVP 출시 전에 반드시 완료한다.

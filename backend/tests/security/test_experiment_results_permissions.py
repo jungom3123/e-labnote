@@ -47,16 +47,16 @@ def test_submitted_table_is_readable_by_all_writable_by_owner_only(fx, make_user
     assert cells(fx, 3, (0, fx.visc, "6"))["row_version"] == 4  # 만든 사람은 제출 뒤에도 고친다 (A-72)
 
 
-def test_draft_results_stay_out_of_analytics_until_submitted(fx, make_user):
-    from apps.analytics.services import aggregate_measurements
+def test_draft_results_stay_out_of_comparison_until_submitted(fx, make_user):
+    from tests.integration.test_experiment_results import link_runs
 
     cols(fx, 0)
     cells(fx, 1, (0, fx.visc, "5"))
-    q = {"project_id": str(fx.world.project), "metric_name": "점도"}
+    pv = link_runs(fx)
     other = actor_for(make_user("author3"))
-    assert len(aggregate_measurements(fx.w, q)["points"]) == 1 and aggregate_measurements(other, q)["points"] == []
+    assert len(pv(fx.w, fx.visc)["rows"]) == 2 and pv(other, fx.visc)["rows"] == [] and pv(other, fx.visc)["summary"] == {}
     ex().submit_experiment(fx.w, fx.eid, 2, meta())
-    assert len(aggregate_measurements(other, q)["points"]) == 1
+    assert pv(other, fx.visc)["summary"][fx.visc]["count"] == 1
 
 
 def test_http_codes_and_project_state(fx, make_user):

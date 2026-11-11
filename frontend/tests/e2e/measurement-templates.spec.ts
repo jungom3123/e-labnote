@@ -12,7 +12,8 @@ test("측정 항목·측정 템플릿을 만들고 버전을 쌓은 뒤 사용 �
   await name.fill("점도");
   await panel.getByLabel("단위", { exact: true }).fill("cP");
   await panel.getByRole("button", { name: "측정 항목 만들기" }).click();
-  await expect(items).toContainText("점도 · cP · 숫자");
+  // 부분 문자열("RT점도 · cP")과 겹치지 않게 항목 이름이 "점도"인 줄만 센다
+  await expect(items.getByRole("listitem").filter({ hasText: /^점도 · cP · 숫자/ })).toHaveCount(1);
 
   await name.fill(" 점 도 ");
   await panel.getByLabel("단위", { exact: true }).fill(" cp ");

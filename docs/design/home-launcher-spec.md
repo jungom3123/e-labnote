@@ -94,7 +94,7 @@
 | `projects` | 프로젝트 | `#/projects` | 흐림 | 없음 | `/projects`는 전체 목록, 생성도 누구나(A-54). 생성해도 Author가 되지는 않음(A-57) | 서류 폴더 |
 | `catalog` | 실험·원료 | `#/catalog` | 흐림 | 없음 ~~`catalog.read` 또는 `notes.read`~~ | 자료·실험 열람은 로그인만. T30(2026-11-11): 화면 맨 위가 실험 목록, 상세는 `#/experiments/{id}`(전용 타일 없음 A-76, 타일·흐림 규칙 변화 없음) | 삼각 플라스크 |
 | `formulations` | 배합표 | `#/formulations` | 흐림 | 없음 ~~`notes.read`~~ | `/projects/{id}/formulation-table` 열람은 로그인만 | 3×3 격자 표 |
-| `analytics` | 측정 결과 | `#/analytics` | 흐림 | 없음 ~~`notes.read`~~ | `/analytics/*` 열람은 로그인만 | 세로 막대 3개 + 밑줄 |
+| `analytics` | 측정 결과 | `#/analytics` | 흐림 | 없음 ~~`notes.read`~~ | ~~`/analytics/*` 열람은 로그인만~~ T33(2026-11-11): 주 API는 `/comparisons/*` — 피벗·저장한 표 열람은 로그인, 저장은 Author(A-91), 피벗·CSV는 POST라 검토 전용 세션 불가. 화면은 비교 표(`ComparisonPage`), 타일 ID·이름·주소 그대로 | 세로 막대 3개 + 밑줄 |
 | `permissions` | 사용자·권한 | `#/permissions` | 흐림 | Manager ~~`permissions.manage` 또는 `users.manage`~~ | `GET /users`·`GET /roles`는 Manager가 아니면 403 | 사람 실루엣 + 작은 열쇠 |
 | `audit` | 변경 이력 | `#/audit` | 흐림 | 없음 ~~`audit.read`~~ | `/audit-events` `audit.read` = 로그인(O-19 임시 기준) | 시계 바늘 + 되감기 화살표 |
 | `operations` | 서버·백업 | `#/operations` | 흐림 | Manager ~~`operations.view`~~ | `/operations/*` `operations.view` = Manager | 서버 상자 2단 + 상태 점 |

@@ -32,6 +32,7 @@ Experiment ── ExecutionRecord ── Sample ── MeasurementResult ── 
 Experiment ── ExecutionRecord(차시, run_no) ── ExecutionFormulation(칸별) ── FormulationVersion (T30)
 Experiment ── ExperimentAttachment ── AssetVersion (T30)
 MeasurementTemplate ── MeasurementTemplateVersion(item_ids → MeasurementItem, 연구실 공통)
+SavedComparison(formulation_ids·item_ids·excluded_run_ids·manual_rows, 모두 JSON) — 구성만, 실험 값 없음 (T33)
 MaterialLot ── DocumentLink ── SourceDocumentVersion (예: COA)
 
 NoteRevision ── 고정된 ReferenceManifest 및 첨부 AssetVersion
@@ -113,6 +114,16 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 | MeasurementTemplateVersion | id, template_id, version_no, item_ids(JSON list of UUID str, 순서 보존), created_by, created_at | 불변(`ImmutableModel`). `UNIQUE(template_id, version_no)` `uniq_measurement_template_version`. 생성 시 `item_ids`는 1개 이상·중복 없음·모두 존재하고 `active`인 항목. 항목 **ID**를 가리키므로 스냅샷이 아니다 — 항목 이름·단위를 고치면 모든 버전이 새 값으로 보인다(감사기록 `measurement_item.updated`에 전·후 요약) |
 
 `item_ids`를 중간 테이블이 아니라 JSON으로 두는 이유는 `Collection.table_columns`·`NoteTableInsert.formulation_version_ids` 선례와 같고 버전이 불변이라 조인 갱신이 없기 때문이다. DB 수준 참조 무결성은 없지만 항목 삭제가 금지되어 ID가 사라지지 않는다. 마이그레이션 `catalog/0004_measurement_item_fk`는 `MeasurementResult.metric_name`을 정규화 키로 묶어 항목을 만들고(이름·단위는 다수결, 동률 사전순) 모든 결과의 `item`을 채운다. 되돌림은 FK만 지우고 항목은 남긴다(해 없음).
+
+### 5.2 저장한 비교 표 (T33, 2026-11-11, `apps.analytics`)
+
+측정 결과 비교 표(A-56·FR-032)의 **구성**만 저장한다(A-92). 실험에서 온 행과 값은 **저장하지 않고** 열 때마다 보는 사람의 열람 범위(`experiments.visible`)로 다시 읽는다. 직접 입력 행(A-93)만은 그 표에만 있는 값이라 **표 안에** JSON으로 둔다 — `MeasurementResult`·`Sample`에 넣지 않으므로 출처·이전 값 보존이 없다. 세부는 [T33 명세 2장](t33-result-comparison-spec.md), 설계 판단은 D-39.
+
+| 엔터티 | 주요 필드 | 규칙 |
+|---|---|---|
+| SavedComparison | id, name(100), created_by(FK user, PROTECT — 소유자, 인계 없음), formulation_ids(JSON, 0~50, 넣은 순서), item_ids(JSON, 0~40), excluded_run_ids(JSON, 0~500 — 있는 차시인지 검사하지 않음), manual_rows(JSON, 0~20 `[{label, cells: {item_id: 원문}}]`, 이름·셀 1~50자, 셀 키는 `item_ids`에 든 것만, 원문만 저장하고 상태는 읽을 때 `results.interpret`), row_version, created_at, updated_at | 이름 유일성 없음. 삭제는 **행 삭제**(보기 설정이지 기록이 아님, 규칙 5 대상 아님) + 감사기록. 없는 배합·항목·차시 ID는 읽을 때 건너뛴다 |
+
+마이그레이션 `analytics/0001_initial`(새 테이블만, 기존 테이블 변경 없음). 옛 백업에는 이 레코드가 없을 뿐이라 복원 보정이 필요 없고, 새 백업은 `apps.get_models()`로 자동 포함한다.
 
 ## 6. 노트·작업 초안·제출 개정본
 
