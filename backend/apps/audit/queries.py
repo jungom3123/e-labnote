@@ -56,6 +56,13 @@ def list_events(actor: ActorContext, filters: dict) -> list:
 
     # 볼 수 없는 초안 실험과 제출 전 첨부 원본의 기록은 본문 대신 흔적도 보이지 않는다(A-69·O-36)
     qs = qs.exclude(resource_type="experiment", resource_id__in=Experiment.objects.exclude(id__in=visible(actor).values("id")).values("id"))
+    from django.db.models import Q
+
+    from apps.notes.models import Note
+
+    # 제출한 적 없는 보고서 초안의 기록은 작성자·담당자만 본다(A-69)
+    qs = qs.exclude(resource_type="note", resource_id__in=Note.objects.filter(latest_submitted_revision_id__isnull=True)
+                    .exclude(Q(author_user_id=actor.user_id) | Q(responsible_user_id=actor.user_id)).values("id"))
     qs = qs.exclude(resource_type="asset_version", resource_id__in=hidden_versions(actor.user_id).values("id"))
     events = list(qs.order_by("-at")[:PAGE])
     names = dict(User.objects.filter(id__in={e.actor_id for e in events if e.actor_id}).values_list("id", "display_name"))

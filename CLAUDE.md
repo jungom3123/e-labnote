@@ -2,7 +2,7 @@
 
 소규모 화학 실험실의 내부 전자연구노트. 연구원이 프로젝트별 실험·업무 결과를 기록하고, 검토자가 **특정 버전**을 승인하며, 기록의 과거 상태와 출처(노트 ↔ 실험 ↔ 배합 버전 ↔ 원료·로트 ↔ 시료·결과 ↔ 원본 파일)를 언제든 확인할 수 있게 하는 것이 목표다.
 
-**현재 단계: P0 MVP(T01~T15)와 P1(T16~T24) 구현 완료, 출시 승인 전. P1은 PR #1(`docs/record-p1-decisions`)로 2026-10-20 `main`에 병합됐다. P1 결정은 결정 기록 A-18~A-30. 홈 런처·화면 계층은 T27(A-44, 2026-10-29). 2026-11-09 손그림 기획안·권한 최소화 결정 A-49~A-56 확정. T35 권한 최소화는 2026-11-10 구현(설계: [T35 명세](docs/design/t35-minimal-permissions-spec.md)), T28 측정 항목 마스터·측정 템플릿은 2026-11-11 구현(설계: [T28 명세](docs/design/t28-measurement-items-spec.md)), T29 배합 페이지 보강은 2026-11-11 구현(설계: [T29 명세](docs/design/t29-formulation-page-spec.md)), T30 실험 페이지는 2026-11-11 구현(설계: [T30 명세](docs/design/t30-experiment-page-spec.md), 결정 A-72~A-77), T31 실험 결과 표는 2026-11-11 구현(설계: [T31 명세](docs/design/t31-experiment-results-spec.md), 결정 A-79~A-81), T32~T34는 아직 — [기획안 구현 계획](docs/plans/sketch-pages-plan.md).** 시험 증빙: [docs/release-evidence/2026-10-19-mvp-local.md](docs/release-evidence/2026-10-19-mvp-local.md). 승인된 저장소: `https://github.com/jungom3123/e-labnote` (비공개, 기본 브랜치 `main`). 이 폴더를 저장소 최상위로 쓴다(`docs/`·`backend/`·`frontend/`·`ops/`). 로컬 시험: `cd backend && .venv/Scripts/python -m pytest -q`, `cd frontend && npm run test:e2e`, 구버전 데이터 호환 `bash ops/restore/test_upgrade.sh`. 코드로 메울 수 있는 출시 차단 항목은 2026-10-20 보강 완료(남은 것은 운영 결정·검토 환경 시험). 기본 시험 DB는 SQLite, `ELN_TEST_PG=1`이면 내장 PostgreSQL(pgserver)로 같은 시험과 병렬 시험을 돌린다.
+**현재 단계: P0 MVP(T01~T15)와 P1(T16~T24) 구현 완료, 출시 승인 전. P1은 PR #1(`docs/record-p1-decisions`)로 2026-10-20 `main`에 병합됐다. P1 결정은 결정 기록 A-18~A-30. 홈 런처·화면 계층은 T27(A-44, 2026-10-29). 2026-11-09 손그림 기획안·권한 최소화 결정 A-49~A-56 확정. T35 권한 최소화는 2026-11-10 구현(설계: [T35 명세](docs/design/t35-minimal-permissions-spec.md)), T28 측정 항목 마스터·측정 템플릿은 2026-11-11 구현(설계: [T28 명세](docs/design/t28-measurement-items-spec.md)), T29 배합 페이지 보강은 2026-11-11 구현(설계: [T29 명세](docs/design/t29-formulation-page-spec.md)), T30 실험 페이지는 2026-11-11 구현(설계: [T30 명세](docs/design/t30-experiment-page-spec.md), 결정 A-72~A-77), T31 실험 결과 표는 2026-11-11 구현(설계: [T31 명세](docs/design/t31-experiment-results-spec.md), 결정 A-79~A-81), T32 보고서 페이지는 2026-11-11 구현(설계: [T32 명세](docs/design/t32-report-page-spec.md), 결정 A-83~A-86), T33·T34는 아직 — [기획안 구현 계획](docs/plans/sketch-pages-plan.md).** 시험 증빙: [docs/release-evidence/2026-10-19-mvp-local.md](docs/release-evidence/2026-10-19-mvp-local.md). 승인된 저장소: `https://github.com/jungom3123/e-labnote` (비공개, 기본 브랜치 `main`). 이 폴더를 저장소 최상위로 쓴다(`docs/`·`backend/`·`frontend/`·`ops/`). 로컬 시험: `cd backend && .venv/Scripts/python -m pytest -q`, `cd frontend && npm run test:e2e`, 구버전 데이터 호환 `bash ops/restore/test_upgrade.sh`. 코드로 메울 수 있는 출시 차단 항목은 2026-10-20 보강 완료(남은 것은 운영 결정·검토 환경 시험). 기본 시험 DB는 SQLite, `ELN_TEST_PG=1`이면 내장 PostgreSQL(pgserver)로 같은 시험과 병렬 시험을 돌린다.
 
 ## 문서 지도
 
@@ -33,7 +33,7 @@
 9. 여러 노트 작업은 노트별로 독립 처리하고, 한 노트의 저장·제출은 원자적으로 처리한다.
 10. 비활성화·보관은 과거 작성자·서명·출처 관계를 지우지 않는다.
 
-> 규칙 2·3·4·7은 2026-11-09(A-51·A-55)에 바뀌었다. **규칙 7(원본 열람·다운로드는 로그인 사용자 전원)은 T35로 2026-11-10 구현됐다.** 규칙 2·3·4는 T32 완료 전까지 코드가 이전 규칙(한 노트 = 한 프로젝트, 프로젝트 선택 후 초안 저장, 대표 실험·배합 `UNSET/LINKED/NONE`)으로 동작한다. 그 사이 기존 코드를 고칠 때는 이전 규칙을 깨지 않는다.
+> 규칙 2·3·4·7은 2026-11-09(A-51·A-55)에 바뀌었다. **규칙 7(원본 열람·다운로드는 로그인 사용자 전원)은 T35로 2026-11-10 구현됐다.** **규칙 2·3·4(보고서는 프로젝트 없이 생성·포함한 실험 목록·제출 검사)는 T32로 2026-11-11 구현됐다.** T32 이전에 만든 옛 노트는 프로젝트·번호(`PAM-0001`)·대표 실험·배합 값을 그대로 가진 채 읽힌다(규칙 1·10). 새 보고서 번호는 `{이니셜}-{yymmdd}-{n}`(A-84).
 
 ## 범위 밖 (요청이 와도 먼저 확인)
 

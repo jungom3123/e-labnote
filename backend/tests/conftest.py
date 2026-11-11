@@ -1,4 +1,6 @@
 import json
+import random
+import string
 import uuid
 
 import pytest
@@ -59,8 +61,10 @@ def api():
 def make_user(db):
     from apps.accounts.models import User
 
-    def make(login_name=None, *, admin=False, approver=False, password=TEST_PASSWORD):
-        u = User(login_name=login_name or f"user-{uuid.uuid4().hex[:8]}", display_name="합성 사용자")
+    def make(login_name=None, *, admin=False, approver=False, password=TEST_PASSWORD, initials=None):
+        # 이니셜이 없으면 보고서를 만들 수 없다(A-84) — 기본은 겹치지 않는 임의 이니셜
+        u = User(login_name=login_name or f"user-{uuid.uuid4().hex[:8]}", display_name="합성 사용자",
+                 initials=initials if initials is not None else "".join(random.choices(string.ascii_uppercase, k=5)))
         u.set_password(password)
         u.save()
         from apps.authorization.services import grant_default_author

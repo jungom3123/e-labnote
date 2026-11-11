@@ -42,7 +42,7 @@ def world(make_user, settings, tmp_path):
 
 
 def finalized(world):
-    v = complete_draft(world)
+    v = complete_draft(world, legacy_project=world.project)
     rev = submit(world, v)
     decide(world, open_review(rev.id).id, rev.id)
     return v, rev

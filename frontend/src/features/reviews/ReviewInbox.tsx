@@ -1,10 +1,9 @@
 import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
-import { decide, getReview, InboxItem, listInbox, reauthenticate, ReviewDetail } from "./api";
+import { decide, experimentsLine, getReview, InboxItem, listInbox, reauthenticate, ReviewDetail } from "./api";
 
 const RESULT_STATUS = new Map(Object.entries({ IN_PROGRESS: "진행 중", WAITING: "결과 대기", DONE: "완료", STOPPED: "중단", "": "선택 안 함" }));
-const NONE = new Map(Object.entries({ NON_EXPERIMENT: "실험 아님", ONE_OFF: "일회성 업무", OTHER: "기타" }));
 
 /** 검토함: 지정된 정확한 개정본만 보여주고, 열었던 그 버전에 대해서만 승인·반려한다. */
 export function ReviewInbox() {
@@ -56,7 +55,7 @@ export function ReviewInbox() {
       <ul>
         {items.map((i) => (
           <li key={i.id}>
-            <button onClick={() => open(i.id)}>{i.display_number} v{i.revision_no} · {i.title}</button> ({i.project_code}, 제출 {i.submitted_by})
+            <button onClick={() => open(i.id)}>{i.display_number} {i.name ?? `v${i.revision_no}`} · {i.title}</button> ({i.project_code && `${i.project_code}, `}제출 {i.submitted_by})
           </li>
         ))}
       </ul>
@@ -65,10 +64,7 @@ export function ReviewInbox() {
           <h2 style={{ margin: 0 }}>{snap.display_number} v{detail.revision.revision_no} · {snap.title}</h2>
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · 작성 {snap.author.display_name} · 제출 {snap.submitted_by.display_name}{snap.handed_over ? " (인계 후 제출)" : ""}</p>
           {snap.amendment_reason && <p style={{ margin: 0 }}>정정 사유: {snap.amendment_reason}</p>}
-          <p style={{ margin: 0 }}>
-            실험번호: {snap.primary_experiment ? `${snap.primary_experiment.code} · ${snap.primary_experiment.title}` : `없음 (${NONE.get(snap.experiment_none_reason ?? "") ?? ""})`}
-            {" · "}배합번호: {snap.primary_formulation ? `${snap.primary_formulation.code} v${snap.primary_formulation.version_no}` : `없음 (${NONE.get(snap.formulation_none_reason ?? "") ?? ""})`}
-          </p>
+          <p style={{ margin: 0 }}>{experimentsLine(snap)}</p>
           <p style={{ margin: 0 }}>결과({RESULT_STATUS.get(snap.result_status) ?? snap.result_status}): {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
           {snap.attachments.length > 0 && (

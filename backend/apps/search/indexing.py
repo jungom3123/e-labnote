@@ -42,7 +42,10 @@ def index_revision(rev) -> None:
     from apps.reviews.models import ReviewRequest
 
     review = ReviewRequest.objects.filter(note_revision_id=rev.id).first()  # 방금 바뀐 검토 상태를 새로 읽는다
-    exp, form = s.get("primary_experiment"), s.get("primary_formulation")
+    if "experiments" in s:  # schema 2: 포함한 실험 전부
+        exps, form = s["experiments"], None
+    else:  # schema 1: 옛 대표 실험·배합
+        exps, form = [s["primary_experiment"]] if s.get("primary_experiment") else [], s.get("primary_formulation")
     _upsert(
         "note_revision", rev.id, kind="NOTE", note_id=note.id, project_id=note.project_id, revision_no=rev.revision_no,
         is_latest=rev.id == note.latest_submitted_revision_id, state=REVIEW_STATE.get(review.status, "SUBMITTED") if review else "SUBMITTED",
@@ -51,7 +54,8 @@ def index_revision(rev) -> None:
                              s.get("formulation_description", ""), _body_text(s.get("body_json")),
                              # 첨부 캡션은 노트 본문의 일부로 검색한다. 파일명은 원본 권한 대상이라 넣지 않는다.
                              *[a.get("caption", "") for a in s.get("attachments", [])]]),
-        codes=_codes(note.display_number, exp and exp["code"], form and form["code"], *_experiment_codes(exp and exp["id"])),
+        codes=_codes(note.display_number, *[e["code"] for e in exps], form and form["code"],
+                     *[c for e in exps for c in _experiment_codes(e["id"])]),
         work_date=s.get("work_date"), author_id=note.author_user_id, responsible_id=note.responsible_user_id,
     )
     SearchDocument.objects.filter(kind="NOTE", note_id=note.id).exclude(owner_id=note.latest_submitted_revision_id).update(is_latest=False)
@@ -65,18 +69,16 @@ def index_draft(note) -> None:
     if note.lifecycle_state != "ACTIVE" or note.workflow_state != "DRAFT":
         SearchDocument.objects.filter(owner_type="note_draft", owner_id=note.id).delete()
         return
-    d = NoteWorkingCopy.objects.select_related("primary_experiment", "primary_formulation_version__formulation").get(note=note)
+    d = NoteWorkingCopy.objects.select_related("primary_formulation_version__formulation").get(note=note)
     fv = d.primary_formulation_version
-    exp = d.primary_experiment
-    if exp and exp.status != "SUBMITTED" and not exp.created_by_id == note.author_user_id == note.responsible_user_id:
-        exp = None  # 인계 뒤 남의 초안 실험의 번호·시료·로트는 색인하지 않는다(A-69)
+    exps = list(note.experiment_links.select_related("experiment"))  # 제출된 실험만 들어간다(A-85)
     _upsert(
         "note_draft", note.id, kind="DRAFT", note_id=note.id, project_id=note.project_id, is_latest=True, state="DRAFT",
         display_number=note.display_number, title=d.title,
         body_text="\n".join([d.purpose, d.result_summary, d.interpretation, d.formulation_description, _body_text(d.body_json),
                              *note.attachments.values_list("caption", flat=True)]),
-        codes=_codes(note.display_number, exp and exp.code, fv and fv.formulation.code,
-                     *_experiment_codes(exp and exp.id)),
+        codes=_codes(note.display_number, *[l.experiment.code for l in exps], fv and fv.formulation.code,
+                     *[c for l in exps for c in _experiment_codes(l.experiment_id)]),
         work_date=d.work_date, author_id=note.author_user_id, responsible_id=note.responsible_user_id,
     )
 

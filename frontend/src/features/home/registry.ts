@@ -19,7 +19,7 @@ export type LauncherItem = {
 // 순서는 서버 LAUNCHER_IDS(backend/apps/accounts/home_layout.py)와 같아야 한다.
 // needs는 각 화면의 주 API가 서버에서 검사하는 역할(home-launcher-spec 4장, T35). 흐리게 보이는 것은 편의일 뿐 권한은 서버가 검사한다.
 export const LAUNCHER: readonly LauncherItem[] = [
-  { id: "daily", label: "노트 쓰기", href: "#/daily", needs: "author" },
+  { id: "daily", label: "보고서", href: "#/daily", needs: "author" },
   { id: "search", label: "노트 찾기", href: "#/search", review: true },
   { id: "templates", label: "템플릿", href: "#/templates" },
   { id: "reviews", label: "검토하기", href: "#/reviews", review: true, needs: "approver" },

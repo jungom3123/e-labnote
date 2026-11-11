@@ -12,6 +12,7 @@ from apps.core.validation import get_or_404
 from apps.notes.contracts import STATEMENTS, SubmitInput
 from apps.notes.models import DraftAttachment, Note, NoteRevision, NoteWorkingCopy
 from apps.search.indexing import index_draft, index_revision
+from apps.notes import services as s
 from apps.notes.services import (
     DraftVersionConflict, _can, _project_ref, _readable_draft, _require_editable, _view, list_attachments, snapshot_of,
 )
@@ -57,18 +58,21 @@ def remove_attachment(actor: ActorContext, note_id, attachment_id, meta: Command
 
 # ---- 제출 ----
 
-def _required_errors(d: NoteWorkingCopy, attachments: list) -> dict:
+def _links(note: Note) -> list:
+    return list(note.experiment_links.select_related("experiment__project").order_by("added_at"))
+
+
+def _required_errors(d: NoteWorkingCopy, attachments: list, links: list) -> dict:
     errors = {}
     if not d.title.strip():
         errors["title"] = "제목을 입력하세요."
     if not d.result_summary.strip():
         errors["result_summary"] = "결과 요약을 입력하세요(결과 대기도 상태와 함께 적습니다)."
-    if d.primary_experiment_state == "UNSET":
-        errors["primary_experiment_state"] = "실험번호를 연결하거나 ‘없음’을 선택하세요."
-    if d.primary_experiment and d.primary_experiment.status != "SUBMITTED":
-        errors["primary_experiment_state"] = "제출하지 않은 실험은 연결해 제출할 수 없습니다. 실험을 먼저 제출하세요."
-    if d.primary_formulation_state == "UNSET":
-        errors["primary_formulation_state"] = "배합번호를 연결하거나 ‘없음’을 선택하세요."
+    if not links and not d.no_experiments:
+        errors["experiments"] = "실험을 하나 이상 넣거나 ‘실험 없음’을 선택하세요."
+    unsubmitted = [l.experiment.code for l in links if l.experiment.status != "SUBMITTED"]  # 방어 검사(A-85)
+    if unsubmitted:
+        errors["experiments"] = f"제출되지 않은 실험이 들어 있습니다: {', '.join(unsubmitted)}. 목록에서 빼세요."
     if any(a["scan_state"] != "CLEAN" for a in attachments):
         errors["attachments"] = "안전 검사를 통과하지 않은 첨부가 있습니다."
     if d.base_revision_id and d.note.latest_finalized_revision_id and not d.amendment_reason.strip():
@@ -76,23 +80,23 @@ def _required_errors(d: NoteWorkingCopy, attachments: list) -> dict:
     return errors
 
 
-def _snapshot(note: Note, d: NoteWorkingCopy, revision_no: int, submitter, attachments: list) -> dict:
+def _snapshot(note: Note, d: NoteWorkingCopy, revision_no: int, submitter, attachments: list, links: list) -> dict:
     """UI 렌더링 기준이 되는 고정 스냅샷. 참조 자료는 ID와 함께 당시 표시값을 고정한다."""
     from apps.accounts.models import User
 
-    e, fv, tv = d.primary_experiment, d.primary_formulation_version, d.template_version
+    tv = d.template_version
     author, responsible = User.objects.get(id=note.author_user_id), User.objects.get(id=note.responsible_user_id)
     return {
         **snapshot_of(d),
-        "schema": 1, "note_id": str(note.id), "display_number": note.display_number, "revision_no": revision_no,
-        "project": {"id": str(note.project_id), "code": note.project.code, "name": note.project.name},
+        "schema": 2, "note_id": str(note.id), "display_number": note.display_number, "revision_no": revision_no,
+        "name": s.report_name(d.title, revision_no),
+        "project": {"id": str(note.project_id), "code": note.project.code, "name": note.project.name} if note.project_id else None,
         "body_schema_version": d.body_schema_version,
         "template_version": {"id": str(tv.id), "template_id": str(tv.template_id), "version_no": tv.version_no} if tv else None,
-        "primary_experiment": {"id": str(e.id), "code": e.code, "title": e.title} if e else None,
-        "primary_formulation": {
-            "id": str(fv.id), "formulation_id": str(fv.formulation_id), "code": fv.formulation.code,
-            "name": fv.formulation.name, "version_no": fv.version_no, "registration_status": fv.registration_status,
-        } if fv else None,
+        "experiments": [
+            {"id": str(l.experiment_id), "code": l.experiment.code, "title": l.experiment.title,
+             "project": {"id": str(l.experiment.project_id), "code": l.experiment.project.code, "name": l.experiment.project.name},
+             "excerpts": l.excerpts} for l in links],
         "attachments": [{k: a[k] for k in ("asset_version_id", "asset_id", "filename", "sha256", "byte_size", "caption")} for a in attachments],
         "author": _person(author), "responsible": _person(responsible), "submitted_by": _person(submitter),
         "handed_over": submitter.id != author.id,  # ‘인계 후 제출’ 표시
@@ -131,17 +135,17 @@ def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMe
     submitter = User.objects.get(id=actor.user_id)
 
     def apply():
-        locked = Note.objects.select_for_update().select_related("project").get(id=note.id)
-        d = NoteWorkingCopy.objects.select_for_update(of=("self",)).select_related(
-            "primary_experiment", "primary_formulation_version__formulation", "template_version", "note").get(note=locked)
+        locked = Note.objects.select_for_update().get(id=note.id)
+        d = NoteWorkingCopy.objects.select_for_update(of=("self",)).select_related("template_version", "note").get(note=locked)
         if locked.workflow_state != "DRAFT" or d.row_version != data.expected_draft_version:
             raise DraftVersionConflict(fields={"current_version": str(d.row_version)})
         attachments = list_attachments(locked)
-        errors = _required_errors(d, attachments)
+        links = _links(locked)
+        errors = _required_errors(d, attachments, links)
         if errors:
             raise ValidationFailedError("제출에 필요한 항목을 확인하세요.", fields=errors)
         no = (locked.revisions.order_by("-revision_no").values_list("revision_no", flat=True).first() or 0) + 1
-        snap = _snapshot(locked, d, no, submitter, attachments)
+        snap = _snapshot(locked, d, no, submitter, attachments, links)
         rev = NoteRevision.objects.create(
             note=locked, revision_no=no, base_revision_id=d.base_revision_id, snapshot_json=snap,
             snapshot_hash=payload_hash(snap), submitted_by=submitter, amendment_reason=d.amendment_reason,
@@ -175,7 +179,7 @@ def _reopen(actor, note_id, from_state, base_revision_id, meta, action, reason="
         if locked.workflow_state != from_state or locked.lifecycle_state != "ACTIVE":
             raise StateConflictError("지금 상태에서는 새 작업 초안을 만들 수 없습니다.")
         base = base_revision_id(locked)
-        if locked.project.status != "ACTIVE":
+        if locked.project_id and locked.project.status != "ACTIVE":
             raise StateConflictError("진행 중인 프로젝트에서만 다시 작성할 수 있습니다.")
         d = NoteWorkingCopy.objects.select_for_update().get(note=locked)
         NoteWorkingCopy.objects.filter(pk=d.pk).update(
@@ -223,7 +227,8 @@ def can_view_revision(actor: ActorContext, rev: NoteRevision) -> bool:
 def _revision_view(rev: NoteRevision, full=True) -> dict:
     review = getattr(rev, "review", None)
     out = {
-        "id": str(rev.id), "revision_no": rev.revision_no, "snapshot_hash": rev.snapshot_hash,
+        "id": str(rev.id), "revision_no": rev.revision_no, "name": s.report_name(rev.snapshot_json.get("title", ""), rev.revision_no),
+        "snapshot_hash": rev.snapshot_hash,
         "submitted_at": rev.submitted_at.isoformat(), "submitted_by": str(rev.submitted_by_id),
         "amendment_reason": rev.amendment_reason, "review_status": review.status if review else None,
         "attestations": [
@@ -252,11 +257,11 @@ def get_revision(actor: ActorContext, note_id, revision_id) -> dict:
     return _revision_view(rev)
 
 
-def list_reviewers(actor: ActorContext, project_id) -> list:
-    """제출 화면의 검토자 후보: 활성 Approver 전원(본인 제외, 프로젝트 무관)."""
+def list_reviewers(actor: ActorContext, project_id=None) -> list:
+    """제출 화면의 검토자 후보: 활성 Approver 전원(본인 제외, 프로젝트 무관 — project_id는 옛 경로 호환용으로 무시)."""
     from apps.accounts.models import User
 
-    authorize(actor, "notes.create", ResourceRef("project", project_id))
+    authorize(actor, "notes.create", _project_ref(None))
     ids = role_holders("role.approver")
     return [
         {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name}

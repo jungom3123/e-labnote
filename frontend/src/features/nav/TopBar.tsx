@@ -13,7 +13,7 @@ type Props = {
 
 /** 2단계 화면 제목: 레지스트리 라벨, 노트 열람·이력은 "노트 열람". */
 export function screenTitle(hash: string) {
-  return LAUNCHER.find((i) => i.href === hash)?.label ?? (hash.startsWith("#/notes/") ? "노트 열람" : hash.startsWith("#/experiments/") ? "실험" : "");
+  return LAUNCHER.find((i) => i.href === hash)?.label ?? (hash.startsWith("#/notes/") ? "노트 열람" : hash.startsWith("#/reports/") ? "보고서" : hash.startsWith("#/experiments/") ? "실험" : "");
 }
 
 /** 2단계 화면 상단 줄. 이동은 아이콘만, 로그아웃은 일부러 글자 버튼. */

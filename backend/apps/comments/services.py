@@ -12,7 +12,7 @@ from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflict
 from apps.core.idempotency import run_once
 from apps.core.validation import get_or_404
 from apps.notes.models import Note, NoteRevision
-from apps.notes.services import _can, can_view_note, can_view_revision
+from apps.notes.services import _can, _project_ref, can_view_note, can_view_revision
 
 MAX_TEXT = 5000
 
@@ -40,8 +40,8 @@ def _visible_note(actor, note_id) -> Note:
 
 def add_comment(actor: ActorContext, note_id, data: CommentInput, meta: CommandMeta) -> UUID:
     note = _visible_note(actor, note_id)
-    authorize(actor, "comments.write", ResourceRef("project", note.project_id))
-    if note.project.status == "ARCHIVED":
+    authorize(actor, "comments.write", _project_ref(note))
+    if note.project_id and note.project.status == "ARCHIVED":
         raise StateConflictError("보관된 프로젝트에는 의견을 쓸 수 없습니다.")
     text = _text(data.text)
     target = None

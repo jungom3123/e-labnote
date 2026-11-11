@@ -38,9 +38,9 @@ class Command(BaseCommand):
 
             return CommandMeta("seed", uuid.uuid4().hex, reason)
 
-        admin = User.objects.create_superuser("drill-admin", "복구 시험 관리자", SYNTHETIC_PASSWORD)
-        reviewer = User.objects.create_user("drill-reviewer", "복구 시험 검토자", SYNTHETIC_PASSWORD)
-        retired = User.objects.create_user("drill-retired", "퇴사한 연구원", SYNTHETIC_PASSWORD)
+        admin = User.objects.create_superuser("drill-admin", "복구 시험 관리자", SYNTHETIC_PASSWORD, initials="DRL")
+        reviewer = User.objects.create_user("drill-reviewer", "복구 시험 검토자", SYNTHETIC_PASSWORD, initials="REV")
+        retired = User.objects.create_user("drill-retired", "퇴사한 연구원", SYNTHETIC_PASSWORD, initials="OLD")
         project = create_project(actor(admin), ProjectInput("DRILL", "복구 시험"), meta())
         # 새 계정은 Author로 시작한다. 검토자는 Author와 배타인 Approver로 바꾼다.
         PermissionGrant.objects.filter(user=reviewer, action="role.author").delete()
@@ -54,11 +54,10 @@ class Command(BaseCommand):
         run_until_idle()
         version_id = assets.upload_result(actor(admin), uid)["version_id"]
 
-        v = notes.create_note(actor(admin), DraftCreateInput(project_id=project), meta())
+        v = notes.create_note(actor(admin), DraftCreateInput(), meta())
         v = notes.save_draft(actor(admin), v.note_id, {
             "title": "합성 점도 측정", "result_summary": "1200 cP", "result_status": "DONE",
-            "primary_experiment_state": "NONE", "experiment_none_reason": "ONE_OFF",
-            "primary_formulation_state": "NONE", "formulation_none_reason": "ONE_OFF",
+            "no_experiments": True,
         }, v.etag, meta())
         notes.add_attachment(actor(admin), v.note_id, {"asset_version_id": version_id, "caption": "원본"}, meta())
         auth = reauthenticate(actor(admin), SYNTHETIC_PASSWORD, meta())

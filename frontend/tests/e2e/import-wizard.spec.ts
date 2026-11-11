@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openScreen } from "./helpers";
 
 const PASTE = [
   "일시\t구분\tNMP\tLFP\t5% PVA\t분산제 종류",
@@ -40,13 +40,10 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   await expect(page.locator("main").getByRole("status")).toContainText("TBL-1-A-001 저장했습니다");
 
   // 노트에 불러오기
-  await openScreen(page, "노트 쓰기");
-  await page.getByLabel("업무일").fill("2026-09-10");
-  await page.getByRole("button", { name: "노트 추가" }).click();
-  await page.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: "TBL-1 · 배합표" });
-  const card = page.getByRole("article", { name: /TBL-1-0001/ });
+  const card = await newReport(page);
   await card.getByRole("button", { name: "배합표에서 불러오기" }).click();
   const dialog = page.getByRole("dialog", { name: "배합표에서 불러오기" });
+  await dialog.getByLabel("배합표 프로젝트").selectOption({ label: "TBL-1 · 배합표" }); // 보고서는 프로젝트가 없어 창에서 고른다
   await dialog.getByRole("checkbox", { name: /F 5/ }).check();
   await dialog.getByRole("checkbox", { name: /TBL-1-A-001/ }).check();
   await dialog.getByRole("checkbox", { name: "NMP" }).check();

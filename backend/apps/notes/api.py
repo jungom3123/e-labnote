@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from apps.core.auth import actor_of, command_meta
 from apps.core.errors import DomainError
-from apps.core.http import body, ok, query, version
+from apps.core.http import body, ok, version
 from apps.core.validation import date_or_none
 from apps.notes import services as s
 from apps.notes.contracts import DraftCreateInput
@@ -30,13 +30,11 @@ def _uuid(value, field):
 @api_view(["GET", "POST"])
 def notes(request):
     actor = actor_of(request)
-    if request.method == "GET":
-        work_date = date_or_none(query(request, "work_date"), "work_date")
-        page = s.load_daily_notes(actor, work_date)
-        return ok({"items": page.items, "next_cursor": page.next_cursor})
+    if request.method == "GET":  # project_id·work_date 쿼리는 없다(A-86) — 보내도 무시
+        keys = ("scope", "q", "author_id", "date_from", "date_to")
+        return ok({"items": s.list_reports(actor, {k: request.query_params.get(k) for k in keys}), "next_cursor": None})
     d = body(request)
-    data = DraftCreateInput(
-        project_id=_uuid(d.get("project_id"), "project_id"),
+    data = DraftCreateInput(  # project_id는 받지 않는다(보내도 무시)
         work_date=date_or_none(d.get("work_date"), "work_date"),
         template_version_id=_uuid(d["template_version_id"], "template_version_id") if d.get("template_version_id") else None,
     )
@@ -83,6 +81,27 @@ def lifecycle(request, nid):
 @api_view(["GET"])
 def handover(request, pid):
     return ok(s.list_handover(actor_of(request), pid))
+
+
+@api_view(["GET"])
+def handover_reports(request):
+    return ok(s.list_handover(actor_of(request), None))
+
+
+@api_view(["POST"])
+def excerpts(request, nid):
+    from apps.notes.excerpts import add_excerpt
+
+    view = add_excerpt(actor_of(request), nid, body(request), command_meta(request))
+    return _draft_response(view)
+
+
+@api_view(["DELETE"])
+def experiment_link(request, nid, eid):
+    from apps.notes.excerpts import remove_experiment
+
+    remove_experiment(actor_of(request), nid, eid, command_meta(request))
+    return Response(status=204)
 
 
 @api_view(["POST"])
@@ -191,6 +210,9 @@ urlpatterns = [
     path("notes/<uuid:nid>/amendments", amendments),
     path("notes/<uuid:nid>/resume-returned", resume_returned),
     path("notes/<uuid:nid>/attachments", attachments),
+    path("notes/<uuid:nid>/excerpts", excerpts),
+    path("notes/<uuid:nid>/experiments/<uuid:eid>", experiment_link),
+    path("notes/handover", handover_reports),
     path("notes/<uuid:nid>/copies", copies),
     path("notes/clipboard", clipboard),
     path("notes/<uuid:nid>/attachments/<uuid:aid>", attachment),

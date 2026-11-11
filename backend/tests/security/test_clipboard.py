@@ -25,7 +25,9 @@ def test_text_copy_of_latest_visible_revision_is_audited(world):
     rev = submit(world, v)
     out = clip(world.reviewer, [v.note_id])
     assert out["format"] == "TEXT" and out["revision_no"] == 1
-    assert out["lines"][0].startswith("P-1-0001 v1 · 업무 결과 기록")
+    from apps.notes.models import Note
+
+    assert out["lines"][0].startswith(f"{Note.objects.get(id=v.note_id).display_number} v1 · 업무 결과 기록")
     assert "H₂" in out["text"] and "결과: 자료 정리 결과를 기록함" in out["text"]
     assert out["link"] == f"#/notes/{v.note_id}/revisions/{rev.id}"
     assert AuditEvent.objects.filter(action="note.copied_out", actor_id=world.reviewer.id).count() == 1

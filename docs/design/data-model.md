@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md) · 보고서: [T32 명세](t32-report-page-spec.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -46,7 +46,7 @@ P1 ImportSnapshot ── 원본 버전·선택 범위·선택된 값
 
 | 엔터티 | 주요 필드 | 제약·설명 |
 |---|---|---|
-| User | id, login_name, display_name, password_hash, is_active, authz_epoch | 로그인명 유일. 암호는 검증된 인증 모듈 처리. 사용자 삭제 대신 비활성화 |
+| User | id, login_name, display_name, password_hash, is_active, authz_epoch, initials | 로그인명 유일. 암호는 검증된 인증 모듈 처리. 사용자 삭제 대신 비활성화. `initials`(T32, A-84): 영문 대문자 2~5자, 기본 `""`(아직 없음), 빈 값이 아닌 것끼리 UNIQUE(`uniq_user_initials`, 서비스가 대문자로 저장해 대소문자 무시, 비활성 계정 포함 O-45). Manager가 추가·수정(`users.manage`), 바꿔도 이미 발급한 보고서 번호는 그대로 |
 | UserSession | id, user_id, mode, authenticated_at, reauthenticated_at, expires_at, revoked_at | mode=WORKSPACE/REVIEW_ONLY. 사용자와 세션 활성 여부를 요청마다 검사 |
 | AuthenticationEvent | id, user_id, kind, occurred_at, session_ref | 서명 재인증 근거. 암호·토큰 본문 저장 금지 |
 | Folder | id, name, parent_id, display_order | 순환 금지. 권한 상속 없음 |
@@ -122,11 +122,15 @@ PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 그대�
 
 workflow_state는 DRAFT/SUBMITTED/RETURNED/FINALIZED이고 lifecycle_state는 ACTIVE/ARCHIVED/VOID이다. 화면 상태는 두 필드를 조합한다. project_id는 MVP에서 생성 후 변경하지 않는다. author_user_id는 최초 작성자를 보존한다. `responsible_user_id`가 수정·제출·정정의 소유자 기준이다(T35).
 
+**T32(2026-11-11, A-51·A-84, D-38):** `project_id`는 NULL 허용이다. 새 보고서는 NULL이고 옛 노트는 값을 그대로 둔다(읽기용 "옛 프로젝트", 규칙 10). `display_number`에 `UNIQUE`(`uniq_note_display_number`). 새 보고서 번호는 `{이니셜}-{yymmdd}-{n}`이며 `ReportCounter(initials, day, last_seq)`(`UNIQUE(initials, day)`)를 `select_for_update`로 잠가 발급한다 — 날짜는 만든 날(서버·Asia/Seoul), 이니셜은 만드는 시점 값, 키가 이니셜이라 이니셜이 다른 계정으로 넘어가도 같은 날 번호가 이어진다. `Note.seq`는 새 보고서에서 그 (이니셜, 날짜)의 `n`이다. 옛 번호용 `NoteCounter`는 남긴다.
+
 latest_finalized_revision_id는 정정 초안을 만드는 동안에도 기존 확정본을 가리킨다. 여러 최종본을 삭제하며 하나만 유지하는 구조가 아니다.
 
 ### 6.2 NoteWorkingCopy
 
-노트당 최대 한 개의 활성 작업 초안이다. 필드: `note_id`, `base_revision_id`, `row_version`, `title`, `work_date`, `purpose`, `result_summary`, `result_status`, `interpretation`, `formulation_description`, `body_json`, `body_schema_version`, `template_version_id`, `primary_experiment_state`, `primary_experiment_id`, `experiment_none_reason`, `primary_formulation_state`, `primary_formulation_version_id`, `formulation_none_reason`, `amendment_reason`.
+노트당 최대 한 개의 활성 작업 초안이다. 필드: `note_id`, `base_revision_id`, `row_version`, `title`, `work_date`, `purpose`, `result_summary`, `result_status`, `interpretation`, `formulation_description`, `body_json`, `body_schema_version`, `template_version_id`, `primary_experiment_state`, `primary_experiment_id`, `experiment_none_reason`, `primary_formulation_state`, `primary_formulation_version_id`, `formulation_none_reason`, `amendment_reason`, `no_experiments`(T32).
+
+**T32(2026-11-11, A-51·A-85, D-38):** 대표 실험·배합 열 6개(`primary_*`·`*_none_reason`)와 CHECK 2개는 **옛 데이터용으로 남기고 새 코드는 쓰지 않는다**(기본 `UNSET`). 대신 **포함한 실험 목록** `NoteExperiment`(`id`, `note`(PROTECT, related `experiment_links`), `experiment`(PROTECT, related `report_links`), `excerpts` JSON 목록 — 한 건 `{at, by, parts, run_nos}`, `added_by`, `added_at`; `UNIQUE(note, experiment)`)와 `no_experiments`(명시적 없음, 사유 없음)를 둔다. 상태는 저장하지 않고 계산한다: 연결이 있으면 `INCLUDED`, 없고 `no_experiments`면 `NONE`, 둘 다 아니면 `UNSET`. 연결이 있으면 `no_experiments`는 false(서비스 불변식). 들어가는 실험은 `SUBMITTED`만(A-85). 아래 번호 상태 표와 동일 프로젝트 제한은 옛 노트(T32 이전) 설명이다. 이관(`notes/0005`): 제출된 실험에 `LINKED`인 옛 초안 → 연결 1건, `NONE` → `no_experiments`, 초안 실험에 걸린 `LINKED`는 옮기지 않음.
 
 번호 상태의 제약은 다음과 같다.
 
@@ -151,6 +155,8 @@ NONE → 참조 ID NULL, 사용자가 선택한 없음 상태 기록
 제출할 때 생성되는 불변 전체 스냅샷이다. UNIQUE(note_id, revision_no). v1 반려 후 수정 제출은 v2, 확정본 정정 제출도 다음 번호이다. 같은 노트 ID를 유지한다.
 
 snapshot_json에는 본문·필수 필드·당시 코드와 표시명·템플릿 버전·자료 참조·첨부 버전·지문·선택 표 내용·원본 선택 사본·실제 작성 및 제출자 구분을 포함한다. UI 렌더링의 기준은 스냅샷이고 검색·관계 인덱스는 여기서 파생한다.
+
+**T32(2026-11-11):** 새 스냅샷은 `"schema": 2` — `project`는 옛 노트면 `{id, code, name}`·새 보고서면 `null`, `no_experiments`, `experiments: [{id, code, title, project, excerpts}]`, `name`(`제목_V{n}`)을 담고 `primary_*` 키는 넣지 않는다. 옛 행(`schema 1`)은 그대로이며 이력·비교·복사·검색·검토 화면은 둘 다 읽는다.
 
 참조 레코드의 최신 이름을 매번 조회해서 과거 제출본의 이름·배합·단위를 바꾸지 않는다. 참조 자료는 고유 ID뿐 아니라 당시 사용한 값도 고정한다. 첨부 파일명 가림(‘접근 제한 원본’)은 A-55로 없앴다.
 
@@ -203,7 +209,7 @@ scan_state는 PENDING/CLEAN/QUARANTINED/FAILED이다. extraction status는 NOT_R
 | IdempotencyRecord | actor_id, action, target_key, request_key, payload_hash, outcome_ref, created_at | 고유 조합으로 1회 처리. 결과 재사용 전 현재 권한 확인 |
 | BackgroundJob | id, type, input_ref, dedup_key, state, attempt_count, lease_until, next_attempt_at, output_ref, error_code | 재시도·중단 회복 |
 | SearchDocument | id, owner_type, owner_id, version_id, text, source_locator, indexed_at | 현재 권한으로 필터(제출본·원본은 전원, 초안은 본인만) |
-| ExportJob | id, requester_id, scope_manifest, fixed_revision_ids, status, package_key, package_hash, expires_at, restriction_manifest | 대상 고정. 생성·다운로드 각각 권한 검사. `mode`는 GENERAL만(ARCHIVE는 A-56으로 삭제, 열은 남김) |
+| ExportJob | id, requester_id, scope_manifest, fixed_revision_ids, status, package_key, package_hash, expires_at, restriction_manifest | 대상 고정. 생성·다운로드 각각 권한 검사. `mode`는 GENERAL만(ARCHIVE는 A-56으로 삭제, 열은 남김). `project_id`는 NULL 허용(T32, `exports/0002`): 노트 하나 내보내기는 프로젝트 없는 보고서도 되고, 프로젝트 범위는 그 프로젝트의 옛 노트만 담는다 |
 | BackupRun | id, started_at, finished_at, backup_set_id, manifest_ref, result | DB·파일·설정의 일관된 백업 세트 |
 | RestoreDrill | id, backup_set_id, environment_ref, checks, started_at, finished_at, result, evidence_ref | 실제 복구 점검 결과. 미실시와 성공 구분 |
 | HealthObservation | id, component, status, observed_at, safe_detail | 제한된 운영 정보 |
@@ -214,7 +220,10 @@ IdempotencyRecord의 최소 처리 영수증은 해당 업무 기록 보존기�
 
 | 규칙 | 시행 위치 |
 |---|---|
-| 노트 display_number 유일, ID 불변 | DB 유일 제약·서비스 |
+| 노트 display_number 유일, ID 불변 | DB 유일 제약(`uniq_note_display_number`, T32)·서비스 |
+| 보고서 번호 발급은 (이니셜, 날짜)별로 직렬 | `ReportCounter` `UNIQUE(initials, day)` + 행 잠금(T32) |
+| 계정 이니셜 유일(빈 값 제외, 대소문자 무시) | `uniq_user_initials`(조건부 UNIQUE) + 대문자 저장, `IntegrityError → 422`(T32) |
+| 한 보고서에 같은 실험은 한 번 | `NoteExperiment` `UNIQUE(note, experiment)`(T32) |
 | 실험 code는 프로젝트 안에서 유일 | DB 유일 제약 |
 | 같은 실험 참조 노트 여러 개 허용 | Note의 experiment 참조에 유일 제약을 두지 않음 |
 | 노트당 활성 작업 초안 최대 1개 | NoteWorkingCopy.note_id 유일 |
@@ -232,6 +241,6 @@ B-tree 후보: 프로젝트·상태·업무일·작성자·코드·원본 버전
 
 ## 12. 마이그레이션과 내보내기
 
-새 필드 도입은 기본값·기존 데이터 변환·이전 코드 호환·롤백 또는 복구 가능성을 정의한다. 제출 스냅샷 JSON의 schema_version별 읽기 경로를 보존하고 새 스키마로 과거 원본을 덮어쓰지 않는다. 데이터만 바꾸는 마이그레이션도 되돌릴 수 없으면 그렇게 적는다(예: `authorization/0004_roles`는 옛 grant를 지우므로 적용 전 백업 필수. A-57의 `role.author` PROJECT→SYSTEM 이관과 A-61의 Author·Approver 배타 정리(둘 다 → Approver, 둘 다 아님 → Author)도 같다, D-31·D-32). `catalog/0004_measurement_item_fk`(T28)의 데이터 이관은 되돌려도 만든 측정 항목이 남는다(FK만 제거, 해 없음).
+새 필드 도입은 기본값·기존 데이터 변환·이전 코드 호환·롤백 또는 복구 가능성을 정의한다. 제출 스냅샷 JSON의 schema_version별 읽기 경로를 보존하고 새 스키마로 과거 원본을 덮어쓰지 않는다. 데이터만 바꾸는 마이그레이션도 되돌릴 수 없으면 그렇게 적는다(예: `authorization/0004_roles`는 옛 grant를 지우므로 적용 전 백업 필수. A-57의 `role.author` PROJECT→SYSTEM 이관과 A-61의 Author·Approver 배타 정리(둘 다 → Approver, 둘 다 아님 → Author)도 같다, D-31·D-32). `catalog/0004_measurement_item_fk`(T28)의 데이터 이관은 되돌려도 만든 측정 항목이 남는다(FK만 제거, 해 없음). `notes/0005_report`(T32)는 되돌림이 `noop`이지만 프로젝트 없는 보고서가 하나라도 생긴 뒤에는 `Note.project` NULL 허용을 되돌릴 수 없다(적용 전 백업). 옛 백업 복원은 `operations/backup.py`의 `_upgrade_legacy_notes`가 같은 이관 규칙을 적용한다.
 
 구조화 내보내기는 UUID·표시 번호·원본 버전·날짜·단위·스키마 버전을 포함한다. CSV 등 표시 파일은 부가 자료이며 JSON과 원본이 없는 상태를 전체 데이터 이전 완료라고 부르지 않는다. 내보내기 패키지에는 요청자가 볼 수 있는 모든 첨부 원본이 들어가며(A-55), `restrictions`는 빈 목록이다.

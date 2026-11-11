@@ -102,6 +102,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
         </>
       </div>
       {project && <hr />}
+      <div style={{ gridColumn: "1 / -1" }}><Handover projectId={null} /></div>
       {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} isManager={isManager} />}
       {error && <p role="alert" style={{ gridColumn: "1 / -1" }}>{error}</p>}
     </main>
@@ -162,11 +163,11 @@ type HandoverView = { notes: { note_id: string; display_number: string; workflow
 const who = (p: Person) => p.display_name + (p.is_active ? "" : " (비활성)");
 
 /** 담당 인계(AT-051): Manager일 때만 보인다(GET이 실패하면 숨김). 초안 내용은 보이지 않고 번호·작성자·담당자만 나온다(A-29). */
-function Handover({ projectId }: { projectId: string }) {
+function Handover({ projectId }: { projectId: string | null }) {
   const [view, setView] = useState<HandoverView | null>(null);
   const [error, setError] = useState("");
 
-  const load = () => api.get<HandoverView>(`/projects/${projectId}/handover`).then(setView, () => setView(null));
+  const load = () => api.get<HandoverView>(projectId ? `/projects/${projectId}/handover` : "/notes/handover").then(setView, () => setView(null));
 
   useEffect(() => {
     load();
@@ -189,8 +190,8 @@ function Handover({ projectId }: { projectId: string }) {
   if (!view) return null;
 
   return (
-    <section aria-label="담당 인계">
-      <h3>담당 인계</h3>
+    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
+      <h3>{projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}</h3>
       <p><small>작성 중인 노트를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다.</small></p>
       {view.notes.length === 0 && <p>작성 중인 노트가 없습니다.</p>}
       {view.notes.map((n) => (

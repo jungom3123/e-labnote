@@ -15,8 +15,7 @@ def source(world):
     from tests.conftest import new_experiment
 
     exp = new_experiment(world.writer, world.project, title="점도")
-    v = complete_draft(world, purpose="점도 비교", formulation_description="기준 배합", interpretation="해석",
-                       primary_experiment_state="LINKED", primary_experiment_id=str(exp), experiment_none_reason=None,
+    v = complete_draft(world, experiments=[exp], purpose="점도 비교", formulation_description="기준 배합", interpretation="해석",
                        body_json={"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "방법"}]}]})
     rev = submit(world, v)
     decide(world, open_review(rev.id).id, rev.id)
@@ -38,7 +37,7 @@ def test_new_experiment_copy_gets_new_id_and_no_results_or_review_state(source):
     assert d["title"] == "업무 결과 기록" and d["purpose"] == "점도 비교" and d["formulation_description"] == "기준 배합"
     assert d["body_json"]["content"][0]["content"][0]["text"] == "방법"
     assert d["result_summary"] == "" and d["result_status"] == "" and d["interpretation"] == ""
-    assert d["primary_experiment_state"] == "UNSET" and d["work_date"] == "2026-10-05"
+    assert d["experiments_state"] == "UNSET" and d["work_date"] == "2026-10-05" and d["project_id"] is None
     assert d["workflow_state"] == "DRAFT" and d["latest_finalized_revision_no"] is None
     assert not NoteRevision.objects.filter(note_id=v.note_id).exists()
     note = Note.objects.get(id=v.note_id)
@@ -47,8 +46,8 @@ def test_new_experiment_copy_gets_new_id_and_no_results_or_review_state(source):
 
 def test_follow_up_keeps_the_same_experiment(source):
     v = copy(source, "FOLLOW_UP")
-    assert v.content["primary_experiment_state"] == "LINKED"
-    assert v.content["primary_experiment"]["id"] == str(source.experiment)
+    assert v.content["experiments_state"] == "INCLUDED"
+    assert [e["id"] for e in v.content["experiments"]] == [str(source.experiment)]
 
 
 def test_unselected_items_are_not_copied(source):

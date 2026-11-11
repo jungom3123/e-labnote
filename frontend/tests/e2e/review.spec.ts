@@ -1,33 +1,26 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { createProject, loginAs, openScreen, setRoles } from "./helpers";
-
-const DAY = "2026-08-01";
+import { loginAs, newReport, openScreen, setRoles } from "./helpers";
 
 test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 ID로 이어진다", async ({ browser }) => {
   const writerPage = await (await browser.newContext()).newPage();
   await loginAs(writerPage, E2E_USER);
 
-  // 준비: 프로젝트 생성, 구성원에게 검토 권한 부여
-  await createProject(writerPage, { code: "REV-1", name: "검토 흐름" });
+  // 준비: 구성원에게 검토 권한 부여
   await setRoles(writerPage, E2E_MEMBER.login, { approver: true });
 
   // 작성
-  await writerPage.goto("/#/daily");
-  await writerPage.getByLabel("업무일").fill(DAY);
-  await writerPage.getByRole("button", { name: "노트 추가" }).click();
-  await writerPage.getByRole("article", { name: "새 노트" }).getByLabel("프로젝트").selectOption({ label: "REV-1 · 검토 흐름" });
-  const card = writerPage.getByRole("article", { name: /REV-1-0001/ });
+  const card = await newReport(writerPage);
+  const no = (await card.locator(".number").innerText()).trim();
   await card.getByLabel("제목", { exact: true }).fill("점도 측정 결과");
-  await card.getByLabel("실험번호").selectOption("NONE");
-  await card.getByLabel("배합번호").selectOption("NONE");
+  await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없습니다" }).check();
   await card.getByLabel("결과 요약").fill("1200 cP");
 
   // 제출: 필수 확인·검토자·재인증
   await card.getByRole("button", { name: "제출" }).click();
   const dialog = writerPage.getByRole("dialog", { name: "제출 확인" });
   await expect(dialog).toContainText("이 버전의 기록과 첨부를 확인하고 제출합니다");
-  await expect(dialog).toContainText("REV-1-0001");
+  await expect(dialog).toContainText(no);
   await dialog.getByLabel("검토자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
   await dialog.getByLabel("암호 재확인").fill("wrong-password");
   await dialog.getByRole("button", { name: "확인하고 제출" }).click();
@@ -41,7 +34,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const reviewerPage = await (await browser.newContext()).newPage();
   await loginAs(reviewerPage, E2E_MEMBER);
   await openScreen(reviewerPage, "검토하기");
-  await reviewerPage.getByRole("button", { name: /REV-1-0001 v1/ }).click();
+  await reviewerPage.getByRole("button", { name: new RegExp(`${no} .*V1`) }).click();
   const review = reviewerPage.getByRole("region", { name: "검토 대상" });
   await expect(review).toContainText("점도 측정 결과");
   await expect(review).toContainText("1200 cP");
@@ -52,17 +45,16 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
 
   // 작성자: 확정 확인 후 정정 시작
   await writerPage.reload();
-  await writerPage.getByLabel("업무일").fill(DAY);
-  const finalCard = writerPage.getByRole("article", { name: /REV-1-0001/ });
+  const finalCard = writerPage.getByRole("article", { name: `보고서 ${no}` });
   await expect(finalCard).toContainText("확정 v1");
   await openScreen(writerPage, "알림");
-  const group = writerPage.getByRole("region", { name: "REV-1-0001 알림" });
-  await expect(group).toContainText("REV-1-0001 · 점도 측정 결과");
+  const group = writerPage.getByRole("region", { name: `${no} 알림` });
+  await expect(group).toContainText(`${no} · 점도 측정 결과`);
   await expect(group).toContainText("승인 · v1");
   await group.getByRole("button", { name: "이 묶음 읽음" }).click();
   await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
-  await openScreen(writerPage, "노트 쓰기");
-  await writerPage.getByLabel("업무일").fill(DAY);
+  await openScreen(writerPage, "보고서");
+  await writerPage.getByRole("link", { name: `${no} 정정` }).click();
   await finalCard.getByLabel("정정 사유").fill("단위 표기 정정");
   await finalCard.getByRole("button", { name: "정정 시작" }).click();
   await expect(finalCard).toContainText("정정 작성 중 · 기존 v1 확정");

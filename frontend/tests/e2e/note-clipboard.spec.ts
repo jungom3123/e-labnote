@@ -1,34 +1,35 @@
 import { devices, expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
 // T24 / AT-075·AT-076: 링크는 여러 노트, 텍스트·이미지는 한 노트씩. 모바일은 링크만.
 test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지는 노트 하나씩 복사한다", async ({ browser }) => {
   const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await loginAs(page, E2E_USER);
-  const projectId = (await createProject(page, { code: "CLP-1", name: "복사" })).json.data.id;
   const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   await setRoles(page, E2E_MEMBER.login, { approver: true });
   const ids: string[] = [];
+  const numbers: string[] = [];
 
   for (const title of ["클립보드 첫 노트", "클립보드 둘째 노트"]) {
-    const c = (await apiCall(page, "POST", "/notes", { project_id: projectId, work_date: "2026-07-04" })).json.data;
+    const c = (await apiCall(page, "POST", "/notes", { work_date: "2026-07-04" })).json.data;
 
     const s = (await apiCall(page, "PATCH", `/notes/${c.note_id}/draft`, {
       __ifMatch: c.etag, title, result_summary: "점도 1200 cP",
-      primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT", primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
+      no_experiments: true,
     })).json.data;
 
     await submitVia(page, c.note_id, s.draft_version, m.id, E2E_USER.password);
     ids.push(c.note_id);
+    numbers.push(c.draft.display_number);
   }
 
   await openScreen(page, "노트 찾기");
   await page.getByLabel("검색어").fill("클립보드");
   await page.getByRole("button", { name: "검색" }).click();
-  await page.getByRole("checkbox", { name: "CLP-1-0001 링크 선택" }).check();
-  await page.getByRole("checkbox", { name: "CLP-1-0002 링크 선택" }).check();
+  await page.getByRole("checkbox", { name: `${numbers[0]} 링크 선택` }).check();
+  await page.getByRole("checkbox", { name: `${numbers[1]} 링크 선택` }).check();
   await page.getByRole("button", { name: "선택한 노트 링크 복사" }).click();
   await expect(page.getByText("노트 2개 링크를 복사했습니다.")).toBeVisible();
   const links = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/); // Windows 클립보드는 CRLF
@@ -38,7 +39,7 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지는 �
   await page.getByRole("button", { name: "텍스트 복사" }).click();
   await expect(page.locator("main").getByRole("status")).toHaveText("텍스트를 복사했습니다.");
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain("CLP-1-0001 v1 · 클립보드 첫 노트");
+  expect(text).toContain(`${numbers[0]} v1 · 클립보드 첫 노트`);
   expect(text).not.toContain("클립보드 둘째 노트");
   await page.getByRole("button", { name: "이미지 복사" }).click();
   await expect(page.locator("main").getByRole("status")).toHaveText("이미지를 복사했습니다.");

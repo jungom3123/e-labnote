@@ -8,11 +8,13 @@ test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제
   const created = (await apiCall(page, "POST", "/experiments", { project_id: projectId, work_date: "2026-06-01", title: "검색 실험" })).json.data;
   const exp = created.id;
   const code: string = created.code; // 번호는 서버가 붙인다(A-63)
-  const a = (await apiCall(page, "POST", "/notes", { project_id: projectId, work_date: "2026-06-01" })).json.data;
-  await apiCall(page, "PATCH", `/notes/${a.note_id}/draft`, {
-    __ifMatch: a.etag, title: "번호로 연결한 기록", primary_experiment_state: "LINKED", primary_experiment_id: exp,
-  });
-  const b = (await apiCall(page, "POST", "/notes", { project_id: projectId, work_date: "2026-06-01" })).json.data;
+  // 제출한 실험만 보고서에 넣을 수 있다(A-85). 목록에만 넣는다(parts 빈 배열)
+  const row_version = (await apiCall(page, "GET", `/experiments/${exp}`)).json.data.row_version;
+  expect((await apiCall(page, "POST", `/experiments/${exp}/submit`, { expected_row_version: row_version })).status).toBe(200);
+  const a = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-01" })).json.data;
+  const titled = (await apiCall(page, "PATCH", `/notes/${a.note_id}/draft`, { __ifMatch: a.etag, title: "번호로 연결한 기록" })).json.data;
+  expect((await apiCall(page, "POST", `/notes/${a.note_id}/excerpts`, { expected_draft_version: titled.draft_version, experiment_id: exp, parts: [], run_ids: null, insert_at: null })).status).toBe(200);
+  const b = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-01" })).json.data;
   await apiCall(page, "PATCH", `/notes/${b.note_id}/draft`, { __ifMatch: b.etag, title: "본문에 언급", result_summary: `${code} 실험 참고` });
 
   await openScreen(page, "노트 찾기");

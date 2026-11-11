@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 
 
 def _finalize(world):
-    v = complete_draft(world, result_summary="원래 결과 1200")
+    v = complete_draft(world, result_summary="원래 결과 1200", legacy_project=world.project)
     rev = submit(world, v)
     decide(world, open_review(rev.id).id, rev.id)
     return v, rev
@@ -65,7 +65,7 @@ def test_project_export_with_history(world):
 
     v, rev = _finalize(world)
     _amend_and_resubmit(world, v, rev)
-    other = complete_draft(world, title="두 번째 노트")
+    other = complete_draft(world, title="두 번째 노트", legacy_project=world.project)
     submit(world, other)
     job = create(world.reader, project_id=world.project, include_history=True)
     run_until_idle()
@@ -83,8 +83,8 @@ def test_snapshot_keeps_reference_values_after_catalog_changes(world):
 
     a = actor_for(world.admin)
     exp = Experiment.objects.create(project_id=world.project, code="0012", title="당시 실험명", status="SUBMITTED", created_by_id=world.admin.id).id
-    v = complete_draft(world, primary_experiment_state="LINKED", primary_experiment_id=str(exp), experiment_none_reason=None)
+    v = complete_draft(world, experiments=[exp])
     rev = submit(world, v)
     update_experiment(a, exp, {"title": "바뀐 실험명"}, get_experiment(a, exp)["row_version"], meta())
     snap = get_revision(actor_for(world.reader), v.note_id, rev.id)["snapshot"]
-    assert snap["primary_experiment"] == {"id": str(exp), "code": "0012", "title": "당시 실험명"}
+    assert [(e["id"], e["code"], e["title"]) for e in snap["experiments"]] == [(str(exp), "0012", "당시 실험명")]

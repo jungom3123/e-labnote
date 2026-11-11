@@ -12,7 +12,8 @@ import { CatalogPage } from "./features/catalog/CatalogPage";
 import { FormulationTablePage } from "./features/formulation-table/FormulationTablePage";
 import { AnalyticsPage } from "./features/analytics/AnalyticsPage";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
-import { DailyWorkspace } from "./features/daily-notes/DailyWorkspace";
+import { ReportsPage } from "./features/reports/ReportsPage";
+import { ReportEditPage } from "./features/reports/ReportEditPage";
 import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { ReviewInbox } from "./features/reviews/ReviewInbox";
@@ -101,7 +102,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const reviewOnly = me.mode === "REVIEW_ONLY";
   const home = hash === "" || hash === "#/";
   // 검토 전용 세션이 작성·관리 주소를 직접 열면 안내만 한다(편의, 서버가 다시 거부)
-  const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === hash && !i.review) || hash.startsWith("#/experiments/"));
+  const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === hash && !i.review) || hash.startsWith("#/experiments/") || hash.startsWith("#/reports/"));
   const ready = !layout.loading && caps !== undefined;
   const block = (i: LauncherItem) => blockOf(i, reviewOnly, rolesOf(caps));
 
@@ -144,7 +145,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
       })()}
       {!reviewOnly && (
         <>
-          {hash === "#/daily" && <DailyWorkspace userId={me.id} />}
+          {hash === "#/daily" && <ReportsPage canWrite={rolesOf(caps).author} />}
+          {hash.startsWith("#/reports/") && <ReportEditPage key={hash} noteId={hash.slice("#/reports/".length)} userId={me.id} />}
           {hash === "#/permissions" && <PermissionsPage />}
           {hash === "#/audit" && <AuditPage />}
           {hash === "#/operations" && <OperationsPage />}

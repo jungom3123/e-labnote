@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, decideVia, loginAs, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, decideVia, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
 test("개정본·서명·변경 비교·의견 이력과 감사 조회", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -9,29 +9,27 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await loginAs(member, E2E_MEMBER);
 
   // 준비: v1 제출 → 반려 → v2 제출 → 승인 (API)
-  const projectId = (await createProject(writer, { code: "HIS-1", name: "이력" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   await setRoles(writer, E2E_MEMBER.login, { approver: true });
-  const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-01" })).json.data;
+  const created = (await apiCall(writer, "POST", "/notes", { work_date: "2026-07-01" })).json.data;
   const noteId = created.note_id;
 
   let saved = (await apiCall(writer, "PATCH", `/notes/${noteId}/draft`, {
     __ifMatch: created.etag, title: "점도 측정", result_summary: "1200 cP",
-    primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT",
-    primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
+    no_experiments: true,
   })).json.data;
 
   await submitVia(writer, noteId, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, "HIS-1", "RETURN", E2E_MEMBER.password);
+  await decideVia(member, created.draft.display_number, "RETURN", E2E_MEMBER.password);
   const resumed = (await apiCall(writer, "POST", `/notes/${noteId}/resume-returned`, {})).json.data;
   saved = (await apiCall(writer, "PATCH", `/notes/${noteId}/draft`, { __ifMatch: resumed.etag, result_summary: "1250 cP" })).json.data;
   await submitVia(writer, noteId, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, "HIS-1", "APPROVE", E2E_MEMBER.password);
+  await decideVia(member, created.draft.display_number, "APPROVE", E2E_MEMBER.password);
 
   // 작성자: 이력 화면
   await writer.goto(`/#/notes/${noteId}`);
-  await expect(writer.getByRole("heading", { name: "HIS-1-0001 기록" })).toBeVisible();
+  await expect(writer.getByRole("heading", { name: `${created.draft.display_number} 기록` })).toBeVisible();
   const list = writer.getByRole("list", { name: "개정본 목록" });
   await expect(list).toContainText("v1 · 반려");
   await expect(list).toContainText("v2 · 승인");
@@ -65,7 +63,6 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
 
   // 관리자: 감사 조회
   await openScreen(writer, "변경 이력");
-  await writer.getByLabel("감사 범위").selectOption({ label: "HIS-1 · 이력" });
   await expect(writer.getByRole("table", { name: "감사 이벤트" })).toContainText("note.submitted");
   await expect(writer.getByRole("table", { name: "감사 이벤트" })).toContainText("review.returned");
 });

@@ -29,6 +29,7 @@ class User(AbstractBaseUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     login_name = models.CharField(max_length=150, unique=True)
     display_name = models.CharField(max_length=150)
+    initials = models.CharField(max_length=5, blank=True, default="")  # 보고서 번호 앞(A-84). 대문자로 저장, 빈 값 = 아직 없음
     is_active = models.BooleanField(default=True)
     authz_epoch = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -37,6 +38,9 @@ class User(AbstractBaseUser):
 
     USERNAME_FIELD = "login_name"
     REQUIRED_FIELDS = ["display_name"]
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["initials"], condition=~models.Q(initials=""), name="uniq_user_initials")]
 
     def delete(self, *args, **kwargs):
         raise PermissionError("사용자는 삭제하지 않고 비활성화한다.")

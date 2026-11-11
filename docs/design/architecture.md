@@ -59,7 +59,7 @@ DB가 업무 상태의 기준이다. 파일 저장소에는 식별자 기반 불
 | accounts | 사용자·세션·재인증·인계 | ActorContext 제공 |
 | authorization | 역할(Manager·Approver·Author)·소유자·세션 모드 판정(T35, A-52) | authorize, has_role, role_holders, 역할 관리 서비스 |
 | projects | 폴더·프로젝트 수명주기 | 활성 여부·생성자 확인 |
-| notes | 초안·체크포인트·제출 스냅샷·정정 | 노트 수정·스냅샷 작성 서비스 |
+| notes | 초안·체크포인트·제출 스냅샷·정정. T32: 프로젝트 없는 보고서·번호 발급(`ReportCounter`)·포함한 실험 목록(`NoteExperiment`)·보고서 목록, `excerpts.py`는 실험 넣기·발췌 블록 만들기(`build_blocks`)·빼기를 맡고 `catalog.experiments`의 `readable`을 읽기만 한다(catalog는 notes를 import하지 않음). 프론트는 `features/reports`(목록·편집 껍데기·발췌 창·포함한 실험) | 노트 수정·스냅샷 작성 서비스 |
 | reviews | 제출 버전 검토·내부 확인 | 승인·반려·최종 확정 포인터 |
 | catalog | 실험·배합 버전·원료·로트·시료·측정·문서. `experiments.py`(T30)는 실험 기록·차시·배합 연결·첨부와 초안 가시성(`visible()` — 남의 초안·폐기본 제외, A-69·A-75)을 맡는다. `results.py`(T31)는 결과 표(열 바꾸기·셀 저장·셀 값 해석 `interpret`·표용 시료 판정)를 맡고 `experiments.py`의 `readable`/`writable`을 그대로 쓴다 | 버전 고정 참조 |
 | measurements (T28) | 측정 항목 마스터(`MeasurementItem`, 정규화 키 유일)·측정 템플릿·불변 버전(`item_ids`). 노트 템플릿(`templates`)과 별개 | 항목 조회·제안. FK는 `catalog.MeasurementResult.item → measurements` **한 방향**이며 `measurements`는 `catalog`를 import하지 않는다 |
@@ -147,7 +147,7 @@ DB에 기록된 바이트 수·해시·객체키와 실제 파일을 주기적�
 
 서버 권한 결과의 캐시는 편의용이다. 권한 회수 응답을 받으면 민감한 미리보기 캐시를 비우고 수정 대기열을 정지한다. 다른 사용자 로그인 시 이전 사용자의 임시 작성 내용을 재사용하지 않는다.
 
-프론트엔드 화면은 두 단계다(A-44). 로그인 직후 1단계는 홈(`#/`)이고 기존 화면은 모두 2단계다(`#/daily`, `#/search`, `#/notes/{id}` 등). 분류 탭 메뉴(`HeaderMenu`)는 없애고, 2단계 상단 줄(`TopBar`) 왼쪽은 홈·모든 화면 아이콘 버튼과 현재 화면 제목, 오른쪽은 알림 종, 사용자 이름, 로그아웃(글자 버튼), 연결 신호다. 홈 런처와 ‘모든 화면’ 팝오버는 프론트 레지스트리(`features/home/registry.ts`) 하나를 공유하며 보이는 항목은 `show(reviewOnly, can)`이 참이고 숨김 목록에 없는 것이다. 사용자별 숨김·순서는 서버(`GET·PUT /me/home-layout`, `accounts.HomeLayout`, D-25)에 저장하지만 권한과 무관한 편의다. 숨긴 화면의 주소를 직접 열어도 서버가 같은 권한 검사를 한다. 서버 `LAUNCHER_IDS`와 프론트 레지스트리는 같아야 한다. 세부는 [홈 런처 설계](home-launcher-spec.md).
+프론트엔드 화면은 두 단계다(A-44). 로그인 직후 1단계는 홈(`#/`)이고 기존 화면은 모두 2단계다(`#/daily`, `#/search`, `#/notes/{id}` 등). T32부터 `#/daily`는 보고서 목록이고 보고서 편집은 타일 없는 2단계 주소 `#/reports/{id}`다. 분류 탭 메뉴(`HeaderMenu`)는 없애고, 2단계 상단 줄(`TopBar`) 왼쪽은 홈·모든 화면 아이콘 버튼과 현재 화면 제목, 오른쪽은 알림 종, 사용자 이름, 로그아웃(글자 버튼), 연결 신호다. 홈 런처와 ‘모든 화면’ 팝오버는 프론트 레지스트리(`features/home/registry.ts`) 하나를 공유하며 보이는 항목은 `show(reviewOnly, can)`이 참이고 숨김 목록에 없는 것이다. 사용자별 숨김·순서는 서버(`GET·PUT /me/home-layout`, `accounts.HomeLayout`, D-25)에 저장하지만 권한과 무관한 편의다. 숨긴 화면의 주소를 직접 열어도 서버가 같은 권한 검사를 한다. 서버 `LAUNCHER_IDS`와 프론트 레지스트리는 같아야 한다. 세부는 [홈 런처 설계](home-launcher-spec.md).
 
 ## 13. 배포·관측·범위 경계
 

@@ -1,9 +1,10 @@
 import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
+import { Selection } from "@tiptap/pm/state";
 import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { ReactNode, useEffect, useRef } from "react";
+import { MutableRefObject, ReactNode, useEffect, useRef } from "react";
 import { DocNode } from "./doc";
 
 // 허용 서식: 제목·목록·아래/위첨자·표(A-19). 나머지 StarterKit 기능은 끈다(서버도 거부).
@@ -37,6 +38,7 @@ export function RichBody(props: {
   onChange: (doc: DocNode) => void;
   onComposing?: (composing: boolean) => void;
   editable?: boolean;
+  cursorRef?: MutableRefObject<number | null>; // 커서가 있는 최상위 블록의 다음 번호(발췌를 넣을 자리). 커서를 둔 적이 없으면 그대로
 }) {
   const emitted = useRef(JSON.stringify(props.value)); // 편집기가 마지막으로 내보낸 값
 
@@ -45,6 +47,9 @@ export function RichBody(props: {
     shouldRerenderOnTransaction: true, // 서식 버튼의 눌림 상태 갱신
     content: props.value,
     editable: props.editable ?? true,
+    onSelectionUpdate: ({ editor }) => {
+      if (props.cursorRef) props.cursorRef.current = editor.state.selection.$from.index(0) + 1;
+    },
     onUpdate: ({ editor }) => {
       // SAFETY: getJSON()은 ProseMirror 문서 JSON(type·attrs·content·text·marks)을 내보내고 DocNode가 그 구조를 옮긴 것이다.
       const doc = editor.getJSON() as DocNode;
@@ -76,6 +81,12 @@ export function RichBody(props: {
     if (editor && incoming !== emitted.current) {
       emitted.current = incoming;
       editor.commands.setContent(props.value, { emitUpdate: false });
+      // setContent는 문서 전체를 선택한 채 두어, 바로 이어 치는 글자가 본문 전체를 대체한다. 끝에 커서를 둔다
+      editor.commands.command(({ tr }) => {
+        tr.setSelection(Selection.atEnd(tr.doc));
+
+        return true;
+      });
     }
   }, [editor, props.value]);
 

@@ -75,3 +75,27 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
   await self.getByRole("button", { name: `${E2E_USER.display} 비활성화` }).click();
   await expect(page.getByRole("alert")).toContainText("본인");
 });
+
+// T32 / AT-124: 이니셜은 계정 추가 때 또는 사용자 칸에서 넣는다. 잘못된 값은 서버 문구가 그 칸에 보인다.
+test("Manager가 계정 추가에 이니셜을 넣고 사용자 칸에서 고치며 잘못된 값은 서버 문구로 막힌다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await openScreen(page, "사용자·권한");
+  const add = page.getByRole("region", { name: "계정 추가" });
+
+  await add.getByLabel("로그인명").fill("e2e-initials");
+  await add.getByLabel("표시명").fill("이니셜사용자");
+  await add.getByLabel("이니셜", { exact: true }).fill("zq");
+  await expect(add.getByLabel("이니셜", { exact: true })).toHaveValue("ZQ"); // 입력을 대문자로 보인다
+  await add.getByRole("button", { name: "계정 추가" }).click();
+  const card = page.getByRole("region", { name: "이니셜사용자 역할" });
+
+  await expect(card).toContainText("ZQ");
+  await card.getByLabel("이니셜사용자 변경 사유").fill("이니셜 정정");
+  await card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true }).fill("Q");
+  await card.getByRole("button", { name: "이니셜사용자 이니셜 저장" }).click();
+  await expect(card.getByRole("alert")).toContainText("영문 대문자 2~5자로 입력하세요.");
+  await card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true }).fill("zr");
+  await card.getByRole("button", { name: "이니셜사용자 이니셜 저장" }).click();
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  await expect(card.locator("span").filter({ hasText: /^ZR$/ })).toBeVisible();
+});

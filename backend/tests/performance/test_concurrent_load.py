@@ -39,7 +39,7 @@ def test_ten_concurrent_users_save_and_search(make_user, capsys):
     def worker(u):
         try:
             actor = actor_for(u)
-            v = create_note(actor, DraftCreateInput(project_id=project), meta())
+            v = create_note(actor, DraftCreateInput(), meta())
             barrier.wait()
             for r in range(ROUNDS):
                 t = time.perf_counter()

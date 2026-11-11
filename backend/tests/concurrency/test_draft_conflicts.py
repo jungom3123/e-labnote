@@ -22,7 +22,7 @@ def make_note(admin):
 
     p = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
     grant_author(admin, p)
-    return notes().create_note(actor_for(admin), DraftCreateInput(project_id=p), meta())
+    return notes().create_note(actor_for(admin), DraftCreateInput(), meta())
 
 
 def checkpoints(note_id):
@@ -163,10 +163,10 @@ def test_parallel_note_creation_numbers_never_collide(make_user):
     a = actor_for(admin)
     p = create_project(a, ProjectInput("P-9", "번호"), meta())
     grant_author(admin, p)
-    results = _parallel(8, lambda i: notes().create_note(a, DraftCreateInput(project_id=p), meta()))
+    results = _parallel(8, lambda i: notes().create_note(a, DraftCreateInput(), meta()))
     assert all(r[0] == "ok" for r in results), results
-    numbers = sorted(Note.objects.filter(project_id=p).values_list("display_number", flat=True))
-    assert numbers == [f"P-9-{i:04d}" for i in range(1, 9)]
+    numbers = Note.objects.filter(author_user=admin).values_list("display_number", flat=True)
+    assert sorted(int(n.rsplit("-", 1)[1]) for n in numbers) == list(range(1, 9)) and len(set(numbers)) == 8  # 같은 이니셜·같은 날 동시 발급(T32)
 
 
 @pytest.mark.django_db

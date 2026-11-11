@@ -1,14 +1,24 @@
 import type { DocNode, LegacyBody } from "../body/doc";
 import { api, newRequestKey } from "../../api/client";
 
-export type NumberState = "UNSET" | "LINKED" | "NONE";
+export type ExcerptPart = "purpose" | "method" | "formulations" | "results" | "conclusion" | "attachments";
+
+export type IncludedExperiment = {
+  id: string; code: string; title: string; project_code: string;
+  excerpts: { at: string; parts: ExcerptPart[]; run_nos: number[] | null }[];
+};
 
 export type Draft = {
   note_id: string;
   display_number: string;
-  project_id: string;
-  project_code: string;
-  project_name: string;
+  name: string;
+  project_id: string | null; // 옛 노트만 값이 있다(읽기 전용)
+  project_code: string | null;
+  project_name: string | null;
+  experiments_state: "UNSET" | "INCLUDED" | "NONE";
+  no_experiments: boolean;
+  experiments: IncludedExperiment[];
+  legacy_formulation: { code: string; version_no: number } | null;
   workflow_state: string;
   draft_version: number;
   title: string;
@@ -16,12 +26,6 @@ export type Draft = {
   result_summary: string;
   result_status: string;
   body_json: DocNode | LegacyBody;
-  primary_experiment_state: NumberState;
-  primary_experiment: { id: string; code: string; title: string } | null;
-  experiment_none_reason: string | null;
-  primary_formulation_state: NumberState;
-  primary_formulation: { id: string; code: string; version_no: number } | null;
-  formulation_none_reason: string | null;
   latest_submitted_revision_no: number | null;
   latest_finalized_revision_no: number | null;
   latest_finalized_revision_id: string | null;
@@ -32,23 +36,44 @@ export type DraftResponse = { note_id: string; draft_version: number; etag: stri
 
 export const etagOf = (d: Draft) => `"draft-${d.note_id}-${d.draft_version}"`;
 
-export const listDay = (date: string) => api.get<{ items: Draft[] }>(`/notes?work_date=${date}`).then((r) => r.items);
+export type ReportRow = {
+  note_id: string; display_number: string; name: string; title: string; workflow_state: string; revision_no: number | null;
+  has_my_draft: boolean; author: { id: string; display_name: string }; created_date: string; updated_at: string;
+};
 
-export const createNote = (projectId: string, workDate: string, key: string) =>
-  api.post<DraftResponse>("/notes", { project_id: projectId, work_date: workDate }, key);
+export type ReportQuery = { mine: boolean; q: string; authorId: string; dateFrom: string; dateTo: string };
+
+export function listReports(f: ReportQuery) {
+  const p = new URLSearchParams({ scope: f.mine ? "mine" : "all" });
+
+  if (f.q) p.set("q", f.q);
+
+  if (f.authorId) p.set("author_id", f.authorId);
+
+  if (f.dateFrom) p.set("date_from", f.dateFrom);
+
+  if (f.dateTo) p.set("date_to", f.dateTo);
+
+  return api.get<{ items: ReportRow[] }>(`/notes?${p}`).then((r) => r.items);
+}
+
+export const createNote = (key: string) => api.post<DraftResponse>("/notes", {}, key);
 
 export type DraftChanges = {
   title: string;
   result_status: string;
   result_summary: string;
   body_json: DocNode;
-  primary_experiment_state: NumberState;
-  primary_experiment_id: string | null;
-  experiment_none_reason: string | null;
-  primary_formulation_state?: NumberState;
-  primary_formulation_version_id?: null;
-  formulation_none_reason?: string | null;
+  no_experiments: boolean;
 };
+
+export type ExcerptBody = { experiment_id: string; parts: ExcerptPart[]; run_ids: string[] | null; insert_at: number | null };
+
+export const excerpt = (noteId: string, version: number, body: ExcerptBody, key: string) =>
+  api.post<DraftResponse>(`/notes/${noteId}/excerpts`, { expected_draft_version: version, ...body }, key);
+
+export const removeExperiment = (noteId: string, experimentId: string) =>
+  api.del(`/notes/${noteId}/experiments/${experimentId}`, newRequestKey());
 
 export const saveDraft = (d: Draft, changes: DraftChanges, key: string) =>
   api.patch<DraftResponse>(`/notes/${d.note_id}/draft`, changes, key, { "If-Match": etagOf(d) });

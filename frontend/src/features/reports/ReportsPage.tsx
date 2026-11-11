@@ -1,0 +1,114 @@
+import { useEffect, useState } from "react";
+import { ApiError } from "../../api/client";
+import { createNote, listReports, ReportRow, resumeReturned } from "../daily-notes/api";
+import { useSubmitKey } from "../measurements/api";
+
+const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
+
+const seoulDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+
+const day = (iso: string) => seoulDay.format(new Date(iso));
+
+/** 보고서 목록(A-56·A-86): 제목·번호·본문 글자, 작성자, 만든 날로 찾는다. 프로젝트로는 거르지 않는다. */
+export function ReportsPage({ canWrite }: { canWrite: boolean }) {
+  const [q, setQ] = useState("");
+  const [authorId, setAuthorId] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [mine, setMine] = useState(false);
+  const [rows, setRows] = useState<ReportRow[] | null>(null);
+  const [authors, setAuthors] = useState(new Map<string, string>()); // 본 적 있는 작성자(걸러도 선택지가 줄지 않게)
+  const [error, setError] = useState("");
+  const create = useSubmitKey();
+
+  useEffect(() => {
+    let live = true; // 늦게 온 옛 응답이 새 조건의 결과를 덮지 않게
+
+    const t = setTimeout(() => listReports({ mine, q: q.trim(), authorId, dateFrom, dateTo }).then(
+      (r) => {
+        if (!live) return;
+        setRows(r);
+        setError("");
+        setAuthors((a) => new Map([...a, ...r.map((x): [string, string] => [x.author.id, x.author.display_name])]));
+      },
+      (e) => { if (live) { setRows([]); setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : "보고서 목록을 불러오지 못했습니다."); } },
+    ), 200);
+
+    return () => { live = false; clearTimeout(t); };
+  }, [mine, q, authorId, dateFrom, dateTo]);
+
+  async function add() {
+    setError("");
+
+    try {
+      const res = await createNote(create.keyFor("new"));
+      create.done();
+      location.hash = `#/reports/${res.note_id}`;
+    } catch (e) {
+
+      // 서버가 답한 실패는 새 요청으로, 응답을 못 받은 실패는 같은 키로 다시 보낸다
+      if (e instanceof ApiError) create.done();
+      setError(e instanceof ApiError ? e.fields.initials ?? e.message : String(e));
+    }
+  }
+
+  async function reopen(noteId: string) {
+    try {
+      await resumeReturned(noteId);
+      location.hash = `#/reports/${noteId}`;
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+  }
+
+  const filtered = q.trim() || authorId || dateFrom || dateTo || mine;
+
+  return (
+    <main className="page">
+      <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+        <h1 style={{ margin: 0 }}>보고서</h1>
+        {canWrite && <button className="primary" onClick={add}>새 보고서</button>}
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
+        <label>검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
+        <label>
+          작성자
+          <select value={authorId} onChange={(e) => setAuthorId(e.target.value)}>
+            <option value="">(전체)</option>
+            {[...authors].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <label>만든 날 시작 <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label>
+        <label>만든 날 끝 <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
+          <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> 내 것만
+        </label>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {rows && rows.length === 0 && !error && <p>{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
+      {rows && rows.length > 0 && (
+        <table aria-label="보고서 목록">
+          <thead>
+            <tr><th>번호</th><th>이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th><th>작업</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.note_id}>
+                <td>{r.display_number}</td>
+                <td><a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{r.name}</a></td>
+                <td>{STATE.get(r.workflow_state) ?? r.workflow_state}</td>
+                <td>{r.author.display_name}</td>
+                <td>{r.created_date}</td>
+                <td>{day(r.updated_at)}</td>
+                <td>
+                  {r.has_my_draft && r.workflow_state === "RETURNED" && <button onClick={() => reopen(r.note_id)}>{r.display_number} 다시 작성</button>}
+                  {r.has_my_draft && r.workflow_state === "FINALIZED" && <a href={`#/reports/${r.note_id}`}>{r.display_number} 정정</a>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </main>
+  );
+}

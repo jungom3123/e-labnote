@@ -119,29 +119,28 @@ def test_draft_does_not_leak_to_samples_analytics_trace_and_notes(cast):
 
 
 def test_note_link_and_submit_guards(cast, make_user):
-    from apps.core.errors import ValidationFailedError
+    """A-85: 제출한 실험만 보고서에 넣을 수 있다. 남의 초안 실험은 404, 내 초안 실험은 422, 제출 뒤에는 넣고 제출된다."""
+    from apps.core.errors import NotFoundError, ValidationFailedError
     from apps.notes import services as notes
+    from apps.notes.contracts import DraftCreateInput
+    from apps.notes.excerpts import add_excerpt
+    import datetime as dt
 
     other = cast.people["author"]
     from tests.integration.test_submission import grant
 
     grant(other, cast.world.project, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "notes.amend")
-    base = {"title": "t", "result_summary": "r", "result_status": "DONE", "primary_formulation_state": "NONE",
-            "formulation_none_reason": "NON_EXPERIMENT", "primary_experiment_state": "LINKED", "experiment_none_reason": None}
-    # 남의 초안 실험은 연결할 수 없다
+    v = notes.create_note(actor_for(other), DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
+    body = {"expected_draft_version": 0, "experiment_id": str(cast.eid), "parts": []}
+    with pytest.raises(NotFoundError):
+        add_excerpt(actor_for(other), v.note_id, body, meta())
+    w = actor_for(cast.world.writer)
+    mine = notes.create_note(w, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
     with pytest.raises(ValidationFailedError) as err:
-        from apps.notes.contracts import DraftCreateInput
-        import datetime as dt
-
-        v = notes.create_note(actor_for(other), DraftCreateInput(project_id=cast.world.project, work_date=dt.date(2026, 10, 18)), meta())
-        notes.save_draft(actor_for(other), v.note_id, {**base, "primary_experiment_id": str(cast.eid)}, v.etag, meta())
-    assert "primary_experiment_id" in err.value.fields
-    # 내 초안 실험은 연결되지만 노트 제출은 막힌다 -> 실험 제출 뒤 통과
-    v = complete_draft(cast.world, primary_experiment_state="LINKED", primary_experiment_id=str(cast.eid), experiment_none_reason=None)
-    with pytest.raises(ValidationFailedError) as err:
-        submit(cast.world, v)
-    assert "primary_experiment_state" in err.value.fields
-    ex().submit_experiment(actor_for(cast.world.writer), cast.eid, 0, meta())
+        add_excerpt(w, mine.note_id, {**body}, meta())
+    assert err.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있습니다."}
+    ex().submit_experiment(w, cast.eid, 0, meta())
+    v = complete_draft(cast.world, experiments=[cast.eid])
     assert submit(cast.world, v).version == 1
 
 
@@ -251,7 +250,7 @@ def test_hidden_version_cannot_be_linked_to_documents_or_notes_by_others(cast, h
     o = actor_for(other)
     coll = cat.create_collection(o, {"scope": "PERSONAL", "name": "내 자료"}, meta())
     doc = cat.register_document(o, {"collection_id": coll, "type": "COA", "title": "d"}, meta())
-    note = notes.create_note(o, DraftCreateInput(project_id=cast.world.project, work_date=dt.date(2026, 10, 18)), meta())
+    note = notes.create_note(o, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
     with pytest.raises(NotFoundError):
         cat.add_document_version(o, doc, {"revision_code": "R1", "asset_version_id": hidden}, meta())
     with pytest.raises(NotFoundError):
@@ -263,7 +262,7 @@ def test_hidden_version_cannot_be_linked_to_documents_or_notes_by_others(cast, h
         _attached_version(o, Note.objects.get(id=note.note_id), hidden)
     # 올린 사람은 자기 노트에 붙일 수 있고, 제출 뒤에는 남도 붙일 수 있다
     w = actor_for(cast.world.writer)
-    mine = notes.create_note(w, DraftCreateInput(project_id=cast.world.project, work_date=dt.date(2026, 10, 18)), meta())
+    mine = notes.create_note(w, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
     submission.add_attachment(w, mine.note_id, {"asset_version_id": hidden}, meta())
     ex().submit_experiment(w, cast.eid, 0, meta())
     cat.add_document_version(o, doc, {"revision_code": "R1", "asset_version_id": hidden}, meta())
@@ -289,22 +288,21 @@ def test_audit_listing_hides_draft_experiment_and_hidden_upload_events(cast, hid
         assert ("experiment.submitted", "experiment") in got and ("asset.uploaded", "asset_version") in got
 
 
-def test_handover_does_not_reveal_draft_experiment(cast):
-    from apps.notes import services as notes
-    from apps.notes.models import Note
-    from apps.search.indexing import index_draft
+def test_draft_experiment_is_never_in_report_or_its_index(cast):
+    """초안 실험은 보고서 목록에 들어갈 수 없으므로 번호·시료·로트가 보고서 색인에도 없다(A-69·A-85)."""
+    from apps.core.errors import ValidationFailedError
+    from apps.notes.models import Note, NoteExperiment
     from apps.search.models import SearchDocument
 
-    v = complete_draft(cast.world, primary_experiment_state="LINKED", primary_experiment_id=str(cast.eid), experiment_none_reason=None)
+    v = complete_draft(cast.world)
     code = ex().get_experiment(actor_for(cast.world.writer), cast.eid)["code"]
-    index_draft(Note.objects.get(id=v.note_id))
-    assert code in SearchDocument.objects.get(owner_id=v.note_id).codes
-    Note.objects.filter(id=v.note_id).update(responsible_user_id=cast.people["author"].id)  # 인계
-    note = Note.objects.select_related("project").get(id=v.note_id)
-    shown = notes._view(note, note.draft).content["primary_experiment"]
-    assert shown["code"] == "" and shown["title"] == "비공개 초안 실험"
-    index_draft(note)
+    from apps.notes.excerpts import add_excerpt
+
+    with pytest.raises(ValidationFailedError):
+        add_excerpt(actor_for(cast.world.writer), v.note_id, {"expected_draft_version": v.draft_version, "experiment_id": str(cast.eid), "parts": []}, meta())
+    assert not NoteExperiment.objects.filter(note_id=v.note_id).exists()
     assert code not in SearchDocument.objects.get(owner_id=v.note_id).codes
+    assert Note.objects.get(id=v.note_id).project_id is None
 
 
 def test_hiding_is_per_version(cast, hidden):

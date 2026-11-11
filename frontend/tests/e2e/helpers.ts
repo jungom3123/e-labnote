@@ -53,6 +53,17 @@ export async function decideVia(page: Page, prefix: string, decision: "APPROVE" 
   expect(res.status).toBe(200);
 }
 
+/** 보고서 목록에서 `새 보고서`를 눌러 편집 화면을 열고 그 카드(article)를 돌려준다(T32). 프로젝트는 필요 없다. */
+export async function newReport(page: Page) {
+  await page.goto("/#/daily");
+  await page.getByRole("button", { name: "새 보고서" }).click();
+  await page.waitForURL(/#\/reports\//);
+  const card = page.getByRole("article", { name: /^보고서 / });
+  await expect(card).toBeVisible();
+
+  return card;
+}
+
 /** 화면 이동: 2단계면 "모든 화면" 팝오버를 열고, 홈이면 홈 그리드에서 바로 링크를 누른다. */
 export async function openScreen(page: Page, label: string | RegExp) {
   const button = page.getByRole("button", { name: "모든 화면" });

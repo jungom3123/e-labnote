@@ -4,7 +4,7 @@ import { api, ApiError, newRequestKey } from "../../api/client";
 import { copyNote } from "../clipboard/copy";
 import { ExportPanel } from "../exports/ExportPanel";
 import { todaySeoul } from "../daily-notes/api";
-import { Revision } from "../reviews/api";
+import { experimentsLine, Revision } from "../reviews/api";
 
 type Diff = {
   fields: { field: string; before: unknown; after: unknown }[];
@@ -16,7 +16,7 @@ type CommentRow = { id: string; author_id: string; author_name: string; text: st
 
 const FIELD = new Map(Object.entries({
   title: "제목", work_date: "업무일", purpose: "목적", result_status: "결과 상태", result_summary: "결과 요약", interpretation: "해석",
-  formulation_description: "배합 설명", amendment_reason: "정정 사유", primary_experiment: "실험번호", primary_formulation: "배합번호",
+  formulation_description: "배합 설명", amendment_reason: "정정 사유", primary_experiment: "실험번호", primary_formulation: "배합번호", experiments: "포함한 실험",
 }));
 
 const REVIEW = new Map(Object.entries({ OPEN: "검토 대기", APPROVED: "승인", RETURNED: "반려" }));
@@ -70,6 +70,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
             <button onClick={async () => setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`))} aria-pressed={selected?.id === r.id}>
               v{r.revision_no} · {REVIEW.get(r.review_status ?? "") ?? "-"}
             </button>{" "}
+            {r.name && `${r.name} · `}
             제출 {new Date(r.submitted_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}{r.amendment_reason && ` · 정정: ${r.amendment_reason}`}
           </li>
         ))}
@@ -77,7 +78,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
       {!reviewOnly && revisions.length > 0 && <CopyPanel noteId={noteId} />}
       {selected && snap && (
         <section aria-label="선택한 개정본" className="panel">
-          <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}</h2>
+          <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}{selected.name && ` (${selected.name})`}</h2>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
@@ -90,7 +91,8 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
             <small>링크를 받아도 권한이 생기지 않습니다. 텍스트·이미지는 한 번에 노트 하나만 복사됩니다.</small>
           </div>
           {copied && <p role="status">{copied}</p>}
-          <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project.code} · 작성 {snap.author.display_name}</p>
+          <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project && `${snap.project.code} · `}작성 {snap.author.display_name}</p>
+          <p style={{ margin: 0 }}>{experimentsLine(snap)}</p>
           <p style={{ margin: 0 }}>결과: {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
           <h3 style={{ margin: "8px 0 0" }}>내부 확인 서명</h3>
@@ -211,7 +213,7 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
   );
 }
 
-const COPY_ITEMS: [string, string][] = [["title", "제목"], ["purpose", "목적"], ["body", "본문"], ["formulation_description", "배합 설명"], ["formulation", "배합 연결"], ["attachments", "첨부"]];
+const COPY_ITEMS: [string, string][] = [["title", "제목"], ["purpose", "목적"], ["body", "본문"], ["formulation_description", "배합 설명"], ["experiments", "포함한 실험"], ["attachments", "첨부"]];
 
 // FR-023: 최신 제출본을 바탕으로 새 노트(새 ID)를 만든다. 결과·서명·검토 상태는 옮기지 않는다.
 function CopyPanel({ noteId }: { noteId: string }) {
@@ -227,7 +229,7 @@ function CopyPanel({ noteId }: { noteId: string }) {
     try {
       const res = await api.post<{ draft: { display_number: string } }>(`/notes/${noteId}/copies`, { mode, items: [...items], work_date: workDate }, key);
       setKey(newRequestKey());
-      setDone(`${res.draft.display_number} 초안을 만들었습니다(${workDate} 노트 쓰기에서 이어서 쓰세요).`);
+      setDone(`${res.draft.display_number} 초안을 만들었습니다(보고서 화면에서 이어서 쓰세요).`);
     } catch (e) {
       setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
     }

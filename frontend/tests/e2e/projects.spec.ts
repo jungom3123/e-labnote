@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen, setRoles } from "./helpers";
+import { apiCall, loginAs, openScreen, setRoles } from "./helpers";
 
 test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 종료할 수 있다", async ({ page }) => {
   await loginAs(page, E2E_USER);
@@ -33,16 +33,16 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 종�
 test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Author에게 인계한다 (AT-051)", async ({ browser }) => {
   const admin = await (await browser.newContext()).newPage();
   await loginAs(admin, E2E_USER);
-  const projectId = (await createProject(admin, { code: "HO-1", name: "인계" })).json.data.id;
   await setRoles(admin, E2E_MEMBER.login, { author: true }); // 인계 후보는 Author
-  const created = (await apiCall(admin, "POST", "/notes", { project_id: projectId, work_date: "2026-05-01" })).json.data;
+  const created = (await apiCall(admin, "POST", "/notes", { work_date: "2026-05-01" })).json.data;
   await apiCall(admin, "PATCH", `/notes/${created.note_id}/draft`, { __ifMatch: created.etag, title: "숨겨야 할 초안 제목" });
 
+  // 보고서는 프로젝트가 없어 프로젝트 화면의 "프로젝트 없는 보고서 담당 인계"에서 넘긴다(T32)
   await openScreen(admin, "프로젝트");
-  await admin.getByRole("navigation", { name: "프로젝트 폴더" }).getByRole("button", { name: /HO-1/ }).click();
-  const box = admin.getByRole("region", { name: "담당 인계" });
+  const section = admin.getByRole("region", { name: "프로젝트 없는 보고서 담당 인계" });
+  const box = section.getByRole("form", { name: created.draft.display_number });
   await expect(box).toContainText(`담당 ${E2E_USER.display}`);
-  await expect(box).not.toContainText("숨겨야 할 초안 제목");
+  await expect(section).not.toContainText("숨겨야 할 초안 제목");
   await box.getByLabel("새 담당자").selectOption({ label: E2E_MEMBER.display });
   await box.getByLabel("인계 사유").fill("담당 변경");
   await box.getByRole("button", { name: "인계" }).click();
@@ -69,11 +69,10 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
   await expect(detail.getByLabel("상태 변경 사유")).toHaveCount(0);
 
-  const project = (await apiCall(page, "GET", "/projects")).json.data.find((p: { code: string }) => p.code === "OPEN-1");
   const caps = (await apiCall(page, "GET", "/me/capabilities")).json.data;
   expect(caps.roles).toEqual({ manager: false, approver: true, author: false });
-  expect((await apiCall(page, "POST", "/notes", { project_id: project.id, work_date: "2026-05-02" })).status).toBe(403);
+  expect((await apiCall(page, "POST", "/notes", { work_date: "2026-05-02" })).status).toBe(403);
 
   await setRoles(admin, E2E_MEMBER.login, { author: true }); // 이후 spec을 위해 Author로 복원
-  expect((await apiCall(page, "POST", "/notes", { project_id: project.id, work_date: "2026-05-02" })).status).toBe(201);
+  expect((await apiCall(page, "POST", "/notes", { work_date: "2026-05-02" })).status).toBe(201);
 });

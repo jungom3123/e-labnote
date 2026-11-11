@@ -209,6 +209,27 @@ def _upgrade_legacy_experiments(records: list) -> list:
     return records + extra
 
 
+def _upgrade_legacy_notes(records: list) -> list:
+    """notes 0005(T32) 이전 세트의 작업 초안을 이관과 같게 바꾼다: 제출된 실험에 LINKED → 포함 목록 1건, NONE → no_experiments."""
+    from uuid import uuid4
+
+    from django.utils import timezone
+
+    legacy = [r for r in records if r["model"] == "notes.noteworkingcopy" and "no_experiments" not in r["fields"]]
+    if not legacy:
+        return records
+    status = {r["pk"]: r["fields"]["status"] for r in records if r["model"] == "catalog.experiment"}
+    extra = []
+    for r in legacy:
+        f = r["fields"]
+        f["no_experiments"] = f.get("primary_experiment_state") == "NONE"
+        if f.get("primary_experiment_state") == "LINKED" and status.get(str(f.get("primary_experiment"))) == "SUBMITTED":
+            extra.append({"model": "notes.noteexperiment", "pk": str(uuid4()), "fields": {
+                "note": r["pk"], "experiment": f["primary_experiment"], "excerpts": [], "added_by": f["updated_by"],
+                "added_at": timezone.now().isoformat()}})
+    return records + extra
+
+
 def _upgrade_legacy_measurements(records: list) -> list:
     """catalog 0007(T31) 이전 세트의 item 없는 측정 결과를 이관(0004)과 같은 규칙으로 항목에 연결한다: (이름 키, 단위 키)마다 항목, 세트에 있으면 그것."""
     from collections import Counter
@@ -277,7 +298,7 @@ def restore_backup(source) -> dict:
 
         Project.objects.filter(is_common=True).delete()  # 마이그레이션이 새로 만든 공통 업무 행 → 백업의 원래 행으로 대체
         with open(source / "db.json", encoding="utf-8") as f:
-            records = _upgrade_legacy_measurements(_upgrade_legacy_experiments(json.load(f)))
+            records = _upgrade_legacy_measurements(_upgrade_legacy_notes(_upgrade_legacy_experiments(json.load(f))))
         for obj in serializers.deserialize("python", records):
             obj.save()
     connection.check_constraints()

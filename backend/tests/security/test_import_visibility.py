@@ -20,7 +20,7 @@ def ready(world):
     setup_format(world, "F")
     commit_paste(actor_for(world.writer), world.project, {"text": SAMPLE, "unit": "g"}, meta())
     t = get_table(actor_for(world.writer), world.project)
-    view = create_note(actor_for(world.writer), DraftCreateInput(project_id=world.project, work_date=dt.date(2026, 10, 1)), meta())
+    view = create_note(actor_for(world.writer), DraftCreateInput(work_date=dt.date(2026, 10, 1)), meta())
     col = {c["name"]: c["id"] for c in t["columns"]}
     rows = {r["code"]: r["version_id"] for r in t["rows"]}
     return type("R", (), {"world": world, "note": view, "col": col, "rows": rows})

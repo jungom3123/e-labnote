@@ -6,7 +6,7 @@ export const expNo = (x: Pick<ExperimentSummary, "project_code" | "code">) => (x
 export const expLabel = (x: ExperimentSummary) => `${expNo(x)}${x.title ? ` · ${x.title}` : ""}`;
 
 /** 실험 검색 콤보박스(MaterialCombobox와 같은 WAI-ARIA list autocomplete). 고르면 onPick(실험), 글자를 고치면 onPick(null). */
-export function ExperimentCombobox({ label, disabled, excludeId, onPick }: { label: string; disabled?: boolean; excludeId?: string; onPick: (x: ExperimentSummary | null) => void }) {
+export function ExperimentCombobox({ label, disabled, excludeId, accept, onPick }: { label: string; disabled?: boolean; excludeId?: string; accept?: (x: ExperimentSummary) => boolean; onPick: (x: ExperimentSummary | null) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
   const [found, setFound] = useState<ExperimentSummary[]>([]);
@@ -23,12 +23,12 @@ export function ExperimentCombobox({ label, disabled, excludeId, onPick }: { lab
     let live = true; // 늦게 온 옛 응답 버림
 
     const t = setTimeout(() => listExperiments({ q: q.trim() }).then(
-      (r) => { if (live) { setFound(r.filter((x) => x.id !== excludeId)); setOpen(true); setActive(-1); } },
+      (r) => { if (live) { setFound(r.filter((x) => x.id !== excludeId && (accept?.(x) ?? true))); setOpen(true); setActive(-1); } },
       () => { if (live) { setFound([]); setOpen(true); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
-  }, [q, excludeId]);
+  }, [q, excludeId, accept]);
 
   const pick = (x: ExperimentSummary) => { onPick(x); setQ(expLabel(x)); setOpen(false); setFound([]); };
 

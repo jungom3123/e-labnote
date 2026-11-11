@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.accounts import home_layout as layout
 from apps.accounts import services
+from apps.accounts.models import User
 from apps.core.auth import CsrfSessionAuthentication, actor_of, command_meta
 from apps.core.contracts import CommandMeta, LoginInput
 from apps.core.errors import DomainError, request_id_of
@@ -38,6 +39,7 @@ def me_payload(request):
         "id": str(user.id),
         "login_name": user.login_name,
         "display_name": user.display_name,
+        "initials": user.initials,
         "mode": request.session.get("mode", "WORKSPACE"),
         "session_expires_at": request.session.get_expiry_date().isoformat(),
         "device_control": False,  # 실제 기기 종류 강제 통제는 없다(O-10)
@@ -85,8 +87,18 @@ def users(request):
     if request.method == "GET":
         return ok(services.list_users(actor_of(request)))
     meta = command_meta(request)
-    result, setup = services.create_user(actor_of(request), text(request, "login_name"), text(request, "display_name"), meta)
-    return ok({"id": str(result.resource_id), "replayed": result.replayed, "setup": setup}, status=201)
+    result, setup = services.create_user(actor_of(request), text(request, "login_name"), text(request, "display_name"), meta,
+                                         text(request, "initials"))
+    user = User.objects.get(id=result.resource_id)
+    return ok({"id": str(result.resource_id), "initials": user.initials, "replayed": result.replayed, "setup": setup}, status=201)
+
+
+@api_view(["PATCH"])
+def user_detail(request, user_id):
+    meta = command_meta(request, reason=text(request, "reason").strip() or None)
+    user = services.set_initials(actor_of(request), user_id, text(request, "initials"), meta)
+    return ok({"id": str(user.id), "login_name": user.login_name, "display_name": user.display_name, "initials": user.initials,
+               "is_active": user.is_active})
 
 
 @api_view(["POST"])
@@ -143,6 +155,7 @@ urlpatterns = [
     path("me", me),
     path("me/home-layout", home_layout),
     path("users", users),
+    path("users/<uuid:user_id>", user_detail),
     path("users/<uuid:user_id>/deactivate", deactivate),
     path("users/<uuid:user_id>/password-reset-link", password_reset_link),
 ]

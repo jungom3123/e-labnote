@@ -39,6 +39,8 @@ def _attestations(rev) -> list:
 
 def _markdown(rev, snap, attestations) -> str:
     def ref(kind):
+        if kind == "experiment" and "experiments" in snap:  # schema 2
+            return ", ".join(e["code"] for e in snap["experiments"]) or ("없음" if snap.get("no_experiments") else "미선택")
         r = snap.get(f"primary_{kind}")
         if r:
             return r["code"] + (f" v{r['version_no']}" if "version_no" in r else f" · {r.get('title', '')}")
@@ -46,10 +48,10 @@ def _markdown(rev, snap, attestations) -> str:
 
     lines = [
         f"# {snap['display_number']} v{rev.revision_no} · {snap.get('title', '')}", "",
-        f"- 프로젝트: {snap['project']['code']} · {snap['project']['name']}",
+        *([f"- 프로젝트: {snap['project']['code']} · {snap['project']['name']}"] if snap.get("project") else []),
         f"- 업무일: {snap.get('work_date')}",
         f"- 작성: {snap['author']['display_name']} / 제출: {snap['submitted_by']['display_name']}" + (" (인계 후 제출)" if snap.get("handed_over") else ""),
-        f"- 실험번호: {ref('experiment')}", f"- 배합번호: {ref('formulation')}",
+        f"- 실험번호: {ref('experiment')}", *([] if "experiments" in snap else [f"- 배합번호: {ref('formulation')}"]),
         f"- 제출 시각(UTC): {rev.submitted_at.isoformat()}", f"- 스냅샷 지문(sha256): {rev.snapshot_hash}", "",
     ]
     if snap.get("amendment_reason"):
