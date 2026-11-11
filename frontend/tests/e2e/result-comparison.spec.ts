@@ -120,6 +120,13 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   await expect(page.getByLabel("경쟁사 A CMP점도 (cP)")).toHaveValue("N/D");
   await expect(foot(table, "개수").first()).toHaveText("2");
 
+  // 요약 끄기·켜기
+  const sumBox = page.getByRole("checkbox", { name: /요약 보기/ });
+  await sumBox.uncheck();
+  await expect(foot(table, "개수")).toHaveCount(0);
+  await sumBox.check();
+  await expect(foot(table, "개수").first()).toHaveText("2");
+
   // 행 빼기 → 뺀 행 → 되돌리기 → 다시 빼고 저장
   await page.getByRole("button", { name: `${e1.code}#1 빼기` }).click();
   await expect(rowOf(`${e1.code}#1`)).toHaveCount(0);

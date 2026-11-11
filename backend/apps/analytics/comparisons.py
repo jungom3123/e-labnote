@@ -216,7 +216,7 @@ def pivot(actor: ActorContext, d: dict) -> dict:
 
 # ---- CSV (A-94) ----
 
-def to_csv(p: dict) -> bytes:
+def to_csv(p: dict, summary: bool = True) -> bytes:
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\r\n")
     cols = p["columns"]
@@ -235,17 +235,17 @@ def to_csv(p: dict) -> bytes:
         w.writerow([_safe(forms), _safe(label), r["work_date"] or "", *cells(r)])
     for r in p["manual_rows"]:
         w.writerow(["직접 입력", _safe(r["label"]), "", *cells(r)])
-    for title, key in (("개수", "count"), ("최소", "min"), ("최대", "max"), ("평균", "mean")):
+    for title, key in (("개수", "count"), ("최소", "min"), ("최대", "max"), ("평균", "mean")) if summary else ():
         w.writerow(["", title, "", *(str(p["summary"].get(c["item_id"], {}).get(key, "")) for c in cols)])
     return out.getvalue().encode("utf-8-sig")
 
 
-def export_csv(actor: ActorContext, d: dict, meta: CommandMeta) -> bytes:
+def export_csv(actor: ActorContext, d: dict, meta: CommandMeta, summary: bool = True) -> bytes:
     authorize(actor, "exports.create", SYSTEM)
     p = pivot(actor, d)
     append_event(actor, "comparison.exported", EXPORT_REF, meta,
                  after_ref=f"배합 {len(d['formulation_ids'])} · 항목 {len(d['item_ids'])} · 행 {len(p['rows']) + len(p['manual_rows'])} · 직접 입력 {len(p['manual_rows'])}")
-    return to_csv(p)
+    return to_csv(p, summary)
 
 
 # ---- 저장한 표 (A-91) ----

@@ -364,6 +364,8 @@ def test_csv_layout_summary_and_audit(fx):
     assert (piv["count"], piv["min"]) == (2, "-0.5")
     ev = AuditEvent.objects.get(action="comparison.exported")
     assert ev.after_ref == "배합 1 · 항목 2 · 행 3 · 직접 입력 1"
+    off = list(csv.reader(io.StringIO(a.post("/api/v1/comparisons/pivot.csv?summary=0", body).content.decode("utf-8-sig"))))
+    assert off == rows[:4]  # 요약 끄기: 요약 네 줄만 빠진다
     # 내 초안은 내 CSV에 있다(남의 초안은 보안 시험)
     exp(fx, "2026-04-03", ["P-1-U-001"], [(0, fx.visc, "77")], user=fx.world.writer, submit=False)
     assert b"77" in a.post("/api/v1/comparisons/pivot.csv", body).content

@@ -24,7 +24,7 @@ def pivot_csv(request):
     actor = actor_of(request)
     authorize(actor, "exports.create", SYSTEM)
     meta = CommandMeta(request_id=request_id_of(request), idempotency_key="-")  # CSV는 요청키 없이 부른다(5.2)
-    res = HttpResponse(c.export_csv(actor, c.clean(body(request)), meta), content_type="text/csv; charset=utf-8")
+    res = HttpResponse(c.export_csv(actor, c.clean(body(request)), meta, request.query_params.get("summary") != "0"), content_type="text/csv; charset=utf-8")
     res["Content-Disposition"] = f'attachment; filename="comparison-{timezone.localdate():%Y%m%d}.csv"'
     res["Cache-Control"] = "private, no-store"
     res["X-Content-Type-Options"] = "nosniff"

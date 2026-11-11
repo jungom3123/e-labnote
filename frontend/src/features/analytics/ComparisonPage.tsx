@@ -33,6 +33,24 @@ function buildDef(formulationIds: string[], itemIds: string[], excluded: string[
 }
 
 /** 측정 결과 비교 표(T33): 배합 × 측정 항목. 숫자 해석·요약은 서버 응답만 쓴다. */
+const SUMMARY_PREF = "eln.comparison.summary";
+
+function readSummaryPref() {
+  try {
+    return localStorage.getItem(SUMMARY_PREF) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function writeSummaryPref(on: boolean) {
+  try {
+    localStorage.setItem(SUMMARY_PREF, on ? "on" : "off");
+  } catch {
+    // 저장소를 못 쓰면 이번 화면에서만 적용한다
+  }
+}
+
 export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite: boolean }) {
   const [formulationIds, setFormulationIds] = useState<string[]>([]);
   const [itemIds, setItemIds] = useState<string[]>([]);
@@ -41,6 +59,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   const [manualSent, setManualSent] = useState<Manual[]>([]); // 포커스를 잃을 때 서버에 알린 직접 입력 행
   const [labels, setLabels] = useState<Record<string, string>>({}); // 배합·항목 ID → 이름
   const [pivot, setPivot] = useState<Pivot | null>(null);
+  const [showSummary, setShowSummary] = useState(readSummaryPref); // 보는 사람마다 이 브라우저에 기억한다
   const [alert, setAlert] = useState("");
   const [confirm, setConfirm] = useState("");
   const [list, setList] = useState<ComparisonRow[]>([]);
@@ -155,7 +174,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
 
   async function download() {
     try {
-      const url = URL.createObjectURL(await downloadCsv(def));
+      const url = URL.createObjectURL(await downloadCsv(def, showSummary));
       const a = document.createElement("a");
 
       const d = new Date();
@@ -351,7 +370,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
                   );
                 })}
               </tbody>
-              {pivot && (pivot.rows.length > 0 || manual.length > 0) && (
+              {showSummary && pivot && (pivot.rows.length > 0 || manual.length > 0) && (
                 <tfoot>
                   {([["개수", "count"], ["최소", "min"], ["최대", "max"], ["평균", "mean"]] as const).map(([t, k]) => (
                     <tr key={k}>
@@ -364,7 +383,12 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
               )}
             </table>
           </div>
-          <small>요약은 숫자로 읽힌 값만 셉니다. 빈칸·한계 표기(&lt;, &gt;)·글자는 넣지 않습니다.</small>
+          <p>
+            <label>
+              <input type="checkbox" checked={showSummary} onChange={(e) => { setShowSummary(e.target.checked); writeSummaryPref(e.target.checked); }} /> 요약 보기(개수·최소·최대·평균)
+            </label>
+            {showSummary && <small> 요약은 숫자로 읽힌 값만 셉니다. 빈칸·한계 표기(&lt;, &gt;)·글자는 넣지 않습니다. CSV에도 요약이 들어갑니다.</small>}
+          </p>
           <p>
             <button type="button" disabled={manual.length >= MAX_MANUAL} onClick={() => setRows([...manual, { label: "", cells: {} }])}>행 추가(직접 입력)</button>
             {manual.length >= MAX_MANUAL && " 직접 입력 행은 20개까지입니다."}

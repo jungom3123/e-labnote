@@ -36,7 +36,7 @@ const body = (d: Definition): JsonBody => d;
 
 export const getPivot = (d: Definition) => api.post<Pivot>("/comparisons/pivot", body(d));
 
-export const downloadCsv = (d: Definition) => api.postBlob("/comparisons/pivot.csv", body(d));
+export const downloadCsv = (d: Definition, summary: boolean) => api.postBlob(`/comparisons/pivot.csv${summary ? "" : "?summary=0"}`, body(d));
 
 export const listComparisons = () => api.get<ComparisonRow[]>("/comparisons");
 
