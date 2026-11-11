@@ -1,5 +1,6 @@
 import { ChangeEvent, useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
+import { useTab } from "../workspace/Workspace";
 
 type AssetRow = {
   id: string;
@@ -27,13 +28,18 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
     (err) => { setAssets([]); setError(err instanceof ApiError ? err.message : "목록을 불러오지 못했습니다."); },
   );
 
+  useEffect(() => { reload(); }, [collectionId]);
+
+  // 검사·추출은 서버 작업으로 진행되므로 대기 중이면 주기적으로 갱신한다. 숨은 탭에서는 멈춘다(보일 때 따로 읽지는 않는다, A-98)
+  const visible = useTab()?.visible ?? true;
+
   useEffect(() => {
-    reload();
-    // 검사·추출은 서버 작업으로 진행되므로 대기 중이면 주기적으로 갱신한다
+    if (!visible) return;
+
     const t = setInterval(reload, 2000);
 
     return () => clearInterval(t);
-  }, [collectionId]);
+  }, [collectionId, visible]);
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

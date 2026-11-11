@@ -1,6 +1,6 @@
 # T34 탭·분할·배율 + 배합 끌어다 놓기 구현 명세
 
-> 설계 제안(확정 결정 A-96~A-99 반영, 미구현, 구현 모델 D-40, 남은 결정 필요 없음, 11장) · 갱신: 2026-11-11 · 관련: [기획안 구현 계획 §4 T34·§5](../plans/sketch-pages-plan.md), [결정 기록 A-40·A-44·A-45·A-46·A-50·A-76·A-96~A-99·D-36·D-40](../decisions/decision-log.md), [홈 런처 설계 §2·§5](home-launcher-spec.md), [T30 명세 §6.6](t30-experiment-page-spec.md), [T29 명세](t29-formulation-page-spec.md), [PRD FR-027·FR-029·FR-030·FR-033](../product/prd.md), [추적표](../plans/traceability.md)
+> 설계 제안(확정 결정 A-96~A-99 반영, 구현 2026-11-11·편차는 12장, 구현 모델 D-40, 남은 결정 필요 없음, 11장) · 갱신: 2026-11-11 · 관련: [기획안 구현 계획 §4 T34·§5](../plans/sketch-pages-plan.md), [결정 기록 A-40·A-44·A-45·A-46·A-50·A-76·A-96~A-99·D-36·D-40](../decisions/decision-log.md), [홈 런처 설계 §2·§5](home-launcher-spec.md), [T30 명세 §6.6](t30-experiment-page-spec.md), [T29 명세](t29-formulation-page-spec.md), [PRD FR-027·FR-029·FR-030·FR-033](../product/prd.md), [추적표](../plans/traceability.md)
 
 프론트엔드 작업 두 갈래(작업 공간 껍데기 / 끌어다 놓기)가 **병렬로** 일하기 위한 작업 지시서다. 둘 사이의 계약은 5장이다. **백엔드는 바꾸지 않는다** — 새 끝점·모델·마이그레이션·권한 규칙이 없고, 끌어다 놓기는 T30의 `POST /experiments/{eid}/formulation-links`를 그대로 부른다(A-50, T30 명세 6.6). 근거는 2026-11-03 회의와 Danny 보충(기획안 구현 계획 §5 마지막 두 행)이다. 이 명세 초안의 결정 필요 네 가지는 **2026-11-11 책임자가 A-96(탭 줄은 둘째 줄, 홈에는 없음)·A-97(탭 8개, 넘으면 가장 오래된 숨은 탭을 닫고 알림)·A-98(자동 다시 읽기 없음, 탭마다 새로 고침 버튼)·A-99(실험 전용 타일·화면 재구성은 T34에서 하지 않음)로 확정**했고 11장에 반영 내용을 적었다. 구현 모델은 **D-40(설계 제안)** 이다. 이 명세는 코드를 읽고 썼을 뿐 **아무것도 실행하지 않았다.** "확인 필요"라고 적은 것은 구현 1단계에서 실행해 봐야 아는 것이다.
 
@@ -205,7 +205,7 @@ export function startFormulationDrag(e: React.PointerEvent, items: DragItem[], p
 
 - **놓을 자리**: `data-formulation-drop` + `data-slot-id`(칸 머리글 `th`) 또는 `data-slot-id` + `data-run-id`(차시의 칸 `td`).
 - **`startFormulationDrag`**: 주 포인터만. 6 px 넘게 움직여야 끌기다(그 아래는 그냥 누르기). `window`에서 `pointermove`·`pointerup`·`pointercancel`·`blur`와 `keydown` Esc를 듣는다(`LauncherEditor`와 같은 취소 경로 하나). 끄는 동안: 문서 최상위에 `position: fixed; pointer-events: none`인 표시(`PAM-U-001 외 2개`, `aria-hidden`)가 포인터를 따라오고, `document.elementFromPoint(x, y)?.closest("[data-formulation-drop]")`에 `data-drop-over`를 붙였다 뗀다(강조는 2 px `reagent` 점선 — 색만이 아니라 선 모양). `body`에 `data-dragging`(글자 선택 막기·커서). 놓을 자리 위에서 떼면 그 요소에 `new CustomEvent(DROP_EVENT, { bubbles: true, detail })`을 보내고, 아니면 아무 일도 하지 않는다. 끌기 끝에 따라오는 `click`은 한 번 삼킨다.
-- 여러 행을 한 차시 칸에 놓는 것 같은 **규칙 검사는 화면에서 하지 않는다** — 서버의 422 `차시 한 칸에는 배합 하나만 넣습니다.`가 기존 알림 자리에 뜬다. 예외는 프로젝트가 다른 경우 하나(서버는 `NOT_FOUND`/404로만 답해 이유를 알기 어렵다): 받는 쪽이 `detail.projectId !== exp.project_id`면 요청 없이 `다른 프로젝트의 배합은 놓을 수 없습니다.`
+- 여러 행을 한 차시 칸에 놓는 것 같은 **규칙 검사는 화면에서 하지 않는다** — 서버의 422 `한 행의 한 칸에는 배합 하나만 넣습니다.`가 기존 알림 자리에 뜬다. 예외는 프로젝트가 다른 경우 하나(서버는 `NOT_FOUND`/404로만 답해 이유를 알기 어렵다): 받는 쪽이 `detail.projectId !== exp.project_id`면 요청 없이 `다른 프로젝트의 배합은 놓을 수 없습니다.`
 
 ## 6. 구현 순서
 
@@ -370,3 +370,26 @@ export function startFormulationDrag(e: React.PointerEvent, items: DragItem[], p
 | **A-99** (초안 O-55) | 실험 전용 타일·화면 재구성은 **T34에서 하지 않는다** | 1장 범위 밖, 10장(A-76 덧붙일 글·T30 명세 O-35·기획안 §8.3). 임시 기준 그대로 확정 |
 
 남은 결정 필요 항목은 없다. 책임자 결정이 아니라 **실행·코드 확인으로 풀리는 "확인 필요"** 는 다음이다: 문서 밖 포털의 상태 유지와 `tab-host`의 입력 듣기(3.3·3.8, 1단계 스파이크), Playwright의 `zoom` 좌표(3.6, 1단계 스파이크), `ReportEditPage`·`NoteHistoryPage`에서 탭 이름으로 쓸 번호 값(3.3), `NoteCard`가 쓰이는 화면(7.5), `FormulationTablePage`의 `Table`에 프로젝트 ID가 있는지(7.3), 입력 이벤트 없이 미저장 상태가 생기는 화면이 더 있는지(9장), 기존 e2e 중 "다시 열면 새로 읽힘"을 기대하는 시험의 수(8장, 2단계에서 확정).
+
+## 12. 구현 편차 (2026-11-11)
+
+구현하면서 위 장들과 다르게 하거나 위 장에서 "확인 필요"로 남긴 것을 정한 점이다. 모두 **설계 제안**(D-40의 세부)이다.
+
+| # | 곳 | 구현 |
+|---|---|---|
+| 1 | 5.1 `useTab()`, 9장 주기 요청 | `TabApi`에 `visible: boolean`을 더했다(그 탭이 칸에 보이면 true). "확인 필요" 해소: 주기 요청이 있는 화면은 둘이었다 — `AssetsPanel`의 2초 폴링과 `OperationsPage`의 30초 상태 새로 고침은 **보일 때만** 돈다. 다시 보일 때 자동으로 다시 읽지는 않는다(A-98). 백업 진행 5초 폴링은 그대로 둔다(사용자가 시작하고 끝나면 멈춘다) |
+| 2 | 3.2·3.3 탭 열기 | `Workspace`는 보기를 렌더 중에 `open(state, hash)`로 끌어낸다 — 아직 열리지 않은 탭이 마운트되거나 잠깐 보이지 않는다. 방금 닫은 탭은 `location.replace`가 반영되기 전에 다시 열리지 않게 `done` ref로 막는다 |
+| 3 | 3.8·4.2 미저장 판정·로그아웃 | `NoteCard`의 미저장 상태에 `auth` 상태를 넣었다. 로그아웃은 모듈 플래그로 저장을 멈춘다(`clearWorkspace()`는 끔, 로그인 뒤 `clearWorkspace(me.id)`가 다시 켬) — 로그아웃 뒤 `sessionStorage` 키가 다시 생기지 않는다 |
+| 4 | 7.2 Delete로 마지막 탭 닫기 | 홈으로 가며 포커스는 홈 런처의 첫 타일로 간다(홈에는 탭 줄이 없다) |
+| 5 | 3.2 닫기 | `forget()`이 닫은 탭의 스크롤 위치와 새로 고침 nonce도 지운다 |
+| 6 | 7.2 `aria-controls`, AT-133 | `aria-controls`는 **칸에 보이는 탭에만** 붙인다(숨은 탭은 `tabpanel`이 문서에 없다). 인수 시험 문서의 AT-133 문구를 그렇게 적었다 |
+| 7 | 3.4 초점 칸 바꾸기 | 칸의 `pointerdown`·`focusin`을 DOM 캡처 리스너로 듣는다 — 탭 내용은 포털이라 React 이벤트가 DOM 트리상의 칸 `section`까지 올라오지 않는다 |
+| 8 | 3.4 분할 풀기 | 칸마다의 배율은 분할을 풀어도 그대로 둔다 |
+| 9 | 5.2 끌기 | `pointerId`로 거른다(다른 포인터는 무시). 손잡이 `pointerdown`에서 `preventDefault` + `user-select: none` + `dragstart` 막기, `body[data-dragging]` CSS 규칙, 끄는 중 Esc는 전파를 멈춘다. 쓰기 요청이 진행 중이면 놓기를 무시한다. 놓기가 성공해도 집어 놓기 선택은 비우지 않고 **놓은 ID만** 선택에서 뺀다. 분할이 꺼지면 선택을 비운다. 끌기 표시·놓을 자리 외곽선 스타일 일부는 인라인이다 |
+| 10 | 5.2 서버 422 문구 | 서버 문구는 `한 행의 한 칸에는 배합 하나만 넣습니다.`다(5.2와 T30 명세 6.6은 "차시 한 칸에는…"으로 적었다). 두 명세의 문구를 고쳤다 |
+| 11 | 8장 e2e 준비 | e2e 준비 단계의 `PUT …/slots`는 `row_version`을 위해 새 `GET`이 필요하다 |
+| 12 | 8장 기존 시험 | 고친 기존 e2e는 하나다: `report-page.spec.ts`가 목록으로 돌아온 뒤 `보고서 새로 고침`을 한 번 누른다(A-98이 예상한 경우). 확인 내용은 바꾸지 않았다 |
+
+**확인 필요 해소:** 주기 요청이 있는 화면(1행), 기존 e2e 중 "다시 열면 새로 읽힘"을 기대하는 시험의 수(12행).
+
+**시험 결과(2026-11-11):** 시험 결과(SQLite, 2026-11-11): 백엔드 `pytest -q` 493 passed·9 skipped, `makemigrations --check` 변경 없음, `test_upgrade.sh` 통과, secret scan 0건, 프론트 typecheck·lint 오류 0, vitest 23 passed, e2e 전체 83 passed

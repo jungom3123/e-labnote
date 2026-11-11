@@ -4,6 +4,7 @@ import { searchFormulations, type FormulationHit } from "../experiments/api";
 import { ItemPicker } from "../measurements/ItemPicker";
 import { errorText, useSubmitKey } from "../measurements/api";
 import { listProjects, type Project } from "../projects/api";
+import { useTab } from "../workspace/Workspace";
 import {
   createComparison, deleteComparison, downloadCsv, getComparison, getPivot, listComparisons, updateComparison,
   type Comparison, type ComparisonRow, type Definition, type Pivot, type PivotColumn,
@@ -76,6 +77,9 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   const empty = formulationIds.length === 0 && itemIds.length === 0 && manual.length === 0 && !name;
   const unnamed = manual.some((m) => !m.label.trim());
   const dirty = loaded ? now !== snapshot || unnamed : !empty;
+  const tab = useTab();
+
+  useEffect(() => { tab?.setDirty(dirty); }, [dirty]);
   const own = !loaded || loaded.owner.id === userId;
   const pivotKey = JSON.stringify(buildDef(formulationIds, itemIds, excluded, manualSent));
   const live = formulationIds.length > 0 || manualSent.length > 0;

@@ -6,6 +6,8 @@ import {
   addColumn, addRow, Column, commitPaste, copyTable, createTable, getTable, getTableById, listTables, Preview, previewPaste, Row, saveRow, setUnit, Table, TableSummary, updateTable,
 } from "./api";
 import { MaterialCombobox } from "./MaterialCombobox";
+import { startFormulationDrag } from "../workspace/formulationDrag";
+import { useTab } from "../workspace/Workspace";
 
 const message = (cause: unknown) => (cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause));
 
@@ -181,17 +183,39 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, o
 }
 
 function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; busy: boolean; canWrite: boolean }) {
+  const split = !!useTab()?.split; // 선택 칸·끌기는 두 칸으로 볼 때만
+  const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => { if (!split) setSelected([]); }, [split]);
   const [colName, setColName] = useState("");
   const [colKind, setColKind] = useState<Column["kind"]>("NUMBER");
   const [serial, setSerial] = useState("");
   const submit = useSubmitKey();
   const taken = table.columns.flatMap((c) => (c.material_id ? [c.material_id] : []));
 
+  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  // 끈 행이 선택에 들어 있으면 선택한 행 전부(표 순서), 아니면 그 행 하나
+  const startDrag = (e: React.PointerEvent, r: Row) => {
+    // SAFETY: 포인터 이벤트의 target은 항상 Element다.
+    if ((e.target as Element).closest("input,button,select,textarea")) return;
+
+    const items = (selected.includes(r.formulation_id) ? table.rows.filter((x) => selected.includes(x.formulation_id)) : [r]).map((x) => ({ id: x.formulation_id, code: x.code }));
+
+    e.preventDefault(); // 글자 선택·기본 끌기가 6px 문턱 전에 끌기를 취소하지 않게
+    startFormulationDrag(e, items, table.project_id, (ok) => { if (ok) setSelected((s) => s.filter((id) => !items.some((i) => i.id === id))); });
+  };
+
   return (
     <section aria-label="배합 구성">
+      {split && (
+        <p><small>번호 칸을 끌어 실험의 배합 칸에 놓으세요. 여러 행은 먼저 선택하세요. 키보드로는 실험 화면의 ‘배합 고르기’를 씁니다.</small>{" "}
+          <span role="status">{selected.length > 0 && `선택 ${selected.length}개`}</span></p>
+      )}
       <table aria-label="배합표">
         <thead>
           <tr>
+            {split && <th aria-label="선택" />}
             <th>배합번호</th>
             {table.columns.map((c) => <th key={c.id}>{c.name}{c.kind === "NUMBER" && table.unit ? ` (${table.unit})` : ""}</th>)}
             <th>비고</th>
@@ -202,6 +226,7 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
         <tbody>
           {table.rows.map((r) => (
             <RowEditor key={`${r.formulation_id}-${r.version_no}`} row={r} columns={table.columns} run={run} busy={busy} canWrite={canWrite}
+              drag={split ? { checked: selected.includes(r.formulation_id), toggle: () => toggle(r.formulation_id), start: (e) => startDrag(e, r) } : undefined}
               onCopy={() => run(async () => {
                 const res = await addRow(table, { copy_from: r.formulation_id }, submit.keyFor(`copy:${r.formulation_id}`));
 
@@ -210,7 +235,7 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
                 return res.code;
               }, (code) => `${code}로 복사했습니다.`)} />
           ))}
-          {canWrite && <NewRow table={table} run={run} busy={busy} />}
+          {canWrite && <NewRow table={table} run={run} busy={busy} split={split} />}
         </tbody>
       </table>
       {canWrite && (
@@ -240,14 +265,17 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
   );
 }
 
-function RowEditor({ row, columns, run, busy, canWrite, onCopy }: { row: Row; columns: Column[]; run: Run; busy: boolean; canWrite: boolean; onCopy: () => void }) {
+type Drag = { checked: boolean; toggle: () => void; start: (e: React.PointerEvent) => void };
+
+function RowEditor({ row, columns, run, busy, canWrite, onCopy, drag }: { row: Row; columns: Column[]; run: Run; busy: boolean; canWrite: boolean; onCopy: () => void; drag?: Drag }) {
   const [cells, setCells] = useState<Record<string, string>>(row.cells);
   const [remark, setRemark] = useState(row.remark);
   const dirty = JSON.stringify(cells) !== JSON.stringify(row.cells) || remark !== row.remark;
 
   return (
     <tr>
-      <th scope="row">{row.code}</th>
+      {drag && <td><input type="checkbox" aria-label={`${row.code} 선택`} disabled={!row.version_id} checked={drag.checked} onChange={drag.toggle} /></td>}
+      <th scope="row" {...(drag && row.version_id ? { onPointerDown: drag.start, onDragStart: (e: React.DragEvent) => e.preventDefault(), style: { cursor: "grab", touchAction: "none", userSelect: "none" } } : {})}>{row.code}</th>
       {columns.map((c) => (
         <td key={c.id}>
           <input aria-label={`${row.code} ${c.name}`} value={cells[c.id] ?? ""} inputMode={c.kind === "NUMBER" ? "decimal" : undefined} readOnly={!canWrite}
@@ -271,7 +299,7 @@ function RowEditor({ row, columns, run, busy, canWrite, onCopy }: { row: Row; co
 }
 
 // 마지막 빈 행: 값을 넣고 행을 떠나거나 Enter를 누르면 번호와 값이 한 번에 만들어진다.
-function NewRow({ table, run, busy }: { table: Table; run: Run; busy: boolean }) {
+function NewRow({ table, run, busy, split }: { table: Table; run: Run; busy: boolean; split: boolean }) {
   const [cells, setCells] = useState<Record<string, string>>({});
   const [remark, setRemark] = useState("");
   const submit = useSubmitKey();
@@ -300,6 +328,7 @@ function NewRow({ table, run, busy }: { table: Table; run: Run; busy: boolean })
 
   return (
     <tr onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) void save(); }}>
+      {split && <td />}
       <th scope="row">(새 행)</th>
       {table.columns.map((c, i) => (
         <td key={c.id}>

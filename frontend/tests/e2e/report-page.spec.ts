@@ -129,6 +129,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 
   // 목록: 이름 제목_V1, 검토 중. 본문 글자·작성자로 찾는다
   await openScreen(page, "보고서");
+  await page.getByRole("button", { name: "보고서 새로 고침" }).click(); // 탭은 상태를 유지하므로 목록을 다시 읽는다(A-98)
   const row = page.getByRole("row", { name: new RegExp(no) });
 
   await expect(row).toContainText("코팅 점도 정리_V1");

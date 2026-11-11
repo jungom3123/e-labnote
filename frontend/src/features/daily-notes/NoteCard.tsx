@@ -9,6 +9,7 @@ import { ImportDialog } from "../formulation-table/ImportDialog";
 import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
 import { discardNote, Draft, DraftChanges, DraftResponse, getDraft, removeExperiment, resumeReturned, saveDraft, startAmendment } from "./api";
+import { useTab } from "../workspace/Workspace";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
 import { SaveQueue, SaveStatus } from "./saveQueue";
 
@@ -57,6 +58,10 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
   const [draft, setDraft] = useState<Draft>(initial);
   const [form, setForm] = useState<Form>(formOf(initial));
   const [status, setStatusState] = useState<SaveStatus>("clean");
+  const tab = useTab();
+
+  useEffect(() => { tab?.setDirty(["dirty", "saving", "failed", "conflict", "auth"].includes(status)); }, [status]);
+
   const [error, setError] = useState("");
   const [expError, setExpError] = useState("");
   const [excerpting, setExcerpting] = useState(false);
@@ -140,6 +145,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
     try {
       await discardNote(draft.note_id, reason);
       clearRecovery(userId, draft.note_id);
+      tab?.close();
       location.hash = "#/daily";
     } catch (e) {
       setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
