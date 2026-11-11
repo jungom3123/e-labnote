@@ -210,7 +210,7 @@ def save_cells(actor: ActorContext, experiment_id, data: dict, expected: int, me
             old = row.value_text if row else None
             if old == v:
                 continue
-            tag = f"차시{run.run_no} {item.name}:"
+            tag = f"{e.code}#{run.run_no} {item.name}:"
             before.append(tag + (old or "-"))
             after.append(tag + (v or "-"))
             if v is None:

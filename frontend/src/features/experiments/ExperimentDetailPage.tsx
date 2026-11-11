@@ -194,7 +194,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   const place = async (slot: Slot, ids: string[], runId?: string, runNo?: number) => {
     const r = await link({ slot_id: slot.id, formulation_ids: ids, run_id: runId },
-      (n) => (runId ? `차시 ${runNo}의 ${slotName(slot)} 칸에 놓았습니다.` : `${n}개를 ${slotName(slot)} 칸에 넣었습니다.`));
+      (n) => (runId ? `No.${runNo}의 ${slotName(slot)} 칸에 놓았습니다.` : `${n}개를 ${slotName(slot)} 칸에 넣었습니다.`));
 
     if (r) setPicked([]);
   };
@@ -223,7 +223,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
     if (!r) return;
 
     reset(r.experiment);
-    setNote(`${r.slots_kept ? "차시가 있어 배합 칸은 그대로 두었습니다." : "목적·방법과 배합 칸 구성을 불러왔습니다."}${r.columns_kept ? " 결과 값이 있어 결과 열도 그대로 두었습니다." : ""}${r.columns_dropped?.length ? ` 사용 중지된 열은 빼고 가져왔습니다: ${r.columns_dropped.join(", ")}` : ""}`);
+    setNote(`${r.slots_kept ? "행이 있어 배합 칸은 그대로 두었습니다." : "목적·방법과 배합 칸 구성을 불러왔습니다."}${r.columns_kept ? " 결과 값이 있어 결과 열도 그대로 두었습니다." : ""}${r.columns_dropped?.length ? ` 사용 중지된 열은 빼고 가져왔습니다: ${r.columns_dropped.join(", ")}` : ""}`);
     setSource(null); setLoadKey((k) => k + 1);
   }
 
@@ -298,10 +298,10 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         <p role="status" aria-label="빈 칸 경고">
           {exp.warnings.length > 0 && `배합이 빈 칸이 ${exp.warnings.length}개 있습니다. 결과 입력 전에 채우세요.`}
         </p>
-        <table aria-label="차시">
+        <table aria-label="시험 행">
           <thead>
             <tr>
-              <th scope="col">차시</th>
+              <th scope="col">No.</th>
               {exp.slots.map((s, i) => (
                 <th scope="col" key={`${s.id}:${s.name}`}>
                   <input aria-label={`칸 ${i + 1} 이름`} placeholder="배합" defaultValue={s.name} readOnly={!writable} maxLength={50}
@@ -327,7 +327,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
           <tbody>
             {exp.runs.map((r) => (
               <tr key={r.id}>
-                <th scope="row">차시 {r.run_no} <small>{r.label}</small></th>
+                <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no} <small>{r.label}</small></th>
                 {exp.slots.map((s) => {
                   const f = r.formulations[s.id];
 
@@ -335,23 +335,23 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                     <td key={s.id}>
                       {f ? <>{f.code} v{f.version_no}{f.latest_version_no > f.version_no && ` · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
                       {writable && f && (
-                        <> <button type="button" disabled={working} aria-label={`차시 ${r.run_no} ${slotName(s)} 비우기`}
-                          onClick={() => link({ slot_id: s.id, run_id: r.id, clear: true }, () => `차시 ${r.run_no}의 ${slotName(s)} 칸을 비웠습니다.`)}>비우기</button></>
+                        <> <button type="button" disabled={working} aria-label={`No.${r.run_no} ${slotName(s)} 비우기`}
+                          onClick={() => link({ slot_id: s.id, run_id: r.id, clear: true }, () => `No.${r.run_no}의 ${slotName(s)} 칸을 비웠습니다.`)}>비우기</button></>
                       )}
                       {writable && picked.length === 1 && (
-                        <> <button type="button" disabled={working} onClick={() => place(s, [picked[0].id], r.id, r.run_no)}>차시 {r.run_no} {slotName(s)}에 놓기</button></>
+                        <> <button type="button" disabled={working} onClick={() => place(s, [picked[0].id], r.id, r.run_no)}>No.{r.run_no} {slotName(s)}에 놓기</button></>
                       )}
                     </td>
                   );
                 })}
                 <td>
                   {writable && (
-                    <button type="button" disabled={working} aria-label={`차시 ${r.run_no} 삭제`}
-                      onClick={() => (Object.keys(exp.result_table.cells[r.id] ?? {}).length > 0 ? setDelRun(r.id) : removeRun(r.id))}>차시 삭제</button>
+                    <button type="button" disabled={working} aria-label={`No.${r.run_no} 삭제`}
+                      onClick={() => (Object.keys(exp.result_table.cells[r.id] ?? {}).length > 0 ? setDelRun(r.id) : removeRun(r.id))}>행 삭제</button>
                   )}
                   {writable && delRun === r.id && (
-                    <div role="group" aria-label={`차시 ${r.run_no} 삭제 확인`} className="notice danger">
-                      <p>이 차시의 결과 {Object.keys(exp.result_table.cells[r.id] ?? {}).length}개가 함께 지워집니다.</p>
+                    <div role="group" aria-label={`No.${r.run_no} 삭제 확인`} className="notice danger">
+                      <p>이 행의 결과 {Object.keys(exp.result_table.cells[r.id] ?? {}).length}개가 함께 지워집니다.</p>
                       <button type="button" className="primary" disabled={working} onClick={() => removeRun(r.id)}>삭제</button>{" "}
                       <button type="button" onClick={() => setDelRun(null)}>취소</button>
                     </div>
@@ -359,7 +359,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                 </td>
               </tr>
             ))}
-            {exp.runs.length === 0 && <tr><td colSpan={exp.slots.length + 2}>차시가 없습니다. 배합번호를 넣으면 차시가 생깁니다.</td></tr>}
+            {exp.runs.length === 0 && <tr><td colSpan={exp.slots.length + 2}>행이 없습니다. 배합번호를 넣으면 행(No.)이 생깁니다.</td></tr>}
           </tbody>
         </table>
         {writable && (

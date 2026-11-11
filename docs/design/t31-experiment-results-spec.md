@@ -313,3 +313,5 @@ saveCells(id, version, cells: { run_id; item_id; value: string | null }[], key) 
 | 9 | 마스터에 없는 항목 ID는 `{"name": "(삭제된 항목)"}`(5.1) | 그 열은 `name "(삭제된 항목)"`, `kind TEXT`, `active false`로 돌려준다 | 화면이 종류를 몰라도 글자 입력으로 보이고, 새 값 입력 대상이 아님을 알린다 |
 
 **시험 결과(SQLite, 2026-11-11):** 백엔드 `pytest -q` 434 passed·9 skipped, `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과. `ELN_TEST_PG=1`은 관련 시험 파일 8개만 돌려 72 passed(전체는 미실행). e2e: experiment-results.spec.ts 통과(단독 실행), 전체 e2e 70 passed. 인수 시험 문서의 AT-111~AT-116 상태는 `미실행`으로 둔다(인수 시험 절차로 확인하지 않았다).
+
+> **표기(A-82, 2026-11-11):** 이 명세의 "차시"는 화면에서 `No.`(예: `No.3`)로 보이고, 여러 실험을 모아 볼 때 전체 이름은 `실험번호#번호`(`PAM-T260401#3`)다. 감사기록 `before_ref`·`after_ref`도 `PAM-T260401#3 점도:…` 꼴이다.

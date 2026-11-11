@@ -39,7 +39,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
   await page.getByRole("combobox", { name: "배합번호 입력" }).fill("XRT-1-U-001~002");
   await page.getByRole("button", { name: "넣기" }).click();
-  await expect(page.getByRole("rowheader", { name: /^차시 2/ }).first()).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ }).first()).toBeVisible();
 
   const section = page.getByRole("region", { name: "결과 데이터" });
 
@@ -54,7 +54,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   await section.getByRole("button", { name: "항목 만들고 추가" }).click();
   await expect(section.getByRole("columnheader", { name: /^Gardner \(단위 없음\)/ })).toBeVisible();
 
-  const cell = (run: number, name: string) => section.getByLabel(`차시 ${run} ${name}`, { exact: true });
+  const cell = (run: number, name: string) => section.getByLabel(`No.${run} ${name}`, { exact: true });
 
   await cell(1, "RT점도").fill("10.7");
   await page.keyboard.press("Tab");
@@ -101,17 +101,17 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   await expect(status(page)).toHaveText("저장됨");
 
   // 값 있는 차시의 배합 비우기는 값을 건드리지 않는다
-  await page.getByRole("button", { name: /차시 1 .* 비우기/ }).click();
+  await page.getByRole("button", { name: /No\.1 .* 비우기/ }).click();
   await expect(cell(1, "RT점도")).toHaveValue("10.7");
 
   // 차시 삭제: 결과 개수 확인 문구 → 삭제
-  await page.getByRole("button", { name: "차시 2 삭제" }).click();
+  await page.getByRole("button", { name: "No.2 삭제" }).click();
 
-  const confirm = page.getByRole("group", { name: "차시 2 삭제 확인" });
+  const confirm = page.getByRole("group", { name: "No.2 삭제 확인" });
 
   await expect(confirm).toContainText("결과 2개가 함께 지워집니다.");
   await confirm.getByRole("button", { name: "삭제" }).click();
-  await expect(page.getByRole("rowheader", { name: /^차시 2/ })).toHaveCount(0);
+  await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toHaveCount(0);
 
   // 제출 뒤 다른 사용자: 글자로만 보이고 입력 없음
   await page.getByRole("button", { name: "제출(모두에게 공개)" }).click();

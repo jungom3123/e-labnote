@@ -164,7 +164,7 @@ def test_runs_with_values_can_swap_formulation_and_be_deleted_but_old_samples_lo
     f_l = fx.rows["L"][0]["formulation_id"]
     link(fx, eid, s2, 8, formulation_ids=[f_l], run_id=r2)
     link(fx, eid, s1, 9, formulation_ids=[f_u2], run_id=r2)
-    with pytest.raises(StateConflictError, match="옛 시료나 로트 기록이 있는 차시는 지울 수 없습니다."):
+    with pytest.raises(StateConflictError, match="옛 시료나 로트 기록이 있는 행은 지울 수 없습니다."):
         ex().delete_run(a, eid, r2, 10, meta())
     e = ex().delete_run(a, eid, r3, 10, meta())
     assert [x["run_no"] for x in e["runs"]] == [2, 4]

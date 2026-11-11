@@ -489,12 +489,12 @@ def link_formulations(actor: ActorContext, experiment_id, data: dict, expected: 
         if run is None:
             raise NotFoundError()
     elif modes[0] == "clear":
-        raise ValidationFailedError(fields={"entries": "비우려면 차시를 지정하세요."})
+        raise ValidationFailedError(fields={"entries": "비우려면 행(No.)을 지정하세요."})
     clear = modes[0] == "clear"
     found, unresolved = ([], []) if clear else _resolve(e.project_id, data)
     if run and not clear and (len(found) != 1 or unresolved):
         raise ValidationFailedError(fields={"entries": f"{unresolved[0]['text']}: {unresolved[0]['message']}" if unresolved
-                                            else "차시 한 칸에는 배합 하나만 넣습니다."})
+                                            else "한 행의 한 칸에는 배합 하나만 넣습니다."})
 
     def apply():
         locked = _lock(e, expected)
@@ -532,7 +532,7 @@ def _set_one(actor, locked, run, slot_id, version, meta):
     old = _label(link.formulation_version) if link else ""
     if version is None:
         link.delete()
-        _ev(actor, "experiment.formulation_unlinked", locked, meta, f"차시{run.run_no} {slot_id}:{old}", kept.strip())
+        _ev(actor, "experiment.formulation_unlinked", locked, meta, f"{locked.code}#{run.run_no} {slot_id}:{old}", kept.strip())
     else:
         if link:
             link.formulation_version = version
@@ -553,7 +553,7 @@ def delete_run(actor: ActorContext, experiment_id, run_id, expected: int, meta: 
         locked = _lock(e, expected)
         samples = list(Sample.objects.filter(execution=run))
         if run.materials.exists() or not all(s.is_table for s in samples):  # A-80: 표용 시료의 값은 함께 지운다
-            raise StateConflictError("옛 시료나 로트 기록이 있는 차시는 지울 수 없습니다.")
+            raise StateConflictError("옛 시료나 로트 기록이 있는 행은 지울 수 없습니다.")
         results = MeasurementResult.objects.filter(sample__in=samples)
         n = results.count()
         results.delete()
@@ -562,7 +562,7 @@ def delete_run(actor: ActorContext, experiment_id, run_id, expected: int, meta: 
         name = " / ".join(codes.get(s["id"], "—") for s in locked.slots)
         ExecutionFormulation.objects.filter(execution=run).delete()
         run.delete()
-        _ev(actor, "experiment.run_deleted", e, meta, f"차시{run.run_no} {name}" + (f" (결과 {n}개)" if n else ""), "")
+        _ev(actor, "experiment.run_deleted", e, meta, f"{e.code}#{run.run_no} {name}" + (f" (결과 {n}개)" if n else ""), "")
         return e.id, _bump(locked)
 
     run_once(actor, "experiments.run_delete", str(e.id), meta, {"v": expected, "r": str(run.id)}, apply)

@@ -309,8 +309,11 @@ def test_save_cells_raw_rows_status_and_empty_cleanup(fx):
     assert not MeasurementResult.objects.exists() and not Sample.objects.filter(execution_id=fx.runs[0]).exists()
     assert e["result_table"]["cells"] == {} and not e["runs"][0]["has_results"]
     ev = audit(fx.eid, "experiment.results_changed")
-    assert ev[0].before_ref == "차시1 점도:-" and ev[0].after_ref == "차시1 점도:１０" and ev[-1].after_ref == "차시1 점도:-"
-    assert ev[1].before_ref == "차시1 점도:１０" and ev[1].after_ref == "차시1 점도:<5"
+    from apps.catalog.models import Experiment
+
+    t = Experiment.objects.get(id=fx.eid).code + "#1"  # 행 전체 이름(A-82)
+    assert ev[0].before_ref == f"{t} 점도:-" and ev[0].after_ref == f"{t} 점도:１０" and ev[-1].after_ref == f"{t} 점도:-"
+    assert ev[1].before_ref == f"{t} 점도:１０" and ev[1].after_ref == f"{t} 점도:<5"
 
 
 def test_grade_and_text_are_free_text(fx):

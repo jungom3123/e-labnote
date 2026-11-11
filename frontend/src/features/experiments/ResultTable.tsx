@@ -65,12 +65,12 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
         <ItemPicker taken={rt.columns.map((c) => c.item_id)} onCreated={() => undefined}
           onPick={(i) => { setAdding(false); onColumns((cur) => ({ template_version_id: cur.template?.version_id ?? null, extra_item_ids: [...new Set([...extraOf(cur), i.id])] })); }} />
       )}
-      {exp.runs.length === 0 ? <p>배합을 넣으면 차시가 생깁니다.</p> : rt.columns.length === 0 ? <p>측정 템플릿을 고르거나 열을 추가하세요.</p> : (
+      {exp.runs.length === 0 ? <p>배합을 넣으면 행(No.)이 생깁니다.</p> : rt.columns.length === 0 ? <p>측정 템플릿을 고르거나 열을 추가하세요.</p> : (
         <div style={{ overflowX: "auto" }}>
           <table aria-label="결과 표">
             <thead>
               <tr>
-                <th scope="col">차시</th>
+                <th scope="col">No.</th>
                 {rt.columns.map((c) => (
                   <th scope="col" key={c.item_id}>
                     {head(c)}
@@ -85,7 +85,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
             <tbody>
               {exp.runs.map((r, ri) => (
                 <tr key={r.id}>
-                  <th scope="row">차시 {r.run_no} <small>{r.label}</small></th>
+                  <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no} <small>{r.label}</small></th>
                   {rt.columns.map((c) => {
                     const cell = rt.cells[r.id]?.[c.item_id];
                     const next = exp.runs[ri + 1];
@@ -93,7 +93,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
                     return (
                       <td key={c.item_id}>
                         {writable
-                          ? <CellInput col={c} cell={cell} label={`차시 ${r.run_no} ${c.name}`} id={`${r.id}:${c.item_id}`} nextId={next && `${next.id}:${c.item_id}`}
+                          ? <CellInput col={c} cell={cell} label={`No.${r.run_no} ${c.name}`} id={`${r.id}:${c.item_id}`} nextId={next && `${next.id}:${c.item_id}`}
                             onSave={(v) => onCell(r.id, c.item_id, v || null)} />
                           : <span title={hint(c, cell) || undefined} data-status={cell?.status}>{cell?.value ?? ""}</span>}
                         {hint(c, cell) === "집계 제외" && <small> 집계 제외</small>}
