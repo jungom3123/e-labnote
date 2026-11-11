@@ -59,7 +59,7 @@ def test_unsupported_nodes_are_rejected(world, bad):
     from apps.notes.services import create_note, save_draft
 
     w = actor_for(world.writer)
-    v = create_note(w, DraftCreateInput(project_id=world.project), meta())
+    v = create_note(w, DraftCreateInput(), meta())
     with pytest.raises(ValidationFailedError):
         save_draft(w, v.note_id, {"body_json": bad}, v.etag, meta())
 

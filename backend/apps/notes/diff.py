@@ -21,6 +21,14 @@ def _ref_label(snap, kind) -> str:
     return "미선택"
 
 
+def _exp_label(snap) -> str:
+    if "experiments" in snap:
+        return ", ".join(e["code"] for e in snap["experiments"]) or ("없음" if snap.get("no_experiments") else "미선택")
+    ref = snap.get("primary_experiment")  # schema 1도 같은 비교 형식(번호 목록·없음·미선택)
+    state = snap.get("primary_experiment_state")
+    return ref["code"] if state == "LINKED" and ref else "없음" if state == "NONE" else "미선택"
+
+
 def _lines(snap) -> list:
     return lines(snap.get("body_json"))
 
@@ -38,10 +46,13 @@ def compare_revisions(actor: ActorContext, left_id, right_id) -> dict:
         raise ValidationFailedError(fields={"to": "같은 노트의 버전끼리만 비교할 수 있습니다."})
     a, b = left.snapshot_json, right.snapshot_json
     fields = [{"field": f, "before": a.get(f), "after": b.get(f)} for f in FIELDS if a.get(f) != b.get(f)]
+    new = "experiments" in a or "experiments" in b  # schema 2: 포함한 실험 목록
     for kind in ("experiment", "formulation"):
-        before, after = _ref_label(a, kind), _ref_label(b, kind)
+        if new and kind == "formulation":
+            continue  # 대표 배합은 schema 2에 없다 — 한쪽이라도 schema 2면 비교하지 않는다
+        before, after = (_exp_label(a), _exp_label(b)) if kind == "experiment" and new else (_ref_label(a, kind), _ref_label(b, kind))
         if before != after:
-            fields.append({"field": f"primary_{kind}", "before": before, "after": after})
+            fields.append({"field": "experiments" if kind == "experiment" and new else f"primary_{kind}", "before": before, "after": after})
     body = [
         {"op": "removed" if line[0] == "-" else "added", "text": line[2:]}
         for line in difflib.ndiff(_lines(a), _lines(b)) if line[:1] in ("-", "+")

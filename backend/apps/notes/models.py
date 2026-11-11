@@ -13,12 +13,23 @@ class NoteCounter(models.Model):
     last_seq = models.IntegerField(default=0)
 
 
+class ReportCounter(models.Model):
+    """(이니셜, 날짜)별 보고서 번호 발급기(A-84). 행 잠금으로 동시 발급 충돌을 막는다. 키가 사용자가 아니라 이니셜이다."""
+
+    initials = models.CharField(max_length=5)
+    day = models.DateField()
+    last_seq = models.IntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["initials", "day"], name="uniq_report_counter")]
+
+
 class Note(models.Model):
     WORKFLOW = ["DRAFT", "SUBMITTED", "RETURNED", "FINALIZED"]
     LIFECYCLE = ["ACTIVE", "ARCHIVED", "VOID"]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    project = models.ForeignKey("projects.Project", on_delete=models.PROTECT, related_name="notes")  # 생성 후 변경 없음
+    project = models.ForeignKey("projects.Project", null=True, on_delete=models.PROTECT, related_name="notes")  # 새 보고서는 NULL(A-51), 옛 노트는 값 유지
     seq = models.IntegerField()
     display_number = models.CharField(max_length=80)
     author_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")  # 최초 작성자
@@ -34,6 +45,7 @@ class Note(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["project", "seq"], name="uniq_note_seq"),
+            models.UniqueConstraint(fields=["display_number"], name="uniq_note_display_number"),
             models.CheckConstraint(condition=Q(workflow_state__in=["DRAFT", "SUBMITTED", "RETURNED", "FINALIZED"]), name="note_workflow"),
             models.CheckConstraint(condition=Q(lifecycle_state__in=["ACTIVE", "ARCHIVED", "VOID"]), name="note_lifecycle"),
         ]
@@ -70,6 +82,7 @@ class NoteWorkingCopy(models.Model):
     primary_formulation_state = models.CharField(max_length=6, default="UNSET")
     primary_formulation_version = models.ForeignKey("catalog.FormulationVersion", null=True, on_delete=models.PROTECT, related_name="+")
     formulation_none_reason = models.CharField(max_length=20, null=True)
+    no_experiments = models.BooleanField(default=False)  # "이 보고서에는 실험이 없다"(명시적 없음, A-51)
     amendment_reason = models.TextField(blank=True)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
@@ -84,6 +97,22 @@ class NoteWorkingCopy(models.Model):
                 name="draft_formulation_state",
             ),
         ]
+
+
+class NoteExperiment(models.Model):
+    """보고서의 포함한 실험 목록(작업 초안의 현재 상태). 제출된 실험만 들어간다(A-85).
+
+    excerpts 한 건 = {"at": ISO 시각, "by": 사용자 ID, "parts": [...], "run_nos": [1, 3] 또는 null}."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    note = models.ForeignKey(Note, on_delete=models.PROTECT, related_name="experiment_links")
+    experiment = models.ForeignKey("catalog.Experiment", on_delete=models.PROTECT, related_name="report_links")
+    excerpts = models.JSONField(default=list)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["note", "experiment"], name="uniq_note_experiment")]
 
 
 class ResponsibilityTransfer(models.Model):

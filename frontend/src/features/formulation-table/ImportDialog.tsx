@@ -12,7 +12,7 @@ export function ImportDialog(props: {
   onInserted: (res: DraftResponse) => void;
   onCancel: () => void;
 }) {
-  const [projectId, setProjectId] = useState(props.draft.project_id);
+  const [projectId, setProjectId] = useState(props.draft.project_id ?? props.projects[0]?.id ?? "");
   const [table, setTable] = useState<Table | null>(null);
   const [rows, setRows] = useState<Set<string>>(new Set());
   const [cols, setCols] = useState<Set<string>>(new Set());
@@ -23,7 +23,14 @@ export function ImportDialog(props: {
 
   useEffect(() => {
     setTable(null); setRows(new Set()); setCols(new Set());
-    getTable(projectId).then(setTable, (e) => setError(e instanceof ApiError ? e.message : String(e)));
+
+    if (!projectId) return;
+
+    let live = true; // 프로젝트를 바꾸면 이전 프로젝트의 늦은 응답은 버린다
+
+    getTable(projectId).then((t) => live && setTable(t), (e) => live && setError(e instanceof ApiError ? e.message : String(e)));
+
+    return () => { live = false; };
   }, [projectId]);
 
   const saved = useMemo(() => (table?.rows ?? []).filter((r) => r.version_id), [table]);
@@ -90,7 +97,7 @@ export function ImportDialog(props: {
           </fieldset>
           <p>
             노트에 행 {rows.size}개 × 열 {cols.size + (remark ? 1 : 0)}개 표를 넣습니다. 고른 값만 이 노트에 공개되고 배합표 전체는 붙지 않습니다.
-            {projectId !== props.draft.project_id && " 다른 프로젝트의 값이 이 노트의 프로젝트에 공개됩니다."}
+            {props.draft.project_id && projectId !== props.draft.project_id && " 다른 프로젝트의 값이 이 노트의 프로젝트에 공개됩니다."}
           </p>
         </div>
       )}

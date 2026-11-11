@@ -6,7 +6,7 @@ import { listReviewers, reauthenticate, Reviewer, submitNote } from "./api";
 const STATEMENT = "이 버전의 기록과 첨부를 확인하고 제출합니다.";
 
 /** 제출 확인: 대상 노트번호·버전·의사표시 문구를 보여주고, 재인증 후 지정 검토자에게 제출한다. */
-export function SubmitDialog({ draft, onDone, onCancel }: { draft: Draft; onDone: () => void; onCancel: () => void }) {
+export function SubmitDialog({ draft, onDone, onCancel, onExperimentsError }: { draft: Draft; onDone: () => void; onCancel: () => void; onExperimentsError: (text: string) => void }) {
   const [reviewers, setReviewers] = useState<Reviewer[]>([]);
   const [reviewerId, setReviewerId] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +31,14 @@ export function SubmitDialog({ draft, onDone, onCancel }: { draft: Draft; onDone
       });
       onDone();
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+      if (!(e instanceof ApiError)) return setError(String(e));
+      const { experiments, ...rest } = e.fields;
+
+      // 포함한 실험 오류는 그 영역 옆에 보인다(규칙 4). 그것만 틀렸으면 창을 닫아 바로 고치게 한다
+      if (experiments) onExperimentsError(experiments);
+
+      if (experiments && Object.keys(rest).length === 0) return onCancel();
+      setError([e.message, ...Object.values(rest)].join(" "));
     } finally {
       setPassword("");
       setBusy(false);

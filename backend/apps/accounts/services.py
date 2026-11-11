@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 from uuid import UUID
 
 from django.conf import settings
@@ -7,7 +8,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
@@ -37,7 +38,7 @@ def list_users(actor: ActorContext) -> list:
     """사용자·권한 관리 화면용. Manager만."""
     _require_user_admin(actor)
     return [
-        {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "is_active": u.is_active}
+        {"id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "initials": u.initials, "is_active": u.is_active}
         for u in User.objects.order_by("login_name")
     ]
 
@@ -106,24 +107,72 @@ def issue_password_token(user: User) -> dict:
     return {"uid": urlsafe_base64_encode(force_bytes(user.pk)), "token": default_token_generator.make_token(user)}
 
 
-def create_user(actor: ActorContext, login_name: str, display_name: str, meta: CommandMeta):
+INITIALS_RE = re.compile(r"[A-Z]{2,5}")
+
+
+def _clean_initials(raw, exclude_id=None) -> str:
+    """대문자로 바꿔 저장한다(그래야 평범한 UNIQUE가 대소문자 무시 유일이 된다). 비활성 계정의 이니셜도 유일 검사에 든다(O-45)."""
+    value = str(raw or "").strip().upper()
+    if not INITIALS_RE.fullmatch(value):
+        raise ValidationFailedError(fields={"initials": "영문 대문자 2~5자로 입력하세요."})
+    if User.objects.filter(initials=value).exclude(id=exclude_id).exists():
+        raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜입니다."})
+    return value
+
+
+def create_user(actor: ActorContext, login_name: str, display_name: str, meta: CommandMeta, initials: str = ""):
     """초기 계정 발급. 전달 수단은 O-09 결정 전이므로 토큰을 발급한 관리자에게만 돌려준다."""
     _require_user_admin(actor)
     login_name, display_name = login_name.strip(), display_name.strip()
     if not login_name or not display_name:
         raise ValidationFailedError(fields={"login_name": "로그인명과 표시명을 입력하세요."})
+    initials = initials.strip()
 
     def apply():
         if User.objects.filter(login_name__iexact=login_name).exists():
             raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인명입니다."})
-        user = User.objects.create_user(login_name, display_name)
+        value = _clean_initials(initials) if initials else ""
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(login_name, display_name, initials=value)
+        except IntegrityError:  # 사전 검사 뒤 동시에 같은 이니셜이 들어간 경우
+            if value and User.objects.filter(initials=value).exists():
+                raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜입니다."})
+            raise
         append_event(actor, "user.invited", _user_ref(user.id), meta)
         return user.id, 0
 
-    result = run_once(actor, "users.create", login_name.lower(), meta, {"display_name": display_name}, apply)
+    result = run_once(actor, "users.create", login_name.lower(), meta, {"display_name": display_name, "initials": initials.upper()}, apply)
     user = User.objects.get(id=result.resource_id)
     setup = issue_password_token(user) if user.is_active and not user.has_usable_password() else None
     return result, setup
+
+
+def set_initials(actor: ActorContext, user_id: UUID, initials: str, meta: CommandMeta) -> User:
+    """이니셜 지정·변경(Manager). 이미 발급한 보고서 번호는 바뀌지 않는다. 한 번 넣은 뒤에는 비울 수 없다."""
+    _require_user_admin(actor)
+    if not (meta.reason or "").strip():
+        raise ValidationFailedError(fields={"reason": "변경 사유를 입력하세요."})
+    if not str(initials or "").strip():
+        raise ValidationFailedError(fields={"initials": "이니셜은 비울 수 없습니다."})
+    value = _clean_initials(initials, exclude_id=user_id)
+
+    def apply():
+        user = User.objects.select_for_update().filter(id=user_id).first()
+        if user is None:
+            raise NotFoundError()
+        if user.initials != value:
+            before = user.initials or "-"
+            user.initials = value
+            try:
+                user.save(update_fields=["initials"])
+            except IntegrityError:  # 동시에 같은 이니셜을 넣은 경우
+                raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜입니다."})
+            append_event(actor, "user.initials_changed", _user_ref(user.id), meta, before_ref=before, after_ref=value)
+        return user.id, 0
+
+    result = run_once(actor, "users.initials", str(user_id), meta, {"i": value}, apply)
+    return User.objects.get(id=result.resource_id)
 
 
 def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> MutationResult:

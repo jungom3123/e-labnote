@@ -1,5 +1,6 @@
 import type { DocNode, LegacyBody } from "../body/doc";
 import { api, newRequestKey } from "../../api/client";
+import { expNo } from "../experiments/ExperimentCombobox";
 
 export type Reviewer = { id: string; login_name: string; display_name: string };
 
@@ -7,6 +8,7 @@ export type Attestation = { kind: string; actor_name: string; statement: string;
 
 export type Revision = {
   id: string;
+  name?: string;
   revision_no: number;
   snapshot_hash: string;
   submitted_at: string;
@@ -25,13 +27,14 @@ export type Snapshot = {
   purpose: string;
   interpretation: string;
   body_json: DocNode | LegacyBody;
-  project: { code: string; name: string };
-  primary_experiment_state: string;
-  primary_experiment: { code: string; title: string } | null;
-  experiment_none_reason: string | null;
-  primary_formulation_state: string;
-  primary_formulation: { code: string; version_no: number; registration_status: string } | null;
-  formulation_none_reason: string | null;
+  name?: string; // 스냅샷 schema 2는 제목_V{n}
+  project: { code: string; name: string } | null;
+  no_experiments?: boolean;
+  experiments?: { code: string; title: string; project: { code: string }; excerpts: { parts: string[] }[] }[]; // schema 2
+  primary_experiment?: { code: string; title: string } | null; // schema 1(옛 개정본)
+  experiment_none_reason?: string | null;
+  primary_formulation?: { code: string; version_no: number } | null;
+  formulation_none_reason?: string | null;
   attachments: { filename: string; sha256: string; caption: string }[];
   author: { display_name: string };
   submitted_by: { display_name: string };
@@ -39,7 +42,22 @@ export type Snapshot = {
   amendment_reason: string;
 };
 
-export type InboxItem = { id: string; row_version: number; display_number: string; revision_no: number; revision_id: string; title: string; project_code: string; submitted_by: string };
+const NONE_REASON = new Map(Object.entries({ NON_EXPERIMENT: "실험 아님", ONE_OFF: "일회성 업무", OTHER: "기타" }));
+
+/** 개정본이 포함한 실험 한 줄. 스냅샷 schema 2는 포함 목록, schema 1(옛 개정본)은 대표 실험·배합을 그대로 읽는다. */
+export function experimentsLine(s: Snapshot): string {
+  if (s.experiments) {
+    return `포함한 실험: ${s.experiments.length ? s.experiments.map((x) => `${expNo({ project_code: x.project.code, code: x.code })} · ${x.title}`).join(", ") : "없음"}`;
+  }
+
+  const none = (reason?: string | null) => `없음 (${NONE_REASON.get(reason ?? "") ?? ""})`;
+  const e = s.primary_experiment;
+  const f = s.primary_formulation;
+
+  return `실험번호: ${e ? `${e.code} · ${e.title}` : none(s.experiment_none_reason)} · 배합번호: ${f ? `${f.code} v${f.version_no}` : none(s.formulation_none_reason)}`;
+}
+
+export type InboxItem = { id: string; row_version: number; display_number: string; revision_no: number; revision_id: string; name?: string; title: string; project_code: string; submitted_by: string };
 
 export type ReviewDetail = { id: string; status: string; row_version: number; statement: string; revision: Revision };
 
@@ -47,7 +65,8 @@ export type ReviewDetail = { id: string; status: string; row_version: number; st
 export const reauthenticate = (password: string) =>
   api.post<{ auth_event_id: string }>("/auth/reauthenticate", { password }).then((r) => r.auth_event_id);
 
-export const listReviewers = (projectId: string) => api.get<Reviewer[]>(`/projects/${projectId}/reviewers`);
+// 프로젝트 없는 보고서(T32)용 경로는 /reviewers(명세 5.5: 구현자가 정함 — 백엔드와 맞출 것). 옛 노트는 기존 경로
+export const listReviewers = (projectId: string | null) => api.get<Reviewer[]>(projectId ? `/projects/${projectId}/reviewers` : "/reviewers");
 
 export type Submission = { expected_draft_version: number; reviewer_id: string; auth_event_id: string; statement_version: string };
 

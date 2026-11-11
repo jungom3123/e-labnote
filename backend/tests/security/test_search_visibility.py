@@ -41,7 +41,7 @@ def world(make_user, settings, tmp_path):
 
 def finalized(world, project, **extra):
     world.project = project
-    v = complete_draft(world, **extra)
+    v = complete_draft(world, legacy_project=project, **extra)
     rev = submit(world, v)
     decide(world, open_review(rev.id).id, rev.id)
     return v
@@ -55,11 +55,9 @@ def experiment(world, project, code):
 
 def test_exact_code_match_ranks_first_and_codes_are_not_merged(world):
     e0012, e12 = experiment(world, world.a, "0012"), experiment(world, world.a, "12")
-    by_code = finalized(world, world.a, title="경화 시험", primary_experiment_state="LINKED", primary_experiment_id=str(e0012),
-                        experiment_none_reason=None)
+    by_code = finalized(world, world.a, title="경화 시험", experiments=[e0012])
     by_body = finalized(world, world.a, title="참고 기록", result_summary="0012 실험과 비교함")
-    by_12 = finalized(world, world.a, title="다른 실험", primary_experiment_state="LINKED", primary_experiment_id=str(e12),
-                      experiment_none_reason=None)
+    by_12 = finalized(world, world.a, title="다른 실험", experiments=[e12])
     res = search(world.reader, "0012")
     assert ids(res)[0] == str(by_code.note_id) and res.items[0]["match"] == "CODE"
     assert str(by_body.note_id) in ids(res)

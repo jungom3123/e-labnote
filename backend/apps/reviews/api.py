@@ -31,7 +31,7 @@ def decisions(request, rid):
 
 
 @api_view(["GET"])
-def reviewers(request, pid):
+def reviewers(request, pid=None):
     return ok(list_reviewers(actor_of(request), pid))
 
 
@@ -70,6 +70,7 @@ urlpatterns = [
     path("reviews", reviews),
     path("reviews/<uuid:rid>", review),
     path("reviews/<uuid:rid>/decisions", decisions),
+    path("reviewers", reviewers),
     path("projects/<uuid:pid>/reviewers", reviewers),
     path("notifications", notification_list),
     path("notifications/read", notifications_read),

@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.assets import storage
 from apps.audit.services import append_event
+from apps.authorization.policy import SYSTEM
 from apps.authorization.services import authorize
 from apps.core.contracts import ActorContext, CommandMeta, JobRef, ResourceRef
 from apps.core.errors import DomainError, NotFoundError, PermissionDeniedError, ValidationFailedError
@@ -26,7 +27,7 @@ class ExportNotReadyError(DomainError):
 
 
 def _authorize_scope(actor, project_id) -> None:
-    authorize(actor, "exports.create", ResourceRef("project", project_id))
+    authorize(actor, "exports.create", ResourceRef("project", project_id) if project_id else SYSTEM)
 
 
 def _fixed_revisions(notes, include_history: bool) -> list:

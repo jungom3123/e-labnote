@@ -8,7 +8,6 @@ from apps.core.contracts import NoteDraftView
 
 @dataclass(frozen=True)
 class DraftCreateInput:
-    project_id: UUID
     work_date: Optional[dt.date] = None  # 없으면 오늘(Asia/Seoul)
     template_version_id: Optional[UUID] = None
 

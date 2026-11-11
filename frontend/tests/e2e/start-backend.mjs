@@ -44,7 +44,8 @@ run(["migrate", "--noinput"]);
 
 run(["createsuperuser", "--noinput", "--login_name", E2E_USER.login, "--display_name", E2E_USER.display]);
 
-run(["shell", "-c", `from apps.accounts.models import User; User.objects.create_user(${JSON.stringify(E2E_MEMBER.login)}, ${JSON.stringify(E2E_MEMBER.display)}, ${JSON.stringify(E2E_MEMBER.password)})`]);
+// 보고서 번호 앞 이니셜(T32, A-84): 이니셜이 없으면 새 보고서를 만들 수 없다. 첫 계정은 createsuperuser가 이니셜을 받지 않아 여기서 넣는다.
+run(["shell", "-c", `from apps.accounts.models import User; User.objects.filter(login_name=${JSON.stringify(E2E_USER.login)}).update(initials="RSC"); User.objects.create_user(${JSON.stringify(E2E_MEMBER.login)}, ${JSON.stringify(E2E_MEMBER.display)}, ${JSON.stringify(E2E_MEMBER.password)}, initials="MBR")`]);
 
 spawn(python, ["manage.py", "run_worker", "--interval", "0.5"], { cwd: backend, env, stdio: "inherit" });
 

@@ -446,7 +446,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
 - **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
-- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29·T30·T31(2026-11-11) 외에는 아직 구현하지 않았다.
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29·T30·T31·T32(2026-11-11) 외에는 아직 구현하지 않았다.
 
 #### T35. 권한 최소화
 
@@ -511,6 +511,19 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [ ] 커밋: `feat: experiment result table with text items and free-form cells (T31, FR-030)`
 
 > **T31 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 434 passed·9 skipped, `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과(미연결 결과 시드의 2A·2B 확인 포함). `ELN_TEST_PG=1`은 관련 시험 파일 8개만 돌려 72 passed(전체는 미실행). e2e: experiment-results.spec.ts 통과(단독 실행), 전체 e2e 70 passed. 명세와 달리 구현한 점 — 표용 시료를 코드 대신 `Sample.is_table`로 식별(코드 `R{n}`, 충돌 시 `R{n}-T`…), 옛 `POST /measurement-results`는 항목이 없으면 422(자동 생성 없음, 보안 리뷰), 숫자 해석 한도(10^17·소수 10자리·밑줄/쉼표는 글자·`≦` `≧`), `extra_item_ids` 40개 초과 선검사, 불러오기·복사의 사용 중지 열 제외와 `columns_dropped`, PostgreSQL `SET CONSTRAINTS ALL IMMEDIATE`·복원 보정 키 통일, 마이그레이션 되돌림 불가 조건, 셀 저장 실패 재전송·한글 조합 Enter 무시 등 화면 세부, 삭제된 항목 열 표시 — 는 [명세 12장](../design/t31-experiment-results-spec.md)에 적었다. 결정 O-37~O-39(명세 초안)는 A-79~A-81로 확정. 문서는 명세 10장대로 같은 날 갱신했다(결정 기록 A-79~A-81·D-37·A-50·A-64·A-70·A-72·D-33·D-36 비고, 데이터 모델 §4·§5.1, API·권한 §4·§6·§9, 아키텍처 모듈 표, T28·T30 명세, 기능 명세 SC-15·8.9, 기획안 계획 §2·§4·§5, 추적표, AT-111~AT-116·AT-107·AT-068·AT-069, PRD FR-028·FR-030, CHANGELOG, CLAUDE.md 첫 단락).
+
+#### T32. 보고서 페이지
+
+- **요구사항:** FR-031(A-51 보고서, A-71 발췌 사본, A-83~A-86), FR-005(번호·이니셜), FR-007(A-56 대체), FR-011(제출 검사), FR-013(목록·검색), FR-023(복제 항목), FR-032(공개 범위, A-69), NFR-008(`notes/0005`·옛 백업 복원), AT-117~AT-124 · **선행:** T30·T31 · **설계:** [T32 보고서 페이지 명세](../design/t32-report-page-spec.md)(구현 모델 D-38, 초안 O-40~O-43 → A-83~A-86, 남은 결정 O-44~O-46, 구현 편차 12장)
+- **경로(백엔드):** `backend/apps/accounts/{models,services,api}.py` + `migrations/0005_user_initials.py`, `backend/apps/notes/{models,services,submission,copies,clipboard,diff,contracts,api}.py` + 새 파일 `notes/excerpts.py`·`migrations/0005_report.py`, `backend/apps/exports/{models,services,packager}.py` + `migrations/0002_export_project_null.py`, `backend/apps/{reviews,comments}/services.py`, `reviews/api.py`(`GET /reviewers`), `audit/queries.py`, `search/indexing.py`, `operations/backup.py`(`_upgrade_legacy_notes`), `operations/management/commands/seed_synthetic.py`, `ops/restore/test_upgrade.sh` · **(프론트):** `frontend/src/features/daily-notes/{NoteCard.tsx,api.ts}`(삭제 `DailyWorkspace.tsx`·`cardStore.ts`), 보고서 목록·편집·발췌 창·포함한 실험 화면, `features/{home/registry.ts,nav/TopBar.tsx,history/NoteHistoryPage.tsx,reviews/*,projects/ProjectsPage.tsx,permissions/PermissionsPage.tsx,formulation-table/ImportDialog.tsx,experiments/ExperimentCombobox.tsx,body/RichBody.tsx}`, `main.tsx`
+- **인터페이스:** `report_name(title, revision_no)`, `excerpts.build_blocks(view, parts, run_nos, at, actor_name)`. 끝점 `POST /notes`(프로젝트 없음), `GET /notes?scope&q&author_id&date_from&date_to`, `POST /notes/{nid}/excerpts`, `DELETE /notes/{nid}/experiments/{eid}`, `GET /notes/handover`, `GET /reviewers`, `PATCH /users/{uid}`(이니셜), `POST /users`의 `initials`(계약은 명세 5장·12장, API 문서 §4·§5). 새 action 없음, 정책 버전 그대로
+- **시험 파일:** 새 파일 `backend/tests/integration/test_reports.py`(AT-117~AT-120·AT-122·AT-124), `backend/tests/security/test_report_permissions.py`(AT-121), 기존 백엔드 시험 다수(번호·프로젝트·대표 실험 단정, 시험 사용자 이니셜), e2e 다수(`helpers.newReport`, `daily-notes.spec.ts` 삭제, `permissions.spec.ts` 이니셜) — 보고서 e2e(AT-123)
+- [x] 시험: 이관·멱등·중복 번호 멈춤; 번호 발급(이니셜·날짜·동시·건너뛰기·이니셜 없음 422·이니셜 변경 뒤 옛 번호 불변); 발췌(블록·제출된 실험만·`insert_at`·고친 뒤 저장·같은 실험 두 번·첨부·크기·버전·요청키)·빼기; 제출 검사·스냅샷 `schema 2`·`제목_V{n}`·복사·비교(`schema 1`·`2`); 공개 범위·REVIEW_ONLY·감사 조회 숨김; 목록 찾기·검색·내보내기·인계; 이니셜 형식·중복·비활성 포함·동시 입력.
+- [x] 구현: 모델·마이그레이션 3개, 번호 발급·이니셜 끝점, 발췌·빼기·목록·인계 끝점, 제출 검사·스냅샷·이름, 프로젝트 없는 노트가 지나는 검토·의견·검색·내보내기·감사·복원 경로, 보고서 목록·편집 화면·발췌 창, 사용자·권한 화면 이니셜 칸, 프로젝트 화면 인계 영역.
+- [ ] 검증: `(cd backend && .venv/Scripts/python -m pytest -q && .venv/Scripts/python manage.py makemigrations --check) && bash ops/restore/test_upgrade.sh && (cd frontend && npm run typecheck && npm run lint && npm run test:e2e)`
+- [ ] 커밋: `feat: report page with initials numbering and experiment excerpts (T32, FR-031)`
+
+> **T32 작업 기록 (2026-11-11):** 시험 결과(SQLite): 백엔드 `pytest -q` 475 passed·9 skipped, `makemigrations --check` 변경 없음, `ops/restore/test_upgrade.sh` 통과(대표 실험 `LINKED`·`NONE` 시드의 2A·2B 확인 포함). `ELN_TEST_PG=1`은 구현 1차(리뷰 수정 전) 전체 478 passed, 리뷰 수정 뒤에는 관련 시험 파일 4개만 돌려 67 passed(수정 뒤 PG 전체는 미실행). e2e: 73 passed(전체). 명세와 달리 구현한 점 — `PATCH /users/{uid}` 사유는 본문 `reason`, 검토자 후보 새 경로 `GET /reviewers`, `has_my_draft`는 현재 담당자일 때만, 목록 정렬 기준과 큰 열 미적재, 프로젝트 없는 보고서의 프로젝트 상태 검사 생략, `ExportJob.project_id` NULL 허용(`exports/0002`), 감사 조회의 프로젝트별 한계와 미제출 보고서 이벤트 숨김(보안 리뷰), 발췌 `insert_at` 범위 처리·노트 잠금·요청키 재전송, 목록 `q`·날짜 한도와 이니셜 동시 입력 422, 개정본 비교의 `schema 1`·`2` 정규화, 첫 계정 이니셜 절차, 화면 구성(타일 `보고서`, `#/reports/{id}`, `DailyWorkspace`·`cardStore` 삭제, 배합표 불러오기 창의 프로젝트 선택, 프로젝트 없는 보고서 인계 영역) — 는 [명세 12장](../design/t32-report-page-spec.md)에 적었다. 결정 O-40~O-43(명세 초안)은 A-83~A-86으로 확정, 새 O-44~O-46은 임시 기준으로 구현. 문서는 명세 10장대로 같은 날 갱신했다.
 
 ## 8. 개발 순서와 병렬화 경계
 

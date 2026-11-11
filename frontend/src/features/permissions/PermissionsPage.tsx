@@ -9,19 +9,29 @@ type UserRow = {
 
 type RolesView = { policy_version: string; users: UserRow[] };
 
+const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙습니다(예: HGD-261111-1).";
+
 const errorText = (cause: unknown) =>
   cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause);
 
 /** 역할 화면(T35): Manager는 독립 역할, Author와 Approver는 계정마다 하나만 갖는다(모두 시스템 전체). 권한은 서버가 매 요청 검사한다. */
 export function PermissionsPage() {
   const [view, setView] = useState<RolesView | null>(null);
+  const [initials, setInitials] = useState(new Map<string, string>());
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [resetLink, setResetLink] = useState<{ userId: string; link: ResetLink } | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
 
-  const load = () => api.get<RolesView>("/roles").then(setView, (e) => setError(errorText(e)));
+  // 이니셜은 /roles에 없고 /users(Manager)에 있어 합친다(T32, A-84)
+  const load = () => Promise.all([api.get<RolesView>("/roles"), api.get<{ id: string; initials: string }[]>("/users")]).then(
+    ([roles, users]) => {
+      setInitials(new Map(users.map((u) => [u.id, u.initials])));
+      setView(roles);
+    },
+    (e) => setError(errorText(e)),
+  );
 
   useEffect(() => { load(); }, []);
 
@@ -70,7 +80,7 @@ export function PermissionsPage() {
       <p><small>Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 노트 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다.</small></p>
       <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
       {view?.users.map((u) => (
-        <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} issuing={issuing} deactivating={deactivating}
+        <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}
           onIssue={() => issueLink(u.id)} onDeactivate={(r) => deactivate(u, r)} link={resetLink?.userId === u.id ? resetLink.link : null}
           onSaved={async () => { setError(""); await load(); setMessage("저장했습니다."); }}
           onConflict={async (text) => { setMessage(""); await load(); setError(text); }} />
@@ -81,8 +91,8 @@ export function PermissionsPage() {
   );
 }
 
-function UserRoles({ user, issuing, deactivating, onIssue, onDeactivate, link, onSaved, onConflict }: {
-  user: UserRow; issuing: boolean; deactivating: boolean; onIssue: () => void; onDeactivate: (reason: string) => void; link: ResetLink | null;
+function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivate, link, onSaved, onConflict }: {
+  user: UserRow; initials: string; issuing: boolean; deactivating: boolean; onIssue: () => void; onDeactivate: (reason: string) => void; link: ResetLink | null;
   onSaved: () => Promise<void>; onConflict: (text: string) => Promise<void>;
 }) {
   const [manager, setManager] = useState(user.manager);
@@ -122,6 +132,7 @@ function UserRoles({ user, issuing, deactivating, onIssue, onDeactivate, link, o
           ))}
         </div>
       </div>
+      {!off && <InitialsField user={user} initials={initials} reason={reason} onSaved={onSaved} />}
       {!off && (
         <>
           <label>
@@ -146,6 +157,7 @@ function UserRoles({ user, issuing, deactivating, onIssue, onDeactivate, link, o
 function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreated: (login: string) => Promise<void>; onError: (text: string) => void }) {
   const [login, setLogin] = useState("");
   const [display, setDisplay] = useState("");
+  const [initials, setInitials] = useState("");
   const [key, setKey] = useState(newRequestKey);
   const [link, setLink] = useState<ResetLink | null>(null);
   const [busy, setBusy] = useState(false);
@@ -158,11 +170,12 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
     onStart();
 
     try {
-      const r = await api.post<{ setup: ResetLink | null }>("/users", { login_name: login, display_name: display }, key);
+      const r = await api.post<{ setup: ResetLink | null }>("/users", { login_name: login, display_name: display, initials: initials.trim() || undefined }, key);
 
       setLink(r.setup);
       setLogin("");
       setDisplay("");
+      setInitials("");
       setKey(newRequestKey());
       await onCreated(login.trim());
     } catch (err) {
@@ -178,6 +191,10 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
       <form onSubmit={submit} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <label>로그인명 <input required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
         <label>표시명 <input required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
+        <label>
+          이니셜 <input aria-label="이니셜" autoComplete="off" maxLength={5} value={initials} onChange={(e) => setInitials(e.target.value.toUpperCase())} />
+          <small className="caption" style={{ display: "block" }}>{INITIALS_HELP}</small>
+        </label>
         <button className="primary" type="submit" disabled={busy || !login.trim() || !display.trim()}>계정 추가</button>
       </form>
       {link && (
@@ -187,5 +204,36 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
         </>
       )}
     </section>
+  );
+}
+
+/** 이니셜(A-84): 보고서 번호 앞에 붙는 값. 바꿔도 이미 만든 보고서 번호는 그대로다. 변경 사유는 역할 변경과 같은 칸을 쓴다. */
+function InitialsField({ user, initials, reason, onSaved }: { user: UserRow; initials: string; reason: string; onSaved: () => Promise<void> }) {
+  const [value, setValue] = useState(initials);
+  const [error, setError] = useState("");
+  const [key, setKey] = useState(newRequestKey);
+  const name = user.display_name;
+
+  async function save() {
+    setError("");
+
+    try {
+      await api.patch(`/users/${user.id}`, { initials: value.trim(), reason }, key);
+      setKey(newRequestKey());
+      await onSaved();
+    } catch (e) {
+      setKey(newRequestKey());
+      setError(e instanceof ApiError ? e.fields.initials ?? errorText(e) : String(e));
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+      <span>{initials || "이니셜 없음"}</span>
+      <label>이니셜 <input aria-label={`${name} 이니셜`} maxLength={5} value={value} onChange={(e) => setValue(e.target.value.toUpperCase())} /></label>
+      <button type="button" aria-label={`${name} 이니셜 저장`} onClick={save} disabled={!reason.trim() || !value.trim() || value.trim() === initials}>이니셜 저장</button>
+      <small className="caption">{INITIALS_HELP} 바꿔도 이미 만든 보고서 번호는 그대로입니다.</small>
+      {error && <p role="alert" style={{ margin: 0 }}>{error}</p>}
+    </div>
   );
 }

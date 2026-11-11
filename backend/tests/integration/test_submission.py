@@ -61,17 +61,39 @@ def world(make_user, settings, tmp_path):
     return type("W", (), {"admin": admin, "project": project, "writer": writer, "reviewer": reviewer})
 
 
-def complete_draft(world, **extra):
+def complete_draft(world, experiments=(), legacy_project=None, **extra):
+    """제목·결과 요약을 채운 초안. experiments가 없으면 '실험 없음'(no_experiments)으로 둔다(T32)."""
     from apps.notes.contracts import DraftCreateInput
 
     w = actor_for(world.writer)
-    v = notes().create_note(w, DraftCreateInput(project_id=world.project, work_date=dt.date(2026, 10, 18)), meta())
-    changes = {
-        "title": "업무 결과 기록", "result_summary": "자료 정리 결과를 기록함", "result_status": "DONE",
-        "primary_experiment_state": "NONE", "experiment_none_reason": "NON_EXPERIMENT",
-        "primary_formulation_state": "NONE", "formulation_none_reason": "NON_EXPERIMENT", **extra,
-    }
-    return notes().save_draft(w, v.note_id, changes, v.etag, meta())
+    v = notes().create_note(w, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
+    if legacy_project:
+        as_legacy_note(v.note_id, legacy_project)
+    changes = {"title": "업무 결과 기록", "result_summary": "자료 정리 결과를 기록함", "result_status": "DONE", **extra}
+    if not experiments:
+        changes["no_experiments"] = True
+    v = notes().save_draft(w, v.note_id, changes, v.etag, meta())
+    for eid in experiments:
+        from apps.notes.excerpts import add_excerpt
+
+        v = add_excerpt(w, v.note_id, {"expected_draft_version": v.draft_version, "experiment_id": str(eid), "parts": []}, meta())
+    return v
+
+
+def notes_number(view):
+    from apps.notes.models import Note
+
+    return Note.objects.get(id=view.note_id).display_number
+
+
+def as_legacy_note(note_id, project_id):
+    """옛 노트처럼 프로젝트에 묶고 `약어-0001` 번호를 준다(프로젝트 규칙·번호 시험용)."""
+    from apps.notes.models import Note
+    from apps.projects.models import Project
+
+    seq = Note.objects.filter(project_id=project_id).count() + 1
+    code = Project.objects.get(id=project_id).code
+    Note.objects.filter(id=note_id).update(project_id=project_id, seq=seq, display_number=f"{code}-{seq:04d}")
 
 
 def submit(world, view, reviewer=None, auth=None, version=None, statement="submit-v1", user=None):
@@ -111,11 +133,11 @@ def test_unset_numbers_and_blank_fields_block_submission(world):
     from apps.notes.contracts import DraftCreateInput
 
     w = actor_for(world.writer)
-    v = notes().create_note(w, DraftCreateInput(project_id=world.project), meta())
+    v = notes().create_note(w, DraftCreateInput(), meta())
     v = notes().save_draft(w, v.note_id, {"title": "  ", "result_summary": " "}, v.etag, meta())
     with pytest.raises(ValidationFailedError) as e:
         submit(world, v)
-    assert {"title", "result_summary", "primary_experiment_state", "primary_formulation_state"} <= set(e.value.fields)
+    assert {"title", "result_summary", "experiments"} <= set(e.value.fields)
 
 
 def test_explicit_none_and_common_project_can_be_submitted(world):
@@ -139,7 +161,7 @@ def test_submission_creates_immutable_snapshot_with_hash_and_attestation(world):
     rev = submit(world, v)
     r = NoteRevision.objects.get(id=rev.id)
     assert r.revision_no == 1 and r.snapshot_json["title"] == "업무 결과 기록"
-    assert r.snapshot_json["display_number"] == "P-1-0001" and r.snapshot_json["submitted_by"]["id"] == str(world.writer.id)
+    assert r.snapshot_json["display_number"] == Note.objects.get(id=v.note_id).display_number and r.snapshot_json["project"] is None and r.snapshot_json["submitted_by"]["id"] == str(world.writer.id)
     from apps.core.idempotency import payload_hash
 
     assert r.snapshot_hash == payload_hash(r.snapshot_json)
@@ -380,6 +402,7 @@ def test_closed_project_still_allows_existing_review_but_archive_is_blocked(worl
     from apps.projects.services import change_project_state, get_project
 
     v = complete_draft(world)
+    as_legacy_note(v.note_id, world.project)  # 프로젝트 규칙은 옛 노트에만 걸린다
     rev = submit(world, v)
     a = actor_for(world.admin)
     r = change_project_state(a, world.project, LifecycleInput("CLOSED", get_project(a, world.project)["row_version"], "종료"), meta())
@@ -395,7 +418,7 @@ def test_review_inbox_and_notifications(world, make_user):
     v = complete_draft(world)
     rev = submit(world, v)
     inbox = reviews().list_my_reviews(actor_for(world.reviewer))
-    assert [(i["display_number"], i["revision_no"], i["title"]) for i in inbox] == [("P-1-0001", 1, "업무 결과 기록")]
+    assert [(i["display_number"], i["revision_no"], i["title"]) for i in inbox] == [(notes_number(v), 1, "업무 결과 기록")]
     assert reviews().list_my_reviews(actor_for(world.writer)) == []
     n = notif.list_notifications(actor_for(world.reviewer))
     assert [x["kind"] for x in n] == ["REVIEW_REQUESTED"] and n[0]["title"] == "업무 결과 기록"

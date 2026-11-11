@@ -18,7 +18,7 @@ def env(world):
     from apps.notes.services import create_note
 
     coll = create_collection(actor_for(world.admin), {"scope": "PERSONAL", "name": "원본"}, meta())
-    note = create_note(actor_for(world.writer), DraftCreateInput(project_id=world.project, work_date=dt.date(2026, 10, 2)), meta())
+    note = create_note(actor_for(world.writer), DraftCreateInput(work_date=dt.date(2026, 10, 2)), meta())
     return type("E", (), {"world": world, "coll": coll, "note": note})
 
 

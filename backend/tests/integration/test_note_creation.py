@@ -14,10 +14,10 @@ def notes():
     return services
 
 
-def create(user, project, key=None, **kw):
+def create(user, project=None, key=None, **kw):  # project는 옛 호출 모양 유지용 — 보고서는 프로젝트 없이 만든다(T32)
     from apps.notes.contracts import DraftCreateInput
 
-    return notes().create_note(actor_for(user), DraftCreateInput(project_id=project, **kw), meta(key))
+    return notes().create_note(actor_for(user), DraftCreateInput(**kw), meta(key))
 
 
 def save(user, view, changes, key=None):
@@ -49,12 +49,12 @@ def project2(admin):
     return p
 
 
-def test_project_alone_creates_draft(admin, project):
-    v = create(admin, project, work_date=dt.date(2026, 10, 18))
+def test_nothing_but_a_click_creates_draft(admin, project):
+    v = create(admin, work_date=dt.date(2026, 10, 18))
     d = notes().get_draft(actor_for(admin), v.note_id)
-    assert d["display_number"] == "P-1-0001"
+    assert d["display_number"].endswith("-1") and d["project_id"] is None
     assert d["title"] == "" and d["result_summary"] == ""
-    assert d["primary_experiment_state"] == "UNSET" and d["primary_formulation_state"] == "UNSET"
+    assert d["experiments_state"] == "UNSET" and "primary_experiment_state" not in d
     assert d["work_date"] == "2026-10-18" and d["workflow_state"] == "DRAFT"
     assert v.draft_version == 0 and v.etag == f'"draft-{v.note_id}-0"'
 
@@ -69,26 +69,20 @@ def test_same_creation_key_returns_same_note(admin, project):
     assert Note.objects.count() == 2
 
 
-def test_display_numbers_are_unique_per_project_and_stable(admin, project, project2):
-    a, b = create(admin, project), create(admin, project)
-    c = create(admin, project2)
+def test_display_numbers_count_per_initials_and_day_and_stay_stable(admin, project):
+    a, b, c = create(admin), create(admin), create(admin)
     d = notes().get_draft
-    assert [d(actor_for(admin), x.note_id)["display_number"] for x in (a, b, c)] == ["P-1-0001", "P-1-0002", "P-2-0001"]
+    nums = [d(actor_for(admin), x.note_id)["display_number"] for x in (a, b, c)]
+    assert [n.rsplit("-", 1)[1] for n in nums] == ["1", "2", "3"] and len({n.rsplit("-", 1)[0] for n in nums}) == 1
     save(admin, a, {"title": "새 제목", "work_date": "2026-01-02"})
-    assert d(actor_for(admin), a.note_id)["display_number"] == "P-1-0001"
+    assert d(actor_for(admin), a.note_id)["display_number"] == nums[0]
 
 
-def test_create_requires_grant_and_active_project(admin, project, make_user):
-    from apps.core.errors import PermissionDeniedError, StateConflictError
-    from apps.projects.contracts import LifecycleInput
-    from apps.projects.services import change_project_state, get_project
+def test_create_requires_author_role(admin, project, make_user):
+    from apps.core.errors import PermissionDeniedError
 
     with pytest.raises(PermissionDeniedError):
-        create(make_user(approver=True), project)
-    a = actor_for(admin)
-    change_project_state(a, project, LifecycleInput("CLOSED", get_project(a, project)["row_version"], "종료"), meta())
-    with pytest.raises(StateConflictError):
-        create(admin, project)
+        create(make_user(approver=True))
 
 
 def test_template_body_is_copied_at_creation(admin, project):
@@ -107,59 +101,27 @@ def test_template_body_is_copied_at_creation(admin, project):
     assert d["template_version_id"] == str(tv.id)
 
 
-def test_same_experiment_in_many_notes_but_not_other_project(admin, project, project2):
-    from apps.core.errors import ValidationFailedError
+def test_same_experiment_in_many_reports_from_any_project(admin, project, project2):
+    from apps.notes.excerpts import add_excerpt
     from tests.conftest import new_experiment
 
     a = actor_for(admin)
-    exp = new_experiment(admin, project, work_date="2026-04-01")
-    other = new_experiment(admin, project2)
-    linked = {"primary_experiment_state": "LINKED", "primary_experiment_id": str(exp)}
+    exp, other = new_experiment(admin, project, work_date="2026-04-01"), new_experiment(admin, project2)
     for _ in range(2):
-        v = create(admin, project)
-        save(admin, v, linked)
-        assert notes().get_draft(a, v.note_id)["primary_experiment"]["code"] == "P-1-T260401"
-    v = create(admin, project)
-    with pytest.raises(ValidationFailedError):
-        save(admin, v, {"primary_experiment_state": "LINKED", "primary_experiment_id": str(other)})
+        v = create(admin)
+        add_excerpt(a, v.note_id, {"expected_draft_version": 0, "experiment_id": str(exp), "parts": []}, meta())
+        assert notes().get_draft(a, v.note_id)["experiments"][0]["code"] == "P-1-T260401"
+    v = create(admin)
+    add_excerpt(a, v.note_id, {"expected_draft_version": 0, "experiment_id": str(other), "parts": []}, meta())  # 다른 프로젝트 실험도 된다(A-51)
 
 
-def test_number_state_rules(admin, project):
+def test_old_primary_keys_are_not_editable_and_no_experiments_must_be_bool(admin, project):
     from apps.core.errors import ValidationFailedError
 
-    v = create(admin, project)
-    for bad in (
-        {"primary_experiment_state": "LINKED"},
-        {"primary_experiment_state": "NONE", "experiment_none_reason": "BECAUSE"},
-        {"primary_experiment_id": "00000000-0000-0000-0000-000000000000"},
-        {"primary_formulation_state": "LINKED", "primary_formulation_version_id": None},
-    ):
+    v = create(admin)
+    for bad in ({"primary_experiment_state": "LINKED"}, {"primary_formulation_version_id": None}, {"no_experiments": "yes"}):
         with pytest.raises(ValidationFailedError):
             save(admin, v, bad)
-    v2 = save(admin, v, {"primary_experiment_state": "NONE", "experiment_none_reason": "NON_EXPERIMENT"})
-    d = notes().get_draft(actor_for(admin), v.note_id)
-    assert (d["primary_experiment_state"], d["experiment_none_reason"]) == ("NONE", "NON_EXPERIMENT")
-    save(admin, v2, {"primary_experiment_state": "UNSET"})
-    d = notes().get_draft(actor_for(admin), v.note_id)
-    assert (d["primary_experiment_state"], d["experiment_none_reason"]) == ("UNSET", None)
-
-
-def test_formulation_link_works_across_collections_for_any_author(admin, project, make_user):
-    from apps.catalog.services import create_collection, create_formulation_version, register_formulation
-
-    a = actor_for(admin)
-    coll = create_collection(a, {"scope": "PERSONAL", "name": "배합"}, meta())
-    f = register_formulation(a, {"collection_id": coll, "code": "F-0012", "name": "x"}, meta())
-    fv = create_formulation_version(a, f, {"registration_status": "REFERENCE_ONLY"}, meta())
-    v = create(admin, project)
-    save(admin, v, {"primary_formulation_state": "LINKED", "primary_formulation_version_id": str(fv.id)})
-    d = notes().get_draft(a, v.note_id)
-    assert d["primary_formulation"] == {"id": str(fv.id), "code": "F-0012", "version_no": 1, "registration_status": "REFERENCE_ONLY"}
-
-    writer = make_user()
-    grant_author(writer, project)  # 자료 열람은 누구나(A-52)
-    w = create(writer, project)
-    save(writer, w, {"primary_formulation_state": "LINKED", "primary_formulation_version_id": str(fv.id)})
 
 
 def test_patch_requires_matching_if_match(admin, project):
@@ -200,25 +162,16 @@ def test_work_date_is_separate_from_server_time(admin, project):
     assert "FUTURE_WORK_DATE" in res.warnings
 
 
-def test_daily_list_is_per_owner_date_and_excludes_void(admin, project, project2, make_user):
-    day = dt.date(2026, 10, 18)
-    a = create(admin, project, work_date=day)
-    b = create(admin, project2, work_date=day)
-    create(admin, project, work_date=dt.date(2026, 10, 19))
-    save(admin, a, {"title": "카드 A"})
-    save(admin, b, {"title": "카드 B"})
-    cards = notes().load_daily_notes(actor_for(admin), day).items
-    assert sorted(c["title"] for c in cards) == ["카드 A", "카드 B"]
-    assert {c["project_code"] for c in cards} == {"P-1", "P-2"}
-
+def test_report_list_shows_own_drafts_only_and_excludes_void(admin, project, make_user):
+    a, b = create(admin), create(admin)
+    save(admin, a, {"title": "보고 A"})
+    save(admin, b, {"title": "보고 B"})
+    assert sorted(c["title"] for c in notes().list_reports(actor_for(admin), {})) == ["보고 A", "보고 B"]
     other = make_user()
     grant_author(other, project)
-    assert notes().load_daily_notes(actor_for(other), day).items == []  # 남의 초안은 같은 프로젝트 Author도 못 봄
-
-    notes().discard_draft(actor_for(admin), a.note_id, meta(reason="프로젝트 잘못 선택"))
-    assert [c["title"] for c in notes().load_daily_notes(actor_for(admin), day).items] == ["카드 B"]
-    # 날짜 조회는 저장된 업무일을 바꾸지 않는다
-    assert notes().get_draft(actor_for(admin), b.note_id)["work_date"] == "2026-10-18"
+    assert notes().list_reports(actor_for(other), {}) == []  # 남의 초안은 같은 Author도 못 봄
+    notes().discard_draft(actor_for(admin), a.note_id, meta(reason="잘못 만듦"))
+    assert [c["title"] for c in notes().list_reports(actor_for(admin), {})] == ["보고 B"]
 
 
 def test_discard_requires_reason_and_keeps_record(admin, project):
@@ -275,6 +228,9 @@ def test_handover_list_shows_numbers_not_draft_content(api, admin, project, make
     leaver, heir = author("leaver"), author("heir")
     approver = make_user("approver", approver=True)
     v = create(leaver, project)
+    from tests.integration.test_submission import as_legacy_note
+
+    as_legacy_note(v.note_id, project)  # 프로젝트 인계 목록은 옛 노트만 담는다(프로젝트 없는 보고서는 GET /notes/handover)
     save(leaver, v, {"title": "비공개 초안 제목"})
     deactivate_user(actor_for(admin), leaver.id, meta(reason="퇴사"))
 
@@ -300,10 +256,10 @@ def test_handover_list_shows_numbers_not_draft_content(api, admin, project, make
 def test_notes_api_roundtrip(api, admin, project):
     a = api()
     a.login("admin")
-    res = a.post("/api/v1/notes", {"project_id": str(project), "work_date": "2026-10-18"}, key="card-1")
+    res = a.post("/api/v1/notes", {"work_date": "2026-10-18"}, key="card-1")
     assert res.status_code == 201
     data = res.json()["data"]
-    again = a.post("/api/v1/notes", {"project_id": str(project), "work_date": "2026-10-18"}, key="card-1")
+    again = a.post("/api/v1/notes", {"work_date": "2026-10-18"}, key="card-1")
     assert again.json()["data"]["note_id"] == data["note_id"]
     nid = data["note_id"]
     draft = a.get(f"/api/v1/notes/{nid}/draft")
@@ -314,7 +270,7 @@ def test_notes_api_roundtrip(api, admin, project):
     assert ok.status_code == 200 and ok["ETag"] == f'"draft-{nid}-1"'
     stale = a.patch(f"/api/v1/notes/{nid}/draft", {"title": "y"}, key="s3", headers={"HTTP_IF_MATCH": data["etag"]})
     assert stale.status_code == 412 and stale.json()["error"]["code"] == "DRAFT_ETAG_MISMATCH"
-    day = a.get("/api/v1/notes?work_date=2026-10-18").json()["data"]
+    day = a.get("/api/v1/notes").json()["data"]
     assert [c["title"] for c in day["items"]] == ["업무 기록"]
     meta_res = a.get(f"/api/v1/notes/{nid}").json()["data"]
     assert "edit" in meta_res["allowed_actions"]

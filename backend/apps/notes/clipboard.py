@@ -18,6 +18,8 @@ FORMATS = {"TEXT", "IMAGE"}
 
 
 def _ref(snap, kind) -> str:
+    if kind == "experiment" and "experiments" in snap:  # schema 2: 포함한 실험 전부
+        return ", ".join(e["code"] for e in snap["experiments"]) or ("없음" if snap.get("no_experiments") else "미선택")
     state = snap.get(f"primary_{kind}_state")
     ref = snap.get(f"primary_{kind}")
     if state == "LINKED" and ref:
@@ -53,7 +55,8 @@ def clipboard_content(actor: ActorContext, data: dict, meta: CommandMeta) -> dic
     snap, rev = _content(actor, note, data.get("revision_id"))
 
     title = f"{note.display_number}" + (f" v{rev.revision_no}" if rev else " (초안)") + f" · {snap.get('title', '')}"
-    out = [title, f"업무일: {snap.get('work_date', '')}", f"실험번호: {_ref(snap, 'experiment')} / 배합번호: {_ref(snap, 'formulation')}"]
+    refs = f"실험번호: {_ref(snap, 'experiment')}" + ("" if "experiments" in snap else f" / 배합번호: {_ref(snap, 'formulation')}")
+    out = [title, f"업무일: {snap.get('work_date', '')}", refs]
     for label, key in (("목적", "purpose"), ("결과", "result_summary"), ("해석", "interpretation")):
         if snap.get(key):
             out.append(f"{label}: {snap[key]}")

@@ -9,6 +9,7 @@ from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflict
 from apps.core.idempotency import run_once
 from apps.notes.contracts import STATEMENTS
 from apps.notes.models import Note
+from apps.notes.services import _project_ref, report_name
 from apps.reviews.contracts import ReviewDecisionInput
 from apps.reviews.models import InternalAttestation, ReviewDecision, ReviewRequest
 from apps.search.indexing import index_revision
@@ -18,7 +19,7 @@ def _can_review(actor: ActorContext, review: ReviewRequest) -> bool:
     if review.reviewer_id != actor.user_id:
         return False
     try:
-        authorize(actor, "notes.review", ResourceRef("project", review.note_revision.note.project_id))
+        authorize(actor, "notes.review", _project_ref(review.note_revision.note))
         return True
     except PermissionDeniedError:
         return False
@@ -35,7 +36,8 @@ def list_my_reviews(actor: ActorContext) -> list:
             "id": str(r.id), "row_version": r.row_version, "requested_at": r.requested_at.isoformat(),
             "note_id": str(rev.note_id), "display_number": rev.note.display_number, "revision_id": str(rev.id),
             "revision_no": rev.revision_no, "title": rev.snapshot_json.get("title", ""),
-            "project_code": rev.snapshot_json["project"]["code"], "submitted_by": rev.snapshot_json["submitted_by"]["display_name"],
+            "project_code": (rev.snapshot_json.get("project") or {}).get("code", ""),
+            "name": report_name(rev.snapshot_json.get("title", ""), rev.revision_no), "submitted_by": rev.snapshot_json["submitted_by"]["display_name"],
         })
     return out
 
@@ -67,7 +69,7 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
         raise ValidationFailedError(fields={"reason": "반려 사유를 입력하세요."})
     if str(data.target_revision_id) != str(rev.id):
         raise StateConflictError("검토 대상 버전이 바뀌었습니다. 다시 열어 확인하세요.")
-    if note.project.status == "ARCHIVED":
+    if note.project_id and note.project.status == "ARCHIVED":
         raise StateConflictError("보관된 프로젝트의 검토는 처리할 수 없습니다.")
     auth_event_id = verify_reauth(actor, data.auth_event_id) if data.decision == "APPROVE" else None
     reviewer = User.objects.get(id=actor.user_id)

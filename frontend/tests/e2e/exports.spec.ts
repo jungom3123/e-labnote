@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, decideVia, loginAs, setRoles, submitVia } from "./helpers";
+import { apiCall, decideVia, loginAs, setRoles, submitVia } from "./helpers";
 
 test("특정 버전 링크로 같은 스냅샷을 열고, 내보내기를 만든다", async ({ browser }) => {
   const writer = await (await browser.newContext({ acceptDownloads: true })).newPage();
@@ -8,19 +8,18 @@ test("특정 버전 링크로 같은 스냅샷을 열고, 내보내기를 만든
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
 
-  const projectId = (await createProject(writer, { code: "EXP-1", name: "내보내기" })).json.data.id;
   const users = (await apiCall(writer, "GET", "/users")).json.data;
   const m = users.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   await setRoles(writer, E2E_MEMBER.login, { approver: true });
-  const created = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-05-01" })).json.data;
+  const created = (await apiCall(writer, "POST", "/notes", { work_date: "2026-05-01" })).json.data;
 
   const saved = (await apiCall(writer, "PATCH", `/notes/${created.note_id}/draft`, {
     __ifMatch: created.etag, title: "내보낼 기록", result_summary: "결과 980",
-    primary_experiment_state: "NONE", experiment_none_reason: "ONE_OFF", primary_formulation_state: "NONE", formulation_none_reason: "ONE_OFF",
+    no_experiments: true,
   })).json.data;
 
   await submitVia(writer, created.note_id, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, "EXP-1", "APPROVE", E2E_MEMBER.password);
+  await decideVia(member, created.draft.display_number, "APPROVE", E2E_MEMBER.password);
   const revId = (await apiCall(writer, "GET", `/notes/${created.note_id}/revisions`)).json.data[0].id;
 
   // 특정 버전 링크

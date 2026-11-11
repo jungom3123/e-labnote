@@ -270,11 +270,11 @@ def test_only_project_authors_write_and_only_owners_edit(world, make_user):
     from tests.integration.test_submission import complete_draft, decide, open_review, submit
 
     with pytest.raises(PermissionDeniedError):                       # Author가 아니면 작성 불가
-        notes.create_note(actor_for(make_user(approver=True)), DraftCreateInput(project_id=world.project), meta())
+        notes.create_note(actor_for(make_user(approver=True)), DraftCreateInput(), meta())
     view = complete_draft(world)
     peer = make_user("peer")
     grant_author(peer, world.project)
-    assert notes.create_note(actor_for(peer), DraftCreateInput(project_id=world.project), meta())
+    assert notes.create_note(actor_for(peer), DraftCreateInput(), meta())
     with pytest.raises(NotFoundError):                               # 같은 Author라도 남의 초안은 보이지도 폐기되지도 않는다
         notes.discard_draft(actor_for(peer), view.note_id, meta(reason="x"))
     rev = submit(world, view)

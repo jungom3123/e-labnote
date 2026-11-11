@@ -1,7 +1,7 @@
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
 // AT-082: 로그인하면 1단계 홈, 타일로 2단계 화면, 홈 버튼으로 돌아온다.
 test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async ({ browser }) => {
@@ -30,7 +30,7 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   const phoneGrid = phone.getByRole("navigation", { name: "모든 화면" });
   await expect(phoneGrid.getByRole("link")).toHaveCount(12);
   await expect(phoneGrid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
-  const write = phoneGrid.getByRole("link", { name: "노트 쓰기" });
+  const write = phoneGrid.getByRole("link", { name: "보고서" });
   await expect(write).toHaveAttribute("aria-disabled", "true");
   await write.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
   await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.")).toBeVisible();
@@ -87,7 +87,7 @@ test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다
   const denied = phone.getByText("접근 권한이 없는 화면입니다.");
 
   await expect(grid.getByRole("link", { name: "검토하기" })).toHaveAttribute("aria-disabled", "true");
-  await grid.getByRole("link", { name: "노트 쓰기" }).click({ force: true });
+  await grid.getByRole("link", { name: "보고서" }).click({ force: true });
   await expect(mode).toBeVisible();
   await phone.waitForTimeout(3000);
   await grid.getByRole("link", { name: "검토하기" }).click({ force: true });
@@ -143,15 +143,14 @@ test("흐린 아이콘을 누르면 권한을 다시 읽고 이제 쓸 수 있�
 test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리된다", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
   await loginAs(writer, E2E_USER);
-  const projectId = (await createProject(writer, { code: "HL-1", name: "홈 알림" })).json.data.id;
   const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
   await setRoles(writer, E2E_MEMBER.login, { approver: true });
 
-  const c = (await apiCall(writer, "POST", "/notes", { project_id: projectId, work_date: "2026-07-07" })).json.data;
+  const c = (await apiCall(writer, "POST", "/notes", { work_date: "2026-07-07" })).json.data;
 
   const s = (await apiCall(writer, "PATCH", `/notes/${c.note_id}/draft`, {
     __ifMatch: c.etag, title: "홈 알림 노트", result_summary: "결과",
-    primary_experiment_state: "NONE", experiment_none_reason: "NON_EXPERIMENT", primary_formulation_state: "NONE", formulation_none_reason: "NON_EXPERIMENT",
+    no_experiments: true,
   })).json.data;
 
   await submitVia(writer, c.note_id, s.draft_version, m.id, E2E_USER.password);
@@ -159,7 +158,7 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
   const panel = member.getByRole("region", { name: "최근 알림" });
-  const item = panel.getByRole("link", { name: /검토 요청 · HL-1-0001 · v1/ });
+  const item = panel.getByRole("link", { name: new RegExp(`검토 요청 · ${c.draft.display_number} · v1`) });
   await expect(item).toHaveCSS("font-weight", "700");
   expect(await panel.getByRole("listitem").count()).toBeLessThanOrEqual(5);
 
@@ -416,7 +415,7 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await expect(edit.locator("button.primary")).toHaveText(["완료"]);
 
     const from = (await edit.getByRole("button", { name: "측정 결과" }).boundingBox())!;
-    const to = (await edit.getByRole("button", { name: "노트 쓰기" }).boundingBox())!;
+    const to = (await edit.getByRole("button", { name: "보고서" }).boundingBox())!;
 
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
@@ -456,7 +455,7 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
     await expect(grid.getByRole("link").first()).toHaveText("측정 결과");
-    await expect(grid.getByRole("link").nth(1)).toHaveText("노트 쓰기");
+    await expect(grid.getByRole("link").nth(1)).toHaveText("보고서");
 
     // 팝오버도 같은 순서
     await page.goto("/#/search");
@@ -563,7 +562,7 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
       await page.waitForFunction(() => document.getAnimations().length === 0); // 비켜서는 움직임이 끝난 자리에서 잰다
 
       const from = (await pick("측정 결과").boundingBox())!;
-      const to = (await pick("노트 쓰기").boundingBox())!;
+      const to = (await pick("보고서").boundingBox())!;
 
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();
@@ -709,7 +708,7 @@ test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순�
   const edit = await enterEdit(page);
 
   await edit.getByRole("button", { name: "프로젝트" }).click();
-  await edit.getByRole("button", { name: "노트 쓰기" }).click();
+  await edit.getByRole("button", { name: "보고서" }).click();
   await edit.getByRole("button", { name: "완료" }).click();
   await expect(edit.getByRole("alert")).toHaveText("홈 배치가 올바르지 않습니다. 알 수 없는 화면 xyz");
   await expect(edit.getByRole("button", { name: "완료" })).toBeFocused();
@@ -756,7 +755,7 @@ test("배치를 읽는 동안에는 화면 설정을 열 수 없다", async ({ p
 // AT-093 (T35): 홈 흐림은 역할로 정한다. 열람 화면(템플릿·측정 결과·변경 이력 등)은 역할과 무관하게 열린다.
 type Caps = { roles: { manager: boolean; approver: boolean; author: boolean } };
 
-test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·백업만 흐려진다", async ({ page }) => {
+test("역할에 따라 보고서·검토하기·사용자·권한·서버·백업만 흐려진다", async ({ page }) => {
   const stub = (roles: Caps["roles"]) => page.route("**/api/v1/me/capabilities", (r) => r.fulfill({ json: { data: { policy_version: "x", authz_epoch: 0, roles } } }));
   const none = { manager: false, approver: false, author: false };
   await stub(none);
@@ -765,11 +764,11 @@ test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·�
   const dimmed = async () => (await grid.getByRole("link").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-disabled") === "true").map((e) => e.textContent?.trim()))).sort();
 
   await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
-  expect(await dimmed()).toEqual(["검토하기", "노트 쓰기", "사용자·권한", "서버·백업"].sort());
+  expect(await dimmed()).toEqual(["검토하기", "보고서", "사용자·권한", "서버·백업"].sort());
 
   const cases: [Caps["roles"], string][] = [
     [{ ...none, approver: true }, "검토하기"],
-    [{ ...none, author: true }, "노트 쓰기"],
+    [{ ...none, author: true }, "보고서"],
   ];
 
   for (const [roles, open] of cases) {
@@ -779,7 +778,7 @@ test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·�
     await expect(grid.getByRole("link", { name: open })).not.toHaveAttribute("aria-disabled", /.*/);
     await expect(grid.getByRole("link", { name: "사용자·권한" })).toHaveAttribute("aria-disabled", "true");
 
-    if (roles.approver) await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
+    if (roles.approver) await expect(grid.getByRole("link", { name: "보고서" })).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
   }
 
   await page.unroute("**/api/v1/me/capabilities");
@@ -787,5 +786,5 @@ test("역할에 따라 노트 쓰기·검토하기·사용자·권한·서버·�
   await page.reload();
   await expect(grid.getByRole("link", { name: "사용자·권한" })).not.toHaveAttribute("aria-disabled", /.*/);
   await expect(grid.getByRole("link", { name: "서버·백업" })).not.toHaveAttribute("aria-disabled", /.*/);
-  await expect(grid.getByRole("link", { name: "노트 쓰기" })).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 노트 쓰기만 흐림
+  await expect(grid.getByRole("link", { name: "보고서" })).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 보고서만 흐림
 });

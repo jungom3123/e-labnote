@@ -1,0 +1,59 @@
+import { useState } from "react";
+import type { Draft, ExcerptPart, IncludedExperiment } from "../daily-notes/api";
+import { expNo } from "../experiments/ExperimentCombobox";
+
+const SHORT: Record<ExcerptPart, string> = { purpose: "목적", method: "방법", formulations: "배합", results: "결과", conclusion: "결론", attachments: "첨부" };
+
+const seoul = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
+
+const record = (e: IncludedExperiment["excerpts"][number]) =>
+  [seoul.format(new Date(e.at)).slice(5), e.parts.map((p) => SHORT[p]).join("·") || "목록만", e.run_nos?.map((n) => `No.${n}`).join(", ")].filter(Boolean).join(" ");
+
+/** 포함한 실험 영역: 미선택 / 실험 있음 / 명시적 없음(규칙 4). 실험을 빼도 본문에 넣은 내용과 첨부는 남는다. */
+export function IncludedExperiments(props: {
+  draft: Draft;
+  noExperiments: boolean;
+  error: string;
+  disabled: boolean;
+  onNoExperiments: (v: boolean) => void;
+  onAdd: () => void;
+  onRemove: (experimentId: string) => void;
+}) {
+  const [confirming, setConfirming] = useState("");
+  const list = props.draft.experiments;
+
+  const status = list.length > 0 ? `실험 ${list.length}개` : props.noExperiments ? "실험 없음" : "실험을 아직 고르지 않았습니다";
+
+  return (
+    <section aria-label="포함한 실험" className="panel quiet">
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <strong>포함한 실험</strong>
+        <span>{status}</span>
+        <button type="button" onClick={props.onAdd} disabled={props.disabled}>실험 넣기</button>
+      </div>
+      {list.map((x) => (
+        <div key={x.id}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span>{expNo(x)} {x.title}</span>
+            <button type="button" onClick={() => setConfirming(x.id)} disabled={props.disabled}>{expNo(x)} 빼기</button>
+          </div>
+          {x.excerpts.map((e) => <small key={e.at} className="caption" style={{ display: "block" }}>발췌 {record(e)}</small>)}
+          {confirming === x.id && (
+            <p role="group" aria-label="빼기 확인" style={{ margin: 0 }}>
+              목록에서만 빠집니다. 본문에 넣은 내용과 첨부는 남습니다.{" "}
+              <button type="button" onClick={() => { setConfirming(""); props.onRemove(x.id); }}>빼기 확인</button>{" "}
+              <button type="button" onClick={() => setConfirming("")}>취소</button>
+            </p>
+          )}
+        </div>
+      ))}
+      {list.length === 0 && (
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
+          <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없습니다
+        </label>
+      )}
+      {props.draft.legacy_formulation && <small className="caption">이전 대표 배합: {props.draft.legacy_formulation.code} v{props.draft.legacy_formulation.version_no}</small>}
+      {props.error && <p role="alert" style={{ margin: 0 }}>{props.error}</p>}
+    </section>
+  );
+}
