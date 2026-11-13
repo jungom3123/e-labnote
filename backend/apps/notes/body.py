@@ -19,6 +19,8 @@ CELL_TOKENS = {
     "bg": {"yellow", "green", "blue", "red", "purple", "gray"}, "size": {"S", "L", "XL"},
     "bw": {2, 3}, "bc": {"black", "red", "blue", "green", "gray"},
 }
+MAX_COLS = 100  # 표 한 줄의 최대 칸 수(병합 포함). 넘으면 422 — 병합으로 줄 너비가 부풀어 글자 줄이 폭증하는 것을 막는다.
+ALIGNS = {"left", "center", "right"}
 MARKS = {"subscript", "superscript"}
 SUB = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
 SUP = str.maketrans("0123456789+-=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾")
@@ -55,9 +57,16 @@ def _check(node, depth=0) -> None:
         _fail()
     if kind in ("tableCell", "tableHeader"):
         for key, allowed in CELL_TOKENS.items():
-            # bool은 int의 하위형이라 1==True가 집합에 걸리지 않게 type까지 본다
-            if attrs.get(key) is not None and (type(attrs[key]) is bool or attrs[key] not in allowed):
+            # 형을 먼저 본다: bool은 int의 하위형, 2.0==2, list·dict는 집합 조회에서 TypeError
+            v = attrs.get(key)
+            if v is not None and not (type(v) is (int if key == "bw" else str) and v in allowed):
                 _fail()
+        w = attrs.get("colwidth")
+        if w is not None and not (isinstance(w, list) and len(w) <= MAX_COLS and all(type(x) is int and 0 <= x <= 10000 for x in w)):
+            _fail()
+        a = attrs.get("align")
+        if a is not None and not (type(a) is str and a in ALIGNS):
+            _fail()
         for key in ("colspan", "rowspan"):
             if key in attrs and not _span(attrs[key]):
                 _fail()
@@ -74,6 +83,11 @@ def _check(node, depth=0) -> None:
         _fail()
     for child in content:
         _check(child, depth + 1)
+    if kind == "table":
+        try:
+            _table_grid(node, strict=True)
+        except ValueError:
+            _fail()
 
 
 def validate(body) -> dict:
@@ -94,23 +108,36 @@ def _inline(node) -> str:
     return "".join(_inline(c) for c in node.get("content", []))
 
 
-def _table_grid(table) -> list:
-    """병합에 덮인 자리를 빈 칸으로 채워 열을 맞춘다. 병합 없는 표는 줄마다 있는 칸을 그대로 잇는다."""
-    taken, out = set(), []
-    for r, row in enumerate(table.get("content", [])):
+def _table_grid(table, strict=False) -> list:
+    """병합에 덮인 자리를 빈 칸으로 채워 열을 맞춘다. 병합 없는 표는 줄마다 있는 칸을 그대로 잇는다.
+
+    열마다 '아래로 더 덮는 줄 수'만 세므로 일은 줄 수 x MAX_COLS 이하다. strict면 너비 초과에 ValueError, 아니면 잘라낸다(옛 본문 읽기용)."""
+    rows, rem, out = table.get("content", []), [], []
+    for r, row in enumerate(rows):
         cells, col = [], 0
-        for cell in row.get("content", []):
-            while (r, col) in taken:
+        for cell in [*row.get("content", []), None]:  # None = 줄 끝: 남은 덮임 자리까지 채운다
+            while col < len(rem) and rem[col]:
+                rem[col] -= 1
                 cells.append("")
                 col += 1
+            if cell is None:
+                break
             attrs = cell.get("attrs") or {}
             cs, rs = (v if _span(v) else 1 for v in (attrs.get("colspan", 1), attrs.get("rowspan", 1)))
-            taken.update((r + i, col + j) for i in range(rs) for j in range(cs))
+            rs = min(rs, len(rows) - r)
+            if col + cs > MAX_COLS:
+                if strict:
+                    raise ValueError("table too wide")
+                cs = MAX_COLS - col
+                if cs <= 0:
+                    continue
+            rem.extend([0] * (col + cs - len(rem)))
+            for k in range(col, col + cs):
+                rem[k] = max(rem[k], rs - 1)
             cells += [_inline(cell)] + [""] * (cs - 1)
             col += cs
-        while (r, col) in taken:
-            cells.append("")
-            col += 1
+        for k in range(col, len(rem)):
+            rem[k] = max(rem[k] - 1, 0)
         out.append(cells)
     return out
 
