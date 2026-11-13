@@ -584,6 +584,7 @@ def test_copy_is_new_report_with_experiments_only(world):
 
 def test_list_reports_filters(world):
     from apps.core.errors import ValidationFailedError
+    from zoneinfo import ZoneInfo
     from apps.notes.models import Note
 
     eid = exp(world.writer, world.project)
@@ -593,6 +594,8 @@ def test_list_reports_filters(world):
     done = excerpt(world.writer, done, eid, ["purpose"])
     done = save(world.writer, fresh(world.writer, done), {"title": "확정 후보", "result_summary": "점도 정리"})
     submit(world, done)
+    # created_at은 실제 시각이라 DAY와 맞춰 고정한다(날짜가 지나도 깨지지 않게)
+    Note.objects.filter(id=done.note_id).update(created_at=dt.datetime(2026, 11, 11, 12, 0, tzinfo=ZoneInfo("Asia/Seoul")))
     voided = create(world.writer)
     Note.objects.filter(id=voided.note_id).update(lifecycle_state="VOID")
     reader = actor_for(world.reviewer)
@@ -609,7 +612,6 @@ def test_list_reports_filters(world):
     assert len(notes().list_reports(reader, {"author_id": str(world.writer.id)})) == 1
     assert notes().list_reports(reader, {"author_id": str(world.reviewer.id)}) == []
     assert len(notes().list_reports(reader, {"date_from": "2026-11-11", "date_to": "2026-11-11"})) == 1
-    from zoneinfo import ZoneInfo
 
     Note.objects.filter(id=done.note_id).update(created_at=dt.datetime(2026, 11, 10, 23, 59, tzinfo=ZoneInfo("Asia/Seoul")))
     assert notes().list_reports(reader, {"date_from": "2026-11-11"}) == [] and len(notes().list_reports(reader, {"date_to": "2026-11-10"})) == 1
