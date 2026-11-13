@@ -262,6 +262,64 @@ def _upgrade_legacy_measurements(records: list) -> list:
     return records + extra
 
 
+def _upgrade_legacy_collections(records: list) -> list:
+    """catalog 0008·templates 0002·assets 0002·authorization 0005(T36) 이전 세트를 이관과 같은 규칙으로 바꾼다(명세 3.4).
+    배합표인 묶음만 FormulationTable로 남기고, 배합표 아닌 묶음의 배합은 table=None, 원료 코드는 연구실 유일하게 정리하고(O-60),
+    템플릿 기본은 연구실에 하나, '실험 첨부' 묶음의 원본은 for_experiment=True. 서명·체크포인트·재인증 이벤트는 건드리지 않는다."""
+    from uuid import uuid4
+
+    from django.utils import timezone
+
+    colls = {r["pk"]: r["fields"] for r in records if r["model"] == "catalog.collection"}
+    if not colls:
+        return records
+    tables = {pk for pk, f in colls.items() if f.get("is_formulation_table")}
+    lab_default = min((r["pk"] for r in records if r["model"] == "templates.template" and r["fields"].get("is_default")
+                       and colls.get(r["fields"].get("collection"), {}).get("scope") == "LAB"), default=None)
+    materials = sorted((r for r in records if r["model"] == "catalog.material"), key=lambda r: r["pk"])
+    taken, seen, extra = {r["fields"]["code"] for r in materials}, set(), []
+    for r in materials:  # catalog 0008 dedupe_material_codes와 같은 규칙
+        f = r["fields"]
+        if f["code"] not in seen:
+            seen.add(f["code"])
+            continue
+        suffix, n = f" ({colls.get(f.get('collection'), {}).get('name', '')})", 1
+        while True:
+            new = f["code"][: 100 - len(suffix)] + suffix
+            if new not in taken:
+                break
+            n += 1
+            suffix = f" ({n})"
+        taken.add(new)
+        extra.append({"model": "audit.auditevent", "pk": str(uuid4()), "fields": {
+            "actor": None, "action": "material.code_deduplicated", "resource_type": "material", "resource_id": r["pk"],
+            "before_ref": f["code"], "after_ref": new, "at": timezone.now().isoformat(), "request_id": "migration:t36",
+            "reason": "T36: 연구실 공통 원료 코드 유일화(A-104)"}})
+        f["code"] = new
+    out = []
+    for r in records:
+        m, f = r["model"], r["fields"]
+        if m == "catalog.collection":
+            if r["pk"] not in tables:
+                continue
+            r["model"] = "catalog.formulationtable"
+            for k in ("scope", "owner_user", "is_formulation_table"):
+                f.pop(k, None)
+        elif m == "catalog.formulation":
+            f["table"] = f.pop("collection", None) if f.get("collection") in tables else None
+            f.pop("collection", None)
+        elif m in ("catalog.material", "catalog.sourcedocument", "templates.template", "assets.asset", "assets.uploadsession"):
+            c = colls.get(f.pop("collection", None), {})
+            if m == "templates.template":
+                f["is_default"] = bool(f.get("is_default")) and r["pk"] == lab_default
+            elif m in ("assets.asset", "assets.uploadsession"):
+                f["for_experiment"] = c.get("scope") == "LAB" and c.get("name") == "실험 첨부"
+        elif m == "authorization.permissiongrant" and f.get("scope_type") == "COLLECTION":
+            continue
+        out.append(r)
+    return out + extra
+
+
 def _upgrade_legacy_projects(records: list) -> list:
     """projects 0004·exports 0003(T36) 이전 세트를 이관과 같게 바꾼다: CLOSED → ARCHIVED(감사기록 1건씩), 참여자 표·ExportJob.mode 버림."""
     from uuid import uuid4
@@ -321,7 +379,8 @@ def restore_backup(source) -> dict:
 
         Project.objects.filter(is_common=True).delete()  # 마이그레이션이 새로 만든 공통 업무 행 → 백업의 원래 행으로 대체
         with open(source / "db.json", encoding="utf-8") as f:
-            records = _upgrade_legacy_projects(_upgrade_legacy_measurements(_upgrade_legacy_notes(_upgrade_legacy_experiments(json.load(f)))))
+            records = _upgrade_legacy_projects(_upgrade_legacy_measurements(_upgrade_legacy_notes(
+                _upgrade_legacy_experiments(_upgrade_legacy_collections(json.load(f))))))
         for obj in serializers.deserialize("python", records):
             obj.save()
     connection.check_constraints()
@@ -349,7 +408,10 @@ def verify_restore(source) -> dict:
         checks.append({"name": name, "ok": bool(ok), "detail": detail})
 
     actual = _counts()
-    check("counts_match_manifest", actual == manifest["counts"], {"expected": manifest["counts"], "actual": actual})
+    expected = dict(manifest["counts"])
+    with open(Path(source) / manifest["db"]["file"], encoding="utf-8") as f:  # T36 이전 세트: 복원 변환이 버린 COLLECTION 범위 grant는 기대 건수에서 뺀다
+        expected["grants"] -= sum(1 for r in json.load(f) if r["model"] == "authorization.permissiongrant" and r["fields"].get("scope_type") == "COLLECTION")
+    check("counts_match_manifest", actual == expected, {"expected": expected, "actual": actual})
     bad_snapshots = [str(r.id) for r in NoteRevision.objects.all() if payload_hash(r.snapshot_json) != r.snapshot_hash]
     check("revision_snapshot_hashes", not bad_snapshots, bad_snapshots)
     bad_atts = [str(a.id) for a in InternalAttestation.objects.select_related("note_revision")
