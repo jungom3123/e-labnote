@@ -6,9 +6,9 @@ test("원료·로트를 등록한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "실험·원료");
 
-  await page.getByLabel("묶음 이름").fill("내 원료");
-  await page.getByRole("button", { name: "개인 자료 묶음 만들기" }).click();
-  await page.getByLabel("자료 묶음 선택").selectOption({ label: "[개인] 내 원료" });
+  // T36(A-89): 자료 묶음 선택·만들기와 묶음 배합 등록은 없다
+  await expect(page.getByLabel("자료 묶음 선택")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "배합 등록" })).toHaveCount(0);
 
   const materials = page.getByRole("region", { name: "원료" });
   await materials.getByLabel("원료 코드").fill("M-0012");

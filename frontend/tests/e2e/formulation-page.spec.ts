@@ -8,9 +8,6 @@ test("배합표를 만들고 원료 열·빈 행·복사·표 전환으로 번�
   await createProject(page, { code: "COAT-1", name: "코팅" });
 
   await openScreen(page, "실험·원료");
-  await page.getByLabel("묶음 이름").fill("코팅 원료");
-  await page.getByRole("button", { name: "개인 자료 묶음 만들기" }).click();
-  await page.getByLabel("자료 묶음 선택").selectOption({ label: "[개인] 코팅 원료" });
   const materials = page.getByRole("region", { name: "원료" });
   await materials.getByLabel("원료 코드").fill("AC-100");
   await materials.getByLabel("원료명").fill("아크릴 수지");

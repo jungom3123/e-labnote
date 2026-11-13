@@ -6,16 +6,11 @@ import { apiCall, loginAs, newReport, openScreen } from "./helpers";
 test("첨부 텍스트의 추출 결과를 확인하고 고른 줄만 출처와 함께 본문에 넣는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "실험·원료");
-  await page.getByLabel("묶음 이름").fill("추출함");
-  await page.getByRole("button", { name: "개인 자료 묶음 만들기" }).click();
-  await page.getByLabel("자료 묶음 선택").selectOption({ label: "[개인] 추출함" });
   const panel = page.getByRole("region", { name: "원본 파일" });
   await panel.getByLabel(/파일 올리기/).setInputFiles({ name: "점도.txt", mimeType: "text/plain", buffer: Buffer.from("점도 1200 cP\n온도 25 C\n비고 없음") });
   await expect(panel).toContainText("점도.txt (v1) · 검사 통과 · 추출 완료", { timeout: 15000 });
 
-  const collections = (await apiCall(page, "GET", "/collections")).json.data;
-  const coll = collections.find((c: { name: string }) => c.name === "추출함");
-  const asset = (await apiCall(page, "GET", `/assets?collection_id=${coll.id}`)).json.data[0];
+  const asset = (await apiCall(page, "GET", "/assets")).json.data.find((a: { display_name: string }) => a.display_name === "점도.txt");
   const card = await newReport(page);
   await expect(card.getByRole("status")).toBeVisible();
   const noteId = new URL(page.url()).hash.slice("#/reports/".length);
