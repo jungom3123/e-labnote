@@ -447,3 +447,20 @@ def test_backup_target_with_trailing_separator_runs(api, env, settings):
     assert a.post(BACKUPS, {"target": str(root) + os.sep}, key="k1").status_code == 202
     run_until_idle()
     assert BackgroundJob.objects.get().status == "SUCCEEDED"
+
+
+def test_count_check_excludes_only_exact_migration_events(env, make_user):
+    """request_id는 클라이언트 헤더 값이다 — 사용자가 `migration:` 접두사로 감사기록을 건수 비교에서 숨길 수 없다."""
+    from apps.audit.models import AuditEvent
+    from apps.operations.backup import MIGRATION_REQUEST_ID, _counts
+
+    user = make_user("someone")
+    base = _counts()["audit_events"]
+    AuditEvent.objects.create(actor=None, action="project.lifecycle_changed", resource_type="project", resource_id=user.id,
+                              request_id=MIGRATION_REQUEST_ID)  # 이관이 남기는 모양: 세지 않는다
+    assert _counts()["audit_events"] == base
+    for kw in ({"actor": user, "request_id": MIGRATION_REQUEST_ID, "action": "project.lifecycle_changed"},  # 사용자 행위
+               {"actor": None, "request_id": "migration:x", "action": "project.lifecycle_changed"},  # 다른 요청 ID
+               {"actor": None, "request_id": MIGRATION_REQUEST_ID, "action": "note.submitted"}):  # 다른 action
+        AuditEvent.objects.create(resource_type="x", resource_id=user.id, **kw)
+    assert _counts()["audit_events"] == base + 3

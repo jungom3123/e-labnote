@@ -30,7 +30,7 @@ def test_migrations_dissolve_collections_keep_ids_and_archive_closed_projects():
         Coll = M("catalog", "Collection")
         table = Coll.objects.create(scope="PROJECT", project=active, name="배합표", is_formulation_table=True, table_code="L", table_position=2)
         legacy = Coll.objects.create(scope="PROJECT", project=active, name="옛묶음")
-        mine = Coll.objects.create(scope="PERSONAL", owner_user=user, name="개인")
+        mine = Coll.objects.create(scope="PERSONAL", owner_user=user, name="개" * 150)  # 이름이 길어도 코드가 100자를 넘지 않아야 한다
         lab = Coll.objects.create(scope="LAB", name="연구실")
         attach = Coll.objects.create(scope="LAB", name="실험 첨부")
         row = M("catalog", "Formulation").objects.create(collection=table, code="T-1", code_key="T-1", seq=1, name="행")
@@ -48,7 +48,12 @@ def test_migrations_dissolve_collections_keep_ids_and_archive_closed_projects():
         hid = M("assets", "Asset").objects.create(collection=attach, owner_user=user, display_name="첨부.png")
         M("authorization", "PermissionGrant").objects.create(user=user, action="catalog.read", scope_type="COLLECTION", scope_id=lab.id)
         M("exports", "ExportJob").objects.create(requester=user, scope_type="NOTE", scope_id=lab.id, mode="GENERAL")
-        first, second = sorted([a.id, b.id], key=str)
+        # 등록 시각은 b가 먼저, a가 나중(id 순서와 무관) — 먼저 등록된 b가 코드를 지킨다
+        Audit = M("audit", "AuditEvent")
+        for m, at in ((b, "2026-01-01T00:00:00+00:00"), (a, "2026-02-01T00:00:00+00:00")):
+            ev = Audit.objects.create(actor=None, action="material.registered", resource_type="material", resource_id=m.id, request_id="r")
+            Audit.objects.filter(id=ev.id).update(at=at)
+        first, second = b.id, a.id
 
         MigrationExecutor(connection).migrate(latest)
 
@@ -74,7 +79,7 @@ def test_migrations_dissolve_collections_keep_ids_and_archive_closed_projects():
         assert (ev.before_ref, ev.after_ref, ev.actor_id) == ("CLOSED", "ARCHIVED", None)
         # 같은 코드 원료: 둘 다 남고 뒤의 것에 옛 묶음 이름, 감사기록
         codes = {str(m.id): m.code for m in Material.objects.all()}
-        assert codes[str(first)] == "DUP" and codes[str(second)] in ("DUP (개인)", "DUP (연구실)")
+        assert codes[str(first)] == "DUP" and codes[str(second)] == "DUP (" + "개" * 40 + ")" and len(codes[str(second)]) <= 100
         d = AuditEvent.objects.get(action="material.code_deduplicated")
         assert (d.resource_id, d.before_ref, d.after_ref) == (second, "DUP", codes[str(second)])
         # 기본 템플릿은 연구실에 하나(LAB 묶음의 것)
@@ -84,3 +89,24 @@ def test_migrations_dissolve_collections_keep_ids_and_archive_closed_projects():
         assert not PermissionGrant.objects.filter(scope_type="COLLECTION").exists()
     finally:
         MigrationExecutor(connection).migrate(latest)
+
+
+def test_restore_conversion_orders_by_registration_and_truncates_long_collection_names():
+    """복원 변환(`_upgrade_legacy_collections`)도 마이그레이션과 같은 순서·접미사 규칙이다."""
+    from apps.operations.backup import _upgrade_legacy_collections
+
+    def mat(pk, coll):
+        return {"model": "catalog.material", "pk": pk, "fields": {"collection": coll, "code": "DUP", "name": pk}}
+
+    records = [
+        {"model": "catalog.collection", "pk": "c1", "fields": {"scope": "PERSONAL", "name": "긴" * 150, "is_formulation_table": False}},
+        {"model": "catalog.collection", "pk": "c2", "fields": {"scope": "LAB", "name": "연구실", "is_formulation_table": False}},
+        mat("00000000-0000-4000-8000-000000000001", "c1"), mat("ffffffff-0000-4000-8000-000000000002", "c2"),
+        mat("77777777-0000-4000-8000-000000000003", "c2"),  # 등록 기록이 없는 원료는 뒤
+        {"model": "audit.auditevent", "pk": "e1", "fields": {"action": "material.registered", "resource_id": "ffffffff-0000-4000-8000-000000000002", "at": "2026-01-01T00:00:00+00:00"}},
+        {"model": "audit.auditevent", "pk": "e2", "fields": {"action": "material.registered", "resource_id": "00000000-0000-4000-8000-000000000001", "at": "2026-02-01T00:00:00+00:00"}},
+    ]
+    out = {r["pk"]: r["fields"]["code"] for r in _upgrade_legacy_collections(records) if r["model"] == "catalog.material"}
+    assert out["ffffffff-0000-4000-8000-000000000002"] == "DUP"
+    assert out["00000000-0000-4000-8000-000000000001"] == "DUP (" + "긴" * 40 + ")"
+    assert out["77777777-0000-4000-8000-000000000003"] == "DUP (연구실)" and all(len(c) <= 100 for c in out.values())

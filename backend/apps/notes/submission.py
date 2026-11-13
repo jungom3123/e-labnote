@@ -216,15 +216,22 @@ def can_view_revision(actor: ActorContext, rev: NoteRevision) -> bool:
     return _can(actor, "notes.read", rev.note, (None,))
 
 
-def review_decisions(rev: NoteRevision) -> list:
-    """그 개정본 검토 요청의 불변 ReviewDecision(at 순). 이름은 지금 표시명이다(이름 스냅샷 없음)."""
+def review_decisions_by_revision(revisions) -> dict:
+    """개정본 ID -> 검토 결정 목록(at 순). 한 번의 조회로 모은다. 이름은 지금 표시명이다(이름 스냅샷 없음)."""
     from apps.reviews.models import ReviewDecision
 
-    return [{"decision": d.decision, "actor_id": str(d.actor_id), "actor_name": d.actor.display_name, "at": d.at.isoformat(), "reason": d.reason}
-            for d in ReviewDecision.objects.filter(review_request__note_revision=rev).select_related("actor").order_by("at")]
+    out = {r.id: [] for r in revisions}
+    for d in ReviewDecision.objects.filter(review_request__note_revision__in=list(out)).select_related("actor", "review_request").order_by("at"):
+        out[d.review_request.note_revision_id].append(
+            {"decision": d.decision, "actor_id": str(d.actor_id), "actor_name": d.actor.display_name, "at": d.at.isoformat(), "reason": d.reason})
+    return out
 
 
-def _revision_view(rev: NoteRevision, full=True) -> dict:
+def review_decisions(rev: NoteRevision) -> list:
+    return review_decisions_by_revision([rev])[rev.id]
+
+
+def _revision_view(rev: NoteRevision, full=True, decisions=None) -> dict:
     review = getattr(rev, "review", None)
     out = {
         "id": str(rev.id), "revision_no": rev.revision_no, "name": s.report_name(rev.snapshot_json.get("title", ""), rev.revision_no),
@@ -236,7 +243,7 @@ def _revision_view(rev: NoteRevision, full=True) -> dict:
              "statement_version": a.statement_version, "content_hash": a.content_hash, "occurred_at": a.occurred_at.isoformat()}
             for a in rev.attestations.order_by("occurred_at")
         ],  # T36 이전 개정본의 옛 서명(읽기 전용). 새 개정본은 빈 목록
-        "decisions": review_decisions(rev),
+        "decisions": review_decisions(rev) if decisions is None else decisions,
     }
     if full:
         out["snapshot"] = rev.snapshot_json
@@ -248,7 +255,8 @@ def list_revisions(actor: ActorContext, note_id) -> list:
     revs = list(note.revisions.order_by("revision_no"))
     if revs and not can_view_revision(actor, revs[-1]):
         raise NotFoundError()
-    return [_revision_view(r, full=False) for r in revs]
+    by = review_decisions_by_revision(revs)
+    return [_revision_view(r, full=False, decisions=by[r.id]) for r in revs]
 
 
 def get_revision(actor: ActorContext, note_id, revision_id) -> dict:

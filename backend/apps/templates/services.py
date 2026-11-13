@@ -3,7 +3,7 @@ import json
 import re
 from uuid import UUID
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.audit.services import append_event
 from apps.authorization.policy import SYSTEM
@@ -108,12 +108,16 @@ def retire_template(actor: ActorContext, template_id, meta: CommandMeta) -> Muta
 def set_default_template(actor: ActorContext, template_id, meta: CommandMeta) -> None:
     t = _get(Template, template_id, "template_id")
     authorize(actor, "permissions.manage", SYSTEM)  # 연구실에 기본 템플릿 하나 — Manager만(T36)
-    if not t.active:
-        raise StateConflictError("사용 중지된 템플릿은 기본으로 지정할 수 없습니다.")
-    with transaction.atomic():
-        Template.objects.filter(is_default=True).update(is_default=False)
-        Template.objects.filter(id=t.id).update(is_default=True)
-        append_event(actor, "template.default_set", ResourceRef("template", t.id), meta)
+    try:
+        with transaction.atomic():
+            locked = Template.objects.select_for_update().get(id=t.id)
+            if not locked.active:  # 잠근 뒤에 확인한다(그 사이 사용 중지될 수 있다)
+                raise StateConflictError("사용 중지된 템플릿은 기본으로 지정할 수 없습니다.")
+            Template.objects.filter(is_default=True).update(is_default=False)
+            Template.objects.filter(id=t.id).update(is_default=True)
+            append_event(actor, "template.default_set", ResourceRef("template", t.id), meta)
+    except IntegrityError:  # 두 Manager가 동시에 지정하면 연구실 유일 제약이 막는다 — 500이 아니라 409
+        raise StateConflictError("다른 사용자가 동시에 기본 템플릿을 바꿨습니다. 다시 시도하세요.")
 
 
 def list_templates(actor: ActorContext) -> list:

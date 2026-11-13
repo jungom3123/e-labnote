@@ -113,3 +113,17 @@ def test_specific_revision_and_permission(world, make_user):
     with pytest.raises((NotFoundError, ValidationFailedError)):
         clip(world.reviewer, [other.note_id], revision_id=str(rev.id))  # 다른 노트의 개정본
     assert clip(make_user("outsider"), [v.note_id])["items"][0]["revision_no"] == 1  # 제출본은 로그인 사용자 모두 열람
+
+
+def test_malformed_or_case_variant_ids_fail_before_any_audit(world):
+    from apps.audit.models import AuditEvent
+    from apps.core.errors import ValidationFailedError
+
+    v = complete_draft(world)
+    submit(world, v)
+    with pytest.raises(ValidationFailedError) as e:
+        clip(world.writer, [v.note_id, "not-a-uuid"])
+    assert "note_ids" in e.value.fields and not AuditEvent.objects.filter(action="note.copied_out").exists()
+    with pytest.raises(ValidationFailedError):  # 대소문자만 다른 같은 ID
+        clip(world.writer, [str(v.note_id), str(v.note_id).upper()])
+    assert not AuditEvent.objects.filter(action="note.copied_out").exists()

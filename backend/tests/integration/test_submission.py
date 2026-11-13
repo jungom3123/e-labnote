@@ -441,3 +441,21 @@ def test_submission_api_flow(api, world):
         "expected_review_version": detail["row_version"], "target_revision_id": rev_id, "decision": "APPROVE"}, key="d1")
     assert res.status_code == 200
     assert w.get(f"/api/v1/notes/{v.note_id}").json()["data"]["workflow_state"] == "FINALIZED"
+
+
+def test_revision_list_loads_decisions_in_one_query(world):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.notes import submission
+
+    v = complete_draft(world)
+    rev1 = submit(world, v)
+    decide(world, open_review(rev1.id).id, rev1.id, decision="RETURN", reason="보완")
+    w = actor_for(world.writer)
+    view = notes().resume_returned(w, v.note_id, meta())
+    submit(world, notes().save_draft(w, v.note_id, {"result_summary": "보완함"}, view.etag, meta()))
+    with CaptureQueriesContext(connection) as ctx:
+        revs = submission.list_revisions(actor_for(world.reviewer), v.note_id)
+    assert [len(r["decisions"]) for r in revs] == [1, 0]
+    assert sum("reviews_reviewdecision" in q["sql"] for q in ctx.captured_queries) == 1

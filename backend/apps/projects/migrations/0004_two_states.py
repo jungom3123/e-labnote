@@ -21,8 +21,6 @@ def closed_to_archived(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("projects", "0003_formulation_format"),
-        ("reviews", "0001_initial"),
-        ("notes", "0005_report"),
         ("audit", "0001_initial"),
     ]
 

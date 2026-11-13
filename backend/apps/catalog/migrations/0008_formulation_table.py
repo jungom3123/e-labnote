@@ -12,15 +12,20 @@ REASON = "T36: 연구실 공통 원료 코드 유일화(A-104)"
 
 
 def dedupe_material_codes(apps, schema_editor):
-    """같은 코드가 둘 이상이면 id 오름차순 첫 행만 두고 나머지 코드를 `{코드} ({옛 묶음 이름})`, 그래도 겹치면 `{코드} (2)`…로 바꾼다."""
+    """같은 코드가 둘 이상이면 등록 시각이 가장 빠른 첫 행만 두고 나머지 코드를 `{코드} ({옛 묶음 이름})`, 그래도 겹치면 `{코드} (2)`…로 바꾼다."""
     Material = apps.get_model("catalog", "Material")
     AuditEvent = apps.get_model("audit", "AuditEvent")
-    seen, taken, changed = set(), set(Material.objects.values_list("code", flat=True)), []
-    for m in Material.objects.select_related("collection").order_by("id"):
+    # 같은 코드면 원료 등록 감사기록의 시각이 빠른 것을 남긴다(id는 무작위 UUID라 순서가 아니다). 기록 없는 원료는 뒤, 같으면 id 순
+    reg = {}
+    for rid, at in AuditEvent.objects.filter(action="material.registered").values_list("resource_id", "at"):
+        reg[rid] = min(at.timestamp(), reg.get(rid, at.timestamp()))
+    rows = sorted(Material.objects.select_related("collection"), key=lambda m: (m.id not in reg, reg.get(m.id, 0), str(m.id)))
+    seen, taken, changed = set(), {m.code for m in rows}, []
+    for m in rows:
         if m.code not in seen:
             seen.add(m.code)
             continue
-        suffix, n = f" ({m.collection.name})", 1
+        suffix, n = f" ({m.collection.name[:40]})", 1  # 이름은 40자까지만 — 결과가 항상 100자 안에 든다
         while True:
             new = m.code[: 100 - len(suffix)] + suffix  # 100자를 넘으면 코드 앞부분을 줄인다(개정본 스냅샷의 글자는 그대로)
             if new not in taken:

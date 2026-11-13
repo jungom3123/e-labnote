@@ -8,7 +8,7 @@ from apps.audit.services import append_event
 from apps.authorization.mode_policy import enforce_session_mode
 from apps.core.contracts import ActorContext, CommandMeta, ResourceRef
 from apps.core.errors import NotFoundError, ValidationFailedError
-from apps.core.validation import get_or_404
+from apps.core.validation import get_or_404, uuid_of
 from apps.notes.body import lines as body_lines
 from apps.notes.models import Note, NoteRevision
 from apps.notes.services import _readable_draft, list_attachments, snapshot_of
@@ -72,8 +72,11 @@ def clipboard_content(actor: ActorContext, data: dict, meta: CommandMeta) -> dic
     fmt = data.get("format")
     if fmt not in FORMATS:
         raise ValidationFailedError(fields={"format": "TEXT 또는 IMAGE"})
-    if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_NOTES or len({str(i) for i in ids}) != len(ids):
+    if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_NOTES:
         raise ValidationFailedError(fields={"note_ids": f"한 번에 1~{MAX_NOTES}개까지 복사할 수 있습니다."})
+    ids = [uuid_of(i, "note_ids") for i in ids]  # 감사기록을 쓰기 전에 모든 ID를 검사·정규화한다(대소문자만 다른 중복도 같은 ID)
+    if len(set(ids)) != len(ids):
+        raise ValidationFailedError(fields={"note_ids": f"한 번에 1~{MAX_NOTES}개까지 복사할 수 있습니다(중복 불가)."})
     revision_id = data.get("revision_id")
     if revision_id and len(ids) > 1:
         raise ValidationFailedError(fields={"revision_id": "개정본 지정은 노트 하나일 때만 됩니다."})

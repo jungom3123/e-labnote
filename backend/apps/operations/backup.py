@@ -14,6 +14,7 @@ from pathlib import Path
 from django.apps import apps
 from django.core import serializers
 from django.db import connection, transaction
+from django.db.models import Q
 from django.db.migrations.recorder import MigrationRecorder
 from django.utils import timezone
 
@@ -37,6 +38,12 @@ def _models():
         yield m
 
 
+# 이관·복원 변환이 남기는 감사기록의 정확한 모양. request_id는 클라이언트 헤더 값이라 접두사만으로는 거르지 않는다.
+MIGRATION_REQUEST_ID = "migration:t36"
+MIGRATION_ACTIONS = ("material.code_deduplicated", "project.lifecycle_changed")
+MIGRATION_EVENTS = Q(actor__isnull=True, request_id=MIGRATION_REQUEST_ID, action__in=MIGRATION_ACTIONS)
+
+
 def _counts() -> dict:
     from apps.accounts.models import User
     from apps.audit.models import AuditEvent
@@ -48,7 +55,7 @@ def _counts() -> dict:
     return {
         "users": User.objects.count(), "inactive_users": User.objects.filter(is_active=False).count(),
         "grants": PermissionGrant.objects.count(), "notes": Note.objects.count(), "revisions": NoteRevision.objects.count(),
-        "attestations": InternalAttestation.objects.count(), "audit_events": AuditEvent.objects.exclude(request_id__startswith="migration:").count(),  # 이관·복원 변환이 더한 기록은 세트 건수와 비교하지 않는다
+        "attestations": InternalAttestation.objects.count(), "audit_events": AuditEvent.objects.exclude(MIGRATION_EVENTS).count(),  # 이관·복원 변환이 더한 기록은 세트 건수와 비교하지 않는다
         "asset_versions": AssetVersion.objects.count(),
     }
 
@@ -276,14 +283,23 @@ def _upgrade_legacy_collections(records: list) -> list:
     tables = {pk for pk, f in colls.items() if f.get("is_formulation_table")}
     lab_default = min((r["pk"] for r in records if r["model"] == "templates.template" and r["fields"].get("is_default")
                        and colls.get(r["fields"].get("collection"), {}).get("scope") == "LAB"), default=None)
-    materials = sorted((r for r in records if r["model"] == "catalog.material"), key=lambda r: r["pk"])
+    # catalog 0008 dedupe_material_codes와 같은 규칙: 등록 감사기록의 시각 순(기록 없는 원료는 뒤), 같으면 id 순. 첫 행만 코드를 둔다
+    from django.utils.dateparse import parse_datetime
+
+    reg = {}
+    for r in records:
+        if r["model"] == "audit.auditevent" and r["fields"].get("action") == "material.registered":
+            at = parse_datetime(r["fields"]["at"]).timestamp()
+            reg[r["fields"]["resource_id"]] = min(at, reg.get(r["fields"]["resource_id"], at))
+    materials = sorted((r for r in records if r["model"] == "catalog.material"),
+                       key=lambda r: (r["pk"] not in reg, reg.get(r["pk"], 0), r["pk"]))
     taken, seen, extra = {r["fields"]["code"] for r in materials}, set(), []
-    for r in materials:  # catalog 0008 dedupe_material_codes와 같은 규칙
+    for r in materials:
         f = r["fields"]
         if f["code"] not in seen:
             seen.add(f["code"])
             continue
-        suffix, n = f" ({colls.get(f.get('collection'), {}).get('name', '')})", 1
+        suffix, n = f" ({colls.get(f.get('collection'), {}).get('name', '')[:40]})", 1  # 이름은 40자까지만 — 결과가 항상 100자 안에 든다
         while True:
             new = f["code"][: 100 - len(suffix)] + suffix
             if new not in taken:
@@ -293,7 +309,7 @@ def _upgrade_legacy_collections(records: list) -> list:
         taken.add(new)
         extra.append({"model": "audit.auditevent", "pk": str(uuid4()), "fields": {
             "actor": None, "action": "material.code_deduplicated", "resource_type": "material", "resource_id": r["pk"],
-            "before_ref": f["code"], "after_ref": new, "at": timezone.now().isoformat(), "request_id": "migration:t36",
+            "before_ref": f["code"], "after_ref": new, "at": timezone.now().isoformat(), "request_id": MIGRATION_REQUEST_ID,
             "reason": "T36: 연구실 공통 원료 코드 유일화(A-104)"}})
         f["code"] = new
     out = []
@@ -337,7 +353,7 @@ def _upgrade_legacy_projects(records: list) -> list:
             r["fields"]["row_version"] = r["fields"].get("row_version", 0) + 1
             extra.append({"model": "audit.auditevent", "pk": str(uuid4()), "fields": {
                 "actor": None, "action": "project.lifecycle_changed", "resource_type": "project", "resource_id": r["pk"],
-                "before_ref": "CLOSED", "after_ref": "ARCHIVED", "at": timezone.now().isoformat(), "request_id": "migration:t36",
+                "before_ref": "CLOSED", "after_ref": "ARCHIVED", "at": timezone.now().isoformat(), "request_id": MIGRATION_REQUEST_ID,
                 "reason": "T36: CLOSED 상태 삭제(A-89)"}})
         out.append(r)
     return out + extra
