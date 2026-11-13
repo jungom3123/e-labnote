@@ -1,6 +1,6 @@
 # T37 보고서 발췌 표 서식 구현 명세
 
-> 설계 제안(책임자 답 2026-11-13 반영 — A-106, A-100의 대상을 대체, 미구현) · 갱신: 2026-11-13 · 관련: [결정 기록 A-100·A-19·A-71·A-83·A-85·A-105·D-16·D-20·D-38](../decisions/decision-log.md), [기획안 구현 계획 §4 T37](../plans/sketch-pages-plan.md), [T32 명세](t32-report-page-spec.md), [T31 명세](t31-experiment-results-spec.md), [T33 명세](t33-result-comparison-spec.md), [데이터 모델](data-model.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md)
+> 설계 제안(책임자 답 2026-11-13 반영 — A-106, A-100의 대상을 대체, 구현 2026-11-13, 편차는 13장) · 갱신: 2026-11-13 · 관련: [결정 기록 A-100·A-19·A-71·A-83·A-85·A-105·D-16·D-20·D-38](../decisions/decision-log.md), [기획안 구현 계획 §4 T37](../plans/sketch-pages-plan.md), [T32 명세](t32-report-page-spec.md), [T31 명세](t31-experiment-results-spec.md), [T33 명세](t33-result-comparison-spec.md), [데이터 모델](data-model.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md)
 
 백엔드 개발자와 프론트엔드 개발자가 **병렬로** 작업하기 위한 작업 지시서다. 둘 사이의 계약은 5장(본문 JSON의 표 칸 속성)이다. 코드 식별자는 영문 그대로 쓴다. 코드 확인은 2026-11-13 `feat/t37-result-table-format` 기준이다. 파일 이름은 처음 범위(결과 표 서식)의 것을 그대로 둔다.
 
@@ -267,3 +267,17 @@ T37(A-106) 구현 모델: ① 실험 결과 표(T31)·`catalog` 앱은 **변경 
 
 | 날짜 | 영역 | 편차 |
 |---|---|---|
+| 2026-11-13 | 프론트 파일 | 0장에 없던 **새 파일** `frontend/src/features/body/tableFormat.ts` — 토큰 목록(`CELL_FORMATS`)·화면 이름·`cellToken` 검사를 `RichBody`·`BodyView`가 함께 쓴다. 서버 `CELL_TOKENS`와 같아야 한다. `features/workspace/Workspace.tsx`도 고쳤다(아래 작업 공간 탭) |
+| 2026-11-13 | 병합 알림(4.3·7.1 ④) | `role="status"` 대신 도구 모음 안에 **늘 붙어 있는** `<span aria-live="polite" class="tool-status">`. 글자를 나중에 넣는 영역이 처음부터 있어야 낭독기가 읽는다. 다음 편집·되돌리기 때 지운다 |
+| 2026-11-13 | 선택 상자(7.1 ③⑤) | 마우스로 고르면 바로 적용. 키보드 ↑↓는 값을 **고르기만** 하고 Enter에 한 번 적용(Esc 취소, 포커스를 떠나면 적용) — ↑↓마다 적용하면 되돌리기 단계가 쌓이고 포커스가 편집기로 돌아가 다음 값을 고를 수 없다. 칸 범위 선택은 선택 상자로 포커스가 가도 유지된다(9장 ③) |
+| 2026-11-13 | 서식 지우기 | 선택한 칸(범위면 범위 전체, 아니면 커서 칸)에만 적용한다. 표 전체를 지우지 않는다 |
+| 2026-11-13 | 적용 명령(7.1 ③) | `setCellAttribute` 대신 `CellSelection`의 칸마다 `setNodeMarkup`을 한 트랜잭션으로 적용하는 자체 `applyFormat`. 기본 `setCellAttribute`는 **첫 칸이 이미 그 값이면 범위 전체를 건너뛴다** |
+| 2026-11-13 | 병합(4.3·7.1 ④, 9장 ⑤) | "나머지 칸 비우기 → `mergeCells`" 대신 `@tiptap/pm/tables`의 `mergeCells(state, dispatch)` **dispatch 콜백**에서 병합된 칸의 내용을 병합 전 왼쪽 위 칸 내용으로 바꿔 한 번에 dispatch한다 — Ctrl+Z 한 번에 돌아간다. 버튼 비활성은 `mergeCells(state)`·`splitCell(state)` 판정 |
+| 2026-11-13 | 병합 풀기(4.3, 9장 ②) | `splitCell`은 풀린 칸 모두에 서식을 복사한다(AT-148 "둘 다 노랑"으로 확인) |
+| 2026-11-13 | 편집기 설정(9장 ①④) | `TableKit.configure({ tableCell: false, tableHeader: false })` + 확장 칸 `FormatCell`·`FormatHeader`. Shift+방향키 칸 범위 선택은 기본 설정에서 켜져 있다 |
+| 2026-11-13 | 붙여넣기 | 붙여넣은 HTML의 `colspan`·`rowspan`은 1~100 정수로 바로잡고(범위 밖은 끝값, 숫자 아님은 1), `colwidth`는 양의 정수(10000 이하) 1~100개 목록이 아니면 `null`. 서버가 거부할 값이 자동저장을 막지 않게 한다. 서식은 목록에 있는 `data-*` 값만 읽는다(명세 그대로) |
+| 2026-11-13 | 서버 검사(4.2) — 보안·검토 보강 | 명세는 칸 서식 토큰과 `colspan`·`rowspan`만 검사하고 표 모양은 보지 않기로 했으나, 병합·빈 줄로 `lines()` 글자가 폭증하는 것을 막으려고 더했다: ① 표 한 줄 너비(병합·위에서 내려온 `rowspan` 포함) **100칸** 이하 — `_check`는 `_table_grid(strict=True)` ② 본문 전체 표 칸 수(줄 수 × 너비 합) **25,000** 이하(2,000줄 × 10열 결과 발췌 = 20,000은 통과), 검사 중 상한을 넘으면 일찍 끊음 ③ `table`의 자식은 `tableRow`만, `tableRow`의 자식은 `tableCell`·`tableHeader`만 ④ 토큰은 형까지 검사(`bw`는 int만 — `2.0`·`true`·`"2"` 거부, 나머지는 문자열만) ⑤ `colwidth`는 `null` 또는 정수 0~10000 목록(100개 이하), `align`은 `null`·`left`·`center`·`right` ⑥ `orderedList.start`는 `null` 또는 정수 0~1,000,000 ⑦ 템플릿 `initial_body`도 같은 검사(422 `initial_body`), 검사 없이 저장됐던 행에 대비해 `create_note`·`snapshot_of`에서도 `validate`(심층 방어) |
+| 2026-11-13 | `lines()` 줄 맞춤(4.4) | `_table_grid`를 열마다 "아래로 더 덮는 줄 수" 카운터로 다시 짰다(일은 줄 수 × 100 이하). `rowspan`은 남은 줄 수로 자른다. 읽기용(`lines()`)은 비엄격 — 너비를 넘는 칸은 잘라내고 멈추지 않는다. 병합 없는 표의 출력은 이전과 같다(AT-146) |
+| 2026-11-13 | 시험(AT-145) | 피벗 CSV는 `POST /comparisons/pivot.csv`의 HTTP 응답 바이트 대신 `to_csv` 출력으로 비교한다 |
+| 2026-11-13 | 작업 공간 탭(T34) | T37 e2e를 돌리다 발견: 주소는 이미 그 탭인데 `hashchange`가 아직 오지 않은 탭을 닫으면 늦게 온 `hashchange`가 탭을 다시 열었다. `closeTab`이 먼저 `location.hash`를 따라간 뒤 닫는다(커밋 762dc72, `workspace-tabs.spec.ts` 사례 추가) |
+| 2026-11-13 | 배경색 대비(4.1) | 계산값(머리글 글자색 `--graphite` #4a5560 기준 — 본문 글자 `--ink` #1d2530은 더 진하다): 노랑 #fff3b0 6.78:1, 초록 #c9efd2 6.07:1, 파랑 #cfe4fb 5.85:1, 빨강 #fbd0d0 5.45:1, 보라 #e5d6f7 5.54:1, 회색 #e2e5e9 6.02:1 — 모두 4.5:1 이상 |

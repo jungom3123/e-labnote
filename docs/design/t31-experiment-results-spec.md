@@ -1,6 +1,6 @@
 # T31 실험 결과 표 구현 명세
 
-> 설계 제안(확정 결정 A-79~A-81 반영, 구현 2026-11-11, 편차는 12장) · 갱신: 2026-11-11 · 관련: [기획안 구현 계획 §1 실험·§3(1·3·4)·§4 T31·§5](../plans/sketch-pages-plan.md), [결정 기록 A-50·A-62·A-64·A-69·A-70·A-72·A-74·A-79~A-81·D-33·D-36](../decisions/decision-log.md), [T30 명세](t30-experiment-page-spec.md), [T28 명세](t28-measurement-items-spec.md), [T35 명세 §3](t35-minimal-permissions-spec.md), [데이터 모델 §4·§5.1](data-model.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md)
+> 설계 제안(확정 결정 A-79~A-81 반영, 구현 2026-11-11, 편차는 12장) · 갱신: 2026-11-13 · 관련: [기획안 구현 계획 §1 실험·§3(1·3·4)·§4 T31·§5](../plans/sketch-pages-plan.md), [결정 기록 A-50·A-62·A-64·A-69·A-70·A-72·A-74·A-79~A-81·D-33·D-36](../decisions/decision-log.md), [T30 명세](t30-experiment-page-spec.md), [T28 명세](t28-measurement-items-spec.md), [T35 명세 §3](t35-minimal-permissions-spec.md), [데이터 모델 §4·§5.1](data-model.md), [API·권한](api-and-permissions.md), [추적표](../plans/traceability.md)
 
 백엔드와 프론트엔드가 **병렬로** 작업하기 위한 작업 지시서다. 둘 사이의 계약은 5장(API 계약)이며, 프론트는 5장의 JSON을 Playwright `route`로 스텁해 먼저 만들 수 있다. 확정 결정(A-50 결과 표 한 행 = 차시·열 = 측정 템플릿 항목·빈칸 허용, A-64 항목 종류 TEXT, A-69·A-72 초안 열람·제출 뒤 소유자 수정, A-70 로트 없음)을 코드 단위로 옮긴 것이다. 이 명세 초안의 임시 기준 세 가지는 **2026-11-11 책임자가 A-79(프로젝트 기본 템플릿 없음)·A-80(값 있는 차시의 배합 교체·삭제 허용, 값 유지)·A-81(셀에 값·빈칸·글자·기호 모두 입력)로 확정**했고 11장에 반영 내용을 적었다. 구현 모델은 결정 기록에 **D-37(설계 제안)**으로 올린다(10장).
 
@@ -19,6 +19,8 @@
 **목표.** 실험 상세(SC-15)에 **결과 데이터 표**를 넣는다. 행 = 차시(`ExecutionRecord`, T30), 열 = 실험이 고른 **측정 템플릿 버전의 항목** + 실험에서 **더 넣은 항목**, 셀 = 입력한 글자 그대로(숫자·`<5` 같은 한계 표기·등급·글자·기호, A-81), 빈칸 허용(A-50). 값은 기존 `Sample`·`MeasurementResult`에 저장해 분석(`apps/analytics`)·로트 추적·`GET /samples`가 그대로 동작한다. 측정 항목 종류 **TEXT**를 더하고(A-64) 결과 값 제약을 바꾼다(2.2). `MeasurementResult.item`을 NOT NULL로 만든다.
 
 **범위 밖 — 뒤 작업.** 비교 표·피벗·`analytics` 교체(**T33** — 구현 2026-11-11, 옛 집계 삭제(A-90), [T33 명세](t33-result-comparison-spec.md)), 보고서 발췌(**T32** — 구현 2026-11-11, [T32 명세](t32-report-page-spec.md)), 끌어다 놓기·탭(**T34**), 프로젝트별 기본 측정 템플릿(A-79로 **두지 않음**), 방법·조건·출처 위치(`method`·`conditions`·`source_locator` — 옛 끝점만), 엑셀 붙여넣기·내보내기, `metric_name`·`unit` 열 삭제(T33 뒤 `Collection` 정리 때), 원료 로트(A-70). 미구현 기능의 메뉴·자리 표시는 만들지 않는다.
+
+**결과 표에는 서식·병합을 두지 않는다(A-106, 2026-11-13).** A-100의 기본 표 서식은 대상이 보고서 본문 표로 바뀌어 [T37](t37-result-table-format-spec.md)에서 구현했다. 결과 표·`catalog` 앱은 그대로다.
 
 ## 2. 데이터 모델·마이그레이션
 

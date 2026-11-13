@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md) · 보고서: [T32 명세](t32-report-page-spec.md) · 묶음·서명·체크포인트 정리: [T36 명세](t36-a56-cleanup-spec.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md) · 보고서: [T32 명세](t32-report-page-spec.md) · 묶음·서명·체크포인트 정리: [T36 명세](t36-a56-cleanup-spec.md) · 보고서 표 서식: [T37 명세](t37-result-table-format-spec.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -147,6 +147,20 @@ latest_finalized_revision_id는 정정 초안을 만드는 동안에도 기존 �
 노트당 최대 한 개의 활성 작업 초안이다. 필드: `note_id`, `base_revision_id`, `row_version`, `title`, `work_date`, `purpose`, `result_summary`, `result_status`, `interpretation`, `formulation_description`, `body_json`, `body_schema_version`, `template_version_id`, `primary_experiment_state`, `primary_experiment_id`, `experiment_none_reason`, `primary_formulation_state`, `primary_formulation_version_id`, `formulation_none_reason`, `amendment_reason`, `no_experiments`(T32).
 
 **T32(2026-11-11, A-51·A-85, D-38):** 대표 실험·배합 열 6개(`primary_*`·`*_none_reason`)와 CHECK 2개는 **옛 데이터용으로 남기고 새 코드는 쓰지 않는다**(기본 `UNSET`). 대신 **포함한 실험 목록** `NoteExperiment`(`id`, `note`(PROTECT, related `experiment_links`), `experiment`(PROTECT, related `report_links`), `excerpts` JSON 목록 — 한 건 `{at, by, parts, run_nos}`, `added_by`, `added_at`; `UNIQUE(note, experiment)`)와 `no_experiments`(명시적 없음, 사유 없음)를 둔다. 상태는 저장하지 않고 계산한다: 연결이 있으면 `INCLUDED`, 없고 `no_experiments`면 `NONE`, 둘 다 아니면 `UNSET`. 연결이 있으면 `no_experiments`는 false(서비스 불변식). 들어가는 실험은 `SUBMITTED`만(A-85). 아래 번호 상태 표와 동일 프로젝트 제한은 옛 노트(T32 이전) 설명이다. 이관(`notes/0005`): 제출된 실험에 `LINKED`인 옛 초안 → 연결 1건, `NONE` → `no_experiments`, 초안 실험에 걸린 `LINKED`는 옮기지 않음.
+
+**T37(2026-11-13, A-106, D-42): 본문 표 칸 서식.** 모델·테이블·마이그레이션 변경 없음, `body_schema_version`은 2 그대로(v2에 선택 속성만 더함, 옛 본문 변환 없음). 서식은 `body_json`(초안·개정본 스냅샷) 안 `tableCell`·`tableHeader` 노드의 `attrs`에 산다. 값은 이름표(토큰)뿐이고 CSS 글자는 저장하지 않는다. 실험 결과 표(`catalog`)에는 서식·병합 자리가 없다.
+
+| 속성 | 뜻 | 허용 값(`null`·없음 = 기본) |
+|---|---|---|
+| `bg` | 배경색 | `yellow` `green` `blue` `red` `purple` `gray` |
+| `size` | 글자 크기(칸 전체) | `S` `L` `XL` |
+| `bw` | 테두리 굵기(px, 네 변) | 정수 `2` `3` |
+| `bc` | 테두리 색(네 변) | `black` `red` `blue` `green` `gray` |
+| `colspan`·`rowspan` | 병합(덮인 칸은 노드 없음) | 정수 1~100 |
+| `colwidth` | 열 너비 | `null` 또는 정수 0~10000의 목록(100개 이하) |
+| `align` | 정렬 | `null` `left` `center` `right` |
+
+구조 제약: `table`의 자식은 `tableRow`만, `tableRow`의 자식은 `tableCell`·`tableHeader`만. 표 한 줄 너비(병합·위에서 내려온 `rowspan` 포함) 100칸 이하, 본문 전체 표 칸 수(줄 수 × 너비 합) 25,000 이하. `orderedList.start`는 `null` 또는 정수 0~1,000,000. 검사·API 오류는 [API 5.2 본문 형식 검사](api-and-permissions.md#52-초안-수정과-etag) 참고.
 
 번호 상태의 제약은 다음과 같다.
 

@@ -1,6 +1,6 @@
 # 개발 아키텍처·보안 설계
 
-> 상태: 설계 제안 v0.1 · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md) · 세부 계약: [데이터 모델](data-model.md), [API·권한](api-and-permissions.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md), [T28 측정 항목 명세](t28-measurement-items-spec.md), [T36 정리 명세](t36-a56-cleanup-spec.md)
+> 상태: 설계 제안 v0.1 · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md) · 세부 계약: [데이터 모델](data-model.md), [API·권한](api-and-permissions.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md), [T28 측정 항목 명세](t28-measurement-items-spec.md), [T36 정리 명세](t36-a56-cleanup-spec.md), [T37 표 서식 명세](t37-result-table-format-spec.md)
 
 ## 1. 선택한 방향과 대안
 
@@ -147,6 +147,8 @@ DB에 기록된 바이트 수·해시·객체키와 실제 파일을 주기적�
 카드 키는 배열 순번이 아니라 노트 ID 또는 생성 전 임시 카드 ID이다. 노트별로 편집 JSON, 마지막 서버 ETag, 미전송 변경 순번, 저장 요청, 필드 오류를 관리한다. 카드 추가·정렬·닫기로 다른 카드 내용이 뒤바뀌지 않게 한다.
 
 본문 편집 JSON과 별도로 식별자·날짜·상태를 구조화한다. 접근 가능한 렌더러만 본문을 표시하며 임의 HTML·스크립트를 실행하지 않는다. 표의 원본 값과 표시값은 분리한다. 제출·승인 화면에서는 확정하려는 버전을 다시 렌더링한다.
+
+**T37(2026-11-13, A-106, D-42) 표 칸 서식:** 서식은 본문 JSON 표 칸의 토큰 속성(`bg`·`size`·`bw`·`bc`)이다. 서버 `notes/body.py`가 허용 목록·정수 범위·표 구조·크기 상한을 검사하고(CSS 글자를 받지도 저장하지도 않는다), 편집기(`RichBody`)와 읽기 화면(`BodyView`, React 요소만)은 토큰을 `data-*` 속성으로만 붙이며 색 값은 `styles.css` 한 곳에 있다. 토큰 목록은 프론트 `features/body/tableFormat.ts`와 서버 `CELL_TOKENS`가 같아야 한다. 붙여넣은 HTML의 `style`은 읽지 않는다.
 
 서버 권한 결과의 캐시는 편의용이다. 권한 회수 응답을 받으면 민감한 미리보기 캐시를 비우고 수정 대기열을 정지한다. 다른 사용자 로그인 시 이전 사용자의 임시 작성 내용을 재사용하지 않는다.
 
