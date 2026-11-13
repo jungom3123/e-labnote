@@ -427,6 +427,8 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await expect(edit.getByRole("button", { name: "측정 결과" })).toHaveAttribute("aria-pressed", "false");
 
     // 그리드 밖으로 끌었다 놓아도 제자리에 남고, 끌기 뒤 키보드 Space는 타일을 집는다
+    // 놓은 뒤 150ms 자리 이동 애니메이션 중에 재면 다른 칸을 누르게 된다
+    await edit.getByRole("list").evaluate((ul) => Promise.all(ul.getAnimations({ subtree: true }).map((a) => a.finished)));
     const first = (await edit.getByRole("button", { name: "측정 결과" }).boundingBox())!;
     const box = (await edit.getByRole("list").boundingBox())!;
 

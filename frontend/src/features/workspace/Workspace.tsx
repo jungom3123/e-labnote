@@ -125,7 +125,8 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
   };
 
   const closeTab = (key: string) => {
-    const r = close(wsRef.current, key);
+    // 주소는 이미 이 탭인데 hashchange가 아직 오지 않았으면 먼저 따라간다(안 그러면 닫은 뒤 늦게 온 hashchange가 다시 연다)
+    const r = close(tabKey(location.hash) === key ? open(wsRef.current, location.hash, titleOf).ws : wsRef.current, key);
 
     forget(key);
     commit(r.ws);

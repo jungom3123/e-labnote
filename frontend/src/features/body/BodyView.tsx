@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { DocNode, LegacyBody, toDoc } from "./doc";
+import { AttrIn, CELL_FORMAT_NAMES, cellToken } from "./tableFormat";
 
 // 읽기 전용 렌더러. HTML 문자열을 주입하지 않고 허용 노드만 React 요소로 만든다.
 function inline(n: DocNode, key: number): ReactNode {
@@ -13,6 +14,23 @@ function inline(n: DocNode, key: number): ReactNode {
   if (marks.has("superscript")) return <sup key={key}>{n.text}</sup>;
 
   return <span key={key}>{n.text}</span>;
+}
+
+// 병합(colSpan·rowSpan)과 서식 토큰(목록에 있는 값만 data-*로)
+function cellProps(n: DocNode) {
+  const span = (v: AttrIn) => {
+    const k = Number(v);
+
+    return Number.isInteger(k) && k > 1 ? k : undefined;
+  };
+
+  const data = Object.fromEntries(CELL_FORMAT_NAMES.flatMap((name) => {
+    const t = cellToken(name, n.attrs?.[name]);
+
+    return t == null ? [] : [[`data-${name}`, String(t)]];
+  }));
+
+  return { colSpan: span(n.attrs?.colspan), rowSpan: span(n.attrs?.rowspan), ...data };
 }
 
 function block(n: DocNode, key: number): ReactNode {
@@ -39,9 +57,9 @@ function block(n: DocNode, key: number): ReactNode {
     case "tableRow":
       return <tr key={key}>{kids}</tr>;
     case "tableHeader":
-      return <th key={key}>{kids}</th>;
+      return <th key={key} {...cellProps(n)}>{kids}</th>;
     case "tableCell":
-      return <td key={key}>{kids}</td>;
+      return <td key={key} {...cellProps(n)}>{kids}</td>;
     default:
       return null;
   }

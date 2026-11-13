@@ -41,3 +41,24 @@ test("본문에 제목·첨자·목록·표를 넣고 저장하면 다시 열어
   await expect(view.locator("table th").first()).toHaveText("구분");
   await expect(view.locator("table th").nth(1)).toHaveText("NMP");
 });
+
+// T37: 붙여넣은 표의 이상한 병합 값(0·소수·너무 큰 값·빈 값)은 1..100 정수로 바로잡혀 저장이 거부되지 않는다
+test("붙여넣은 표의 colspan·rowspan이 범위를 벗어나면 바로잡고 저장된다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const card = await newReport(page);
+  const body = card.getByRole("textbox", { name: "본문" });
+
+  await body.click();
+  await body.evaluate((el) => {
+    const data = new DataTransfer();
+
+    data.setData("text/html", '<table><tr><td colspan="0" rowspan="2.5">a</td><td colspan="x">c</td></tr><tr><td colwidth="0,x">d</td></tr><tr><td colspan="150" rowspan="">b</td></tr></table>');
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(body.locator('td[colspan="100"]')).toHaveCount(1);
+  await expect(body.locator('td[rowspan="2"]')).toHaveCount(1);
+  await expect(body.locator('td[colspan="0"], td[colspan="150"]')).toHaveCount(0);
+
+  await card.getByRole("button", { name: "저장" }).click();
+  await expect(card.getByRole("status")).toHaveText("서버 저장 완료");
+});

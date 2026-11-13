@@ -446,7 +446,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
 - **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
-- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29·T30·T31·T32·T33·T34(2026-11-11)·T36(2026-11-13)을 구현했고 T37은 아직이다.
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29·T30·T31·T32·T33·T34(2026-11-11)·T36·T37(2026-11-13)을 구현했다.
 - **A-105(2026-11-13):** 아래 각 T의 검증 줄과 작업 기록에 나오는 `bash ops/restore/test_upgrade.sh`(구버전 데이터 호환 시험)는 삭제됐다. 기록은 당시 그대로 두고, 이후 검증에서는 빼고 실행한다.
 
 #### T35. 권한 최소화
@@ -562,6 +562,15 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 > **T36 작업 기록 (2026-11-13):** 명세와 달리 구현한 점은 [T36 명세 13장](../design/t36-a56-cleanup-spec.md)(실제 경로 `POST /notes/{id}/submissions`·`POST /reviews/{id}/decisions`, `UploadSession.for_experiment` 추가, 실험 첨부 연결의 `for_experiment` 검사 신설, `OLD_REF` 한계로 배합표 보존 단언은 `test_t36_migrations.py`로 옮김 등). 시험 결과(SQLite, 2026-11-13): 백엔드 `pytest -q` 497 passed·9 skipped, `ELN_TEST_PG=1` 506 passed, `makemigrations --check` 변경 없음, `test_upgrade.sh` 통과(2A·2B), secret scan 0건(442 파일), 프론트 typecheck·lint 오류 0, vitest 23 passed, e2e 전체 83 passed
 
 > **A-105 후속 (2026-11-13, PR #18):** 책임자 결정으로 구버전 데이터 호환을 지웠다 — 백업 복원 옛 형식 변환 `_upgrade_legacy_*` 5개, `ops/restore/test_upgrade.sh`·`fingerprint.py`·`read_check.py`·`t36_check.py`·CI 단계·`tests/integration/test_backup_legacy.py`, 옛 서명·체크포인트 테이블(`reviews/0002_delete_internalattestation`·`notes/0006_delete_draftcheckpoint`)과 읽는 코드(개정본 `attestations`, 내보내기 옛 서명 블록, 이력 화면 `내부 확인 서명(이전 기록)`). 스키마가 다른 백업은 변환하지 않고 거부한다. `ReviewDecision`·`AuthenticationEvent`·T36 마이그레이션은 유지. AT-031·AT-055·AT-138·AT-143 폐지. 세부는 [T36 명세 13장](../design/t36-a56-cleanup-spec.md)
+
+#### T37. 보고서 본문 표 서식·병합 — **구현(2026-11-13)**
+
+- **요구사항:** FR-010·FR-031(A-100 → A-106), AT-144~AT-148 · **선행:** T36 · **설계:** [T37 명세](../design/t37-result-table-format-spec.md)(구현 모델 D-42, O-65 → A-106, 구현 편차 13장)
+- **범위:** 실험 결과 표에는 서식·병합 없음(`catalog` 변경 없음). 보고서 본문의 모든 표에 엑셀식 셀 병합·병합 풀기, 배경색·테두리 굵기/색·글자 크기(정해진 토큰 목록). 본문 JSON 표 칸 속성 `bg`·`size`·`bw`·`bc` + 값 검사, 표 구조·줄 너비 100칸·본문 표 칸 25,000 상한, 템플릿 `initial_body` 같은 검사, `lines()` 병합 줄 맞춤, 읽기 화면(`BodyView`)의 병합·서식 표시
+- **마이그레이션:** 없음(본문 스키마 버전 2 그대로)
+- **시험 파일:** 새 `backend/tests/integration/test_body_table_format.py`, 새 `frontend/tests/e2e/report-table-format.spec.ts`, `rich-body.spec.ts`·`workspace-tabs.spec.ts` 사례 추가
+
+> **T37 작업 기록 (2026-11-13):** 명세와 달리 구현한 점은 [T37 명세 13장](../design/t37-result-table-format-spec.md)(공용 토큰 파일 `tableFormat.ts`, 병합 안내는 늘 붙어 있는 `aria-live` 글자, 선택 상자의 키보드 고르기는 Enter에 한 번 적용, 병합은 `mergeCells` dispatch 콜백에서 왼쪽 위 내용 복원, 보안 검토로 더한 줄 너비·본문 칸 수 상한·표 자식 제한·`colwidth`·`align`·`orderedList.start` 검사·템플릿 본문 검사, T37 e2e 중 발견한 작업 공간 탭 경쟁 수정 등). 시험 결과(SQLite, 2026-11-13): 백엔드 `pytest -q` 573 passed·8 skipped, `ELN_TEST_PG=1` 581 passed, `makemigrations --check` 변경 없음, `test_restore.sh` 통과, secret scan 0건(443 파일), 프론트 typecheck·lint 오류 0, vitest 23 passed, e2e 전체 88 passed
 
 ## 8. 개발 순서와 병렬화 경계
 

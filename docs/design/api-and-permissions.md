@@ -1,6 +1,6 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author + A-61 Author·Approver 배타 + T28 측정 항목·템플릿 + T31 결과 표 + T32 보고서 + T33 비교 표 + T36 정리 반영) · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T36 정리 명세](t36-a56-cleanup-spec.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md), [T28 측정 항목 명세](t28-measurement-items-spec.md)
+> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author + A-61 Author·Approver 배타 + T28 측정 항목·템플릿 + T31 결과 표 + T32 보고서 + T33 비교 표 + T36 정리 + T37 표 서식 반영) · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T36 정리 명세](t36-a56-cleanup-spec.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md), [T28 측정 항목 명세](t28-measurement-items-spec.md)
 
 이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다. 2026-11-11 A-57(D-31)로 Author가 프로젝트별 역할에서 시스템 전체 역할이 됐고, 같은 날 A-61(D-32)로 모든 계정이 Author로 시작하며 Author·Approver는 계정마다 하나만 갖는다(구현 진행 중, [T35 명세 11·12장](t35-minimal-permissions-spec.md)). 2026-11-11 T28로 측정 항목·측정 템플릿 끝점과 action `measurements.manage`가 추가됐다(4장 끝, [T28 명세 5장](t28-measurement-items-spec.md)). 2026-11-13 T36으로 제출·승인의 서명·재인증, 초안 체크포인트, 복사 한 노트 제한, 프로젝트 `CLOSED`, 자료 묶음이 없어졌다(A-101~A-104, D-41, [T36 명세 5장](t36-a56-cleanup-spec.md)).
 
@@ -112,7 +112,7 @@ T36(2026-11-13, A-102)으로 `CLOSED`(종료) 열을 지웠다. 프로젝트 상
 | PUT | /users/{id}/roles | Manager, CSRF, Idempotency-Key. `{manager, approver, author, expected_authz_epoch, reason}` 전체 교체(세 역할 모두 bool, A-57·D-31) → `{resource_id, version(새 authz_epoch), replayed}`. 사유 없음 400, 역할 값이 bool 아님·알 수 없는 키 422, **`author`·`approver`가 둘 다 true 또는 둘 다 false면 422 `VALIDATION_FAILED` `{"author": "Author와 Approver 중 하나만 고르세요."}`(A-61, D-32)**, 사용자 없음 404, 비활성 사용자·epoch 불일치·마지막 Manager 해제 409 `STATE_CONFLICT`. 감사기록 `permission.changed`(사유·epoch) |
 | GET / POST | /templates | 접근 가능한 템플릿 조회/생성(새 템플릿은 로그인 사용자~~, PROJECT 묶음이면 Author~~). T36: `collection_id` 쿼리·입력 없음, 목록은 전체(이름 순), 생성 `{name}`·권한 `templates.manage` 대상 `SYSTEM` |
 | POST | /templates/{id}/default | T36: Manager만(`permissions.manage`). 연구실에 기본 템플릿 하나(`one_default_template`) |
-| POST | /templates/{id}/versions | 새로운 불변 템플릿 버전 생성(만든 사람) |
+| POST | /templates/{id}/versions | 새로운 불변 템플릿 버전 생성(만든 사람). **T37:** `initial_body`도 노트 본문과 같은 본문 형식 검사(5.2)를 지난다 — 실패하면 422 `{"initial_body": "기본 본문 형식·크기를 확인하세요."}` |
 | POST | /templates/{id}/retire | 사용 중지(만든 사람) |
 | GET | /measurement-items?q=&include_inactive= | **T28.** `catalog.read`(로그인, REVIEW_ONLY 포함). `q`는 `key LIKE norm_key(q)%` 또는 `name ICONTAINS q`(공백·대소문자·전각만 다른 이름을 같은 항목으로 찾음). 기본은 `active`만, `include_inactive=1`이면 사용 중지 포함. `name` 순, 페이징 없음. 항목 모양 `{id, name, key, unit, kind, grade_options, active, created_by(uuid 또는 null), created_at}` |
 | POST | /measurement-items | **T28.** `measurements.manage`(Author), CSRF, Idempotency-Key. `{name, unit, kind: NUMBER\|GRADE\|TEXT, grade_options[]}` → 201 `{id}`. 422 필드별: `name` 필수·200자, `kind` 값(`NUMBER, GRADE 또는 TEXT여야 합니다.`), NUMBER는 `unit` 필수·`grade_options` 비움, TEXT(T31, A-64)는 `unit` 선택·`grade_options` 비움(`글자 항목에는 등급 선택지를 넣지 않습니다.`), GRADE는 `grade_options` 2개 이상·중복 없음·각 1~50자. **중복 키**(사용 중지 항목 포함, 이름·단위가 모두 같을 때 — 같은 이름·다른 단위는 별개 항목, A-62) → 422 `{"name": "같은 이름의 항목이 이미 있습니다: {기존 name} ({기존 unit 또는 '단위 없음'})"}`. 같은 요청키 재전송은 재생(중복 검사는 `run_once` 안, T28 명세 11장), 다른 본문 409 `IDEMPOTENCY_MISMATCH` |
@@ -198,6 +198,23 @@ Content-Type: application/json
 ```
 
 T32(2026-11-11)부터 옛 키 `primary_experiment_state`·`primary_experiment_id`·`experiment_none_reason`·`primary_formulation_state`·`primary_formulation_version_id`·`formulation_none_reason`은 422(수정할 수 없는 항목)이고, `DraftView`는 이들 대신 `name`·`experiments_state`(`UNSET/INCLUDED/NONE`)·`no_experiments`·`experiments[]`·`legacy_formulation`을 준다. 연결이 있는데 `no_experiments: true`면 422. 세부는 [T32 명세 5장](t32-report-page-spec.md).
+
+**본문 형식 검사(`body_json`, T37 2026-11-13, A-106·D-42).** 새 끝점·요청/응답 모양·권한·감사 이벤트는 없다(서식 변경도 `PATCH` 초안 저장, 감사 `note.draft_saved`). 서버는 `body_json`을 아래 규칙으로 검사하고, 어기면 422 `VALIDATION_FAILED` `{"body_json": "지원하지 않는 본문 형식입니다(제목·목록·첨자·표·표 서식만 가능)."}`이며 초안은 바뀌지 않는다.
+
+| 대상 | 통과 조건 |
+|---|---|
+| `tableCell`·`tableHeader`의 `bg`·`size`·`bc` | `null` 또는 토큰 문자열 — `bg`: `yellow` `green` `blue` `red` `purple` `gray`, `size`: `S` `L` `XL`, `bc`: `black` `red` `blue` `green` `gray` |
+| 같은 칸의 `bw` | `null` 또는 정수 `2`·`3`(불리언·문자열·`2.0` 거부) |
+| 같은 칸의 `colspan`·`rowspan` | 없거나 정수 1~100(불리언 거부) |
+| 같은 칸의 `colwidth` | `null` 또는 정수 0~10000의 목록(100개 이하) |
+| 같은 칸의 `align` | `null`·`left`·`center`·`right` |
+| 다른 속성(`style`·`color` 등), 칸이 아닌 노드의 서식 속성 | 거부 |
+| `table`·`tableRow`의 자식 | `table`은 `tableRow`만, `tableRow`는 `tableCell`·`tableHeader`만 |
+| 표 한 줄 너비 | 병합과 위 줄에서 내려온 `rowspan`을 포함해 100칸 이하 |
+| 본문 전체 표 칸 수 | 표마다 줄 수 × 너비의 합 25,000 이하(2,000줄 × 10열 결과 발췌는 통과) |
+| `orderedList.start` | `null` 또는 정수 0~1,000,000 |
+
+같은 검사를 템플릿 `initial_body`(오류 필드 `initial_body`)에도 하고, 새 노트 생성(`create_note`)과 복사·제출 스냅샷(`snapshot_of`)에서도 다시 해 검사를 거치지 않은 옛 행이 노트·개정본으로 들어가지 않게 한다. 발췌·배합표·추출 삽입은 속성 없는 표를 넣으므로 그대로이고, 본문에 서식 있는 표가 있어도 통과한다. 텍스트 복사·내보내기 Markdown·검색·개정 비교는 응답 모양이 같고 병합 표의 글자 줄만 덮인 자리를 빈 칸으로 채워 열을 맞춘다(병합 없는 표의 출력은 이전과 같다). `/experiments/**`·`/comparisons/**`는 변경 없음.
 
 성공 시 새 draft_version과 ETag를 반환한다. 불일치 시 412로 현재 버전만 안내하고 강제 덮어쓰기 옵션을 제공하지 않는다. 본문 전체를 받는 저장도 동일 조건을 적용한다. 표준적 조건부 요청의 근거는 [S06](../references/sources.md#s06)이다.
 

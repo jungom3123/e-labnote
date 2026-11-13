@@ -13,6 +13,7 @@ from apps.core.contracts import ActorContext, CommandMeta, MutationResult, Resou
 from apps.core.errors import StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
 from apps.core.validation import get_or_404 as _get, text
+from apps.notes import body as body_doc
 from apps.templates.models import Template, TemplateVersion
 
 FIELD_TYPES = {"text", "number", "date", "select"}
@@ -49,6 +50,10 @@ def _validate_schema(schema) -> list:
 def _validate_body(body) -> dict:
     if not isinstance(body, dict) or len(json.dumps(body, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
         raise ValidationFailedError(fields={"initial_body": "기본 본문 형식·크기를 확인하세요."})
+    try:
+        body_doc.validate(body_doc.to_doc(body))  # 새 노트가 이 본문을 그대로 물려받으므로 노트 본문과 같은 검사를 한다
+    except ValidationFailedError:
+        raise ValidationFailedError(fields={"initial_body": "기본 본문 형식·크기를 확인하세요."}) from None
     return body
 
 

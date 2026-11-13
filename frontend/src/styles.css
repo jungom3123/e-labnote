@@ -98,7 +98,7 @@ a { color: var(--color-primary-strong); text-underline-offset: 2px; }
 
 label { color: var(--color-body); font-size: 14px; line-height: 21px; }
 /* 입력·선택칸 라벨은 위에 쌓는다(체크박스 라벨은 옆에 그대로) */
-label:has(> input:not([type="checkbox"]), > select, > textarea) { display: inline-grid; gap: var(--space-xs); align-content: start; }
+label:not(.tool-select):has(> input:not([type="checkbox"]), > select, > textarea) { display: inline-grid; gap: var(--space-xs); align-content: start; }
 
 input, select, textarea {
   font: inherit;
@@ -279,7 +279,28 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
 .rich-body:focus { outline: 2px solid var(--color-primary-strong); outline-offset: 1px; }
 .rich-body p, .note-body p { margin: 0; }
 .rich-body table td, .rich-body table th, .note-body td, .note-body th { border: 1px solid var(--color-control-border); min-width: 48px; }
-.rich-body .selectedCell { background: var(--color-weak-bg); }
+.rich-body .selectedCell { background: var(--color-weak-bg); outline: 3px solid var(--color-primary-strong); outline-offset: -3px; }
+.rich-toolbar .tool-select { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: 14px; }
+.rich-toolbar .tool-status { align-self: center; font-size: 14px; }
+
+/* 표 칸 서식 토큰(T37, A-106): 보고서 본문 표에만. 글자색은 바꿀 수 없으므로 배경은 모두 옅은 색(진한 글자와 대비 4.5:1 이상) */
+:is(.rich-body, .note-body) :is(td, th)[data-bg="yellow"] { background-color: #fff3b0; }
+:is(.rich-body, .note-body) :is(td, th)[data-bg="green"] { background-color: #c9efd2; }
+:is(.rich-body, .note-body) :is(td, th)[data-bg="blue"] { background-color: #cfe4fb; }
+:is(.rich-body, .note-body) :is(td, th)[data-bg="red"] { background-color: #fbd0d0; }
+:is(.rich-body, .note-body) :is(td, th)[data-bg="purple"] { background-color: #e5d6f7; }
+:is(.rich-body, .note-body) :is(td, th)[data-bg="gray"] { background-color: #e2e5e9; }
+:is(.rich-body, .note-body) :is(td, th)[data-size="S"] { font-size: 12px; }
+:is(.rich-body, .note-body) :is(td, th)[data-size="L"] { font-size: 18px; }
+:is(.rich-body, .note-body) :is(td, th)[data-size="XL"] { font-size: 24px; }
+:is(.rich-body, .note-body) :is(td, th)[data-bw="2"] { border-width: 2px; }
+:is(.rich-body, .note-body) :is(td, th)[data-bw="3"] { border-width: 3px; }
+:is(.rich-body, .note-body) :is(td, th)[data-bc="black"] { border-color: #000000; }
+:is(.rich-body, .note-body) :is(td, th)[data-bc="red"] { border-color: #c62828; }
+:is(.rich-body, .note-body) :is(td, th)[data-bc="blue"] { border-color: #1565c0; }
+:is(.rich-body, .note-body) :is(td, th)[data-bc="green"] { border-color: #2e7d32; }
+:is(.rich-body, .note-body) :is(td, th)[data-bc="gray"] { border-color: #757575; }
+:is(.rich-body, .note-body) :is(td, th):is([data-bg], [data-bw], [data-bc]) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 
 /* 휴대폰: 손가락으로 누르는 대상은 44px 이상, 서로 8px 이상 띄운다(위 규칙보다 뒤에 둬야 이긴다) */
 @media (max-width: 767px) {
@@ -289,9 +310,9 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
   .rich-toolbar .tool { width: 44px; min-height: 44px; }
   .rich-body[contenteditable="true"] { min-height: 240px; }
   /* 입력칸 라벨은 한 줄씩 쌓고, 체크박스는 라벨 전체(44px)를 누르는 영역으로 쓴다 */
-  label:has(> input:not([type="checkbox"]), > select, > textarea) { display: grid; margin-bottom: var(--space-md); min-width: 0; }
+  label:not(.tool-select):has(> input:not([type="checkbox"]), > select, > textarea) { display: grid; margin-bottom: var(--space-md); min-width: 0; }
   /* 입력칸 기본 너비는 서체의 평균 글자 폭으로 정해져 OS마다 달라진다 → 줄 너비에 맞춰 줄어들게 */
-  label > input:not([type="checkbox"]), label > select, label > textarea { width: 100%; }
+  label:not(.tool-select) > input:not([type="checkbox"]), label:not(.tool-select) > select, label > textarea { width: 100%; }
   label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: var(--space-md); min-height: 44px; }
   input[type="checkbox"] { width: 24px; height: 24px; }
   summary { padding: 10px 0; }
