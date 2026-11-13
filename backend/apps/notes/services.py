@@ -183,7 +183,7 @@ def create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) 
             author_user_id=actor.user_id, responsible_user_id=actor.user_id,
         )
         NoteWorkingCopy.objects.create(
-            note=note, work_date=work_date, body_json=body_doc.to_doc(body), body_schema_version=body_doc.SCHEMA_VERSION,
+            note=note, work_date=work_date, body_json=body_doc.validate(body_doc.to_doc(body)), body_schema_version=body_doc.SCHEMA_VERSION,
             template_version_id=template_version_id, updated_by_id=actor.user_id,
         )
         append_event(actor, "note.created", ResourceRef("note", note.id), meta, after_ref=number)
@@ -382,7 +382,7 @@ def snapshot_of(d: NoteWorkingCopy) -> dict:
     """복사·제출용 전체 작업 스냅샷. 키는 save_draft의 허용 필드와 같다."""
     return {
         **{f: getattr(d, f) for f in TEXT_FIELDS}, "work_date": d.work_date.isoformat(), "result_status": d.result_status,
-        "body_json": d.body_json, "no_experiments": d.no_experiments,
+        "body_json": body_doc.validate(d.body_json), "no_experiments": d.no_experiments,
     }
 
 

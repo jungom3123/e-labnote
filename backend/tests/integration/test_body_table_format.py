@@ -257,13 +257,13 @@ def test_width_limit_is_100_columns_including_carried_rowspans():
 def test_lines_of_maximal_allowed_table_is_fast_and_bounded():
     from apps.notes.body import validate
 
-    rows = [[c(text="x", colspan=1, rowspan=100) for _ in range(100)] if i % 100 == 0 else [] for i in range(1000)]
+    rows = [[c(text="x", colspan=1, rowspan=100) for _ in range(100)] if i % 100 == 0 else [] for i in range(250)]
     body = doc(*rows)
     validate(body)
     t0 = time.perf_counter()
     out = L(body)
     assert time.perf_counter() - t0 < 2
-    assert len(out) == 1000 and sum(map(len, out)) < 1000 * 400
+    assert len(out) == 250 and sum(map(len, out)) < 250 * 400
     # 옛 본문(검증 전)이 너비 초과여도 읽기는 잘라서 끝난다
     start = time.perf_counter()
     big = L(_blowup(40, 10))
@@ -344,3 +344,73 @@ def test_merged_table_in_revision_diff_and_export_json_and_removed_value_not_sea
     # 병합으로 사라진(편집기가 지운) 값은 본문에 없으므로 검색되지 않는다
     assert search_records(w, SearchQuery(q="사라진값")).total == 0
     assert search_records(w, SearchQuery(q="아래")).total >= 1
+
+
+# ---- 보안 검토 후속: 템플릿 본문 우회·증폭 상한·시작 번호 ----
+
+EVIL = {"type": "doc", "content": [{"type": "table", "content": [{"type": "tableRow", "content": [
+    {"type": "tableCell", "attrs": {"colspan": 10**9, "bg": "x\" onmouseover=alert(1) a=\"", "colwidth": ["1px;x:"], "onclick": "a"},
+     "content": [{"type": "paragraph", "content": [t("hi")]}]}]}]}]}
+
+
+def test_template_rejects_invalid_initial_body(make_user):
+    from apps.core.errors import ValidationFailedError
+    from apps.templates import services as tpl
+    a = actor_for(make_user())
+    tid = tpl.create_template(a, {"name": "x"}, meta())
+    with pytest.raises(ValidationFailedError) as e:
+        tpl.create_template_version(a, tid, {"field_schema": [], "initial_body": EVIL}, meta())
+    assert "initial_body" in e.value.fields
+
+
+def test_invalid_template_row_cannot_reach_note_or_revision(make_user):
+    from apps.core.errors import ValidationFailedError
+    from apps.notes import services
+    from apps.notes.contracts import DraftCreateInput
+    from apps.templates import services as tpl
+    a = actor_for(make_user())
+    tid = tpl.create_template(a, {"name": "x"}, meta())
+    tv = tpl.create_template_version(a, tid, {"field_schema": [], "initial_body": {"type": "doc", "content": []}}, meta())
+    from apps.templates.models import TemplateVersion
+    TemplateVersion.objects.filter(id=tv.id).update(initial_body=EVIL)  # 검사를 거치지 않은 행
+    with pytest.raises(ValidationFailedError):
+        services.create_note(a, DraftCreateInput(template_version_id=tv.id), meta())
+
+
+def test_table_children_must_be_rows_and_cells():
+    from apps.core.errors import ValidationFailedError
+    from apps.notes import body as B
+    for bad in ({"type": "table", "content": [{"type": "doc"}]},
+                {"type": "table", "content": [{"type": "tableRow", "content": [{"type": "paragraph"}]}]}):
+        with pytest.raises(ValidationFailedError):
+            B.validate({"type": "doc", "content": [bad]})
+
+
+def test_table_cell_budget_worst_cases_and_legit_result_table():
+    import json
+    from apps.core.errors import ValidationFailedError
+    from apps.notes import body as B
+    row = lambda *cs: {"type": "tableRow", "content": list(cs)}  # noqa: E731
+    big = {"type": "tableCell", "attrs": {"colspan": 100, "rowspan": 100}}
+    rows = [row(big) if i % 100 == 0 else {"type": "tableRow"} for i in range(43000)]
+    worst = {"type": "doc", "content": [{"type": "table", "content": rows}]}
+    assert len(json.dumps(worst)) < 1_000_000
+    start = time.perf_counter()
+    with pytest.raises(ValidationFailedError):
+        B.validate(worst)
+    assert time.perf_counter() - start < 0.3
+    legit = {"type": "doc", "content": [{"type": "table", "content": [
+        row(*[{"type": "tableCell"} for _ in range(10)]) for _ in range(2000)]}]}
+    assert B.validate(legit) is legit
+
+
+def test_ordered_list_start_must_be_int():
+    from apps.core.errors import ValidationFailedError
+    from apps.notes import body as B
+    mk = lambda s: {"type": "doc", "content": [{"type": "orderedList", "attrs": {"start": s}, "content": [  # noqa: E731
+        {"type": "listItem", "content": [{"type": "paragraph"}]}]}]}
+    for bad in ("x", True, 2.0, -1, 10**9):
+        with pytest.raises(ValidationFailedError):
+            B.validate(mk(bad))
+    B.validate(mk(3))
+    B.validate(mk(None))
