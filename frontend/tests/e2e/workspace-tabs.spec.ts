@@ -160,6 +160,24 @@ test("탭 목록은 키보드로 열고 새로 고치고 닫는다", async ({ pa
   await expect(list.getByRole("tab")).toHaveCount(2);
 });
 
+// 탭을 고른 직후(hashchange가 오기 전) 닫아도 닫은 탭이 다시 열리지 않는다
+test("탭을 고르자마자 닫아도 다시 열리지 않는다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/projects");
+  await go(page, "#/catalog");
+  await expect(tablist(page).getByRole("tab")).toHaveCount(2);
+
+  // 한 작업 안에서 누르고 닫는다: 주소는 바뀌었지만 hashchange는 아직 오지 않았다
+  await tab(page, "프로젝트").evaluate((el: HTMLElement) => {
+    el.click();
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+
+  await expect.poll(() => hashOf(page)).toBe("#/catalog");
+  await expect(tablist(page).getByRole("tab")).toHaveCount(1);
+  await expect(tab(page, "실험·원료")).toHaveAttribute("aria-selected", "true");
+});
+
 // AT-134: 분할·경계선·배율·휴대폰
 test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 화면에서는 한 칸이다", async ({ page }) => {
   await loginAs(page, E2E_USER);
