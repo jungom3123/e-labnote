@@ -201,3 +201,17 @@ def test_history_api(api, world):
     assert listed[0]["withdrawn"] is True
     diff = r.get(f"/api/v1/notes/{v.note_id}/diff?from={rev.id}&to={rev.id}").json()["data"]
     assert diff["fields"] == [] and diff["body"] == []
+
+
+def test_body_diff_of_many_similar_lines_is_fast_and_line_based():
+    # ndiff는 비슷하지만 다른 줄 500개에 수십 초, 4,000개에 RecursionError였다
+    import time
+
+    a = [f"| 시료 {i} | {i * 1.0001:.4f} |" for i in range(4000)]
+    b = [f"| 시료 {i} | {i * 1.0002:.4f} |" for i in range(4000)]
+    t = time.monotonic()
+    ops = history().body_ops(a, b)
+    assert time.monotonic() - t < 5
+    assert len(ops) == sum(x != y for x, y in zip(a, b)) * 2
+    assert history().body_ops(["가", "나", "다"], ["가", "라", "다", "마"]) == [
+        {"op": "removed", "text": "나"}, {"op": "added", "text": "라"}, {"op": "added", "text": "마"}]

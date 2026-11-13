@@ -33,6 +33,17 @@ def _lines(snap) -> list:
     return lines(snap.get("body_json"))
 
 
+def body_ops(a: list, b: list) -> list:
+    """줄 단위 차이. ndiff의 줄 안 글자 비교는 비슷한 줄이 많으면 수십 초·RecursionError라 쓰지 않는다."""
+    out = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b).get_opcodes():
+        if tag in ("replace", "delete"):
+            out += [{"op": "removed", "text": t} for t in a[i1:i2]]
+        if tag in ("replace", "insert"):
+            out += [{"op": "added", "text": t} for t in b[j1:j2]]
+    return out
+
+
 def _visible(actor, revision_id) -> NoteRevision:
     rev = NoteRevision.objects.filter(id=revision_id).select_related("note").first()
     if rev is None or not can_view_revision(actor, rev):
@@ -53,10 +64,7 @@ def compare_revisions(actor: ActorContext, left_id, right_id) -> dict:
         before, after = (_exp_label(a), _exp_label(b)) if kind == "experiment" and new else (_ref_label(a, kind), _ref_label(b, kind))
         if before != after:
             fields.append({"field": "experiments" if kind == "experiment" and new else f"primary_{kind}", "before": before, "after": after})
-    body = [
-        {"op": "removed" if line[0] == "-" else "added", "text": line[2:]}
-        for line in difflib.ndiff(_lines(a), _lines(b)) if line[:1] in ("-", "+")
-    ]
+    body = body_ops(_lines(a), _lines(b))
     atts_a = {x["asset_version_id"]: x for x in a.get("attachments", [])}
     atts_b = {x["asset_version_id"]: x for x in b.get("attachments", [])}
     return {
