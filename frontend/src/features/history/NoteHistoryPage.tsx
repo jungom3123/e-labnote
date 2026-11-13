@@ -22,7 +22,6 @@ const FIELD = new Map(Object.entries({
 
 const REVIEW = new Map(Object.entries({ OPEN: "검토 대기", APPROVED: "승인", RETURNED: "반려" }));
 const DECISION = new Map(Object.entries({ APPROVE: "승인", RETURN: "반려" }));
-const KIND = new Map(Object.entries({ AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" }));
 
 /** 노트 열람·이력: 특정 개정본(불변 스냅샷), 검토 결정, 두 버전 비교, 후속 의견(본문과 분리). */
 export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false }: { noteId: string; userId: string; revisionId?: string; reviewOnly?: boolean }) {
@@ -112,15 +111,6 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
               </ul>
             </>
           )}
-          {selected.attestations.length > 0 && <h3 style={{ margin: "8px 0 0" }}>내부 확인 서명(이전 기록)</h3>}
-          <ul>
-            {selected.attestations.map((a) => (
-              <li key={a.kind + a.occurred_at}>
-                {KIND.get(a.kind) ?? a.kind} · {a.actor_name} · {new Date(a.occurred_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (KST) · “{a.statement}” · 지문 {a.content_hash.slice(0, 12)}…
-              </li>
-            ))}
-          </ul>
-          {selected.attestations.length > 0 && <small className="caption">앱 내부 확인 기록이며 공인 전자서명·외부 시점인증이 아닙니다.</small>}
         </section>
       )}
       {revisions.length > 1 && (

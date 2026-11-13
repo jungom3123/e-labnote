@@ -146,8 +146,6 @@ def test_explicit_none_and_common_project_can_be_submitted(world):
 
 def test_submission_creates_immutable_snapshot_with_hash_and_no_signature(world):
     from apps.notes.models import Note, NoteRevision
-    from apps.reviews.models import InternalAttestation
-
     v = complete_draft(world)
     rev = submit(world, v)
     r = NoteRevision.objects.get(id=rev.id)
@@ -160,7 +158,7 @@ def test_submission_creates_immutable_snapshot_with_hash_and_no_signature(world)
     from apps.accounts.models import AuthenticationEvent
     from apps.audit.models import AuditEvent
 
-    assert not InternalAttestation.objects.filter(note_revision=r).exists() and not AuthenticationEvent.objects.exists()
+    assert not AuthenticationEvent.objects.exists()
     ev = AuditEvent.objects.get(action="note.submitted", resource_id=str(v.note_id))
     assert ev.actor_id == world.writer.id and r.submitted_by_id == world.writer.id and r.submitted_at
     note = Note.objects.get(id=v.note_id)
@@ -242,7 +240,7 @@ def test_attachment_version_is_pinned_in_snapshot(world):
 def test_approve_finalizes_exact_revision_with_decision_record(world):
     from apps.audit.models import AuditEvent
     from apps.notes.models import Note
-    from apps.reviews.models import InternalAttestation, ReviewDecision
+    from apps.reviews.models import ReviewDecision
 
     v = complete_draft(world)
     rev = submit(world, v)
@@ -252,7 +250,6 @@ def test_approve_finalizes_exact_revision_with_decision_record(world):
     assert note.workflow_state == "FINALIZED" and note.latest_finalized_revision_id == rev.id
     d = ReviewDecision.objects.get(review_request=review)
     assert (d.decision, d.actor_id) == ("APPROVE", world.reviewer.id) and d.at
-    assert not InternalAttestation.objects.filter(note_revision_id=rev.id).exists()
     assert AuditEvent.objects.filter(action="review.approved", actor_id=world.reviewer.id).count() == 1
 
 
@@ -339,37 +336,19 @@ def test_amendment_keeps_previous_final_until_new_approval(world):
     assert ReviewDecision.objects.filter(review_request__note_revision_id=rev1.id).count() == 1
 
 
-def test_legacy_signature_stays_readable_and_new_revision_shows_decisions(world):
-    """AT-138: T36 이전 서명은 당시 이름·문구·해시 그대로 읽히고 수정·삭제가 막힌다. 새 개정본은 검토 결정을 보인다."""
-    from apps.accounts.models import AuthenticationEvent
-    from apps.notes.models import NoteRevision
-    from apps.reviews.models import InternalAttestation
+def test_new_revision_shows_decisions(world):
+    """AT-138: 개정본 조회는 검토 결정을 보이고 옛 서명 필드는 없다."""
+    from apps.notes import submission
 
     v = complete_draft(world)
     rev = submit(world, v)
-    r = NoteRevision.objects.get(id=rev.id)
-    ev = AuthenticationEvent.objects.create(user=world.writer, kind="REAUTH", session_key="legacy")
-    att = InternalAttestation.objects.create(
-        note_revision=r, content_hash=r.snapshot_hash, actor=world.writer, actor_name_snapshot="합성 사용자",
-        kind="AUTHOR_SUBMIT", statement_version="submit-v1", auth_event=ev)
-    world.writer.display_name = "개명한 사용자"
-    world.writer.save()
-    att.refresh_from_db()
-    assert att.actor_name_snapshot == "합성 사용자"
-    with pytest.raises(PermissionError):
-        att.delete()
-    from apps.notes import submission
-
     shown = submission.get_revision(actor_for(world.reviewer), v.note_id, rev.id)
-    assert [(a["kind"], a["actor_name"], a["content_hash"]) for a in shown["attestations"]] == [("AUTHOR_SUBMIT", "합성 사용자", r.snapshot_hash)]
-    assert shown["attestations"][0]["statement"] and shown["decisions"] == []
+    assert "attestations" not in shown and shown["decisions"] == []
     decide(world, open_review(rev.id).id, rev.id, decision="RETURN", reason="보완")
     again = submission.get_revision(actor_for(world.reviewer), v.note_id, rev.id)
     assert [(d["decision"], d["actor_id"], d["actor_name"], d["reason"]) for d in again["decisions"]] == [
         ("RETURN", str(world.reviewer.id), world.reviewer.display_name, "보완")]
     assert again["decisions"][0]["at"]
-    field_names = {f.name for f in InternalAttestation._meta.get_fields()}
-    assert not any(k in name for name in field_names for k in ("tsa", "timestamp_token", "certificate"))
 
 
 def test_archive_is_blocked_while_review_is_open_and_archived_blocks_decision(world):

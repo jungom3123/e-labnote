@@ -8,7 +8,7 @@ from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, Resour
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
 from apps.core.idempotency import payload_hash, run_once
 from apps.core.validation import get_or_404
-from apps.notes.contracts import STATEMENTS, SubmitInput
+from apps.notes.contracts import SubmitInput
 from apps.notes.models import DraftAttachment, Note, NoteRevision, NoteWorkingCopy
 from apps.search.indexing import index_draft, index_revision
 from apps.notes import services as s
@@ -238,11 +238,6 @@ def _revision_view(rev: NoteRevision, full=True, decisions=None) -> dict:
         "snapshot_hash": rev.snapshot_hash,
         "submitted_at": rev.submitted_at.isoformat(), "submitted_by": str(rev.submitted_by_id),
         "amendment_reason": rev.amendment_reason, "review_status": review.status if review else None,
-        "attestations": [
-            {"kind": a.kind, "actor_name": a.actor_name_snapshot, "statement": STATEMENTS.get(a.statement_version),
-             "statement_version": a.statement_version, "content_hash": a.content_hash, "occurred_at": a.occurred_at.isoformat()}
-            for a in rev.attestations.order_by("occurred_at")
-        ],  # T36 이전 개정본의 옛 서명(읽기 전용). 새 개정본은 빈 목록
         "decisions": review_decisions(rev) if decisions is None else decisions,
     }
     if full:

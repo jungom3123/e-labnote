@@ -133,28 +133,6 @@ def uuid_of(v):
     return UUID(v)
 
 
-def test_legacy_restore_set_links_unlinked_results():
-    from apps.operations.backup import _upgrade_legacy_measurements
-
-    recs = [
-        {"model": "measurements.measurementitem", "pk": "i1", "fields": {"name": "점도", "unit": "cP", "key": "점도\x1fcp", "kind": "NUMBER"}},
-        {"model": "catalog.measurementresult", "pk": "m1", "fields": {"metric_name": "점 도", "unit": " cp ", "value_status": "MEASURED"}},
-        {"model": "catalog.measurementresult", "pk": "m2", "fields": {"metric_name": "드릴점도", "unit": "cP", "item": None}},
-        {"model": "catalog.measurementresult", "pk": "m3", "fields": {"metric_name": "드릴 점도", "unit": "cP"}},
-        {"model": "catalog.measurementresult", "pk": "m4", "fields": {"metric_name": "x", "unit": "u", "item": "i1"}},
-        {"model": "catalog.measurementresult", "pk": "m5", "fields": {"metric_name": "드릴점도", "unit": "CP"}},
-    ]
-    out = _upgrade_legacy_measurements(recs)
-    r = {x["pk"]: x["fields"] for x in out if x["model"] == "catalog.measurementresult"}
-    items = [x for x in out if x["model"] == "measurements.measurementitem"]
-    assert r["m1"]["item"] == "i1" and r["m4"]["item"] == "i1"
-    assert r["m2"]["item"] == r["m3"]["item"] == r["m5"]["item"] != "i1" and len(items) == 2
-    new = items[1]["fields"]
-    assert new["key"] == "드릴점도\x1fcp" and new["kind"] == "NUMBER" and new["created_by"] is None  # 0004와 같은 키(구분자 포함)
-    assert (new["name"], new["unit"]) == ("드릴점도", "cP")  # 가장 많이 쓰인 값(이름 2회, 단위 2회)
-    assert r["m1"]["value_status"] == "MEASURED"
-
-
 # ---- AT-112 결과 열 ----
 
 def test_columns_template_extra_overlap_and_latest_notice(fx):

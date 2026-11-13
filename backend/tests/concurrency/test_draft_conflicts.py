@@ -25,13 +25,6 @@ def make_note(admin):
     return notes().create_note(actor_for(admin), DraftCreateInput(), meta())
 
 
-def checkpoints(note_id):
-    """AT-139: 초안 저장은 체크포인트를 만들지 않는다 — 옛 테이블은 비어 있어야 한다."""
-    from apps.notes.models import DraftCheckpoint
-
-    return DraftCheckpoint.objects.filter(note_id=note_id)
-
-
 def saved_events(note_id):
     from apps.audit.models import AuditEvent
 
@@ -61,7 +54,7 @@ def test_lost_response_retry_creates_no_duplicates(make_user):
     again = notes().save_draft(a, v.note_id, {"title": "한 번"}, v.etag, meta("same-key"))
     assert (first.replayed, again.replayed) == (False, True)
     assert first.draft_version == again.draft_version == 1
-    assert checkpoints(v.note_id).count() == 0 and saved_events(v.note_id).count() == 1
+    assert saved_events(v.note_id).count() == 1
 
 
 @pytest.mark.django_db
@@ -74,23 +67,18 @@ def test_real_change_bumps_version_without_checkpoint_and_noop_is_skipped(make_u
     assert v2.draft_version == 1
     v3 = notes().save_draft(a, v.note_id, {"title": "둘째 저장"}, v2.etag, meta())
     assert v3.draft_version == 2 and saved_events(v.note_id).count() == 2
-    assert checkpoints(v.note_id).count() == 0
 
 
-def test_checkpoint_endpoints_are_gone_and_old_rows_are_kept(api, make_user):
-    """AT-139: 체크포인트 목록·복원 끝점은 404. 이미 쌓인 행은 그대로다."""
-    from apps.notes.models import DraftCheckpoint
-
+def test_checkpoint_endpoints_are_gone(api, make_user):
+    """AT-139: 체크포인트 목록·복원 끝점은 404."""
     admin = make_user("admin", admin=True)
     v = make_note(admin)
-    DraftCheckpoint.objects.create(note_id=v.note_id, working_copy_version=0, snapshot_json={}, snapshot_hash="x", actor_id=admin.id)
     a = api()
     a.login("admin")
     path = f"/api/v1/notes/{v.note_id}"
     assert a.get(f"{path}/checkpoints").status_code == 404
     assert a.post(f"{path}/restore-checkpoint", {"checkpoint_id": str(v.note_id), "expected_version": 0}, key="r1").status_code == 404
     assert not hasattr(notes(), "list_checkpoints") and not hasattr(notes(), "restore_checkpoint")
-    assert checkpoints(v.note_id).count() == 1
 
 
 def _parallel(n, fn):
@@ -125,7 +113,7 @@ def test_parallel_saves_only_one_succeeds(make_user):
     errs = [r[1] for r in results if r[0] == "err"]
     assert len(oks) == 1
     assert all(getattr(e, "status", None) == 412 for e in errs), errs
-    assert checkpoints(v.note_id).count() == 0 and saved_events(v.note_id).count() == 1
+    assert saved_events(v.note_id).count() == 1
 
 
 @pg_only
@@ -137,7 +125,7 @@ def test_parallel_retries_with_same_key_apply_once(make_user):
     results = _parallel(4, lambda i: notes().save_draft(a, v.note_id, {"title": "같은 요청"}, v.etag, meta("retry-key")))
     assert all(r[0] == "ok" for r in results), results
     assert sorted(r[1].replayed for r in results) == [False, True, True, True]
-    assert checkpoints(v.note_id).count() == 0 and saved_events(v.note_id).count() == 1
+    assert saved_events(v.note_id).count() == 1
 
 
 @pg_only

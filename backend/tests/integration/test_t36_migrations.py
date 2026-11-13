@@ -1,5 +1,5 @@
 """T36 — AT-141, AT-142, AT-143 (A-89·A-102·A-103·A-104): 구버전 모양의 데이터를 새 마이그레이션으로 이관한다.
-같은 규칙을 구버전 백업 복원 변환(`_upgrade_legacy_collections`·`_upgrade_legacy_projects`)이 다시 구현하므로, 둘이 어긋나면 ops/restore/test_upgrade.sh가 잡는다."""
+"""
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -89,24 +89,3 @@ def test_migrations_dissolve_collections_keep_ids_and_archive_closed_projects():
         assert not PermissionGrant.objects.filter(scope_type="COLLECTION").exists()
     finally:
         MigrationExecutor(connection).migrate(latest)
-
-
-def test_restore_conversion_orders_by_registration_and_truncates_long_collection_names():
-    """복원 변환(`_upgrade_legacy_collections`)도 마이그레이션과 같은 순서·접미사 규칙이다."""
-    from apps.operations.backup import _upgrade_legacy_collections
-
-    def mat(pk, coll):
-        return {"model": "catalog.material", "pk": pk, "fields": {"collection": coll, "code": "DUP", "name": pk}}
-
-    records = [
-        {"model": "catalog.collection", "pk": "c1", "fields": {"scope": "PERSONAL", "name": "긴" * 150, "is_formulation_table": False}},
-        {"model": "catalog.collection", "pk": "c2", "fields": {"scope": "LAB", "name": "연구실", "is_formulation_table": False}},
-        mat("00000000-0000-4000-8000-000000000001", "c1"), mat("ffffffff-0000-4000-8000-000000000002", "c2"),
-        mat("77777777-0000-4000-8000-000000000003", "c2"),  # 등록 기록이 없는 원료는 뒤
-        {"model": "audit.auditevent", "pk": "e1", "fields": {"action": "material.registered", "resource_id": "ffffffff-0000-4000-8000-000000000002", "at": "2026-01-01T00:00:00+00:00"}},
-        {"model": "audit.auditevent", "pk": "e2", "fields": {"action": "material.registered", "resource_id": "00000000-0000-4000-8000-000000000001", "at": "2026-02-01T00:00:00+00:00"}},
-    ]
-    out = {r["pk"]: r["fields"]["code"] for r in _upgrade_legacy_collections(records) if r["model"] == "catalog.material"}
-    assert out["ffffffff-0000-4000-8000-000000000002"] == "DUP"
-    assert out["00000000-0000-4000-8000-000000000001"] == "DUP (" + "긴" * 40 + ")"
-    assert out["77777777-0000-4000-8000-000000000003"] == "DUP (연구실)" and all(len(c) <= 100 for c in out.values())

@@ -26,17 +26,3 @@ class ReviewDecision(ImmutableModel):
     reason = models.TextField(blank=True)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     at = models.DateTimeField(auto_now_add=True)
-
-
-class InternalAttestation(ImmutableModel):
-    """사용자·당시 표시명·의사표시·대상 개정본 해시·서버 시각·재인증 이벤트를 연결한다."""
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    note_revision = models.ForeignKey("notes.NoteRevision", on_delete=models.PROTECT, related_name="attestations")
-    content_hash = models.CharField(max_length=64)
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
-    actor_name_snapshot = models.CharField(max_length=150)
-    kind = models.CharField(max_length=20)  # AUTHOR_SUBMIT/REVIEW_APPROVE
-    statement_version = models.CharField(max_length=20)
-    auth_event = models.ForeignKey("accounts.AuthenticationEvent", on_delete=models.PROTECT, related_name="+")
-    occurred_at = models.DateTimeField(auto_now_add=True)

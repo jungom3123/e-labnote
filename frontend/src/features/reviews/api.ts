@@ -4,8 +4,6 @@ import { expNo } from "../experiments/ExperimentCombobox";
 
 export type Reviewer = { id: string; login_name: string; display_name: string };
 
-export type Attestation = { kind: string; actor_name: string; statement: string; occurred_at: string; content_hash: string };
-
 export type ReviewDecisionRow = { decision: string; actor_id: string; actor_name: string; at: string; reason: string };
 
 export type Revision = {
@@ -16,7 +14,6 @@ export type Revision = {
   submitted_at: string;
   review_status: string | null;
   amendment_reason: string;
-  attestations: Attestation[];
   decisions?: ReviewDecisionRow[];
   snapshot?: Snapshot;
 };

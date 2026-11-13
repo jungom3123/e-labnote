@@ -88,4 +88,4 @@ def test_rich_body_round_trips_and_reaches_diff_search_export(world):
     body = compare_revisions(w, first.id, second.id)["body"]
     assert {"op": "removed", "text": "이전 본문"} in body and {"op": "added", "text": "| F 1 | 3.804 |"} in body
     assert search_records(w, SearchQuery(q="3.804")).total >= 1
-    assert "| F 1 | 3.804 |" in _markdown(NoteRevision.objects.get(id=second.id), snap["snapshot"], [], [])
+    assert "| F 1 | 3.804 |" in _markdown(NoteRevision.objects.get(id=second.id), snap["snapshot"], [])
