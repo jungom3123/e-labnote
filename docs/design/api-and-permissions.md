@@ -136,11 +136,11 @@ T36(2026-11-13, A-102)으로 `CLOSED`(종료) 열을 지웠다. 프로젝트 상
 | GET | /notes/{id} | 메타데이터, 현재/확정 버전 포인터, 허용 동작 |
 | GET | /notes/{id}/draft | 편집 가능한 초안 표현과 strong ETag |
 | PATCH | /notes/{id}/draft | If-Match + Idempotency-Key, 허용 필드만 수정 |
-| ~~GET~~ | ~~/notes/{id}/checkpoints~~ | ~~열람 가능한 저장 체크포인트 목록~~ T36(A-89)으로 삭제(404). 저장은 체크포인트를 만들지 않는다(O-59: 쌓인 행은 DB·백업에만) |
+| ~~GET~~ | ~~/notes/{id}/checkpoints~~ | ~~열람 가능한 저장 체크포인트 목록~~ T36(A-89)으로 삭제(404). 저장은 체크포인트를 만들지 않는다(~~O-59: 쌓인 행은 DB·백업에만~~ A-105: 테이블 삭제) |
 | ~~POST~~ | ~~/notes/{id}/restore-checkpoint~~ | ~~과거 내용을 새 작업 초안 상태로 복원~~ T36으로 삭제(404) |
 | POST | /notes/{id}/submissions | expected_draft_version, reviewer_id(활성 Approver)~~, auth_event_id, statement_version~~. T36(A-101): 암호 재확인·서명 없음, 옛 두 키는 보내도 읽지 않는다(422 아님) |
 | GET | /notes/{id}/revisions | 공식 제출 개정본 목록(로그인 사용자). T32: 항목마다 `name`(`제목_V{n}`) |
-| GET | /notes/{id}/revisions/{revision_id} | 정확한 불변 본문·표·출처·검토 상태. 첨부 파일명 가림 없음(A-55). T36: `attestations`는 유지(T36 이전 개정본은 당시 서명, 새 개정본은 `[]`), `decisions` `[{decision, actor_id, actor_name, at, reason}]` 추가 — 그 개정본 검토 요청의 `ReviewDecision`을 `at` 순으로, `actor_name`은 지금 표시명(이름 스냅샷 없음) |
+| GET | /notes/{id}/revisions/{revision_id} | 정확한 불변 본문·표·출처·검토 상태. 첨부 파일명 가림 없음(A-55). T36: ~~`attestations`는 유지(T36 이전 개정본은 당시 서명, 새 개정본은 `[]`)~~ A-105(2026-11-13)로 `attestations` 키 삭제, `decisions` `[{decision, actor_id, actor_name, at, reason}]` 추가 — 그 개정본 검토 요청의 `ReviewDecision`을 `at` 순으로, `actor_name`은 지금 표시명(이름 스냅샷 없음) |
 | GET | /notes/{id}/diff?from=&to= | 두 접근 가능한 버전의 변경 비교. T32: 스냅샷 `schema 1`·`2`를 같은 형식(실험 번호 목록/없음/미선택)으로 맞춰 비교하고 대표 배합은 비교하지 않는다 |
 | POST | /notes/{id}/amendments | base_revision_id, reason, 예상 상태. 새 작업 초안 생성(담당자 본인) |
 | POST | /notes/{id}/resume-returned | 반려된 버전에서 작업 초안 생성 |
@@ -265,7 +265,7 @@ T32(2026-11-11)부터 옛 키 `primary_experiment_state`·`primary_experiment_id
 | GET | /assets/{id}/versions/{version_id}/preview | 안전한 파생 미리보기. 검사 통과 필수 |
 | GET | /assets/{id}/versions/{version_id}/download | 로그인 사용자(A-55). 서버 인증 경로로 원본 전송. 공개 원본 URL 없음 |
 | GET | /search | 정확 코드·필터·허용 텍스트·원문 위치. 제출본·원본은 전원, 초안은 본인만 |
-| POST | /exports | scope, fixed_versions, include flags. ~~`mode`는 `GENERAL`만(`ARCHIVE`는 422).~~ T36: `mode`는 읽지 않고 응답·매니페스트에서도 뺐다(`ExportJob.mode` 열 삭제). 개정본 JSON에 `decisions` 추가·`attestations` 유지, Markdown은 `## 검토 결정` 절을 쓰고 `## 내부 확인 서명` 절은 옛 서명이 있을 때만. 작업 생성. T32: scope `NOTE`는 프로젝트 없는 보고서도 되고(`ExportJob.project_id` NULL), scope `PROJECT`는 그 프로젝트의 옛 노트만 담는다 |
+| POST | /exports | scope, fixed_versions, include flags. ~~`mode`는 `GENERAL`만(`ARCHIVE`는 422).~~ T36: `mode`는 읽지 않고 응답·매니페스트에서도 뺐다(`ExportJob.mode` 열 삭제). 개정본 JSON에 `decisions` 추가(~~`attestations` 유지~~ A-105로 삭제), Markdown은 `## 검토 결정` 절을 쓴다(~~`## 내부 확인 서명` 절은 옛 서명이 있을 때만~~ A-105로 삭제). 작업 생성. T32: scope `NOTE`는 프로젝트 없는 보고서도 되고(`ExportJob.project_id` NULL), scope `PROJECT`는 그 프로젝트의 옛 노트만 담는다 |
 | GET | /exports/{id} | 작업 결과. `restrictions`는 항상 `[]`, `complete`는 `true` |
 | GET | /exports/{id}/download | 요청자 본인·만료 전·현재 권한 재검사 후 파일 전송 |
 | GET | /audit-events | 로그인 사용자(O-19 임시 기준). `project_id`로 범위 제한 가능. T32: 한 번도 제출하지 않은 보고서의 `note.*` 이벤트는 작성자·담당자 외에는 숨긴다(초안 규칙). 한계: 프로젝트 없는 보고서 이벤트는 프로젝트별 조회에 나오지 않고 전체 조회에만 나온다 |

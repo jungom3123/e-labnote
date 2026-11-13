@@ -21,8 +21,8 @@ User ── PermissionGrant(role.*) ── Project ── Note
                                       ├─ Experiment
                                       └─ Folder는 화면 분류만 담당
 
-Note ── 0..1 NoteWorkingCopy ── 여러 DraftCheckpoint(T36 이전 기록, 새 행 없음)
-     ├─ 여러 NoteRevision ── ReviewRequest ── ReviewDecision / InternalAttestation(T36 이전 기록, 새 행 없음)
+Note ── 0..1 NoteWorkingCopy
+     ├─ 여러 NoteRevision ── ReviewRequest ── ReviewDecision
      ├─ 여러 Comment ── CommentRevision
      └─ 현재 확정본 ID → NoteRevision
 
@@ -158,7 +158,9 @@ NONE → 참조 ID NULL, 사용자가 선택한 없음 상태 기록
 
 초안에서 UNSET·빈 제목·빈 결과를 허용한다. 제출 서비스가 필수 조건을 검사한다. 작업 초안의 대표 실험 project_id는 노트 project_id와 일치해야 한다. 추가 관련 실험도 MVP에서는 동일 프로젝트로 제한하는 제안이다. 다른 자료 collection의 배합 연결은 열람(로그인)만 필요하다(A-52).
 
-### 6.3 DraftCheckpoint
+### 6.3 ~~DraftCheckpoint~~ (A-105로 삭제)
+
+**A-105(2026-11-13): 테이블 삭제.** 실제 옛 데이터가 없어 `DraftCheckpoint` 모델·테이블을 지웠다(마이그레이션 `notes/0006_delete_draftcheckpoint`, O-59 해소). 아래는 이전 기록이다.
 
 `id`, `note_id`, `working_copy_version`, `snapshot_json`, `snapshot_hash`, `actor_id`, `saved_at`, `request_key`.
 
@@ -188,12 +190,12 @@ snapshot_json에는 본문·필수 필드·당시 코드와 표시명·템플릿
 |---|---|---|
 | ReviewRequest | id, note_revision_id, reviewer_id, status, row_version, requested_at, decided_at | OPEN/APPROVED/RETURNED. 하나의 개정본에 지정 검토자 1인 제안. 중복 결정 방지. 검토자는 시스템 Approver(A-53) |
 | ReviewDecision | id, review_request_id, decision, reason, actor_id, at | 불변. 반려는 사유 필수 |
-| InternalAttestation | id, note_revision_id, content_hash, actor_id, actor_name_snapshot, kind, statement_version, auth_event_id, occurred_at | AUTHOR_SUBMIT/REVIEW_APPROVE. 사용자·해시·시각·의사표시 연결. 외부 인증 토큰 없음. **T36(A-101): 읽기 전용 보존** — 새 행이 생기지 않고(제출·승인 모두 서명 없음), 옛 행은 이력·내보내기·백업 지문에서 그대로 읽힌다(`ImmutableModel`, 수정·삭제 거부) |
+| ~~InternalAttestation~~ | ~~id, note_revision_id, content_hash, actor_id, actor_name_snapshot, kind, statement_version, auth_event_id, occurred_at~~ | **A-105(2026-11-13)로 삭제**(마이그레이션 `reviews/0002_delete_internalattestation`). 실제 옛 데이터가 없어 테이블과 읽는 코드(개정본 `attestations`, 내보내기 옛 서명 블록, 이력 화면 옛 서명)를 지웠다. ~~AUTHOR_SUBMIT/REVIEW_APPROVE. 사용자·해시·시각·의사표시 연결. 외부 인증 토큰 없음. **T36(A-101): 읽기 전용 보존** — 새 행이 생기지 않고(제출·승인 모두 서명 없음), 옛 행은 이력·내보내기·백업 지문에서 그대로 읽힌다(`ImmutableModel`, 수정·삭제 거부)~~ |
 | Comment | id, note_id, target_revision_id, author_id, latest_comment_revision_id, withdrawn_at | 특정 개정본에 대한 의견인지 전체 노트 후속 의견인지 표시 |
 | CommentRevision | id, comment_id, version_no, text, actor_id, at | 원문 수정·철회 전 내용을 보존 |
 | Notification | id, recipient_id, kind, target_type, target_id, dedup_key, read_at, created_at | OPEN 검토 요청 등과 연결. 목록 반환 전 대상 권한 검사 |
 
-**T36 이후 "누가·언제 승인했나"의 출처**는 불변 `ReviewDecision`이다. 개정본 응답·내보내기의 `decisions`는 그 개정본 검토 요청의 `ReviewDecision`을 `at` 순으로 보이며, `ReviewDecision`에는 이름 스냅샷이 없어 `actor_name`은 **지금** 표시명이다(옛 서명의 `actor_name_snapshot`은 당시 이름). 제출자·제출 시각은 `NoteRevision.submitted_by`·`submitted_at`·스냅샷의 표시명이다.
+**T36 이후 "누가·언제 승인했나"의 출처**는 불변 `ReviewDecision`이다. 개정본 응답·내보내기의 `decisions`는 그 개정본 검토 요청의 `ReviewDecision`을 `at` 순으로 보이며, `ReviewDecision`에는 이름 스냅샷이 없어 `actor_name`은 **지금** 표시명이다~~(옛 서명의 `actor_name_snapshot`은 당시 이름)~~(A-105: 옛 서명 테이블 삭제). 제출자·제출 시각은 `NoteRevision.submitted_by`·`submitted_at`·스냅샷의 표시명이다.
 
 서명 레코드로 암호학적 제3자 증명이나 외부 시점인증이 존재한다고 주장하지 않는다. 권한 있는 운영자가 앱 외부에서 데이터를 바꿀 수 있는 위협은 별도 보존·감사 경계로 관리한다.
 
@@ -267,6 +269,6 @@ B-tree 후보: 프로젝트·상태·업무일·작성자·코드·원본 버전
 
 새 필드 도입은 기본값·기존 데이터 변환·이전 코드 호환·롤백 또는 복구 가능성을 정의한다. 제출 스냅샷 JSON의 schema_version별 읽기 경로를 보존하고 새 스키마로 과거 원본을 덮어쓰지 않는다. 데이터만 바꾸는 마이그레이션도 되돌릴 수 없으면 그렇게 적는다(예: `authorization/0004_roles`는 옛 grant를 지우므로 적용 전 백업 필수. A-57의 `role.author` PROJECT→SYSTEM 이관과 A-61의 Author·Approver 배타 정리(둘 다 → Approver, 둘 다 아님 → Author)도 같다, D-31·D-32). `catalog/0004_measurement_item_fk`(T28)의 데이터 이관은 되돌려도 만든 측정 항목이 남는다(FK만 제거, 해 없음). `notes/0005_report`(T32)는 되돌림이 `noop`이지만 프로젝트 없는 보고서가 하나라도 생긴 뒤에는 `Note.project` NULL 허용을 되돌릴 수 없다(적용 전 백업). 옛 백업 복원은 `operations/backup.py`의 `_upgrade_legacy_notes`가 같은 이관 규칙을 적용한다.
 
-**T36(2026-11-13, D-41 ⑫)** 마이그레이션 7개: `templates/0002_lab_common`, `assets/0002_drop_collection`, `search/0002_drop_collection_id`, `catalog/0008_formulation_table`, `projects/0004_two_states`, `exports/0003_drop_mode`, `authorization/0005_drop_collection_scope`. 이 중 **`catalog/0008`·`projects/0004`·`templates/0002`·`assets/0002`는 되돌릴 수 없다**(묶음 소속·`CLOSED` 값·참여자 행을 버림, 원료 코드 변경) — 적용 전 백업 필수. `authorization/0005`도 되돌림이 없으나 실질 영향이 없다(0건 예상). `search/0002`·`exports/0003`은 되돌릴 수 있다(`mode`는 기본값 `GENERAL`로 되살아남). `reviews`·`notes`·`accounts`에는 마이그레이션이 없다(서명·체크포인트·재인증 이벤트 테이블 그대로). 구버전 백업 복원은 변환 사슬의 `_upgrade_legacy_projects`(`CLOSED` → `ARCHIVED`, `projectmembership`·`ExportJob.mode` 버림)와 `_upgrade_legacy_collections`(배합표 묶음 → `catalog.formulationtable`, 그 밖의 묶음 버림, `Formulation.table`, 원료 코드 정리, 템플릿 기본 지정, `Asset.for_experiment`, grant 범위 `COLLECTION` 버림)가 마이그레이션과 같은 규칙으로 변환하고, 서명·인증 이벤트·체크포인트 레코드는 그대로 복원한다. 두 경로의 일치는 `ops/restore/test_upgrade.sh`(2A·2B, `ops/restore/t36_check.py`)와 `tests/integration/test_t36_migrations.py`가 확인한다.
+**T36(2026-11-13, D-41 ⑫)** 마이그레이션 7개: `templates/0002_lab_common`, `assets/0002_drop_collection`, `search/0002_drop_collection_id`, `catalog/0008_formulation_table`, `projects/0004_two_states`, `exports/0003_drop_mode`, `authorization/0005_drop_collection_scope`. 이 중 **`catalog/0008`·`projects/0004`·`templates/0002`·`assets/0002`는 되돌릴 수 없다**(묶음 소속·`CLOSED` 값·참여자 행을 버림, 원료 코드 변경) — 적용 전 백업 필수. `authorization/0005`도 되돌림이 없으나 실질 영향이 없다(0건 예상). `search/0002`·`exports/0003`은 되돌릴 수 있다(`mode`는 기본값 `GENERAL`로 되살아남). ~~`reviews`·`notes`·`accounts`에는 마이그레이션이 없다(서명·체크포인트·재인증 이벤트 테이블 그대로).~~ ~~구버전 백업 복원은 변환 사슬의 `_upgrade_legacy_projects`(`CLOSED` → `ARCHIVED`, `projectmembership`·`ExportJob.mode` 버림)와 `_upgrade_legacy_collections`(배합표 묶음 → `catalog.formulationtable`, 그 밖의 묶음 버림, `Formulation.table`, 원료 코드 정리, 템플릿 기본 지정, `Asset.for_experiment`, grant 범위 `COLLECTION` 버림)가 마이그레이션과 같은 규칙으로 변환하고, 서명·인증 이벤트·체크포인트 레코드는 그대로 복원한다. 두 경로의 일치는 `ops/restore/test_upgrade.sh`(2A·2B, `ops/restore/t36_check.py`)와 `tests/integration/test_t36_migrations.py`가 확인한다.~~ **→ A-105(2026-11-13):** 구버전 백업 복원 변환(`_upgrade_legacy_*` 5개)과 `test_upgrade.sh`·`t36_check.py`를 지웠다 — 스키마가 다른 백업은 변환하지 않고 거부한다. T36 마이그레이션은 그대로 두고(빈 DB에서 실행, 실제 옛 데이터가 없어 적용 전 백업 경고는 해당 없음) `tests/integration/test_t36_migrations.py`가 확인한다. 이어 `reviews/0002_delete_internalattestation`·`notes/0006_delete_draftcheckpoint`로 서명·체크포인트 테이블을 지웠다(`AuthenticationEvent`는 유지).
 
 구조화 내보내기는 UUID·표시 번호·원본 버전·날짜·단위·스키마 버전을 포함한다. CSV 등 표시 파일은 부가 자료이며 JSON과 원본이 없는 상태를 전체 데이터 이전 완료라고 부르지 않는다. 내보내기 패키지에는 요청자가 볼 수 있는 모든 첨부 원본이 들어가며(A-55), `restrictions`는 빈 목록이다.

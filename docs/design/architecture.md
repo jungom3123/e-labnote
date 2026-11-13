@@ -59,8 +59,8 @@ DB가 업무 상태의 기준이다. 파일 저장소에는 식별자 기반 불
 | accounts | 사용자·세션·~~재인증·~~인계(T36: 재인증 서비스·끝점 삭제, `AuthenticationEvent`는 읽기 전용 보존) | ActorContext 제공 |
 | authorization | 역할(Manager·Approver·Author)·소유자·세션 모드 판정(T35, A-52) | authorize, has_role, role_holders, 역할 관리 서비스 |
 | projects | 폴더·프로젝트 수명주기 | 활성 여부·생성자 확인 |
-| notes | 초안·~~체크포인트·~~제출 스냅샷·정정(T36: 저장이 체크포인트를 만들지 않고 목록·복원 끝점도 없다, `DraftCheckpoint`는 읽기 전용 보존. 복사 `clipboard.py`는 1~20개 노트를 노트마다 독립 처리). T32: 프로젝트 없는 보고서·번호 발급(`ReportCounter`)·포함한 실험 목록(`NoteExperiment`)·보고서 목록, `excerpts.py`는 실험 넣기·발췌 블록 만들기(`build_blocks`)·빼기를 맡고 `catalog.experiments`의 `readable`을 읽기만 한다(catalog는 notes를 import하지 않음). 프론트는 `features/reports`(목록·편집 껍데기·발췌 창·포함한 실험) | 노트 수정·스냅샷 작성 서비스 |
-| reviews | 제출 버전 검토·~~내부 확인~~(T36: 서명 생성 삭제, `InternalAttestation`은 읽기 전용 보존) | 승인·반려·최종 확정 포인터 |
+| notes | 초안·~~체크포인트·~~제출 스냅샷·정정(T36: 저장이 체크포인트를 만들지 않고 목록·복원 끝점도 없다, ~~`DraftCheckpoint`는 읽기 전용 보존~~ A-105로 테이블 삭제. 복사 `clipboard.py`는 1~20개 노트를 노트마다 독립 처리). T32: 프로젝트 없는 보고서·번호 발급(`ReportCounter`)·포함한 실험 목록(`NoteExperiment`)·보고서 목록, `excerpts.py`는 실험 넣기·발췌 블록 만들기(`build_blocks`)·빼기를 맡고 `catalog.experiments`의 `readable`을 읽기만 한다(catalog는 notes를 import하지 않음). 프론트는 `features/reports`(목록·편집 껍데기·발췌 창·포함한 실험) | 노트 수정·스냅샷 작성 서비스 |
+| reviews | 제출 버전 검토·~~내부 확인~~(T36: 서명 생성 삭제, ~~`InternalAttestation`은 읽기 전용 보존~~ A-105로 테이블 삭제) | 승인·반려·최종 확정 포인터 |
 | catalog | 실험·배합 버전·원료·로트·시료·측정·문서. T36: 자료 묶음(`Collection`)이 없어지고 배합표는 `FormulationTable`(프로젝트 소속, 권한 대상 `ResourceRef("project", …)`), 원료·문서는 연구실 공통(대상 `SYSTEM`). `experiments.py`(T30)는 실험 기록·차시·배합 연결·첨부와 초안 가시성(`visible()` — 남의 초안·폐기본 제외, A-69·A-75)을 맡는다. `results.py`(T31)는 결과 표(열 바꾸기·셀 저장·셀 값 해석 `interpret`·표용 시료 판정)를 맡고 `experiments.py`의 `readable`/`writable`을 그대로 쓴다 | 버전 고정 참조 |
 | measurements (T28) | 측정 항목 마스터(`MeasurementItem`, 정규화 키 유일)·측정 템플릿·불변 버전(`item_ids`). 노트 템플릿(`templates`)과 별개 | 항목 조회·제안. FK는 `catalog.MeasurementResult.item → measurements` **한 방향**이며 `measurements`는 `catalog`를 import하지 않는다 |
 | analytics (T33) | 측정 결과 비교 표(`comparisons.py`: 구성 검사 `clean`·피벗·요약·CSV·저장 명령)와 저장한 표(`SavedComparison`, 구성만 저장, A-92). 실험 행은 `catalog.experiments.visible`, 셀 해석은 `catalog.results.interpret`를 읽기만 한다. 옛 항목별 집계(`services.py`)는 A-90으로 삭제. 프론트는 `features/analytics`(`ComparisonPage`, 타일 ID `analytics` 그대로) | 피벗·CSV·저장한 표 끝점. `catalog`·`measurements`는 `analytics`를 import하지 않는다(한 방향) |
@@ -122,13 +122,13 @@ Django의 `atomic`은 블록 내 DB 변경의 원자성을 제공한다. 파일 
 
 업로드는 임시 격리 영역에 바이트를 먼저 저장하고 길이·지문을 검사한다. 성공한 원본은 변경되지 않는 객체키로 확정하고 DB의 `AssetVersion`을 연결한다. DB 연결이 실패한 원본은 정리 대상 후보로 표시하되, 참조·작업·보존 정책 검사를 거친 뒤에만 제거한다.
 
-DB에 기록된 바이트 수·해시·객체키와 실제 파일을 주기적으로 대조한다. 제출 당시 첨부가 DB에만 있고 원본 바이트가 없는 상태는 허용하지 않는다. 운영 저장소와 백업 저장소의 자격증명을 분리하고, 일반 앱 계정에는 백업 삭제 권한을 주지 않는 것을 기본으로 한다.
+DB에 기록된 바이트 수·해시·객체키와 실제 파일을 주기적으로 대조한다. 제출 당시 첨부가 DB에만 있고 원본 바이트가 없는 상태는 허용하지 않는다. 운영 저장소와 백업 저장소의 자격증명을 분리하고, 일반 앱 계정에는 백업 삭제 권한을 주지 않는 것을 기본으로 한다. 백업 복원은 백업과 같은 스키마 버전에서만 한다 — 옛 형식 변환은 두지 않고 스키마가 다른 백업은 거부한다(A-105, 2026-11-13, 구버전 데이터 호환 없음).
 
 ## 10. 기록 지문과 내부 확인 서명
 
 제출 스냅샷은 본문 JSON, 필수 메타데이터, 템플릿 버전, 선택된 실험·배합·문서의 고정 메타데이터, 첨부 버전과 해시, 삽입 표의 최초 사본·편집 상태, 작성자 ID를 포함한다. 순서·날짜·숫자 표현을 고정한 직렬화 규칙 버전을 함께 보관하고 SHA-256 지문을 계산한다.
 
-**T36(2026-11-13, A-101):** 제출·승인 때 내부 확인 서명과 재인증을 더 만들지 않는다. 누가·언제는 개정본(`submitted_by`·`submitted_at`)·불변 `ReviewDecision`·감사기록이 맡고, 개정본 지문(SHA-256)은 그대로다. 아래 문장은 T36 이전 서명 기록의 구성이며 그 기록은 읽기 전용으로 남아 이력·내보내기·백업 지문에서 그대로 읽힌다.
+**T36(2026-11-13, A-101):** 제출·승인 때 내부 확인 서명과 재인증을 더 만들지 않는다. 누가·언제는 개정본(`submitted_by`·`submitted_at`)·불변 `ReviewDecision`·감사기록이 맡고, 개정본 지문(SHA-256)은 그대로다. ~~아래 문장은 T36 이전 서명 기록의 구성이며 그 기록은 읽기 전용으로 남아 이력·내보내기·백업 지문에서 그대로 읽힌다.~~ **A-105(2026-11-13):** 실제 옛 데이터가 없어 옛 서명 테이블과 읽는 코드를 지웠다. 아래 문장은 이전 설계의 기록이다.
 
 내부 확인 서명은 `사용자 ID + 사용자 표시명 당시 값 + 의사표시 종류 + 대상 개정본 ID + 대상 해시 + 서버 시각 + 인증 이벤트 ID`를 연결한다. 암호·비밀키를 서명 객체에 넣지 않는다. 첨부 변경·본문 정정에는 새 개정본~~과 새 확인~~이 필요하다.
 

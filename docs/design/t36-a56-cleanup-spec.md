@@ -1,6 +1,6 @@
 # T36 A-56 나머지 삭제 정리 구현 명세
 
-> 설계 제안 · 갱신: 2026-11-13 · 관련: [결정 기록 A-56·A-89·A-101~A-104·D-41·A-52·A-65~A-67·D-26·D-29·D-34·D-35·D-08·D-09·A-21·D-20·O-44](../decisions/decision-log.md), [기획안 구현 계획 §4·§8.2](../plans/sketch-pages-plan.md), [T35 명세](t35-minimal-permissions-spec.md), [T29 명세](t29-formulation-page-spec.md), [API·권한](api-and-permissions.md), [데이터 모델](data-model.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md)
+> 설계 제안 · 갱신: 2026-11-13 · 관련: [결정 기록 A-56·A-89·A-101~A-105·D-41·A-52·A-65~A-67·D-26·D-29·D-34·D-35·D-08·D-09·A-21·D-20·O-44](../decisions/decision-log.md), [기획안 구현 계획 §4·§8.2](../plans/sketch-pages-plan.md), [T35 명세](t35-minimal-permissions-spec.md), [T29 명세](t29-formulation-page-spec.md), [API·권한](api-and-permissions.md), [데이터 모델](data-model.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md)
 
 백엔드 개발자와 프론트엔드 개발자가 **병렬로** 작업하기 위한 작업 지시서다. 둘 사이의 계약은 5장(API 계약)이다. 코드 식별자는 영문 그대로 쓴다. 무엇을 지울지는 A-56·A-89로 **확정**돼 있고, 이 문서는 그것을 코드 단위로 옮긴 **설계 제안**(D-41)이다. 책임자 판단이 필요한 것은 10장(O-56~O-60)에 임시 기준과 함께 적었다. 줄 번호는 2026-11-13 `feat/t36-a56-cleanup` 기준이다.
 
@@ -20,7 +20,7 @@
 
 **범위 밖 — 하지 않는 것.**
 
-- `InternalAttestation`·`DraftCheckpoint`·`AuthenticationEvent` 테이블 삭제(기록 보존이 확정 사항이다).
+- `InternalAttestation`·`DraftCheckpoint`·`AuthenticationEvent` 테이블 삭제(기록 보존이 확정 사항이다). → A-105(2026-11-13)로 `InternalAttestation`·`DraftCheckpoint`는 삭제했다(`AuthenticationEvent`는 유지, 13장).
 - `MeasurementResult.metric_name`·`unit` 스냅샷 열 삭제. D-37 ⑥이 "T36"을 가리키지만 A-89의 다섯 가지에 없고, 옛 `POST /measurement-results` 경로와 복원 보정(`_upgrade_legacy_measurements`)이 이 열을 읽는다. **남긴다**(D-41 ⑪).
 - `NoteWorkingCopy.primary_*` 6열·`NoteCounter`(D-38 ⑧, 옛 노트 읽기용).
 - 원료·문서에 `created_by` 추가(D-26의 "그때 재검토"): 재검토 결과 **추가하지 않는다**. 지금도 등록·로트 추가는 로그인 사용자 누구나이고 규칙이 바뀌지 않는다.
@@ -31,6 +31,8 @@
 처리 값: **삭제** / **읽기 전용 보존** / **이관**(값·모양을 바꿔 옮김) / **수정**.
 
 ### 2.1 전자서명·재인증
+
+> A-105(2026-11-13): 아래 표에서 `InternalAttestation` 테이블의 "읽기 전용 보존"과 "옛 서명 읽기"의 "보존(코드 유지)"은 삭제로 바뀌었다. `AuthenticationEvent`는 유지. 13장 참고.
 
 | 대상 | 파일·심볼 | 처리 |
 |---|---|---|
@@ -45,6 +47,8 @@
 | UI | `SubmitDialog.tsx:4,12,25,29-30,43,53,64,67`, `ReviewInbox.tsx:4,12,33,35,39,75-78`, `reviews/api.ts:64-66,71,74`, `NoteHistoryPage.tsx:26,102-110` | 7장 |
 
 ### 2.2 초안 체크포인트
+
+> A-105(2026-11-13): 아래 표의 `notes.DraftCheckpoint` "읽기 전용 보존"은 삭제로 바뀌었다(O-59 해소). 13장 참고.
 
 | 대상 | 파일·심볼 | 처리 |
 |---|---|---|
@@ -141,6 +145,8 @@
 
 ### 3.4 구버전 백업 복원 경로 (`operations/backup.py`)
 
+> **A-105(2026-11-13): 이 절의 복원 변환은 삭제됐다.** 스키마가 다른 백업은 변환하지 않고 거부한다. 13장 참고.
+
 `restore_backup`(`:301`)은 옛 `db.json` 레코드를 지금 모델로 그대로 읽으므로 변환이 하나 더 필요하다. `_upgrade_legacy_collections(records)`를 변환 사슬 **맨 앞**에 넣는다. `catalog.collection` 레코드가 하나라도 있으면 옛 세트로 본다.
 
 | 옛 레코드 | 변환 |
@@ -161,6 +167,8 @@
 마이그레이션과 복원 변환이 같은 규칙을 두 번 구현한다(T30·T31·T32와 같은 구조). 어긋나면 `test_upgrade.sh`의 2A·2B 단언이 잡는다.
 
 ### 3.5 `ops/restore/test_upgrade.sh`에 미치는 영향
+
+> **A-105(2026-11-13): `test_upgrade.sh`·`fingerprint.py`·`read_check.py`·`t36_check.py`는 삭제됐다.** 13장 참고.
 
 - **깨지는 줄:** `:57`(`from apps.catalog.models import Collection as C` — 새 코드에 없음) → `FormulationTable`로, 조건에서 `is_formulation_table=True` 삭제.
 - **그대로 통과해야 하는 것:** `:61`·`:73`의 지문 비교(개정본·**서명**·검토 결정), `read_check.py` 전체(서명 해시·내보내기 Markdown의 옛 서명 포함), `:55`(Manager 행), `:56`·`:58`·`:59`·`:69~71`.
@@ -372,7 +380,7 @@
 
 ## 10. 결정 필요 (O-56 ~ O-60)
 
-**2026-11-13 책임자 답:** O-56 → A-101(㉮ 둘 다 삭제), O-57 → A-102(**㉮ 전부 보관** — 임시 기준 ㉰가 아님), O-58 → A-103(㉮), O-60 → A-104(㉮). O-59는 답이 없어 임시 기준 ㉮(DB·백업에만 보존)로 구현한다.
+**2026-11-13 책임자 답:** O-56 → A-101(㉮ 둘 다 삭제), O-57 → A-102(**㉮ 전부 보관** — 임시 기준 ㉰가 아님), O-58 → A-103(㉮), O-60 → A-104(㉮). O-59는 답이 없어 임시 기준 ㉮(DB·백업에만 보존)로 구현한다. 같은 날 뒤이어 **O-59는 A-105로 해소**됐다: 실제 데이터가 없어 체크포인트 테이블 자체를 지운다(13장).
 
 O-52~O-55는 쓰이지 않은 번호이며 여기서도 쓰지 않는다. 모두 **결정 필요**이고, 답이 없으면 임시 기준으로 구현한다.
 
@@ -381,12 +389,12 @@ O-52~O-55는 쓰이지 않은 번호이며 여기서도 쓰지 않는다. 모두
 | O-56 | **제출할 때 작성자의 서명·암호 재확인**도 없애는가. A-56·A-89의 글자는 "승인 때"이고, 지금 코드는 제출과 승인 둘 다에서 암호를 묻고 서명을 남긴다 | ㉮ 둘 다 없앤다 ㉯ 승인 때만 없애고 제출 때는 남긴다 | **㉮** 회의 취지가 "전자서명 등 부가기능은 뺀다"이고, 누가·언제 제출했는지는 개정본(`submitted_by`·`submitted_at`)과 감사기록에 남는다 | ㉯면 2.1 첫 행과 재인증 서비스·끝점·`REAUTH_REQUIRED`·제출 창 암호 입력을 **남긴다**(삭제 범위가 절반으로 준다) | B1 착수 전 |
 | O-57 | 이미 **종료(`CLOSED`)된 프로젝트**를 어느 상태로 옮기나 | ㉮ 전부 보관 ㉯ 전부 진행 ㉰ 보관하되 처리 안 된 검토가 있는 것만 진행 | **㉰** 종료의 뜻(새 기록 차단)에 가장 가까운 것이 보관이다. 다만 보관은 검토 처리도 막으므로 열린 검토가 있는 프로젝트는 진행으로 두고 목록을 알린다 | ㉮면 열린 검토가 멈춘다(Manager가 복원해야 처리). ㉯면 끝난 프로젝트에 다시 쓸 수 있게 된다. 어느 쪽이든 3.3의 조건 한 줄 | B4 착수 전 |
 | O-58 | 배합표가 아닌 **옛 자료실 묶음에 등록한 배합**(번호만 또는 구성 표)을 어떻게 남기나. 이 배합 버전을 옛 실험 차시·노트가 가리킬 수 있다 | ㉮ 표 없이 읽기 전용으로 남긴다 ㉯ 프로젝트마다 `옛 자료실` 배합표를 만들어 옮긴다 ㉰ 아무도 가리키지 않는 것은 지운다 | **㉮** 기록을 지우지 않고(규칙 10) 번호 충돌·소유자 문제를 만들지 않는다. 새 배합은 배합표에서만 만든다 | ㉯면 개인·연구실 묶음은 프로젝트가 없어 갈 곳을 따로 정해야 하고 표 안 번호 유일 규칙과 부딪힐 수 있다. ㉰는 규칙 10과 어긋나 권하지 않는다 | B5 착수 전 |
-| O-59 | 이미 쌓인 **체크포인트**를 화면이나 API로 다시 볼 수 있어야 하나. 지금도 화면은 없다 | ㉮ DB·백업에만 남긴다 ㉯ 읽기 전용 목록 끝점은 남긴다 ㉰ 화면까지 만든다 | **㉮** 지금까지 화면이 없었고 "승인본 + 최신 작업본이면 충분"(회의)이다. 행은 지우지 않으므로 나중에 열 수 있다 | ㉯면 `list_checkpoints`와 GET 경로만 남긴다(약 10줄). ㉰는 새 화면이라 별도 작업 | B2 착수 전 |
+| O-59 | 이미 쌓인 **체크포인트**를 화면이나 API로 다시 볼 수 있어야 하나. 지금도 화면은 없다. **→ A-105(2026-11-13)로 해소: 테이블 자체 삭제** | ㉮ DB·백업에만 남긴다 ㉯ 읽기 전용 목록 끝점은 남긴다 ㉰ 화면까지 만든다 | **㉮** 지금까지 화면이 없었고 "승인본 + 최신 작업본이면 충분"(회의)이다. 행은 지우지 않으므로 나중에 열 수 있다 | ㉯면 `list_checkpoints`와 GET 경로만 남긴다(약 10줄). ㉰는 새 화면이라 별도 작업 | B2 착수 전 |
 | O-60 | 묶음을 하나로 합칠 때 **코드가 같은 원료**가 둘 이상이면 | ㉮ 둘 다 남기고 뒤의 것 코드에 옛 묶음 이름을 붙인다 ㉯ 하나로 합친다(로트·문서·배합 구성을 한쪽으로 옮김) ㉰ 코드 중복을 허용한다 | **㉮** 서로 다른 원료일 수 있어 자동으로 합치지 않는다. 코드를 바꾼 건은 감사기록에 남고, 과거 스냅샷의 글자는 그대로다 | ㉯는 같은 원료라는 사람의 확인이 필요해 이관에서 할 수 없다(화면에서 병합하는 별도 기능). ㉰면 DB 유일 제약 없이 새 등록만 서비스가 막는다 | B5 착수 전 |
 
 ## 11. D-41 요약 (설계 제안, 결정 기록에 옮길 문장)
 
-T36(A-56·A-89) 구현 모델: ① `Collection`은 배합표가 아닌 행·묶음 전용 열을 걷어 낸 뒤 **제자리에서 `FormulationTable`로 이름을 바꾼다**(행 ID·`Formulation` FK 값·URL·감사기록 `resource_id` 불변, `table_*` 열 이름 유지). `Formulation.collection` → `table`(NULL 허용) ② 원료·문서·템플릿·원본의 `collection` FK 삭제 = 연구실 공통 하나. 권한 대상은 `SYSTEM`, 규칙 판정은 그대로(정책 버전 `2026-11-13.1`) ③ 원료 코드 연구실 유일, 겹치면 뒤의 것에 옛 묶음 이름을 붙임(O-60) ④ 기본 템플릿은 연구실에 하나, 지정은 Manager, 이관은 LAB 묶음의 것만 ⑤ `실험 첨부` 묶음 → `Asset.for_experiment` ⑥ 배합표 아닌 묶음의 배합은 `table = NULL` 읽기 전용(O-58), `POST /formulations` 삭제 ⑦ 서명·재인증: 제출·승인 모두 생성·검사 삭제(O-56), `InternalAttestation`·`AuthenticationEvent` 테이블과 읽는 코드는 그대로, 개정본 응답에 `decisions` 추가 ⑧ 체크포인트: 생성·목록·복원 삭제, `DraftCheckpoint` 테이블 그대로, 화면·API 없음(O-59) ⑨ 복사: 1~20개, 노트별 독립 처리·감사, 응답 `items`·`skipped` ⑩ `CLOSED`: 모두 `ARCHIVED`(A-102), `ProjectMembership`·`ExportJob.mode`·grant 범위 `COLLECTION` 삭제 ⑪ `MeasurementResult.metric_name`·`unit`은 남긴다(D-37 ⑥의 "T36에서 삭제"를 하지 않음) ⑫ 마이그레이션 7개, `catalog/0008`·`projects/0004`·`templates/0002`·`assets/0002`는 되돌릴 수 없음, 구버전 백업 복원은 `_upgrade_legacy_collections`가 같은 규칙으로 변환.
+T36(A-56·A-89) 구현 모델: ① `Collection`은 배합표가 아닌 행·묶음 전용 열을 걷어 낸 뒤 **제자리에서 `FormulationTable`로 이름을 바꾼다**(행 ID·`Formulation` FK 값·URL·감사기록 `resource_id` 불변, `table_*` 열 이름 유지). `Formulation.collection` → `table`(NULL 허용) ② 원료·문서·템플릿·원본의 `collection` FK 삭제 = 연구실 공통 하나. 권한 대상은 `SYSTEM`, 규칙 판정은 그대로(정책 버전 `2026-11-13.1`) ③ 원료 코드 연구실 유일, 겹치면 뒤의 것에 옛 묶음 이름을 붙임(O-60) ④ 기본 템플릿은 연구실에 하나, 지정은 Manager, 이관은 LAB 묶음의 것만 ⑤ `실험 첨부` 묶음 → `Asset.for_experiment` ⑥ 배합표 아닌 묶음의 배합은 `table = NULL` 읽기 전용(O-58), `POST /formulations` 삭제 ⑦ 서명·재인증: 제출·승인 모두 생성·검사 삭제(O-56), `InternalAttestation`·`AuthenticationEvent` 테이블과 읽는 코드는 그대로(→ A-105: `InternalAttestation` 테이블·읽는 코드·응답 `attestations` 삭제, `AuthenticationEvent`는 유지), 개정본 응답에 `decisions` 추가 ⑧ 체크포인트: 생성·목록·복원 삭제, `DraftCheckpoint` 테이블 그대로, 화면·API 없음(O-59)(→ A-105: 테이블 삭제, O-59 해소) ⑨ 복사: 1~20개, 노트별 독립 처리·감사, 응답 `items`·`skipped` ⑩ `CLOSED`: 모두 `ARCHIVED`(A-102), `ProjectMembership`·`ExportJob.mode`·grant 범위 `COLLECTION` 삭제 ⑪ `MeasurementResult.metric_name`·`unit`은 남긴다(D-37 ⑥의 "T36에서 삭제"를 하지 않음) ⑫ 마이그레이션 7개, `catalog/0008`·`projects/0004`·`templates/0002`·`assets/0002`는 되돌릴 수 없음, 구버전 백업 복원은 `_upgrade_legacy_collections`가 같은 규칙으로 변환(→ A-105: 복원 변환 삭제, 스키마가 다른 백업은 거부).
 
 책임자가 정한 것은 A-56·A-89의 문장뿐이고 위는 이 제안의 해석이다. 특히 ①의 방식(이름 바꾸기), ⑤, ⑨의 상한 20, ⑪은 틀리면 각각 한 곳만 바꾸면 된다.
 
@@ -394,11 +402,11 @@ T36(A-56·A-89) 구현 모델: ① `Collection`은 배합표가 아닌 행·묶�
 
 | 위험 | 완화 |
 |---|---|
-| `catalog/0008`이 되돌릴 수 없고 다섯 모델의 FK를 한 번에 건드린다 | 적용 전 백업 필수. 단계 4에서 남은 참조가 있으면 실패시킨다. SQLite·PostgreSQL 둘 다에서 `test_upgrade.sh` 2A |
-| 마이그레이션과 복원 변환이 같은 규칙을 두 번 구현한다 | 3.5의 단언을 2A·2B에 똑같이 건다 |
+| `catalog/0008`이 되돌릴 수 없고 다섯 모델의 FK를 한 번에 건드린다 | 적용 전 백업 필수. 단계 4에서 남은 참조가 있으면 실패시킨다. SQLite·PostgreSQL 둘 다에서 `test_upgrade.sh` 2A(→ A-105: `test_upgrade.sh` 삭제, `test_t36_migrations.py`가 확인) |
+| 마이그레이션과 복원 변환이 같은 규칙을 두 번 구현한다 | 3.5의 단언을 2A·2B에 똑같이 건다(→ A-105: 복원 변환 삭제로 해당 없음) |
 | `RenameModel`이 PostgreSQL에서 제약·색인 이름을 남긴다(옛 이름 `catalog_collection_…`) | 동작에는 영향이 없다. `ELN_TEST_PG=1`로 전체 회귀를 돌려 확인하고, 이름 정리는 하지 않는다 |
 | 서명을 없앤 뒤 "누가 승인했나"의 근거가 약해진다 | `ReviewDecision`(불변)·감사기록·개정본 해시는 그대로다. 이름 스냅샷이 없어 표시명은 지금 값이라는 점을 5.1·데이터 모델에 적는다 |
-| 옛 서명·체크포인트가 실수로 지워진다 | 테이블·모델을 건드리지 않고(0장), 지문 비교와 행 수 단언(3.5 ⑤)으로 지킨다 |
+| 옛 서명·체크포인트가 실수로 지워진다 | 테이블·모델을 건드리지 않고(0장), 지문 비교와 행 수 단언(3.5 ⑤)으로 지킨다(→ A-105: 실제 데이터가 없어 일부러 지웠다) |
 | `for_experiment`를 클라이언트가 보낸다 → 전원 공개 원본을 초안 실험에 붙이거나 그 반대 | 연결 끝점이 `for_experiment=True`만 받는다(5.6). 기존 Asset의 값은 올리기로 바뀌지 않는다 |
 | 원본 목록이 묶음 없이 한 목록이 된다 | 상한 200·검색어 하나(5.6). 그 이상은 범위 밖 |
 | 복사 상한을 풀면 한 번에 많은 내용이 나간다 | 상한 20, 노트마다 감사기록, 원본 바이트 미포함, 휴대폰 거부는 그대로(D-20의 나머지 유지) |
@@ -431,3 +439,4 @@ T36(A-56·A-89) 구현 모델: ① `Collection`은 배합표가 아닌 행·묶�
 | 2026-11-13 | 백엔드 3.1·3.2 | 3.2가 "RunPython은 되돌림 없음(reverse 미지정)"이라 했지만 구현은 `RunPython.noop`을 reverse로 둔다. 되돌리면 스키마(열·제약·`ProjectMembership` 표)만 옛 모양으로 돌아가고 데이터는 돌아오지 않는다: `CLOSED`였던 프로젝트는 `ARCHIVED`로, 정리된 원료 코드와 지워진 묶음·참여자 행은 그대로다. 되돌릴 수 없는 마이그레이션이라는 판단은 같고(백업으로 복구), 이 reverse는 시험 DB를 옛 상태로 만들기 위한 것이다(`test_t36_migrations.py`). `projects/0004`의 쓰지 않는 `reviews`·`notes` 의존은 뺐다 |
 | 2026-11-13 | 백엔드 3.4 | 복구 검증이 건수 비교에서 빼는 감사기록은 `actor`가 없고 `request_id`가 정확히 `migration:t36`이며 action이 `material.code_deduplicated`·`project.lifecycle_changed`인 것뿐이다(`request_id`는 클라이언트 헤더 값이라 접두사로는 거르지 않는다) |
 | 2026-11-13 | 백엔드 5.3·5.6 | 복사는 감사기록을 쓰기 전에 모든 `note_ids`를 UUID로 검사·정규화하고(중복도 정규화한 값으로 판정) 형식이 잘못되면 어떤 노트도 감사하지 않고 422다. 기본 템플릿 지정은 대상 행을 잠그고 `active`를 잠금 안에서 확인하며, 동시 지정으로 유일 제약이 걸리면 409다. 개정본 목록의 `decisions`는 한 번의 조회로 모은다 |
+| 2026-11-13 | A-105(PR #18) | 책임자 답("구버전 데이터는 내가 입력한 게 없어. 지워도 돼")으로 **구버전 데이터 호환을 지원하지 않는다.** ① `operations/backup.py`의 옛 형식 변환 `_upgrade_legacy_*` 5개 삭제 — 스키마가 다른 백업은 변환하지 않고 거부한다(3.4 무효, 3.4의 `restore_verify` 건수 보정 편차도 해당 없음) ② `ops/restore/test_upgrade.sh`·`fingerprint.py`·`read_check.py`·`t36_check.py`와 CI 단계, `tests/integration/test_backup_legacy.py` 삭제(3.5 무효, AT-143 폐지) ③ `reviews.InternalAttestation`·`notes.DraftCheckpoint` 모델·테이블 삭제(마이그레이션 `reviews/0002_delete_internalattestation`·`notes/0006_delete_draftcheckpoint`)와 읽는 코드 삭제 — 개정본 응답 `attestations`, 내보내기 옛 서명 블록·`## 내부 확인 서명` 절, 이력 화면 `내부 확인 서명(이전 기록)`. 1장 범위 밖·2.1·2.2·5.1·5.5·7장 ④의 "보존"은 무효, O-59 해소, AT-031·AT-138 폐지. `ReviewDecision`·`AuthenticationEvent`는 유지 ④ T36 마이그레이션 7개는 그대로 둔다(빈 DB에서 실행). 되돌릴 수 없는 마이그레이션 경고·옛 `CLOSED` 프로젝트 복원 안내는 실제 데이터가 없어 해당 없음 ⑤ 범위 밖: T32 이전 옛 노트 읽기 경로(프로젝트에 묶인 옛 노트, `legacy_formulation`, `PAM-0001` 번호)는 남긴다 — 별도 판단 |
