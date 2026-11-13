@@ -39,8 +39,7 @@ async function submitFromCard(page: Page, reviewer: string) {
   const dialog = page.getByRole("dialog", { name: "제출 확인" });
 
   await dialog.getByLabel("검토자").selectOption({ label: reviewer });
-  await dialog.getByLabel("암호 재확인").fill(E2E_USER.password);
-  await dialog.getByRole("button", { name: "확인하고 제출" }).click();
+  await dialog.getByRole("button", { name: "제출", exact: true }).click();
 }
 
 // T32 / AT-123: 목록 → 새 보고서 → 실험 발췌 → 포함한 실험 → 제출 검사 → 목록·찾기 → 승인 → 정정 V2
@@ -146,7 +145,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   const member = await (await browser.newContext()).newPage();
 
   await loginAs(member, E2E_MEMBER);
-  await decideVia(member, no, "APPROVE", E2E_MEMBER.password);
+  await decideVia(member, no, "APPROVE");
   await page.reload(); // 목록은 열 때 읽으므로 승인 뒤 다시 연다
   await page.getByRole("link", { name: `${no} 정정` }).click();
   await page.getByRole("article").getByLabel("정정 사유").fill("수치 보완");

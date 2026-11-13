@@ -31,23 +31,20 @@ export async function apiCall(page: Page, method: string, path: string, body?: J
   );
 }
 
-export async function submitVia(page: Page, noteId: string, version: number, reviewerId: string, password: string) {
-  const auth = (await apiCall(page, "POST", "/auth/reauthenticate", { password })).json.data.auth_event_id;
-
+export async function submitVia(page: Page, noteId: string, version: number, reviewerId: string) {
   const res = await apiCall(page, "POST", `/notes/${noteId}/submissions`, {
-    expected_draft_version: version, reviewer_id: reviewerId, auth_event_id: auth, statement_version: "submit-v1",
+    expected_draft_version: version, reviewer_id: reviewerId,
   });
 
   expect(res.status).toBe(201);
 }
 
-export async function decideVia(page: Page, prefix: string, decision: "APPROVE" | "RETURN", password: string) {
+export async function decideVia(page: Page, prefix: string, decision: "APPROVE" | "RETURN") {
   const inbox = (await apiCall(page, "GET", "/reviews")).json.data;
   const item = inbox.find((i: { display_number: string }) => i.display_number.startsWith(prefix));
-  const auth = decision === "APPROVE" ? (await apiCall(page, "POST", "/auth/reauthenticate", { password })).json.data.auth_event_id : null;
 
   const res = await apiCall(page, "POST", `/reviews/${item.id}/decisions`, {
-    expected_review_version: item.row_version, target_revision_id: item.revision_id, decision, reason: decision === "RETURN" ? "근거 보완" : "", auth_event_id: auth,
+    expected_review_version: item.row_version, target_revision_id: item.revision_id, decision, reason: decision === "RETURN" ? "근거 보완" : "",
   });
 
   expect(res.status).toBe(200);

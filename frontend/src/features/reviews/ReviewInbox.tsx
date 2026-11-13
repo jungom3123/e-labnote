@@ -1,7 +1,7 @@
 import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
-import { decide, experimentsLine, getReview, InboxItem, listInbox, reauthenticate, ReviewDetail } from "./api";
+import { decide, experimentsLine, getReview, InboxItem, listInbox, ReviewDetail } from "./api";
 
 const RESULT_STATUS = new Map(Object.entries({ IN_PROGRESS: "진행 중", WAITING: "결과 대기", DONE: "완료", STOPPED: "중단", "": "선택 안 함" }));
 
@@ -9,7 +9,6 @@ const RESULT_STATUS = new Map(Object.entries({ IN_PROGRESS: "진행 중", WAITIN
 export function ReviewInbox() {
   const [items, setItems] = useState<InboxItem[]>([]);
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
-  const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
@@ -30,13 +29,11 @@ export function ReviewInbox() {
     setError("");
 
     try {
-      const auth = decision === "APPROVE" ? await reauthenticate(password) : null;
       await decide(detail.id, {
-        expected_review_version: detail.row_version, target_revision_id: detail.revision.id, decision, reason, auth_event_id: auth,
+        expected_review_version: detail.row_version, target_revision_id: detail.revision.id, decision, reason,
       });
       setResult(decision === "APPROVE" ? "승인했습니다." : "반려했습니다.");
       setDetail(null);
-      setPassword("");
       setReason("");
       await reload();
     } catch (e) {
@@ -72,10 +69,8 @@ export function ReviewInbox() {
           )}
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
-          <p style={{ margin: 0 }}>{detail.statement}</p>
-          <label>암호 재확인 <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>
-            <button className="primary" onClick={() => submit("APPROVE")} disabled={!password}>승인</button>
+            <button className="primary" onClick={() => submit("APPROVE")}>승인</button>
             <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
             <button className="danger" onClick={() => submit("RETURN")} disabled={!reason.trim()}>반려</button>
           </div>

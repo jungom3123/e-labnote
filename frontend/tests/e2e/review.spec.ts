@@ -16,17 +16,13 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없습니다" }).check();
   await card.getByLabel("결과 요약").fill("1200 cP");
 
-  // 제출: 필수 확인·검토자·재인증
+  // 제출: 필수 확인·검토자(암호 재확인 없음, A-101)
   await card.getByRole("button", { name: "제출" }).click();
   const dialog = writerPage.getByRole("dialog", { name: "제출 확인" });
-  await expect(dialog).toContainText("이 버전의 기록과 첨부를 확인하고 제출합니다");
+  await expect(dialog.getByLabel("암호 재확인")).toHaveCount(0);
   await expect(dialog).toContainText(no);
   await dialog.getByLabel("검토자").selectOption({ label: `${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
-  await dialog.getByLabel("암호 재확인").fill("wrong-password");
-  await dialog.getByRole("button", { name: "확인하고 제출" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("로그인 정보를 확인하세요");
-  await dialog.getByLabel("암호 재확인").fill(E2E_USER.password);
-  await dialog.getByRole("button", { name: "확인하고 제출" }).click();
+  await dialog.getByRole("button", { name: "제출", exact: true }).click();
   await expect(card).toContainText("제출됨 · v1 검토 대기");
   await expect(card.getByLabel("제목", { exact: true })).toHaveCount(0); // 제출본은 직접 수정하지 않는다
 
@@ -38,8 +34,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const review = reviewerPage.getByRole("region", { name: "검토 대상" });
   await expect(review).toContainText("점도 측정 결과");
   await expect(review).toContainText("1200 cP");
-  await expect(review).toContainText("이 버전을 검토했습니다");
-  await review.getByLabel("암호 재확인").fill(E2E_MEMBER.password);
+  await expect(review.getByLabel("암호 재확인")).toHaveCount(0);
   await review.getByRole("button", { name: "승인" }).click();
   await expect(reviewerPage.getByRole("status", { name: "검토 결과" })).toHaveText("승인했습니다.");
 

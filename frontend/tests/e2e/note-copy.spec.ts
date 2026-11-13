@@ -18,8 +18,8 @@ test("확정 노트를 새 실험으로 복제하면 새 노트 번호가 생기
     no_experiments: true,
   })).json.data;
 
-  await submitVia(writer, created.note_id, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, created.draft.display_number, "APPROVE", E2E_MEMBER.password);
+  await submitVia(writer, created.note_id, saved.draft_version, m.id);
+  await decideVia(member, created.draft.display_number, "APPROVE");
 
   await writer.goto(`/#/notes/${created.note_id}`);
   await writer.getByText("이 노트를 바탕으로 새 노트 만들기").click();

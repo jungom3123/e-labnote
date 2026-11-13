@@ -15,7 +15,7 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
     no_experiments: true,
   })).json.data;
 
-  await submitVia(writer, c.note_id, s.draft_version, m.id, E2E_USER.password);
+  await submitVia(writer, c.note_id, s.draft_version, m.id);
 
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);

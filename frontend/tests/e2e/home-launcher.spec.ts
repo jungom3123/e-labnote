@@ -153,7 +153,7 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
     no_experiments: true,
   })).json.data;
 
-  await submitVia(writer, c.note_id, s.draft_version, m.id, E2E_USER.password);
+  await submitVia(writer, c.note_id, s.draft_version, m.id);
 
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);

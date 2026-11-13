@@ -6,6 +6,8 @@ export type Reviewer = { id: string; login_name: string; display_name: string };
 
 export type Attestation = { kind: string; actor_name: string; statement: string; occurred_at: string; content_hash: string };
 
+export type ReviewDecisionRow = { decision: string; actor_id: string; actor_name: string; at: string; reason: string };
+
 export type Revision = {
   id: string;
   name?: string;
@@ -15,6 +17,7 @@ export type Revision = {
   review_status: string | null;
   amendment_reason: string;
   attestations: Attestation[];
+  decisions?: ReviewDecisionRow[];
   snapshot?: Snapshot;
 };
 
@@ -59,19 +62,15 @@ export function experimentsLine(s: Snapshot): string {
 
 export type InboxItem = { id: string; row_version: number; display_number: string; revision_no: number; revision_id: string; name?: string; title: string; project_code: string; submitted_by: string };
 
-export type ReviewDetail = { id: string; status: string; row_version: number; statement: string; revision: Revision };
-
-/** 서명 직전 재인증(5분 유효). 암호는 서명 기록에 남지 않는다. */
-export const reauthenticate = (password: string) =>
-  api.post<{ auth_event_id: string }>("/auth/reauthenticate", { password }).then((r) => r.auth_event_id);
+export type ReviewDetail = { id: string; status: string; row_version: number; revision: Revision };
 
 // 프로젝트 없는 보고서(T32)용 경로는 /reviewers(명세 5.5: 구현자가 정함 — 백엔드와 맞출 것). 옛 노트는 기존 경로
 export const listReviewers = (projectId: string | null) => api.get<Reviewer[]>(projectId ? `/projects/${projectId}/reviewers` : "/reviewers");
 
-export type Submission = { expected_draft_version: number; reviewer_id: string; auth_event_id: string; statement_version: string };
+export type Submission = { expected_draft_version: number; reviewer_id: string };
 
 export type Decision = {
-  expected_review_version: number; target_revision_id: string; decision: "APPROVE" | "RETURN"; reason: string; auth_event_id: string | null;
+  expected_review_version: number; target_revision_id: string; decision: "APPROVE" | "RETURN"; reason: string;
 };
 
 export const submitNote = (noteId: string, body: Submission) =>

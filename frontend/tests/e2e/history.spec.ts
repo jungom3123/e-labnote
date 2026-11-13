@@ -20,12 +20,12 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
     no_experiments: true,
   })).json.data;
 
-  await submitVia(writer, noteId, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, created.draft.display_number, "RETURN", E2E_MEMBER.password);
+  await submitVia(writer, noteId, saved.draft_version, m.id);
+  await decideVia(member, created.draft.display_number, "RETURN");
   const resumed = (await apiCall(writer, "POST", `/notes/${noteId}/resume-returned`, {})).json.data;
   saved = (await apiCall(writer, "PATCH", `/notes/${noteId}/draft`, { __ifMatch: resumed.etag, result_summary: "1250 cP" })).json.data;
-  await submitVia(writer, noteId, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, created.draft.display_number, "APPROVE", E2E_MEMBER.password);
+  await submitVia(writer, noteId, saved.draft_version, m.id);
+  await decideVia(member, created.draft.display_number, "APPROVE");
 
   // 작성자: 이력 화면
   await writer.goto(`/#/notes/${noteId}`);
@@ -35,8 +35,9 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await expect(list).toContainText("v2 · 승인");
   const current = writer.getByRole("region", { name: "선택한 개정본" });
   await expect(current).toContainText("1250 cP");
-  await expect(current).toContainText("작성자 확인 · 시험연구원");
-  await expect(current).toContainText("검토 확인 · 시험구성원");
+  // T36(A-101): 새 개정본은 서명 대신 검토 결정(승인자·시각)을 보인다
+  await expect(current.getByRole("list", { name: "검토 결정" })).toContainText("승인 · 시험구성원");
+  await expect(current).not.toContainText("내부 확인 서명");
   await writer.getByLabel("비교 기준").selectOption({ label: "v1" });
   await writer.getByLabel("비교 대상").selectOption({ label: "v2" });
   await writer.getByRole("button", { name: "비교" }).click();
