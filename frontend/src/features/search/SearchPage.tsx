@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError } from "../../api/client";
-import { copyLinks, noteUrl } from "../clipboard/copy";
+import { copyLinks, copyNotes, noteUrl } from "../clipboard/copy";
 import { listProjects, Project } from "../projects/api";
 
 type Item = {
@@ -23,7 +23,7 @@ const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 �
 const MATCH = new Map(Object.entries({ CODE: "번호 일치", PARTIAL_CODE: "번호 일부", TITLE: "제목", TEXT: "본문" }));
 
 /** 통합 검색: 번호 정확 일치 우선. 권한 없는 기록은 결과·개수·자동완성에 나오지 않는다. */
-export function SearchPage() {
+export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -78,7 +78,7 @@ export function SearchPage() {
       {result && (
         <section aria-label="검색 결과">
           <p role="status">총 {result.total}건</p>
-          <LinkCopyBar items={result.items} picked={picked} />
+          <LinkCopyBar items={result.items} picked={picked} reviewOnly={reviewOnly} />
           <ol>
             {result.items.map((i) => (
               <li key={i.id}>
@@ -104,8 +104,9 @@ export function SearchPage() {
 }
 
 // 여러 노트의 링크를 한 번에 복사한다(모바일 포함). 링크는 접근권한을 주지 않는다.
-function LinkCopyBar({ items, picked }: { items: Item[]; picked: Set<string> }) {
+function LinkCopyBar({ items, picked, reviewOnly }: { items: Item[]; picked: Set<string>; reviewOnly: boolean }) {
   const [done, setDone] = useState("");
+  const [fail, setFail] = useState("");
   const ids = [...new Set(items.filter((i) => i.note_id && picked.has(i.note_id)).map((i) => i.note_id!))];
 
   return (
@@ -113,7 +114,14 @@ function LinkCopyBar({ items, picked }: { items: Item[]; picked: Set<string> }) 
       <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`노트 ${ids.length}개 링크를 복사했습니다.`))}>
         선택한 노트 링크 복사
       </button>
+      {!reviewOnly && (["TEXT", "IMAGE"] as const).map((f) => (
+        <button key={f} disabled={!ids.length || ids.length > 20} title={ids.length > 20 ? "한 번에 20개까지 복사할 수 있습니다." : undefined}
+          onClick={() => { setDone(""); setFail(""); copyNotes(ids, f).then((r) => setDone(`노트 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(e instanceof ApiError ? e.message : String(e))); }}>
+          {f === "TEXT" ? "텍스트 복사" : "이미지 복사"}
+        </button>
+      ))}
       {done && <span aria-live="polite">{done}</span>}
+      {fail && <span role="alert">{fail}</span>}
     </div>
   );
 }

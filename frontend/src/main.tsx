@@ -148,7 +148,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
     if (h === "#/notifications") return <NotificationsPage />;
 
-    if (h === "#/search") return <SearchPage />;
+    if (h === "#/search") return <SearchPage reviewOnly={reviewOnly} />;
 
     if (h.startsWith("#/notes/")) {
       const [noteId, , revisionId] = h.slice("#/notes/".length).split("/");

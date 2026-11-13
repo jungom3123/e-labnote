@@ -1,6 +1,8 @@
 import { api, newRequestKey } from "../../api/client";
 
-type Clip = { note_id: string; format: "TEXT" | "IMAGE"; revision_no: number | null; lines: string[]; text: string; link: string };
+type ClipItem = { note_id: string; revision_no: number | null; lines: string[]; text: string; link: string };
+
+type Clip = { format: "TEXT" | "IMAGE"; items: ClipItem[]; skipped: string[] };
 
 export const noteUrl = (noteId: string, revisionId?: string) =>
   `${location.origin}/#/notes/${noteId}${revisionId ? `/revisions/${revisionId}` : ""}`;
@@ -8,15 +10,15 @@ export const noteUrl = (noteId: string, revisionId?: string) =>
 /** 여러 노트 링크를 한 번에 복사한다. 링크는 접근권한을 주지 않는다(FR-015). */
 export const copyLinks = (urls: string[]) => navigator.clipboard.writeText(urls.join("\n"));
 
-/** 텍스트·이미지는 한 번에 노트 하나. 내용은 서버가 권한을 검사해 만들고 감사기록을 남긴다(D-20). */
-export async function copyNote(noteId: string, format: "TEXT" | "IMAGE", revisionId?: string) {
-  const clip = await api.post<Clip>("/notes/clipboard", { note_ids: [noteId], format, revision_id: revisionId ?? null }, newRequestKey());
-  const text = `${clip.text}\n링크: ${location.origin}/${clip.link}`;
+/** 텍스트·이미지는 한 번에 1~20개 노트. 내용은 서버가 권한을 검사해 만들고 감사기록을 남긴다(D-20). 볼 수 없어 빠진 노트 수를 돌려준다. */
+export async function copyNotes(noteIds: string[], format: "TEXT" | "IMAGE", revisionId?: string): Promise<{ copied: number; skipped: number }> {
+  const clip = await api.post<Clip>("/notes/clipboard", { note_ids: noteIds, format, revision_id: revisionId ?? null }, newRequestKey());
+  const text = clip.items.map((i) => `${i.text}\n링크: ${location.origin}/${i.link}`).join("\n\n");
 
-  if (format === "TEXT") return navigator.clipboard.writeText(text);
-  const blob = await render(text.split("\n"));
+  if (format === "TEXT") await navigator.clipboard.writeText(text);
+  else await navigator.clipboard.write([new ClipboardItem({ "image/png": await render(text.split("\n")) })]);
 
-  return navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  return { copied: clip.items.length, skipped: clip.skipped.length };
 }
 
 // 외부 라이브러리 없이 캔버스에 줄 단위로 그린다. 긴 줄은 폭에 맞춰 접는다.
