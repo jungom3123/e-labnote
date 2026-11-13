@@ -407,4 +407,12 @@ T36(A-56·A-89) 구현 모델: ① `Collection`은 배합표가 아닌 행·묶�
 
 ## 13. 구현 편차
 
-(구현 중 이 명세와 달라진 점을 날짜와 함께 적는다. 지금은 비어 있다.)
+(구현 중 이 명세와 달라진 점을 날짜와 함께 적는다.)
+
+| 날짜 | 영역 | 편차 |
+|---|---|---|
+| 2026-11-13 | 프론트 ⑧ | 실험 첨부 올리기(`experiments/api.ts uploadAttachment`)는 `/assets/uploads`가 아니라 `POST /experiments/{id}/attachment-uploads {filename, byte_size}`를 쓰고 묶음 ID를 받지 않는다. 프론트는 바꾸지 않았다. 백엔드가 이 끝점 안에서 `Asset.for_experiment=True`를 지정해야 한다 |
+| 2026-11-13 | 프론트 ⑪ | `ExportPanel`에는 `mode`를 보내거나 보이는 줄이 없다. 변경 없음 |
+| 2026-11-13 | 프론트 ⑧ | 원료 목록은 검색어 입력 없이 `GET /materials` 전체를 보인다(5.6의 "검색어 하나"는 만들지 않음). 옛 자료실 배합 목록은 `버전 추가` 버튼도 없는 순수 읽기 전용 |
+| 2026-11-13 | 프론트 ⑥ | `SearchPage`가 검토 전용 여부를 알아야 해서 `reviewOnly` prop을 추가하고 `main.tsx`에서 넘긴다 |
+| 2026-11-13 | 프론트 ⑨ | `TemplatesPage`에 `isManager` prop을 추가(`rolesOf(caps).manager`)해 `기본으로 지정` 버튼을 Manager에게만 보인다 |
