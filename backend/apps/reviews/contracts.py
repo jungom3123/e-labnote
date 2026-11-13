@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
 from uuid import UUID
 
 
@@ -9,4 +8,3 @@ class ReviewDecisionInput:
     target_revision_id: UUID
     decision: str  # APPROVE/RETURN
     reason: str = ""
-    auth_event_id: Optional[UUID] = None

@@ -4,7 +4,7 @@ from django.db import connection
 
 from tests.concurrency.test_draft_conflicts import _parallel, pg_only
 from tests.conftest import actor_for, meta
-from tests.integration.test_submission import complete_draft, decide, grant, open_review, reauth, submit
+from tests.integration.test_submission import complete_draft, decide, grant, open_review, submit
 
 
 @pytest.fixture
@@ -45,17 +45,15 @@ def test_reviewer_cannot_approve_after_target_changed(world):
 @pg_only
 @pytest.mark.django_db(transaction=True)
 def test_parallel_double_approval_applies_once(world):
-    from apps.reviews.models import InternalAttestation, ReviewDecision
+    from apps.reviews.models import ReviewDecision
 
     v = complete_draft(world)
     rev = submit(world, v)
     review = open_review(rev.id)
-    auths = [reauth(world.reviewer) for _ in range(4)]
-    results = _parallel(4, lambda i: decide(world, review.id, rev.id, auth=auths[i]))
+    results = _parallel(4, lambda i: decide(world, review.id, rev.id))
     assert sum(r[0] == "ok" for r in results) == 1, results
     assert all(getattr(r[1], "status", None) == 409 for r in results if r[0] == "err")
     assert ReviewDecision.objects.filter(review_request=review).count() == 1
-    assert InternalAttestation.objects.filter(note_revision_id=rev.id, kind="REVIEW_APPROVE").count() == 1
 
 
 @pg_only
@@ -64,8 +62,7 @@ def test_parallel_submissions_create_one_revision(world):
     from apps.notes.models import NoteRevision
 
     v = complete_draft(world)
-    auths = [reauth(world.writer) for _ in range(4)]
-    results = _parallel(4, lambda i: submit(world, v, auth=auths[i]))
+    results = _parallel(4, lambda i: submit(world, v))
     assert sum(r[0] == "ok" for r in results) == 1, results
     assert NoteRevision.objects.filter(note_id=v.note_id).count() == 1
     assert connection.vendor == "postgresql"

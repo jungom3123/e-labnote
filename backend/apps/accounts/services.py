@@ -17,7 +17,7 @@ from apps.audit.services import append_event
 from apps.core.auth import actor_of
 from apps.core.contracts import ActorContext, CommandMeta, LoginInput, MutationResult, ResourceRef
 from apps.core.errors import (
-    AuthenticationFailedError, DomainError, ReauthRequiredError, InvalidTokenError, NotFoundError,
+    AuthenticationFailedError, DomainError, InvalidTokenError, NotFoundError,
     RateLimitedError, StateConflictError, ValidationFailedError,
 )
 from apps.core.idempotency import run_once
@@ -63,43 +63,6 @@ def authenticate_user(request, login_input: LoginInput, meta: CommandMeta) -> Ac
     actor = actor_of(request)
     append_event(actor, "auth.login", _user_ref(user.id), meta)
     return actor
-
-
-REAUTH_WINDOW = dt.timedelta(minutes=5)  # D-09 초기안
-
-
-def reauthenticate(actor: ActorContext, password: str, meta: CommandMeta) -> UUID:
-    """현재 세션 사용자의 암호를 다시 확인하고 서명용 인증 이벤트를 발급한다."""
-    from apps.accounts.models import AuthenticationEvent
-
-    limit, window = settings.LOGIN_RATE_LIMIT
-    fail_key = f"reauth-fail:{actor.user_id}"
-    if cache.get(fail_key, 0) >= limit:
-        raise RateLimitedError()
-    user = User.objects.filter(id=actor.user_id, is_active=True).first()
-    if user is None or not user.check_password(password or ""):
-        cache.set(fail_key, cache.get(fail_key, 0) + 1, window)
-        raise AuthenticationFailedError()
-    cache.delete(fail_key)
-    event = AuthenticationEvent.objects.create(user=user, kind="REAUTH", session_key=actor.session_id)
-    append_event(actor, "auth.reauthenticated", _user_ref(user.id), meta)
-    return event.id
-
-
-def verify_reauth(actor: ActorContext, auth_event_id) -> UUID:
-    """같은 사용자·같은 세션의 5분 이내 재인증만 서명 근거로 인정한다."""
-    from django.utils import timezone
-
-    from apps.accounts.models import AuthenticationEvent
-
-    try:
-        event = AuthenticationEvent.objects.filter(id=UUID(str(auth_event_id))).first()
-    except ValueError:
-        event = None
-    if (event is None or event.user_id != actor.user_id or event.kind != "REAUTH"
-            or event.session_key != actor.session_id or timezone.now() - event.occurred_at > REAUTH_WINDOW):
-        raise ReauthRequiredError()
-    return event.id
 
 
 def issue_password_token(user: User) -> dict:

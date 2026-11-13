@@ -18,7 +18,6 @@ class ActorContext:
     session_id: str
     mode: SessionMode
     authz_epoch: int
-    auth_event_id: Optional[UUID] = None
 
 
 @dataclass(frozen=True)

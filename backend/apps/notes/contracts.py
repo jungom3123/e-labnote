@@ -26,8 +26,6 @@ def etag_of(note_id, version: int) -> str:
 class SubmitInput:
     expected_draft_version: int
     reviewer_id: UUID
-    auth_event_id: Optional[UUID]
-    statement_version: str
 
 
 # 의사표시 문구 버전. 문구를 바꾸면 새 버전을 추가하고 옛 버전은 서명 기록 해석용으로 남긴다.

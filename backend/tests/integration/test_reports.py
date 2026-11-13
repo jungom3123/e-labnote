@@ -6,7 +6,7 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from tests.conftest import actor_for, meta, new_experiment
-from tests.integration.test_submission import both_roles, decide, reauth, submit, world  # noqa: F401
+from tests.integration.test_submission import both_roles, decide, submit, world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 DAY = dt.date(2026, 11, 11)
@@ -540,7 +540,7 @@ def test_submit_with_experiment_snapshot_schema2_and_amend_name(world):
     review = world.reviewer
     from apps.reviews.models import ReviewRequest
 
-    decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id, auth=reauth(review))
+    decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id)
     from apps.notes import submission
 
     amended = submission.start_amendment(actor_for(world.writer), v.note_id, rev.id, meta("정정"))

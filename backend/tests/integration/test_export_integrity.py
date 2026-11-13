@@ -55,7 +55,7 @@ def test_export_contents_are_fixed_at_request_time(world):
     body = z.read(manifest["revisions"][0]["path"]).decode()
     assert "원래 결과 1200" in body and "정정 결과" not in body
     md = z.read(manifest["revisions"][0]["markdown_path"]).decode()
-    assert "원래 결과 1200" in md and "내부 확인 서명" in md
+    assert "원래 결과 1200" in md and "## 검토 결정" in md and "내부 확인 서명" not in md  # 새 개정본은 서명 없음
     assert services.get_export(actor_for(world.reader), job.job_id)["package_hash"] == hashlib.sha256(raw).hexdigest()
 
 

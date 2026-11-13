@@ -124,8 +124,7 @@ def submissions(request, nid):
     from apps.notes.contracts import SubmitInput
 
     d = body(request)
-    data = SubmitInput(version(d, "expected_draft_version"), _uuid(d.get("reviewer_id"), "reviewer_id"),
-                       d.get("auth_event_id"), str(d.get("statement_version") or ""))
+    data = SubmitInput(version(d, "expected_draft_version"), _uuid(d.get("reviewer_id"), "reviewer_id"))
     rev = s.submit_note(actor_of(request), nid, data, command_meta(request))
     return ok({"revision_id": str(rev.id), "revision_no": rev.version}, status=201)
 

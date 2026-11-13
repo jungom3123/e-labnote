@@ -2,7 +2,6 @@
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts.services import verify_reauth
 from apps.audit.services import append_event
 from apps.authorization.services import authorize, role_holders
 from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, ResourceRef, VersionRef
@@ -119,18 +118,15 @@ def _check_reviewer(note: Note, reviewer_id, submitter_id):
 
 
 def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMeta) -> VersionRef:
-    """버전 확인 → 필수 검사 → 불변 스냅샷·작성자 확인 서명·검토 요청·알림을 한 트랜잭션에서 만든다."""
+    """버전 확인 → 필수 검사 → 불변 스냅샷·검토 요청·알림을 한 트랜잭션에서 만든다."""
     from apps.accounts.models import User
     from apps.notifications.services import notify
-    from apps.reviews.models import InternalAttestation, ReviewRequest
+    from apps.reviews.models import ReviewRequest
 
     note = _readable_draft(actor, note_id)
     if not _can(actor, "notes.submit", note, (note.responsible_user_id,)):
         raise PermissionDeniedError()
     _require_editable(actor, note)
-    if data.statement_version not in STATEMENTS or not data.statement_version.startswith("submit-"):
-        raise ValidationFailedError(fields={"statement_version": "현재 제출 확인 문구 버전이 아닙니다."})
-    auth_event_id = verify_reauth(actor, data.auth_event_id)
     reviewer = _check_reviewer(note, data.reviewer_id, actor.user_id)
     submitter = User.objects.get(id=actor.user_id)
 
@@ -150,10 +146,6 @@ def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMe
             note=locked, revision_no=no, base_revision_id=d.base_revision_id, snapshot_json=snap,
             snapshot_hash=payload_hash(snap), submitted_by=submitter, amendment_reason=d.amendment_reason,
         )
-        InternalAttestation.objects.create(
-            note_revision=rev, content_hash=rev.snapshot_hash, actor=submitter, actor_name_snapshot=submitter.display_name,
-            kind="AUTHOR_SUBMIT", statement_version=data.statement_version, auth_event_id=auth_event_id,
-        )
         ReviewRequest.objects.create(note_revision=rev, reviewer=reviewer)
         if Note.objects.filter(id=locked.id, workflow_state="DRAFT").update(
             workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id) != 1:
@@ -164,7 +156,7 @@ def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMe
         append_event(actor, "note.submitted", ResourceRef("note", locked.id), meta, after_ref=f"revision:{rev.id}")
         return rev.id, no
 
-    payload = {"v": data.expected_draft_version, "r": str(reviewer.id), "s": data.statement_version}
+    payload = {"v": data.expected_draft_version, "r": str(reviewer.id)}
     r = run_once(actor, "notes.submit", str(note.id), meta, payload, apply)
     return VersionRef(r.resource_id, r.version)
 
@@ -224,6 +216,14 @@ def can_view_revision(actor: ActorContext, rev: NoteRevision) -> bool:
     return _can(actor, "notes.read", rev.note, (None,))
 
 
+def review_decisions(rev: NoteRevision) -> list:
+    """그 개정본 검토 요청의 불변 ReviewDecision(at 순). 이름은 지금 표시명이다(이름 스냅샷 없음)."""
+    from apps.reviews.models import ReviewDecision
+
+    return [{"decision": d.decision, "actor_id": str(d.actor_id), "actor_name": d.actor.display_name, "at": d.at.isoformat(), "reason": d.reason}
+            for d in ReviewDecision.objects.filter(review_request__note_revision=rev).select_related("actor").order_by("at")]
+
+
 def _revision_view(rev: NoteRevision, full=True) -> dict:
     review = getattr(rev, "review", None)
     out = {
@@ -235,7 +235,8 @@ def _revision_view(rev: NoteRevision, full=True) -> dict:
             {"kind": a.kind, "actor_name": a.actor_name_snapshot, "statement": STATEMENTS.get(a.statement_version),
              "statement_version": a.statement_version, "content_hash": a.content_hash, "occurred_at": a.occurred_at.isoformat()}
             for a in rev.attestations.order_by("occurred_at")
-        ],
+        ],  # T36 이전 개정본의 옛 서명(읽기 전용). 새 개정본은 빈 목록
+        "decisions": review_decisions(rev),
     }
     if full:
         out["snapshot"] = rev.snapshot_json

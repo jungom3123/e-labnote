@@ -11,7 +11,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
         from apps.accounts.models import User
-        from apps.accounts.services import deactivate_user, reauthenticate
+        from apps.accounts.services import deactivate_user
         from apps.assets import services as assets
         from apps.assets.contracts import UploadInput
         from apps.authorization.models import PermissionGrant
@@ -60,10 +60,8 @@ class Command(BaseCommand):
             "no_experiments": True,
         }, v.etag, meta())
         notes.add_attachment(actor(admin), v.note_id, {"asset_version_id": version_id, "caption": "원본"}, meta())
-        auth = reauthenticate(actor(admin), SYNTHETIC_PASSWORD, meta())
-        rev = notes.submit_note(actor(admin), v.note_id, SubmitInput(v.draft_version, reviewer.id, auth, "submit-v1"), meta())
+        rev = notes.submit_note(actor(admin), v.note_id, SubmitInput(v.draft_version, reviewer.id), meta())
         review = ReviewRequest.objects.get(note_revision_id=rev.id)
-        auth2 = reauthenticate(actor(reviewer), SYNTHETIC_PASSWORD, meta())
-        reviews.decide_review(actor(reviewer), review.id, ReviewDecisionInput(0, rev.id, "APPROVE", "", auth2), meta())
+        reviews.decide_review(actor(reviewer), review.id, ReviewDecisionInput(0, rev.id, "APPROVE", ""), meta())
         deactivate_user(actor(admin), retired.id, meta("퇴사"))
         self.stdout.write(f"seeded project={project} note={v.note_id} revision={rev.id}")

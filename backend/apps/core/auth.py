@@ -23,7 +23,6 @@ def actor_of(request) -> ActorContext:
         session_id=request.session.session_key or "",
         mode=SessionMode(request.session.get("mode", SessionMode.WORKSPACE.value)),
         authz_epoch=user.authz_epoch,
-        auth_event_id=None,  # 재인증은 T09
     )
 
 

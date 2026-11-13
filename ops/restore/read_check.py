@@ -4,7 +4,7 @@ import uuid
 from apps.accounts.models import User
 from apps.core.contracts import ActorContext, CommandMeta, SessionMode
 from apps.core.idempotency import payload_hash
-from apps.exports.packager import _attestations, _markdown
+from apps.exports.packager import _attestations, _decisions, _markdown
 from apps.notes.body import lines
 from apps.notes.clipboard import clipboard_content
 from apps.notes.diff import compare_revisions
@@ -27,7 +27,7 @@ for rev in revs:
     assert view["snapshot"]["title"] == snap["title"]
     assert snap.get("body_schema_version", 1) == 1, "구버전 스냅샷 본문은 v1이어야 한다(변환해 저장하면 안 됨)"
     lines(snap.get("body_json"))
-    assert snap["title"] in _markdown(rev, snap, _attestations(rev))
+    assert snap["title"] in _markdown(rev, snap, _attestations(rev), _decisions(rev))
     copied = clipboard_content(actor, {"note_ids": [str(rev.note_id)], "format": "TEXT", "revision_id": str(rev.id)},
                                CommandMeta("upgrade-check", uuid.uuid4().hex, None))
     assert snap["title"] in copied["text"]

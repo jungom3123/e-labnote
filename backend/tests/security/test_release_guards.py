@@ -53,7 +53,6 @@ def test_logs_do_not_contain_passwords_tokens_or_note_body(api, make_user, caplo
     a = api()
     a.login("admin", "wrong-" + TEST_PASSWORD)
     a.login("admin")
-    a.post("/api/v1/auth/reauthenticate", {"password": TEST_PASSWORD})
     p = create_project(actor_for(admin), ProjectInput("P", "p"), meta())
     grant_author(admin, p)
     v = create_note(actor_for(admin), DraftCreateInput(), meta())

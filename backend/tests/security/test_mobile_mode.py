@@ -76,10 +76,9 @@ def test_review_only_allows_reading_review_and_comments(world):
     assert r.get(f"/api/v1/notes/{v.note_id}/revisions/{rev.id}").status_code == 200
     assert r.get("/api/v1/search?q=업무").json()["data"]["total"] >= 1
     assert r.post(f"/api/v1/notes/{v.note_id}/comments", {"text": "모바일 의견"}, key="c").status_code == 201
-    auth = r.post("/api/v1/auth/reauthenticate", {"password": TEST_PASSWORD}).json()["data"]["auth_event_id"]
     review = ReviewRequest.objects.get(note_revision_id=rev.id)
     res = r.post(f"/api/v1/reviews/{review.id}/decisions", {
-        "expected_review_version": 0, "target_revision_id": str(rev.id), "decision": "APPROVE", "auth_event_id": auth}, key="d")
+        "expected_review_version": 0, "target_revision_id": str(rev.id), "decision": "APPROVE"}, key="d")
     assert res.status_code == 200
 
 
