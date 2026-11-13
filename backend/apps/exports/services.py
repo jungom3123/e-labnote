@@ -42,8 +42,6 @@ def _fixed_revisions(notes, include_history: bool) -> list:
 
 
 def create_export(actor: ActorContext, data: ExportInput, meta: CommandMeta) -> JobRef:
-    if data.mode != "GENERAL":
-        raise ValidationFailedError(fields={"mode": "GENERAL만 지원합니다."})
     if data.scope_type == "NOTE":
         note = get_or_404(Note, data.scope_id, "scope_id")
         project_id, notes = note.project_id, [note]
@@ -60,7 +58,7 @@ def create_export(actor: ActorContext, data: ExportInput, meta: CommandMeta) -> 
     with transaction.atomic():
         job = ExportJob.objects.create(
             requester_id=actor.user_id, scope_type=data.scope_type, scope_id=data.scope_id, project_id=project_id,
-            mode=data.mode, include_attachments=data.include_attachments, include_history=data.include_history,
+            include_attachments=data.include_attachments, include_history=data.include_history,
             fixed_revision_ids=[str(r.id) for r in revisions],
         )
         enqueue("export.build", {"export_id": str(job.id)}, unique_key=f"export:{job.id}")
@@ -78,7 +76,7 @@ def _mine(actor, export_id) -> ExportJob:
 def get_export(actor: ActorContext, export_id) -> dict:
     job = _mine(actor, export_id)
     return {
-        "id": str(job.id), "status": job.status, "mode": job.mode, "scope_type": job.scope_type, "scope_id": str(job.scope_id),
+        "id": str(job.id), "status": job.status, "scope_type": job.scope_type, "scope_id": str(job.scope_id),
         "complete": job.complete, "restrictions": job.restriction_manifest, "package_hash": job.package_hash,
         "error_code": job.error_code, "revision_count": len(job.fixed_revision_ids),
         "created_at": job.created_at.isoformat(), "expires_at": job.expires_at.isoformat() if job.expires_at else None,

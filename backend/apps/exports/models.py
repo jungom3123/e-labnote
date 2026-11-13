@@ -12,7 +12,6 @@ class ExportJob(models.Model):
     scope_type = models.CharField(max_length=10)  # NOTE/PROJECT
     scope_id = models.UUIDField()
     project_id = models.UUIDField(null=True)  # 프로젝트 없는 보고서(T32)는 NULL
-    mode = models.CharField(max_length=10, default="GENERAL")  # GENERAL/ARCHIVE(보존용 전체)
     include_attachments = models.BooleanField(default=False)
     include_history = models.BooleanField(default=False)
     fixed_revision_ids = models.JSONField(default=list)

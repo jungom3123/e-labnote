@@ -374,7 +374,7 @@ def test_legacy_signature_stays_readable_and_new_revision_shows_decisions(world)
     assert not any(k in name for name in field_names for k in ("tsa", "timestamp_token", "certificate"))
 
 
-def test_closed_project_still_allows_existing_review_but_archive_is_blocked(world):
+def test_archive_is_blocked_while_review_is_open_and_archived_blocks_decision(world):
     from apps.core.errors import StateConflictError
     from apps.projects.contracts import LifecycleInput
     from apps.projects.services import change_project_state, get_project
@@ -383,11 +383,10 @@ def test_closed_project_still_allows_existing_review_but_archive_is_blocked(worl
     as_legacy_note(v.note_id, world.project)  # 프로젝트 규칙은 옛 노트에만 걸린다
     rev = submit(world, v)
     a = actor_for(world.admin)
-    r = change_project_state(a, world.project, LifecycleInput("CLOSED", get_project(a, world.project)["row_version"], "종료"), meta())
     with pytest.raises(StateConflictError):  # 미처리 제출본이 있으면 보관 차단
-        change_project_state(a, world.project, LifecycleInput("ARCHIVED", r.version, "보관"), meta())
-    decide(world, open_review(rev.id).id, rev.id)  # 종료 프로젝트에서도 기존 검토는 처리
-    change_project_state(a, world.project, LifecycleInput("ARCHIVED", r.version, "보관"), meta())
+        change_project_state(a, world.project, LifecycleInput("ARCHIVED", get_project(a, world.project)["row_version"], "보관"), meta())
+    decide(world, open_review(rev.id).id, rev.id)
+    change_project_state(a, world.project, LifecycleInput("ARCHIVED", get_project(a, world.project)["row_version"], "보관"), meta())
 
 
 def test_review_inbox_and_notifications(world, make_user):

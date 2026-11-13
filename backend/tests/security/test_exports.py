@@ -79,7 +79,7 @@ def test_export_by_any_logged_in_user_includes_bytes_and_is_complete(world):
     assert detail["status"] == "SUCCEEDED" and detail["complete"] is True and detail["restrictions"] == []
     z = package(world.reader, job.job_id)
     manifest = json.loads(z.read("manifest.json"))
-    assert manifest["complete"] is True and manifest["restrictions"] == [] and manifest["mode"] == "GENERAL"
+    assert manifest["complete"] is True and manifest["restrictions"] == [] and "mode" not in manifest
     assert any(n.startswith("attachments/") for n in z.namelist())
     assert "접근 제한 원본" not in b"".join(z.read(n) for n in z.namelist()).decode("utf-8", "ignore")
 
@@ -130,16 +130,14 @@ def test_deactivation_blocks_build_and_download(world):
     assert pending
 
 
-def test_only_requester_can_download_and_archive_mode_is_rejected(world):
-    from apps.core.errors import NotFoundError, ValidationFailedError
+def test_only_requester_can_download(world):
+    from apps.core.errors import NotFoundError
 
     v, rev, _ = finalized_with_file(world)
     job = create(world.writer, note_id=v.note_id)
     work()
     with pytest.raises(NotFoundError):
         exports().download_export(actor_for(world.reader), job.job_id)
-    with pytest.raises(ValidationFailedError):
-        create(world.writer, note_id=v.note_id, mode="ARCHIVE")
 
 
 def test_export_api(api, world):
@@ -151,7 +149,7 @@ def test_export_api(api, world):
     eid = res.json()["data"]["id"]
     work()
     detail = w.get(f"/api/v1/exports/{eid}").json()["data"]
-    assert detail["status"] == "SUCCEEDED"
+    assert detail["status"] == "SUCCEEDED" and "mode" not in detail
     dl = w.get(f"/api/v1/exports/{eid}/download")
     assert dl.status_code == 200 and dl["Content-Disposition"].startswith("attachment;")
     assert "no-store" in dl["Cache-Control"]

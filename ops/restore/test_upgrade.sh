@@ -45,6 +45,19 @@ for seq, state, ref in ((900, 'LINKED', e), (901, 'NONE', None)):
     NoteWorkingCopy.objects.create(note=n, work_date='2026-10-03', updated_by=admin, primary_experiment_state=state, primary_experiment=ref,
                                    experiment_none_reason='ONE_OFF' if state == 'NONE' else None)
 "
+# T36: CLOSED 프로젝트(열린 검토 없음 1개, 있음 1개)·참여자 1행 — 모두 ARCHIVED로 이관되는지 확인
+old shell -c "
+from apps.accounts.models import User
+from apps.notes.models import NoteRevision
+from apps.projects.models import Project, ProjectMembership
+from apps.reviews.models import ReviewRequest
+admin = User.objects.get(login_name='drill-admin')
+c1 = Project.objects.create(code='OLDCLS', name='옛 종료', status='CLOSED', created_by=admin)
+c2 = Project.objects.create(code='OLDCLS2', name='옛 종료(열린 검토)', status='CLOSED', created_by=admin)
+ProjectMembership.objects.create(project=c1, user=admin)
+rr = ReviewRequest.objects.first()
+Project.objects.filter(id=rr.note_revision.note.project_id).update(status='CLOSED')  # 승인 끝난 시드 프로젝트도 종료 상태
+"
 old backup_create --target "$WORK/backup"
 FINGERPRINT_OUT="$WORK/before.json" old shell -c "$(cat "$HERE/fingerprint.py")"
 
@@ -57,6 +70,7 @@ new shell -c "from apps.catalog.models import MeasurementResult as M; t = M.obje
 new shell -c "from apps.catalog.models import Collection as C; bad = C.objects.filter(is_formulation_table=True).exclude(table_position=1, table_role='').count(); raise SystemExit(0 if bad == 0 else f'FAIL: 0005 적용 뒤 기존 배합표 기본값이 다르다 {bad}건')"
 new shell -c "from apps.catalog.models import Experiment as E, ExecutionRecord as X, ExecutionFormulation as F; seeded = E.objects.count() + X.objects.count(); bad = E.objects.exclude(status='SUBMITTED').count() + X.objects.filter(run_no=0).count() + X.objects.filter(formulation_version__isnull=False).exclude(id__in=F.objects.values('execution_id')).count(); raise SystemExit(0 if seeded > 0 and bad == 0 and E.objects.filter(code='0077').exists() else f'FAIL: 0006 적용 뒤 옛 실험·차시 이관 누락 {bad}건 (시드 {seeded}건)')"
 new shell -c "from apps.notes.models import Note as N, NoteExperiment as X, NoteWorkingCopy as W; from apps.accounts.models import User as U; from django.db.models import Count; linked = X.objects.filter(note__display_number='DRILL-0900', experiment__code='0077').count(); none = W.objects.filter(note__display_number='DRILL-0901', no_experiments=True).count(); kept = N.objects.filter(display_number__in=['DRILL-0900', 'DRILL-0901'], project__isnull=False).count(); dups = N.objects.values('display_number').annotate(c=Count('id')).filter(c__gt=1).count(); ini = U.objects.exclude(initials='').count(); ok = linked == 1 and X.objects.count() == 1 and none == 1 and kept == 2 and dups == 0 and ini == 0; raise SystemExit(0 if ok else f'FAIL: 2A 적용 뒤 notes 0005 이관이 다르다 linked={linked} none={none} project유지={kept} 번호중복={dups} 이니셜있는계정={ini}')"
+new shell -c "from apps.projects.models import Project as P; from apps.audit.models import AuditEvent as A; n = P.objects.filter(status='ARCHIVED').count(); ev = A.objects.filter(action='project.lifecycle_changed', before_ref='CLOSED', after_ref='ARCHIVED').count(); raise SystemExit(0 if n == 3 and ev == 3 and P.objects.filter(code__in=['OLDCLS', 'OLDCLS2']).count() == 2 and not P.objects.exclude(status__in=['ACTIVE', 'ARCHIVED']).exists() else f'FAIL: 2A 적용 뒤 CLOSED 이관이 다르다 archived={n} 감사={ev}')"
 FINGERPRINT_OUT="$WORK/upgraded.json" new shell -c "$(cat "$HERE/fingerprint.py")"
 cmp "$WORK/before.json" "$WORK/upgraded.json" || { echo "FAIL: 마이그레이션 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
 new shell -c "$(cat "$HERE/read_check.py")"
@@ -69,6 +83,7 @@ new restore_verify --source "$WORK/backup" --evidence "$WORK/evidence.json"
 new shell -c "from apps.catalog.models import Experiment as E, ExecutionRecord as X, ExecutionFormulation as F; e = E.objects.get(code='0077'); runs = list(X.objects.filter(experiment=e).order_by('run_no')); ok = e.status == 'SUBMITTED' and [r.run_no for r in runs] == list(range(1, len(runs) + 1)) and len(runs) == 2 and e.run_seq == 2 and F.objects.filter(execution__experiment=e, slot_id='s1').count() == 2 and E.objects.exclude(status='SUBMITTED').count() == 0; raise SystemExit(0 if ok else f'FAIL: 복원(2B) 뒤 옛 실험 변환이 다르다 status={e.status} runs={[r.run_no for r in runs]} run_seq={e.run_seq}')"
 new shell -c "from apps.catalog.models import MeasurementResult as M; t = M.objects.filter(metric_name='드릴점도', value_status__in=['MEASURED', 'NOT_MEASURED']).count(); n = M.objects.filter(item__isnull=True).count(); raise SystemExit(0 if n == 0 and t == 2 else f'FAIL: item 미연결 측정 결과 {n}건 (드릴점도 {t}건)')"
 new shell -c "from apps.notes.models import Note as N, NoteExperiment as X, NoteWorkingCopy as W; from apps.accounts.models import User as U; from django.db.models import Count; linked = X.objects.filter(note__display_number='DRILL-0900', experiment__code='0077').count(); none = W.objects.filter(note__display_number='DRILL-0901', no_experiments=True).count(); kept = N.objects.filter(display_number__in=['DRILL-0900', 'DRILL-0901'], project__isnull=False).count(); dups = N.objects.values('display_number').annotate(c=Count('id')).filter(c__gt=1).count(); ini = U.objects.exclude(initials='').count(); ok = linked == 1 and X.objects.count() == 1 and none == 1 and kept == 2 and dups == 0 and ini == 0; raise SystemExit(0 if ok else f'FAIL: 복원(2B) 뒤 notes 0005 이관이 다르다 linked={linked} none={none} project유지={kept} 번호중복={dups} 이니셜있는계정={ini}')"
+new shell -c "from apps.projects.models import Project as P; from apps.audit.models import AuditEvent as A; n = P.objects.filter(status='ARCHIVED').count(); ev = A.objects.filter(action='project.lifecycle_changed', before_ref='CLOSED', after_ref='ARCHIVED').count(); raise SystemExit(0 if n == 3 and ev == 3 and P.objects.filter(code__in=['OLDCLS', 'OLDCLS2']).count() == 2 and not P.objects.exclude(status__in=['ACTIVE', 'ARCHIVED']).exists() else f'FAIL: 복원(2B) 뒤 CLOSED 이관이 다르다 archived={n} 감사={ev}')"
 FINGERPRINT_OUT="$WORK/restored.json" new shell -c "$(cat "$HERE/fingerprint.py")"
 cmp "$WORK/before.json" "$WORK/restored.json" || { echo "FAIL: 복원 뒤 개정본·서명·검토 결정이 바뀌었다"; exit 1; }
 new shell -c "$(cat "$HERE/read_check.py")"

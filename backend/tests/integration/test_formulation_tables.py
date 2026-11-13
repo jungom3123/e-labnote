@@ -97,7 +97,7 @@ def test_table_create_validation_and_inactive_project(world):
     for bad in ({"name": "", "code": "A"}, {"name": "x" * 201, "code": "A"}, {"name": "a", "role": "r" * 51, "code": "A"}):
         with pytest.raises(ValidationFailedError):
             t().create_table(actor_for(world.writer), world.project, bad, meta())
-    Project.objects.filter(id=world.project).update(status="CLOSED")
+    Project.objects.filter(id=world.project).update(status="ARCHIVED")
     with pytest.raises(StateConflictError):
         new_table(world)
 

@@ -48,7 +48,7 @@ def _counts() -> dict:
     return {
         "users": User.objects.count(), "inactive_users": User.objects.filter(is_active=False).count(),
         "grants": PermissionGrant.objects.count(), "notes": Note.objects.count(), "revisions": NoteRevision.objects.count(),
-        "attestations": InternalAttestation.objects.count(), "audit_events": AuditEvent.objects.count(),
+        "attestations": InternalAttestation.objects.count(), "audit_events": AuditEvent.objects.exclude(request_id__startswith="migration:").count(),  # 이관·복원 변환이 더한 기록은 세트 건수와 비교하지 않는다
         "asset_versions": AssetVersion.objects.count(),
     }
 
@@ -262,6 +262,29 @@ def _upgrade_legacy_measurements(records: list) -> list:
     return records + extra
 
 
+def _upgrade_legacy_projects(records: list) -> list:
+    """projects 0004·exports 0003(T36) 이전 세트를 이관과 같게 바꾼다: CLOSED → ARCHIVED(감사기록 1건씩), 참여자 표·ExportJob.mode 버림."""
+    from uuid import uuid4
+
+    from django.utils import timezone
+
+    out, extra = [], []
+    for r in records:
+        if r["model"] == "projects.projectmembership":
+            continue
+        if r["model"] == "exports.exportjob":
+            r["fields"].pop("mode", None)
+        elif r["model"] == "projects.project" and r["fields"].get("status") == "CLOSED":
+            r["fields"]["status"] = "ARCHIVED"
+            r["fields"]["row_version"] = r["fields"].get("row_version", 0) + 1
+            extra.append({"model": "audit.auditevent", "pk": str(uuid4()), "fields": {
+                "actor": None, "action": "project.lifecycle_changed", "resource_type": "project", "resource_id": r["pk"],
+                "before_ref": "CLOSED", "after_ref": "ARCHIVED", "at": timezone.now().isoformat(), "request_id": "migration:t36",
+                "reason": "T36: CLOSED 상태 삭제(A-89)"}})
+        out.append(r)
+    return out + extra
+
+
 def reset_sequences() -> None:
     """PostgreSQL: 명시한 기본키로 복원한 표의 번호 순서를 최댓값 뒤로 맞춘다(안 하면 복원 뒤 첫 쓰기가 키 충돌)."""
     if connection.vendor != "postgresql":
@@ -298,7 +321,7 @@ def restore_backup(source) -> dict:
 
         Project.objects.filter(is_common=True).delete()  # 마이그레이션이 새로 만든 공통 업무 행 → 백업의 원래 행으로 대체
         with open(source / "db.json", encoding="utf-8") as f:
-            records = _upgrade_legacy_measurements(_upgrade_legacy_notes(_upgrade_legacy_experiments(json.load(f))))
+            records = _upgrade_legacy_projects(_upgrade_legacy_measurements(_upgrade_legacy_notes(_upgrade_legacy_experiments(json.load(f)))))
         for obj in serializers.deserialize("python", records):
             obj.save()
     connection.check_constraints()

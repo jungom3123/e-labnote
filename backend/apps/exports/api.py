@@ -18,7 +18,7 @@ def exports(request):
     except ValueError:
         raise DomainError(fields={"scope_id": "내보낼 대상을 선택하세요."})
     data = ExportInput(str(d.get("scope_type") or ""), scope_id, bool(d.get("include_attachments")),
-                       bool(d.get("include_history")), str(d.get("mode") or "GENERAL"))
+                       bool(d.get("include_history")))
     job = s.create_export(actor_of(request), data, command_meta(request))
     return ok({"id": str(job.job_id), "status": job.status}, status=201)
 

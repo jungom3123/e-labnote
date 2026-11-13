@@ -229,7 +229,7 @@ def test_anyone_creates_project_gets_no_role_others_cannot_edit(api, make_user):
     assert l.patch(f"/api/v1/projects/{pid}", {"name": "남이 수정", "expected_row_version": ver}, key="u1").status_code == 403
     assert k.patch(f"/api/v1/projects/{pid}", {"name": "내가 수정", "expected_row_version": ver}, key="u2").status_code == 200
     assert a.patch(f"/api/v1/projects/{pid}", {"name": "관리자 수정", "expected_row_version": ver + 1}, key="u3").status_code == 200
-    life = {"target_status": "CLOSED", "expected_version": ver + 2, "reason": "종료"}
+    life = {"target_status": "ARCHIVED", "expected_version": ver + 2, "reason": "보관"}
     assert k.post(f"/api/v1/projects/{pid}/lifecycle", life, key="l1").status_code == 403
     assert a.post(f"/api/v1/projects/{pid}/lifecycle", life, key="l2").status_code == 200
     assert l.get("/api/v1/projects").status_code == 200 and pid in {p["id"] for p in l.get("/api/v1/projects").json()["data"]}

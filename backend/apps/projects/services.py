@@ -13,11 +13,7 @@ from apps.core.idempotency import run_once
 from apps.projects.contracts import LifecycleInput, ProjectInput
 from apps.projects.models import Folder, Project
 
-TRANSITIONS = {
-    "ACTIVE": {"CLOSED", "ARCHIVED"},
-    "CLOSED": {"ACTIVE", "ARCHIVED"},
-    "ARCHIVED": {"ACTIVE", "CLOSED"},
-}
+TRANSITIONS = {"ACTIVE": {"ARCHIVED"}, "ARCHIVED": {"ACTIVE"}}
 
 
 def _ref(pid) -> ResourceRef:
@@ -143,7 +139,7 @@ def change_project_state(actor: ActorContext, pid: UUID, data: LifecycleInput, m
     def apply():
         p = _locked(pid, data.expected_version)
         if p.is_common:
-            raise StateConflictError("공통 업무 프로젝트는 종료·보관할 수 없습니다.")
+            raise StateConflictError("공통 업무 프로젝트는 보관할 수 없습니다.")
         if data.target_status not in TRANSITIONS[p.status]:
             raise StateConflictError("현재 상태에서 바꿀 수 없는 상태입니다.")
         if data.target_status == "ARCHIVED":
@@ -173,7 +169,7 @@ def delete_project(actor: ActorContext, pid: UUID, meta: CommandMeta) -> None:
             p.delete()
             append_event(actor, "project.deleted", _ref(pid), meta, before_ref=p.code)
     except ProtectedError:
-        raise StateConflictError("기록이 있는 프로젝트는 삭제할 수 없습니다. 종료·보관을 사용하세요.")
+        raise StateConflictError("기록이 있는 프로젝트는 삭제할 수 없습니다. 보관을 사용하세요.")
 
 
 # ---- 폴더 (프로젝트 생성 권한자가 관리) ----

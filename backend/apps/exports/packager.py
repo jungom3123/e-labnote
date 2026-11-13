@@ -127,7 +127,7 @@ def build_export(export_id) -> None:
                     manifest_atts.append({"asset_version_id": str(av.id), "sha256": av.sha256, "byte_size": av.byte_size, "path": path})
         manifest = {
             "export_id": str(job.id), "created_at": timezone.now().isoformat(), "requester_id": str(job.requester_id),
-            "mode": job.mode, "scope": {"type": job.scope_type, "id": str(job.scope_id)},
+            "scope": {"type": job.scope_type, "id": str(job.scope_id)},
             "complete": True,
             "attachments_included": job.include_attachments, "history_included": job.include_history,
             "revisions": manifest_revs, "attachments": manifest_atts, "restrictions": [],

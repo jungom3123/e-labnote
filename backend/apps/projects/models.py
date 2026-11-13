@@ -17,7 +17,7 @@ class Folder(models.Model):
 class Project(models.Model):
     """기록 테이블은 Project를 PROTECT로 참조한다 → 기록 있는 프로젝트는 DB가 삭제를 거부."""
 
-    STATUSES = ["ACTIVE", "CLOSED", "ARCHIVED"]
+    STATUSES = ["ACTIVE", "ARCHIVED"]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code = models.CharField(max_length=50)  # 생성 후 변경하지 않음
@@ -35,16 +35,5 @@ class Project(models.Model):
         constraints = [
             models.UniqueConstraint(Lower("code"), name="uniq_project_code_ci"),
             models.UniqueConstraint(fields=["is_common"], condition=models.Q(is_common=True), name="one_common_project"),
-            models.CheckConstraint(condition=models.Q(status__in=["ACTIVE", "CLOSED", "ARCHIVED"]), name="project_status"),
+            models.CheckConstraint(condition=models.Q(status__in=["ACTIVE", "ARCHIVED"]), name="project_status"),
         ]
-
-
-class ProjectMembership(models.Model):
-    """참여자 표시용. 권한을 부여하지 않는다(권한은 PermissionGrant)."""
-
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="memberships")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
-    active = models.BooleanField(default=True)
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=["project", "user"], name="uniq_membership")]

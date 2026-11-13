@@ -72,7 +72,7 @@ def test_closed_project_blocks_new_experiment(admin, project):
     from apps.projects.services import change_project_state, get_project
 
     a = actor_for(admin)
-    change_project_state(a, project, LifecycleInput("CLOSED", get_project(a, project)["row_version"], "종료"), meta())
+    change_project_state(a, project, LifecycleInput("ARCHIVED", get_project(a, project)["row_version"], "보관"), meta())
     with pytest.raises(StateConflictError):
         new_experiment(admin, project)
 
