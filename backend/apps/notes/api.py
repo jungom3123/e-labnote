@@ -56,19 +56,6 @@ def draft(request, nid):
     return _draft_response(result, extra={"replayed": result.replayed, "warnings": list(result.warnings)})
 
 
-@api_view(["GET"])
-def checkpoints(request, nid):
-    return ok(s.list_checkpoints(actor_of(request), nid))
-
-
-@api_view(["POST"])
-def restore_checkpoint(request, nid):
-    d = body(request)
-    view = s.restore_checkpoint(actor_of(request), nid, _uuid(d.get("checkpoint_id"), "checkpoint_id"),
-                                version(d, "expected_version"), command_meta(request))
-    return _draft_response(view)
-
-
 @api_view(["POST"])
 def lifecycle(request, nid):
     d = body(request)
@@ -199,8 +186,6 @@ urlpatterns = [
     path("notes", notes),
     path("notes/<uuid:nid>", note),
     path("notes/<uuid:nid>/draft", draft),
-    path("notes/<uuid:nid>/checkpoints", checkpoints),
-    path("notes/<uuid:nid>/restore-checkpoint", restore_checkpoint),
     path("notes/<uuid:nid>/lifecycle", lifecycle),
     path("notes/<uuid:nid>/submissions", submissions),
     path("notes/<uuid:nid>/revisions", revisions),

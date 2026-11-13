@@ -199,21 +199,6 @@ def test_migration_check_unique_stops_on_duplicates(world):
             Note.objects.create(project=None, seq=98, display_number="DUP-1", author_user=world.writer, responsible_user=world.writer)
 
 
-def test_old_checkpoint_with_legacy_keys_restores(world):
-    from apps.notes.models import DraftCheckpoint
-
-    v = create(world.writer)
-    v = save(world.writer, v, {"title": "옛"})
-    cp = DraftCheckpoint.objects.get(note_id=v.note_id, working_copy_version=1)
-    # 불변 모델이라 옛 모양(primary_* 키가 든 스냅샷)의 새 체크포인트를 만들어 시험한다
-    snap = dict(cp.snapshot_json, primary_experiment_state="UNSET", primary_experiment_id=None, experiment_none_reason=None,
-                primary_formulation_state="UNSET", primary_formulation_version_id=None, formulation_none_reason=None)
-    cp2 = DraftCheckpoint(note_id=v.note_id, working_copy_version=99, snapshot_json=snap, snapshot_hash="x", actor_id=world.writer.id)
-    cp2.save()
-    view = notes().restore_checkpoint(actor_for(world.writer), v.note_id, cp2.id, 1, meta())
-    assert view.content["title"] == "옛"
-
-
 def test_legacy_snapshot_schema1_is_readable(world):
     """옛 개정본(schema 1: primary_experiment·project)이 비교·복사·이력에서 그대로 읽힌다."""
     from apps.notes.clipboard import clipboard_content
