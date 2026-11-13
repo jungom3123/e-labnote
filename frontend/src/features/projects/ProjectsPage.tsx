@@ -3,8 +3,7 @@ import { api, ApiError, newRequestKey } from "../../api/client";
 import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
 
 const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
-  ACTIVE: [{ to: "CLOSED", label: "종료" }, { to: "ARCHIVED", label: "보관" }],
-  CLOSED: [{ to: "ACTIVE", label: "재개" }, { to: "ARCHIVED", label: "보관" }],
+  ACTIVE: [{ to: "ARCHIVED", label: "보관" }],
   ARCHIVED: [{ to: "ACTIVE", label: "복원" }],
 };
 
