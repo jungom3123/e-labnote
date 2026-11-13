@@ -18,8 +18,43 @@ const formatAttributes = () =>
     renderHTML: (attrs: Node["attrs"]) => (attrs[name] == null ? {} : { [`data-${name}`]: String(attrs[name]) }),
   }]));
 
-const FormatCell = TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...formatAttributes() }; } });
-const FormatHeader = TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...formatAttributes() }; } });
+// 붙여넣은 colspan/rowspan은 1..100 정수로, colwidth는 양의 정수 목록 또는 null로 바로잡는다(서버가 거부하는 값이 자동 저장을 막지 않게).
+const clampSpan = (el: HTMLElement, name: string) => {
+  const n = Math.trunc(Number(el.getAttribute(name)));
+
+  return Number.isFinite(n) ? Math.min(100, Math.max(1, n)) : 1;
+};
+
+type Parent = Record<string, { parseHTML?: (el: HTMLElement) => number[] | number | null }>;
+
+const cellAttributes = (parent: Parent | undefined) => ({
+  ...parent,
+  colspan: { ...parent?.colspan, default: 1, parseHTML: (el: HTMLElement) => clampSpan(el, "colspan") },
+  rowspan: { ...parent?.rowspan, default: 1, parseHTML: (el: HTMLElement) => clampSpan(el, "rowspan") },
+  colwidth: {
+    ...parent?.colwidth,
+    parseHTML: (el: HTMLElement) => {
+      const w = parent?.colwidth?.parseHTML?.(el);
+
+      return Array.isArray(w) && w.length > 0 && w.length <= 100 && w.every((x) => Number.isInteger(x) && x > 0 && x <= 10000) ? w : null;
+    },
+  },
+  ...formatAttributes(),
+});
+
+const FormatCell = TableCell.extend({
+  addAttributes() {
+    // SAFETY: this.parent()는 기본 속성 맵(이름 → { default, parseHTML, … })이고 Parent는 그중 쓰는 부분만 옮긴 모양이다.
+    return cellAttributes(this.parent?.() as Parent | undefined);
+  },
+});
+
+const FormatHeader = TableHeader.extend({
+  addAttributes() {
+    // SAFETY: 위와 같다.
+    return cellAttributes(this.parent?.() as Parent | undefined);
+  },
+});
 
 // 허용 서식: 제목·목록·아래/위첨자·표(A-19). 나머지 StarterKit 기능은 끈다(서버도 거부).
 const EXTENSIONS = [
@@ -59,6 +94,9 @@ export function RichBody(props: {
   const emitted = useRef(JSON.stringify(props.value)); // 편집기가 마지막으로 내보낸 값
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<{ name: CellFormatName; value: string } | null>(null);
+  const pendRef = useRef(pending);
+  const keyRef = useRef(false); // 직전 변경이 키 입력에서 왔는지
 
   const editor = useEditor({
     extensions: EXTENSIONS,
@@ -69,6 +107,7 @@ export function RichBody(props: {
       if (props.cursorRef) props.cursorRef.current = editor.state.selection.$from.index(0) + 1;
     },
     onUpdate: ({ editor }) => {
+      setNotice(""); // 다음 편집·되돌리기 때 안내를 지운다(병합 직후의 안내는 병합 뒤에 다시 설정된다)
       // SAFETY: getJSON()은 ProseMirror 문서 JSON(type·attrs·content·text·marks)을 내보내고 DocNode가 그 구조를 옮긴 것이다.
       const doc = editor.getJSON() as DocNode;
       emitted.current = JSON.stringify(doc);
@@ -137,14 +176,38 @@ export function RichBody(props: {
   };
 
   // 범위의 모든 칸에 한 편집 단계로 적용한다(기본 setCellAttribute는 첫 칸 값이 같으면 범위 전체를 건너뛴다).
-  const applyFormat = (changes: Partial<Record<CellFormatName, string | number | null>>) => {
+  const applyFormat = (changes: Partial<Record<CellFormatName, string | number | null>>, refocus = true) => {
     const tr = editor.state.tr;
 
     for (const { attrs, pos } of selectedCells()) tr.setNodeMarkup(pos, null, { ...attrs, ...changes });
 
     editor.view.dispatch(tr);
     setNotice("");
-    editor.commands.focus();
+
+    if (refocus) editor.commands.focus();
+  };
+
+  // 키보드로 고르는 중인 값(↑↓는 고르기만, Enter·칸을 떠날 때 한 번 적용, Esc는 취소). 마우스로 고르면 바로 적용한다.
+  const setPend = (p: { name: CellFormatName; value: string } | null) => { pendRef.current = p; setPending(p); };
+  const toValue = (name: CellFormatName, v: string) => (v === "" ? null : name === "bw" ? Number(v) : v);
+
+  const commitPending = (refocus: boolean) => {
+    const p = pendRef.current;
+
+    keyRef.current = false;
+    setPend(null);
+
+    if (p) applyFormat({ [p.name]: toValue(p.name, p.value) }, refocus);
+  };
+
+  const onSelectKey = (e: KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitPending(true);
+    } else if (e.key === "Escape") {
+      keyRef.current = false;
+      setPend(null);
+    } else if (e.key !== "Tab") keyRef.current = true;
   };
 
   // 엑셀 방식 병합: 왼쪽 위 칸의 내용만 남긴다(기본 mergeCells는 내용을 이어 붙인다). 한 번 dispatch라 Ctrl+Z 한 번에 돌아간다.
@@ -225,16 +288,25 @@ export function RichBody(props: {
               <button type="button" onMouseDown={keepFocus} onClick={split} disabled={!splitCell(editor.state)}>병합 풀기</button>
               {CELL_FORMAT_NAMES.map((name) => (
                 <label key={name} className="tool-select">{CELL_FORMATS[name].label}{" "}
-                  <select value={currentValue(name)} onChange={(e) => applyFormat({ [name]: e.target.value === "" ? null : name === "bw" ? Number(e.target.value) : e.target.value })}>
+                  <select
+                    value={pending?.name === name ? pending.value : currentValue(name)}
+                    onMouseDown={() => { keyRef.current = false; }}
+                    onKeyDown={onSelectKey}
+                    onBlur={() => commitPending(false)}
+                    onChange={(e) => {
+                      if (keyRef.current) setPend({ name, value: e.target.value });
+                      else applyFormat({ [name]: toValue(name, e.target.value) });
+                    }}
+                  >
                     <option value="">{CELL_FORMATS[name].none}</option>
                     {CELL_FORMATS[name].options.map(([v, text]) => <option key={v} value={String(v)}>{text}</option>)}
                   </select>
                 </label>
               ))}
               <button type="button" onMouseDown={keepFocus} onClick={() => applyFormat({ bg: null, size: null, bw: null, bc: null })}>서식 지우기</button>
-              {notice && <span role="status" className="tool-status">{notice}</span>}
             </>
           )}
+          <span aria-live="polite" className="tool-status">{notice}</span>
         </div>
       )}
       <EditorContent editor={editor} />

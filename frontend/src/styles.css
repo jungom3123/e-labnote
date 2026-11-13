@@ -98,7 +98,7 @@ a { color: var(--color-primary-strong); text-underline-offset: 2px; }
 
 label { color: var(--color-body); font-size: 14px; line-height: 21px; }
 /* 입력·선택칸 라벨은 위에 쌓는다(체크박스 라벨은 옆에 그대로) */
-label:has(> input:not([type="checkbox"]), > select, > textarea) { display: inline-grid; gap: var(--space-xs); align-content: start; }
+label:not(.tool-select):has(> input:not([type="checkbox"]), > select, > textarea) { display: inline-grid; gap: var(--space-xs); align-content: start; }
 
 input, select, textarea {
   font: inherit;
@@ -310,9 +310,9 @@ code { font-size: 14px; background: var(--color-surface); padding: 0 var(--space
   .rich-toolbar .tool { width: 44px; min-height: 44px; }
   .rich-body[contenteditable="true"] { min-height: 240px; }
   /* 입력칸 라벨은 한 줄씩 쌓고, 체크박스는 라벨 전체(44px)를 누르는 영역으로 쓴다 */
-  label:has(> input:not([type="checkbox"]), > select, > textarea) { display: grid; margin-bottom: var(--space-md); min-width: 0; }
+  label:not(.tool-select):has(> input:not([type="checkbox"]), > select, > textarea) { display: grid; margin-bottom: var(--space-md); min-width: 0; }
   /* 입력칸 기본 너비는 서체의 평균 글자 폭으로 정해져 OS마다 달라진다 → 줄 너비에 맞춰 줄어들게 */
-  label > input:not([type="checkbox"]), label > select, label > textarea { width: 100%; }
+  label:not(.tool-select) > input:not([type="checkbox"]), label:not(.tool-select) > select, label > textarea { width: 100%; }
   label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: var(--space-md); min-height: 44px; }
   input[type="checkbox"] { width: 24px; height: 24px; }
   summary { padding: 10px 0; }
