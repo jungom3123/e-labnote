@@ -12,6 +12,7 @@ export function ReviewInbox() {
   const [reason, setReason] = useState("");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false); // 암호 확인이 없어 연타되면 두 번째 요청이 409로 보이지 않게
 
   const reload = () => listInbox().then(setItems, (e) => setError(e.message));
   useEffect(() => {
@@ -25,8 +26,9 @@ export function ReviewInbox() {
   }
 
   async function submit(decision: "APPROVE" | "RETURN") {
-    if (!detail) return;
+    if (!detail || busy) return;
     setError("");
+    setBusy(true);
 
     try {
       await decide(detail.id, {
@@ -39,6 +41,8 @@ export function ReviewInbox() {
     } catch (e) {
       if (!(e instanceof ApiError)) setError(String(e));
       else setError(e.status === 409 ? "검토 대상이 바뀌었거나 이미 처리됐습니다. 목록에서 다시 열어 확인하세요." : [e.message, ...Object.values(e.fields)].join(" "));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -70,9 +74,9 @@ export function ReviewInbox() {
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>
-            <button className="primary" onClick={() => submit("APPROVE")}>승인</button>
+            <button className="primary" onClick={() => submit("APPROVE")} disabled={busy}>승인</button>
             <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-            <button className="danger" onClick={() => submit("RETURN")} disabled={!reason.trim()}>반려</button>
+            <button className="danger" onClick={() => submit("RETURN")} disabled={busy || !reason.trim()}>반려</button>
           </div>
           {error && <p role="alert">{error}</p>}
         </section>

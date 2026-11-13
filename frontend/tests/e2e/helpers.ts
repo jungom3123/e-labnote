@@ -68,7 +68,13 @@ export async function openScreen(page: Page, label: string | RegExp) {
 
   await button.or(grid).first().waitFor();
 
-  if (await button.isVisible()) await button.click();
+  // 막 연 화면이 주소를 정리하면(해시 변경) 팝오버가 닫힐 수 있어, 열릴 때까지 다시 누른다
+  if (await button.isVisible()) {
+    await expect(async () => {
+      if (!(await grid.isVisible())) await button.click();
+      await expect(grid).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  }
 
   // 방금 받은 권한(프로젝트 생성 등)으로 아직 흐린 타일일 수 있다. 앱이 누를 때 권한을 다시 읽어 열므로
   // 흐린 타일만 force로 누른다(aria-disabled는 Playwright가 사용 불가로 보아 기다림, A-46)
