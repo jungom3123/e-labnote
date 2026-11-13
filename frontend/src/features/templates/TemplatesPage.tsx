@@ -3,30 +3,23 @@ import { api, ApiError, newRequestKey } from "../../api/client";
 import type { LegacyBody } from "../body/doc";
 import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
 
-type Collection = { id: string; scope: string; name: string };
-
 type Template = { id: string; name: string; active: boolean; is_default: boolean; latest_version_no: number | null };
 
 type FieldRow = { label: string; type: "text" | "number" | "date" };
 
 const TYPE_LABEL: Record<FieldRow["type"], string> = { text: "글", number: "숫자", date: "날짜" };
 
-export function TemplatesPage({ canWrite = true }: { canWrite?: boolean }) {
-  const [collections, setCollections] = useState<Collection[]>([]);
-  const [collId, setCollId] = useState("");
+export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite?: boolean; isManager?: boolean }) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const reload = () => api.get<Template[]>("/templates").then(setTemplates);
   useEffect(() => {
-    api.get<Collection[]>("/collections").then(setCollections, () => setCollections([]));
+    reload().catch(() => setTemplates([]));
   }, []);
-  const reload = (id = collId) => (id ? api.get<Template[]>(`/templates?collection_id=${id}`).then(setTemplates) : Promise.resolve());
-  useEffect(() => {
-    reload(collId).catch(() => setTemplates([]));
-  }, [collId]);
 
   async function run<T>(fn: () => Promise<T>) {
     setError("");
@@ -46,48 +39,37 @@ export function TemplatesPage({ canWrite = true }: { canWrite?: boolean }) {
     <main className="page">
       <h1>템플릿 만들기</h1>
       <p>템플릿을 고치면 새 버전이 만들어지며, 이미 작성한 노트는 바뀌지 않습니다. 사용된 템플릿은 삭제하지 않고 사용 중지합니다.</p>
-      <label>
-        자료 묶음
-        <select value={collId} onChange={(e) => setCollId(e.target.value)}>
-          <option value="">선택</option>
-          {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
-      {collId && (
-        <>
-          <ul aria-label="템플릿 목록">
-            {templates.map((t) => (
-              <li key={t.id}>
-                <strong>{t.name}</strong> · {t.latest_version_no ? `버전 ${t.latest_version_no}` : "버전 없음"}
-                {t.is_default && " · 기본"}
-                {!t.active && " · 사용 중지"}
-                {t.active && (
-                  <>
-                    {" "}<button onClick={() => setEditing(t.id)} disabled={busy}>새 버전</button>
-                    {!t.is_default && t.latest_version_no && (
-                      <button onClick={() => run(() => api.post(`/templates/${t.id}/default`, {}, newRequestKey()))}>기본으로 지정</button>
-                    )}
-                    <button className="danger" onClick={() => run(() => api.post(`/templates/${t.id}/retire`, { reason: "사용 중지" }, newRequestKey()))}>사용 중지</button>
-                  </>
+      <ul aria-label="템플릿 목록">
+        {templates.map((t) => (
+          <li key={t.id}>
+            <strong>{t.name}</strong> · {t.latest_version_no ? `버전 ${t.latest_version_no}` : "버전 없음"}
+            {t.is_default && " · 기본"}
+            {!t.active && " · 사용 중지"}
+            {t.active && (
+              <>
+                {" "}<button onClick={() => setEditing(t.id)} disabled={busy}>새 버전</button>
+                {isManager && !t.is_default && t.latest_version_no && (
+                  <button onClick={() => run(() => api.post(`/templates/${t.id}/default`, {}, newRequestKey()))}>기본으로 지정</button>
                 )}
-                {editing === t.id && (
-                  <VersionEditor onCancel={() => setEditing(null)}
-                    onSave={(data) => run(async () => {
-                      await api.post(`/templates/${t.id}/versions`, data, newRequestKey());
-                      setEditing(null);
-                    })} />
-                )}
-              </li>
-            ))}
-          </ul>
-          <div>
-            <label>새 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <button className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { collection_id: collId, name }, newRequestKey())).then(() => setName(""))}>
-              템플릿 만들기
-            </button>
-          </div>
-        </>
-      )}
+                <button className="danger" onClick={() => run(() => api.post(`/templates/${t.id}/retire`, { reason: "사용 중지" }, newRequestKey()))}>사용 중지</button>
+              </>
+            )}
+            {editing === t.id && (
+              <VersionEditor onCancel={() => setEditing(null)}
+                onSave={(data) => run(async () => {
+                  await api.post(`/templates/${t.id}/versions`, data, newRequestKey());
+                  setEditing(null);
+                })} />
+            )}
+          </li>
+        ))}
+      </ul>
+      <div>
+        <label>새 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <button className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then(() => setName(""))}>
+          템플릿 만들기
+        </button>
+      </div>
       {error && <p role="alert">{error}</p>}
       <MeasurementTemplatesPanel canWrite={canWrite} />
     </main>

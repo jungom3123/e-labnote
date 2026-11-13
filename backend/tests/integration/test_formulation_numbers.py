@@ -47,16 +47,16 @@ def setup_format(world, fmt):
 def own_default_table(world):
     """코드 없는 옛 기본 표를 writer 소유로 만든다(표 코드 없이는 새로 만들 수 없으므로 옛 데이터를 흉내 낸다). 이미 있으면 그대로."""
     from apps.audit.services import append_event
-    from apps.catalog.models import Collection
+    from apps.catalog.models import FormulationTable
     from apps.catalog.numbering import formulation_table
     from apps.core.contracts import ResourceRef
     from apps.projects.models import Project
 
     project = Project.objects.get(id=world.project)
-    if Collection.objects.filter(project=project, is_formulation_table=True).exists():
-        return Collection.objects.filter(project=project, is_formulation_table=True).order_by("table_position").first().id
+    if FormulationTable.objects.filter(project=project).exists():
+        return FormulationTable.objects.filter(project=project).order_by("table_position").first().id
     table = formulation_table(project)
-    append_event(actor_for(world.writer), "formulation_table.created", ResourceRef("collection", table.id), meta(), after_ref=table.name)
+    append_event(actor_for(world.writer), "formulation_table.created", ResourceRef("formulation_table", table.id), meta(), after_ref=table.name)
     return table.id
 
 

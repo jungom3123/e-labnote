@@ -13,7 +13,7 @@ PAGE = 100
 
 def _project_resource_ids(project_id: UUID) -> set:
     """프로젝트에 속한 자원 ID. ponytail: 프로젝트 단위 IN 목록 — 기록이 매우 많아지면 이벤트에 project_id 열을 추가한다."""
-    from apps.catalog.models import Collection, Experiment, Sample
+    from apps.catalog.models import Experiment, FormulationTable, Sample
     from apps.comments.models import Comment
     from apps.notes.models import Note, NoteRevision
 
@@ -25,7 +25,7 @@ def _project_resource_ids(project_id: UUID) -> set:
         | set(Comment.objects.filter(note_id__in=note_ids).values_list("id", flat=True))
         | set(Experiment.objects.filter(project_id=project_id).values_list("id", flat=True))
         | set(Sample.objects.filter(experiment__project_id=project_id).values_list("id", flat=True))
-        | set(Collection.objects.filter(project_id=project_id).values_list("id", flat=True))
+        | set(FormulationTable.objects.filter(project_id=project_id).values_list("id", flat=True))
     )
 
 

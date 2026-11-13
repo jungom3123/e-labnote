@@ -86,12 +86,10 @@ def test_create_requires_author_role(admin, project, make_user):
 
 
 def test_template_body_is_copied_at_creation(admin, project):
-    from apps.catalog.services import create_collection
     from apps.templates import services as tpl
 
     a = actor_for(admin)
-    coll = create_collection(a, {"scope": "PERSONAL", "name": "양식"}, meta())
-    t = tpl.create_template(a, {"collection_id": coll, "name": "합성"}, meta())
+    t = tpl.create_template(a, {"name": "합성"}, meta())
     tv = tpl.create_template_version(a, t, {"field_schema": [], "initial_body": {"blocks": [{"type": "paragraph", "text": "목적:"}]}}, meta())
     v = create(admin, project, template_version_id=tv.id)
     tpl.create_template_version(a, t, {"field_schema": [], "initial_body": {"blocks": []}}, meta())

@@ -1,17 +1,15 @@
 """검토함·승인·반려 (FR-011, FR-020). 검토자가 연 정확한 개정본에 대해서만 1회 결정한다."""
 from django.utils import timezone
 
-from apps.accounts.services import verify_reauth
 from apps.audit.services import append_event
 from apps.authorization.services import authorize
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
-from apps.notes.contracts import STATEMENTS
 from apps.notes.models import Note
 from apps.notes.services import _project_ref, report_name
 from apps.reviews.contracts import ReviewDecisionInput
-from apps.reviews.models import InternalAttestation, ReviewDecision, ReviewRequest
+from apps.reviews.models import ReviewDecision, ReviewRequest
 from apps.search.indexing import index_revision
 
 
@@ -48,8 +46,7 @@ def get_review(actor: ActorContext, review_id) -> dict:
     r = ReviewRequest.objects.filter(id=review_id).select_related("note_revision__note").first()
     if r is None or not _can_review(actor, r):
         raise NotFoundError()
-    return {"id": str(r.id), "status": r.status, "row_version": r.row_version, "statement": STATEMENTS["review-v1"],
-            "statement_version": "review-v1", "revision": _revision_view(r.note_revision)}
+    return {"id": str(r.id), "status": r.status, "row_version": r.row_version, "revision": _revision_view(r.note_revision)}
 
 
 def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, meta: CommandMeta) -> MutationResult:
@@ -71,7 +68,6 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
         raise StateConflictError("검토 대상 버전이 바뀌었습니다. 다시 열어 확인하세요.")
     if note.project_id and note.project.status == "ARCHIVED":
         raise StateConflictError("보관된 프로젝트의 검토는 처리할 수 없습니다.")
-    auth_event_id = verify_reauth(actor, data.auth_event_id) if data.decision == "APPROVE" else None
     reviewer = User.objects.get(id=actor.user_id)
 
     def apply():
@@ -84,10 +80,6 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
             raise StateConflictError("이미 처리된 검토 요청입니다.")
         ReviewDecision.objects.create(review_request=locked, decision=data.decision, reason=reason, actor=reviewer)
         if data.decision == "APPROVE":
-            InternalAttestation.objects.create(
-                note_revision=rev, content_hash=rev.snapshot_hash, actor=reviewer, actor_name_snapshot=reviewer.display_name,
-                kind="REVIEW_APPROVE", statement_version="review-v1", auth_event_id=auth_event_id,
-            )
             moved = Note.objects.filter(id=note.id, workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id).update(
                 workflow_state="FINALIZED", latest_finalized_revision_id=rev.id)
         else:

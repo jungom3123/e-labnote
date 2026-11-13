@@ -29,8 +29,6 @@ RESULT_STATUSES = {"", "IN_PROGRESS", "WAITING", "DONE", "STOPPED"}
 TEXT_FIELDS = {"title": 300, "purpose": 20000, "result_summary": 20000, "interpretation": 20000,
                "formulation_description": 20000}
 EDITABLE = set(TEXT_FIELDS) | {"work_date", "result_status", "body_json", "no_experiments"}
-LEGACY_KEYS = {"primary_experiment_state", "primary_experiment_id", "experiment_none_reason", "primary_formulation_state",
-               "primary_formulation_version_id", "formulation_none_reason", "no_experiments"}  # 옛 체크포인트 복원 때 뺀다(명세 2.4)
 MAX_BODY_BYTES = 1_000_000
 DEFAULT_BODY = {"blocks": []}
 
@@ -381,69 +379,27 @@ def save_draft(actor: ActorContext, note_id, changes: dict, if_match, meta: Comm
 
 
 def snapshot_of(d: NoteWorkingCopy) -> dict:
-    """체크포인트·복원용 전체 작업 스냅샷. 키는 save_draft의 허용 필드와 같다."""
+    """복사·제출용 전체 작업 스냅샷. 키는 save_draft의 허용 필드와 같다."""
     return {
         **{f: getattr(d, f) for f in TEXT_FIELDS}, "work_date": d.work_date.isoformat(), "result_status": d.result_status,
         "body_json": d.body_json, "no_experiments": d.no_experiments,
     }
 
 
-def _commit_version(actor, note, d: NoteWorkingCopy, expected: int, meta: CommandMeta, restored_from=None) -> None:
-    """비교 후 갱신(row_version이 그대로일 때만). 초안·체크포인트·감사기록을 같은 트랜잭션에 쓴다."""
-    from apps.core.idempotency import payload_hash
-    from apps.notes.models import DraftCheckpoint
-
+def _commit_version(actor, note, d: NoteWorkingCopy, expected: int, meta: CommandMeta) -> None:
+    """비교 후 갱신(row_version이 그대로일 때만). 초안·감사기록을 같은 트랜잭션에 쓴다(T36: 체크포인트는 더 만들지 않는다)."""
     d.row_version = expected + 1
     d.updated_by_id = actor.user_id
     fields = {f.attname: getattr(d, f.attname) for f in NoteWorkingCopy._meta.concrete_fields if not f.primary_key}
     fields.pop("updated_at")
     if NoteWorkingCopy.objects.filter(pk=d.pk, row_version=expected).update(**fields, updated_at=timezone.now()) != 1:
         raise DraftEtagMismatch(NoteWorkingCopy.objects.get(pk=d.pk).row_version)
-    snap = snapshot_of(d)
-    DraftCheckpoint.objects.create(
-        note=note, working_copy_version=d.row_version, snapshot_json=snap, snapshot_hash=payload_hash(snap),
-        actor_id=actor.user_id, request_key=meta.idempotency_key, restored_from=restored_from,
-    )
-    action = "note.checkpoint_restored" if restored_from else "note.draft_saved"
-    append_event(actor, action, ResourceRef("note", note.id), meta, after_ref=f"draft:{d.row_version}")
+    append_event(actor, "note.draft_saved", ResourceRef("note", note.id), meta, after_ref=f"draft:{d.row_version}")
     index_draft(note)
 
 
 class DraftVersionConflict(DomainError):
     status, code, message = 409, "DRAFT_VERSION_CONFLICT", "초안이 그 사이 바뀌었습니다. 최신 내용을 확인하세요."
-
-
-def list_checkpoints(actor: ActorContext, note_id) -> list:
-    note = _readable_draft(actor, note_id)
-    return [
-        {"id": str(c.id), "version": c.working_copy_version, "saved_at": c.saved_at.isoformat(), "actor_id": str(c.actor_id),
-         "restored_from": str(c.restored_from_id) if c.restored_from_id else None, "title": c.snapshot_json.get("title", "")}
-        for c in note.checkpoints.order_by("-working_copy_version")
-    ]
-
-
-def restore_checkpoint(actor: ActorContext, note_id, checkpoint_id, expected_version: int, meta: CommandMeta) -> NoteDraftView:
-    """과거 체크포인트 내용을 새 작업 초안 버전으로 만든다. 현재 내용은 그 이전 체크포인트로 남는다."""
-    from apps.notes.models import DraftCheckpoint
-
-    note = _readable_draft(actor, note_id)
-    _require_editable(actor, note)
-    cp = DraftCheckpoint.objects.filter(id=checkpoint_id, note=note).first()
-    if cp is None:
-        raise NotFoundError()
-
-    def apply():
-        d = NoteWorkingCopy.objects.select_for_update().get(note=note)
-        if d.row_version != expected_version:
-            raise DraftVersionConflict(fields={"current_version": str(d.row_version)})
-        # 옛 대표 실험·배합 키와 포함 목록 상태는 되돌리지 않는다(체크포인트는 본문·텍스트만 복원)
-        _apply_changes(actor, note, d, {k: v for k, v in cp.snapshot_json.items() if k not in LEGACY_KEYS})
-        _commit_version(actor, note, d, expected_version, meta, restored_from=cp)
-        return note.id, d.row_version
-
-    run_once(actor, "notes.restore_checkpoint", str(note.id), meta, {"cp": str(cp.id), "v": expected_version}, apply)
-    fresh = Note.objects.select_related("project").get(id=note.id)
-    return _view(fresh, fresh.draft)
 
 
 # ---- 폐기·인계 ----

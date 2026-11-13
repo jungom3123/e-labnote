@@ -13,7 +13,7 @@ REVIEW_ONLY_ACTIONS = {"notes.read", "notes.draft.read", "notes.review", "commen
 # 미들웨어 2차 방어: 검토 전용 세션에서 허용하는 변경 요청 경로
 REVIEW_ONLY_WRITE_PATHS = re.compile(
     r"^/api/v1/("
-    r"auth/(login|logout|csrf|reauthenticate)"
+    r"auth/(login|logout|csrf)"
     r"|reviews/[0-9a-f-]+/decisions"
     r"|notes/[0-9a-f-]+/comments"
     r"|comments/[0-9a-f-]+/(revisions|withdraw)"

@@ -4,7 +4,7 @@ import pytest
 from tests.conftest import actor_for, meta, new_experiment
 from tests.integration.test_reports import create, exp, fresh, save  # noqa: F401
 from tests.integration.test_reports import _env  # noqa: F401  (서버 시계·저장소 고정)
-from tests.integration.test_submission import decide, reauth, submit, world  # noqa: F401
+from tests.integration.test_submission import decide, submit, world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
@@ -51,7 +51,7 @@ def test_amending_draft_hidden_from_others_list_shows_last_submitted(world, api)
     v = create(world.writer)
     v = save(world.writer, v, {"title": "확정본 제목", "result_summary": "요약", "no_experiments": True})
     rev = submit(world, v)
-    decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id, auth=reauth(world.reviewer))
+    decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id)
     amended = submission.start_amendment(actor_for(world.writer), v.note_id, rev.id, meta("정정"))
     save(world.writer, fresh(world.writer, amended), {"title": "정정 중 제목", "purpose": "정정중비밀글자"})
     c = login(api, "reviewer")
@@ -83,5 +83,5 @@ def test_approver_reviews_projectless_and_cannot_self_approve(world):
     v = create(world.writer)
     v = save(world.writer, v, {"title": "검토 대상", "result_summary": "요약", "no_experiments": True})
     rev = submit(world, v)
-    assert decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id, auth=reauth(world.reviewer)) is not None
+    assert decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id) is not None
     assert rv.list_my_reviews(actor_for(world.reviewer)) == []

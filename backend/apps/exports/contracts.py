@@ -8,4 +8,3 @@ class ExportInput:
     scope_id: UUID
     include_attachments: bool = False
     include_history: bool = False
-    mode: str = "GENERAL"

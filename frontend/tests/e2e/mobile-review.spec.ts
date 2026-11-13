@@ -15,7 +15,7 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
     no_experiments: true,
   })).json.data;
 
-  await submitVia(writer, created.note_id, saved.draft_version, m.id, E2E_USER.password);
+  await submitVia(writer, created.note_id, saved.draft_version, m.id);
 
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
   await loginAs(phone, E2E_MEMBER);
@@ -41,7 +41,6 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   expect(blocked.status).toBe(403);
   expect(blocked.json.error.code).toBe("MODE_RESTRICTED");
 
-  await review.getByLabel("암호 재확인").fill(E2E_MEMBER.password);
   await review.getByRole("button", { name: "승인" }).click();
   await expect(phone.getByRole("status", { name: "검토 결과" })).toHaveText("승인했습니다.");
 });

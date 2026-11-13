@@ -3,15 +3,11 @@ import { api, ApiError, JsonBody, newRequestKey } from "../../api/client";
 import { AssetsPanel } from "../assets/AssetsPanel";
 import { ExperimentsPanel } from "../experiments/ExperimentsPanel";
 
-type Collection = { id: string; scope: "PERSONAL" | "PROJECT" | "LAB"; name: string };
-
 type Material = { id: string; code: string; name: string; supplier_name: string };
 
 type Lot = { id: string; supplier_lot_code: string; received_date: string | null };
 
 type Formulation = { id: string; code: string; name: string; latest_version: number | null };
-
-const SCOPE: Record<Collection["scope"], string> = { PERSONAL: "개인", PROJECT: "프로젝트", LAB: "실험실" };
 
 function useLoad<T>(path: string | null): [T[], () => void] {
   const [items, setItems] = useState<T[]>([]);
@@ -62,12 +58,10 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean }) {
-  const [collections, reloadCollections] = useLoad<Collection>("/collections");
-  const [collId, setCollId] = useState("");
-  const [materials, reloadMaterials] = useLoad<Material>(collId ? `/materials?collection_id=${collId}` : null);
+  const [materials, reloadMaterials] = useLoad<Material>("/materials");
   const [materialId, setMaterialId] = useState("");
   const [lots, reloadLots] = useLoad<Lot>(materialId ? `/material-lots?material_id=${materialId}` : null);
-  const [formulations, reloadFormulations] = useLoad<Formulation>(collId ? `/formulations?collection_id=${collId}` : null);
+  const [formulations] = useLoad<Formulation>("/formulations");
   const post = (path: string, data: JsonBody, reload: () => void) => api.post(path, data, newRequestKey()).then(reload);
 
   return (
@@ -77,55 +71,33 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
 
       <ExperimentsPanel canWrite={canWrite} />
 
-      <Panel title="자료 묶음">
-        <label>
-          자료 묶음 선택
-          <select value={collId} onChange={(e) => { setCollId(e.target.value); setMaterialId(""); }}>
-            <option value="">선택</option>
-            {collections.map((c) => <option key={c.id} value={c.id}>[{SCOPE[c.scope]}] {c.name}</option>)}
-          </select>
-        </label>
-        <AddForm label="개인 자료 묶음 만들기" fields={[["name", "묶음 이름"]]}
-          onSubmit={(d) => post("/collections", { scope: "PERSONAL", name: d.name }, reloadCollections)} />
+      <AssetsPanel />
+      <Panel title="원료">
+        <ul>
+          {materials.map((m) => (
+            <li key={m.id}>
+              <button onClick={() => setMaterialId(m.id)} aria-pressed={m.id === materialId}>{m.code} · {m.name}</button>
+              {m.supplier_name && ` (${m.supplier_name})`}
+            </li>
+          ))}
+        </ul>
+        <AddForm label="원료 등록" fields={[["code", "원료 코드"], ["name", "원료명"], ["opt_supplier", "공급사"]]}
+          onSubmit={(d) => post("/materials", { code: d.code, name: d.name, supplier_name: d.opt_supplier }, reloadMaterials)} />
       </Panel>
-
-      {collId && (
-        <>
-          <AssetsPanel collectionId={collId} />
-          <Panel title="원료">
-            <ul>
-              {materials.map((m) => (
-                <li key={m.id}>
-                  <button onClick={() => setMaterialId(m.id)} aria-pressed={m.id === materialId}>{m.code} · {m.name}</button>
-                  {m.supplier_name && ` (${m.supplier_name})`}
-                </li>
-              ))}
-            </ul>
-            <AddForm label="원료 등록" fields={[["code", "원료 코드"], ["name", "원료명"], ["opt_supplier", "공급사"]]}
-              onSubmit={(d) => post("/materials", { collection_id: collId, code: d.code, name: d.name, supplier_name: d.opt_supplier }, reloadMaterials)} />
-          </Panel>
-          {materialId && (
-            <Panel title="로트">
-              <ul>{lots.map((l) => <li key={l.id}>{l.supplier_lot_code}{l.received_date && ` · 입고 ${l.received_date}`}</li>)}</ul>
-              <AddForm label="로트 등록" fields={[["code", "공급사 로트"]]}
-                onSubmit={(d) => post("/material-lots", { material_id: materialId, supplier_lot_code: d.code }, reloadLots)} />
-            </Panel>
-          )}
-          <Panel title="배합">
-            <ul>
-              {formulations.map((f) => (
-                <li key={f.id}>
-                  {f.code} · {f.name} · {f.latest_version ? `버전 ${f.latest_version}` : "버전 없음"}{" "}
-                  <button onClick={() => post(`/formulations/${f.id}/versions`, { registration_status: "REFERENCE_ONLY" }, reloadFormulations)}>
-                    번호만 등록 버전 추가
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <AddForm label="배합 등록" fields={[["code", "배합 코드"], ["name", "배합명"]]}
-              onSubmit={(d) => post("/formulations", { collection_id: collId, code: d.code, name: d.name }, reloadFormulations)} />
-          </Panel>
-        </>
+      {materialId && (
+        <Panel title="로트">
+          <ul>{lots.map((l) => <li key={l.id}>{l.supplier_lot_code}{l.received_date && ` · 입고 ${l.received_date}`}</li>)}</ul>
+          <AddForm label="로트 등록" fields={[["code", "공급사 로트"]]}
+            onSubmit={(d) => post("/material-lots", { material_id: materialId, supplier_lot_code: d.code }, reloadLots)} />
+        </Panel>
+      )}
+      {formulations.length > 0 && (
+        <Panel title="옛 자료실 배합">
+          <p>배합표로 옮겨지지 않은 이전 기록입니다. 읽기 전용이며, 새 배합은 프로젝트의 배합표에서 만드세요.</p>
+          <ul>
+            {formulations.map((f) => <li key={f.id}>{f.code} · {f.name} · {f.latest_version ? `버전 ${f.latest_version}` : "버전 없음"}</li>)}
+          </ul>
+        </Panel>
       )}
     </main>
   );

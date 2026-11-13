@@ -84,9 +84,9 @@ def index_draft(note) -> None:
 
 
 def index_asset(version, text: str) -> None:
-    """원본 추출 텍스트는 원본 묶음의 열람 권한으로만 검색된다(노트 권한과 분리)."""
+    """원본 추출 텍스트는 원본 열람 권한(로그인 전원, 숨긴 원본 제외)으로 검색된다(노트 권한과 분리)."""
     _upsert(
-        "asset_version", version.id, kind="ASSET", collection_id=version.asset.collection_id, asset_version_id=version.id,
+        "asset_version", version.id, kind="ASSET", asset_version_id=version.id,
         is_latest=True, state="CLEAN", title=version.original_filename, body_text=text, codes=_codes(),
         author_id=version.uploaded_by_id,
     )

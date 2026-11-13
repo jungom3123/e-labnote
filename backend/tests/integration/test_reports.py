@@ -6,7 +6,7 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from tests.conftest import actor_for, meta, new_experiment
-from tests.integration.test_submission import both_roles, decide, reauth, submit, world  # noqa: F401
+from tests.integration.test_submission import both_roles, decide, submit, world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 DAY = dt.date(2026, 11, 11)
@@ -199,21 +199,6 @@ def test_migration_check_unique_stops_on_duplicates(world):
             Note.objects.create(project=None, seq=98, display_number="DUP-1", author_user=world.writer, responsible_user=world.writer)
 
 
-def test_old_checkpoint_with_legacy_keys_restores(world):
-    from apps.notes.models import DraftCheckpoint
-
-    v = create(world.writer)
-    v = save(world.writer, v, {"title": "옛"})
-    cp = DraftCheckpoint.objects.get(note_id=v.note_id, working_copy_version=1)
-    # 불변 모델이라 옛 모양(primary_* 키가 든 스냅샷)의 새 체크포인트를 만들어 시험한다
-    snap = dict(cp.snapshot_json, primary_experiment_state="UNSET", primary_experiment_id=None, experiment_none_reason=None,
-                primary_formulation_state="UNSET", primary_formulation_version_id=None, formulation_none_reason=None)
-    cp2 = DraftCheckpoint(note_id=v.note_id, working_copy_version=99, snapshot_json=snap, snapshot_hash="x", actor_id=world.writer.id)
-    cp2.save()
-    view = notes().restore_checkpoint(actor_for(world.writer), v.note_id, cp2.id, 1, meta())
-    assert view.content["title"] == "옛"
-
-
 def test_legacy_snapshot_schema1_is_readable(world):
     """옛 개정본(schema 1: primary_experiment·project)이 비교·복사·이력에서 그대로 읽힌다."""
     from apps.notes.clipboard import clipboard_content
@@ -230,7 +215,7 @@ def test_legacy_snapshot_schema1_is_readable(world):
     legacy.pop("experiments", None)
     NoteRevision.objects.filter(id=r.id).update(snapshot_json=legacy)
     out = clipboard_content(actor_for(world.writer), {"note_ids": [str(v.note_id)], "format": "TEXT", "revision_id": str(r.id)}, meta())
-    assert "E-9" in out["text"]
+    assert "E-9" in out["items"][0]["text"]
     compare_revisions(actor_for(world.writer), r.id, r.id)
 
 
@@ -540,7 +525,7 @@ def test_submit_with_experiment_snapshot_schema2_and_amend_name(world):
     review = world.reviewer
     from apps.reviews.models import ReviewRequest
 
-    decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id, auth=reauth(review))
+    decide(world, ReviewRequest.objects.get(note_revision_id=rev.id).id, rev.id)
     from apps.notes import submission
 
     amended = submission.start_amendment(actor_for(world.writer), v.note_id, rev.id, meta("정정"))
@@ -599,6 +584,7 @@ def test_copy_is_new_report_with_experiments_only(world):
 
 def test_list_reports_filters(world):
     from apps.core.errors import ValidationFailedError
+    from zoneinfo import ZoneInfo
     from apps.notes.models import Note
 
     eid = exp(world.writer, world.project)
@@ -608,6 +594,8 @@ def test_list_reports_filters(world):
     done = excerpt(world.writer, done, eid, ["purpose"])
     done = save(world.writer, fresh(world.writer, done), {"title": "확정 후보", "result_summary": "점도 정리"})
     submit(world, done)
+    # created_at은 실제 시각이라 DAY와 맞춰 고정한다(날짜가 지나도 깨지지 않게)
+    Note.objects.filter(id=done.note_id).update(created_at=dt.datetime(2026, 11, 11, 12, 0, tzinfo=ZoneInfo("Asia/Seoul")))
     voided = create(world.writer)
     Note.objects.filter(id=voided.note_id).update(lifecycle_state="VOID")
     reader = actor_for(world.reviewer)
@@ -624,7 +612,6 @@ def test_list_reports_filters(world):
     assert len(notes().list_reports(reader, {"author_id": str(world.writer.id)})) == 1
     assert notes().list_reports(reader, {"author_id": str(world.reviewer.id)}) == []
     assert len(notes().list_reports(reader, {"date_from": "2026-11-11", "date_to": "2026-11-11"})) == 1
-    from zoneinfo import ZoneInfo
 
     Note.objects.filter(id=done.note_id).update(created_at=dt.datetime(2026, 11, 10, 23, 59, tzinfo=ZoneInfo("Asia/Seoul")))
     assert notes().list_reports(reader, {"date_from": "2026-11-11"}) == [] and len(notes().list_reports(reader, {"date_to": "2026-11-10"})) == 1

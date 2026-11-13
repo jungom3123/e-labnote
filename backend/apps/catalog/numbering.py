@@ -4,7 +4,7 @@ from typing import Optional
 
 from django.db import IntegrityError, transaction
 
-from apps.catalog.models import Collection, Formulation, code_key
+from apps.catalog.models import FormulationTable, Formulation, code_key
 from apps.core.errors import ValidationFailedError
 from apps.projects.models import Project
 
@@ -56,26 +56,25 @@ def next_serial(fmt: str, project_code: str, codes: list, requested: Optional[in
 
 # ---- 프로젝트 배합표 ----
 
-def formulation_table(project: Project) -> Collection:
+def formulation_table(project: Project) -> FormulationTable:
     """기본 표 = table_position이 가장 작은 표(동률이면 이름). 없으면 만든다(호출부가 프로젝트 잠금을 잡는다)."""
-    coll = Collection.objects.filter(project=project, is_formulation_table=True).order_by("table_position", "name").first()
-    return coll or Collection.objects.create(
-        project=project, is_formulation_table=True, scope="PROJECT", name=f"{project.code} 배합표")
+    coll = FormulationTable.objects.filter(project=project).order_by("table_position", "name").first()
+    return coll or FormulationTable.objects.create(project=project, name=f"{project.code} 배합표")
 
 
 def table_codes_taken(project: Project) -> list:
-    return [c.casefold() for c in Collection.objects.filter(project=project, is_formulation_table=True, table_code__isnull=False)
+    return [c.casefold() for c in FormulationTable.objects.filter(project=project, table_code__isnull=False)
             .values_list("table_code", flat=True)]
 
 
 def project_codes(project: Project) -> list:
     """프로젝트의 모든 배합표 행 번호를 발급 순으로."""
-    return list(Formulation.objects.filter(collection__project=project, collection__is_formulation_table=True)
+    return list(Formulation.objects.filter(table__project=project)
                 .order_by("seq").values_list("code", flat=True))
 
 
 def has_numbers(project: Project) -> bool:
-    return Formulation.objects.filter(collection__project=project, collection__is_formulation_table=True).exists()
+    return Formulation.objects.filter(table__project=project).exists()
 
 
 def validate_format(fmt, choosing=True) -> str:
@@ -91,17 +90,17 @@ def issue_format(project: Project) -> str:
     return project.formulation_format if project.formulation_format in ("HASH", "F", "PROJECT_SERIAL") else "PROJECT_SERIAL"
 
 
-def register_legacy_code(project_id, code: str, table: Optional[Collection] = None) -> Formulation:
+def register_legacy_code(project_id, code: str, table: Optional[FormulationTable] = None) -> Formulation:
     """권한 검사를 마친 호출부(이관·발급)가 원문 번호를 표에 넣는다. 번호는 프로젝트의 모든 배합표에서 유일하다(공백만 다르면 중복).
     중복 검사는 호출부의 Project 행 잠금에 기댄다(DB 제약은 표 범위)."""
     project = Project.objects.get(id=project_id)
     code = str(code).strip()
     dup = {"code": f"이미 있는 배합번호입니다: {code}"}
-    if Formulation.objects.filter(collection__project=project, collection__is_formulation_table=True,
+    if Formulation.objects.filter(table__project=project,
                                   code_key=code_key(code)).exists():
         raise ValidationFailedError(fields=dup)
     try:
         with transaction.atomic():
-            return Formulation.objects.create(collection=table or formulation_table(project), code=code, name=code)
+            return Formulation.objects.create(table=table or formulation_table(project), code=code, name=code)
     except IntegrityError:
         raise ValidationFailedError(fields=dup)

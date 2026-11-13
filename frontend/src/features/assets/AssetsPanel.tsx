@@ -18,17 +18,17 @@ const EXTRACT = new Map(Object.entries({
 }));
 
 /** 원본 업로드: 세션 생성 → 격리 영역에 바이트 전송 → 서버 길이·해시 확인. 검사 통과 전에는 열 수 없다. */
-export function AssetsPanel({ collectionId }: { collectionId: string }) {
+export function AssetsPanel() {
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const reload = () => api.get<AssetRow[]>(`/assets?collection_id=${collectionId}`).then(
+  const reload = () => api.get<AssetRow[]>("/assets").then(
     setAssets,
     (err) => { setAssets([]); setError(err instanceof ApiError ? err.message : "목록을 불러오지 못했습니다."); },
   );
 
-  useEffect(() => { reload(); }, [collectionId]);
+  useEffect(() => { reload(); }, []);
 
   // 검사·추출은 서버 작업으로 진행되므로 대기 중이면 주기적으로 갱신한다. 숨은 탭에서는 멈춘다(보일 때 따로 읽지는 않는다, A-98)
   const visible = useTab()?.visible ?? true;
@@ -39,7 +39,7 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
     const t = setInterval(reload, 2000);
 
     return () => clearInterval(t);
-  }, [collectionId, visible]);
+  }, [visible]);
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -50,7 +50,7 @@ export function AssetsPanel({ collectionId }: { collectionId: string }) {
     setError("");
 
     try {
-      const { id } = await api.post<{ id: string }>("/assets/uploads", { collection_id: collectionId, filename: file.name, byte_size: file.size }, newRequestKey());
+      const { id } = await api.post<{ id: string }>("/assets/uploads", { filename: file.name, byte_size: file.size }, newRequestKey());
       await api.putBytes(`/assets/uploads/${id}/content`, file);
       await api.post(`/assets/uploads/${id}/complete`, {}, newRequestKey());
       await reload();

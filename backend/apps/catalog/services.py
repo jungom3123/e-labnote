@@ -8,8 +8,8 @@ from apps.audit.services import append_event
 from apps.authorization.policy import SYSTEM
 from apps.authorization.services import authorize
 from apps.catalog.models import (
-    Collection, DocumentLotLink, ExecutionFormulation, ExecutionMaterial, ExecutionRecord, Experiment, Formulation,
-    FormulationComponent, FormulationVersion, Material, MaterialLot, MeasurementResult, Sample,
+    DocumentLotLink, ExecutionFormulation, ExecutionMaterial, ExecutionRecord, Experiment, Formulation,
+    FormulationComponent, FormulationTable, FormulationVersion, Material, MaterialLot, MeasurementResult, Sample,
     SourceDocument, SourceDocumentVersion,
 )
 from apps.core.contracts import ActorContext, CommandMeta, ResourceRef, VersionRef
@@ -30,9 +30,9 @@ def _unique_create(model, fields_msg, **kw):
 
 # ---- 권한 헬퍼 ----
 
-def _coll_target(coll: Collection) -> ResourceRef:
-    """PROJECT 범위 묶음은 그 프로젝트(Author 검사), 나머지는 묶음 자체(만든 사람 검사)."""
-    return ResourceRef("project", coll.project_id) if coll.scope == "PROJECT" else ResourceRef("collection", coll.id)
+def table_target(table: FormulationTable) -> ResourceRef:
+    """배합표는 그 프로젝트(Author 검사). 원료·문서·템플릿·원본은 연구실 공통이라 SYSTEM을 쓴다(T36)."""
+    return ResourceRef("project", table.project_id)
 
 
 def creator_of(created_action: str, resource_id):
@@ -42,29 +42,15 @@ def creator_of(created_action: str, resource_id):
     return AuditEvent.objects.filter(action=created_action, resource_id=resource_id).values_list("actor_id", flat=True).first()
 
 
-def table_owner(table: Collection):
+def table_owner(table: FormulationTable):
     """배합표 소유자 = 표 생성·복사 감사기록의 행위자(T35 creator_of). 옛 기본 표는 프로젝트 만든 사람, 그것도 없으면 None(= Author 누구나)."""
     return (creator_of("formulation_table.created", table.id) or creator_of("formulation_table.copied", table.id)
             or table.project.created_by_id)
 
 
 def formulation_owner(f: Formulation):
-    """배합의 소유자. 배합표의 행은 표 소유자(행 단위 소유자 없음), 그 밖은 등록 감사기록 행위자."""
-    return table_owner(f.collection) if f.collection.is_formulation_table else creator_of("formulation.registered", f.id)
-
-
-def _collection(actor, coll_id, action) -> Collection:
-    coll = _get(Collection, coll_id, "collection_id")
-    authorize(actor, action, _coll_target(coll))
-    return coll
-
-
-def _plain_collection(actor, coll_id) -> Collection:
-    """자료 등록용 묶음. 프로젝트 배합표는 표 끝점(소유자·번호 규칙)으로만 쓴다(T29)."""
-    coll = _collection(actor, coll_id, "catalog.manage")
-    if coll.is_formulation_table:
-        raise ValidationFailedError(fields={"collection_id": "배합표에는 배합표 화면에서만 추가할 수 있습니다."})
-    return coll
+    """배합의 소유자 = 표 소유자(행 단위 소유자 없음). 표가 없는 옛 자료실 배합은 소유자가 없고 읽기 전용이다."""
+    return table_owner(f.table) if f.table_id else None
 
 
 def _project_read(actor, project_id) -> Project:
@@ -85,43 +71,10 @@ def _audit(actor, action, rtype, rid, meta):
     append_event(actor, action, ResourceRef(rtype, rid), meta)
 
 
-# ---- 자료 묶음 ----
-
-def create_collection(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    scope = data.get("scope")
-    name = text(data.get("name"), "name", max_len=200)
-    kw = {"scope": scope, "name": name}
-    if scope == "PERSONAL":
-        kw["owner_user_id"] = actor.user_id
-    elif scope == "PROJECT":
-        project = _get(Project, data.get("project_id"), "project_id")
-        authorize(actor, "projects.update", ResourceRef("project", project.id), owner_id=project.created_by_id)
-        kw["project"] = project
-    elif scope == "LAB":
-        authorize(actor, "permissions.manage", SYSTEM)
-    else:
-        raise ValidationFailedError(fields={"scope": "PERSONAL/PROJECT/LAB 중 하나여야 합니다."})
-
-    def apply():
-        coll = Collection.objects.create(**kw)
-        _audit(actor, "collection.created", "collection", coll.id, meta)
-        return coll.id, 0
-
-    return run_once(actor, "collections.create", "-", meta, {"scope": scope, "name": name, "p": str(data.get("project_id"))}, apply).resource_id
-
-
-def list_collections(actor: ActorContext) -> list:
-    rows = Collection.objects.all()
-    return [
-        {"id": str(c.id), "scope": c.scope, "name": c.name, "project_id": str(c.project_id) if c.project_id else None}
-        for c in rows.order_by("scope", "name")
-    ]
-
-
 # ---- 원료·로트 ----
 
 def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _plain_collection(actor, data.get("collection_id"))
+    authorize(actor, "catalog.manage", SYSTEM)
     code = norm_code(data.get("code"))
     fields = dict(
         name=text(data.get("name"), "name"),
@@ -131,38 +84,30 @@ def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
     )
 
     def apply():
-        m = _unique_create(Material, {"code": "이 자료실에 이미 있는 원료 코드입니다."}, collection=coll, code=code, **fields)
+        m = _unique_create(Material, {"code": "이미 있는 원료 코드입니다."}, code=code, **fields)
         _audit(actor, "material.registered", "material", m.id, meta)
         return m.id, 0
 
-    return run_once(actor, "materials.create", f"{coll.id}:{code}", meta, fields, apply).resource_id
+    return run_once(actor, "materials.create", code, meta, fields, apply).resource_id
 
 
-def list_materials(actor: ActorContext, collection_id=None, q=None) -> list:
-    """collection_id가 있으면 그 자료실, 없으면 전체. q는 코드·이름·별칭 부분 일치(공백·대소문자 무시), 최대 20건(T29)."""
-    if collection_id:
-        qs = Material.objects.filter(collection=_collection(actor, collection_id, "catalog.read"))
-    else:
-        authorize(actor, "catalog.read", SYSTEM)
-        qs = Material.objects.all()
-    rows = qs.order_by("name" if q or not collection_id else "code", "code")
+def list_materials(actor: ActorContext, q=None) -> list:
+    """연구실 원료 전체(코드 순). q는 코드·이름·별칭 부분 일치(공백·대소문자 무시), 이름 순 최대 20건(T29)."""
+    authorize(actor, "catalog.read", SYSTEM)
+    rows = Material.objects.order_by("name" if q else "code", "code")
     key = norm_key(q)
     if key:
         # shortcut: 원료 전체 로드 후 파이썬 필터(연구실 규모 수백 건 전제), 수천 건을 넘으면 code·name DB 검색으로 바꾼다
         rows = [m for m in rows if any(key in norm_key(v) for v in (m.code, m.name, *m.aliases))][:20]
-    elif not collection_id:
-        # shortcut: 자료실·검색어 없는 전체 조회는 이름순 50건만(호출하는 화면 없음), 필요해지면 페이지 나누기
-        rows = rows[:50]
     return [
-        {"id": str(m.id), "code": m.code, "name": m.name, "supplier_name": m.supplier_name, "grade": m.grade,
-         "aliases": m.aliases, "collection_id": str(m.collection_id)}
+        {"id": str(m.id), "code": m.code, "name": m.name, "supplier_name": m.supplier_name, "grade": m.grade, "aliases": m.aliases}
         for m in rows
     ]
 
 
 def register_lot(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     material = _get(Material, data.get("material_id"), "material_id")
-    authorize(actor, "catalog.manage", _coll_target(material.collection))
+    authorize(actor, "catalog.manage", SYSTEM)
     code = norm_code(data.get("supplier_lot_code"), "supplier_lot_code")
     received = date_or_none(data.get("received_date"), "received_date")
     notes = text(data.get("notes"), "notes", required=False, max_len=2000)
@@ -180,7 +125,7 @@ def register_lot(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
 
 def list_lots(actor: ActorContext, material_id) -> list:
     material = _get(Material, material_id, "material_id")
-    authorize(actor, "catalog.read", ResourceRef("collection", material.collection_id))
+    authorize(actor, "catalog.read", SYSTEM)
     return [
         {"id": str(lot.id), "supplier_lot_code": lot.supplier_lot_code,
          "received_date": lot.received_date.isoformat() if lot.received_date else None}
@@ -191,7 +136,7 @@ def list_lots(actor: ActorContext, material_id) -> list:
 def trace_lot(actor: ActorContext, lot_id) -> dict:
     """로트 ↔ 문서(COA 등) ↔ 실험 수행."""
     lot = _get(MaterialLot, lot_id, "lot_id")
-    authorize(actor, "catalog.read", ResourceRef("collection", lot.material.collection_id))
+    authorize(actor, "catalog.read", SYSTEM)
     docs = [
         {"document_version_id": str(link.document_version_id), "type": link.document_version.document.type,
          "revision_code": link.document_version.revision_code}
@@ -210,30 +155,21 @@ def trace_lot(actor: ActorContext, lot_id) -> dict:
 
 # ---- 배합 ----
 
-def register_formulation(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _plain_collection(actor, data.get("collection_id"))
-    code, name = norm_code(data.get("code")), text(data.get("name"), "name")
-
-    def apply():
-        f = _unique_create(Formulation, {"code": "이 자료실에 이미 있는 배합 코드입니다."}, collection=coll, code=code, name=name)
-        _audit(actor, "formulation.registered", "formulation", f.id, meta)
-        return f.id, 0
-
-    return run_once(actor, "formulations.create", f"{coll.id}:{code}", meta, {"name": name}, apply).resource_id
-
-
-def list_formulations(actor: ActorContext, collection_id) -> list:
-    coll = _collection(actor, collection_id, "catalog.read")
+def list_formulations(actor: ActorContext) -> list:
+    """표가 없는 옛 자료실 배합만(읽기 전용, A-103). 배합표의 배합은 배합표 끝점으로 본다."""
+    authorize(actor, "catalog.read", SYSTEM)
     return [
         {"id": str(f.id), "code": f.code, "name": f.name, "active": f.active,
          "latest_version": f.versions.order_by("-version_no").values_list("version_no", flat=True).first()}
-        for f in Formulation.objects.filter(collection=coll).order_by("code")
+        for f in Formulation.objects.filter(table__isnull=True).order_by("code")
     ]
 
 
 def create_formulation_version(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta) -> VersionRef:
     f = _get(Formulation, formulation_id, "formulation_id")
-    authorize(actor, "catalog.manage", _coll_target(f.collection), owner_id=formulation_owner(f))
+    if f.table_id is None:
+        raise StateConflictError("옛 자료실 배합은 읽기 전용입니다. 배합표에서 새로 만드세요.")
+    authorize(actor, "catalog.manage", table_target(f.table), owner_id=formulation_owner(f))
     status = data.get("registration_status")
     components = data.get("components") or []
     if status not in ("REFERENCE_ONLY", "STRUCTURED"):
@@ -248,8 +184,6 @@ def create_formulation_version(actor: ActorContext, formulation_id, data: dict, 
         material = None
         if c.get("material_id"):
             material = _get(Material, c["material_id"], f"components.{i}.material_id")
-            if material.collection_id != f.collection_id:
-                authorize(actor, "catalog.read", ResourceRef("collection", material.collection_id))
         raw, d = decimal_text(c.get("amount"), f"components.{i}.amount")
         rows.append(dict(material=material, row_order=i, amount_text=raw, amount_decimal=d,
                          unit=text(c.get("unit"), f"components.{i}.unit", max_len=30),
@@ -274,7 +208,7 @@ def create_formulation_version(actor: ActorContext, formulation_id, data: dict, 
 
 def list_formulation_versions(actor: ActorContext, formulation_id) -> list:
     f = _get(Formulation, formulation_id, "formulation_id")
-    authorize(actor, "catalog.read", ResourceRef("collection", f.collection_id))
+    authorize(actor, "catalog.read", SYSTEM)
     return [
         {"id": str(v.id), "version_no": v.version_no, "registration_status": v.registration_status,
          "components": [
@@ -289,33 +223,33 @@ def list_formulation_versions(actor: ActorContext, formulation_id) -> list:
 # ---- 문서 (SDS/TDS/COA 등) ----
 
 def register_document(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _plain_collection(actor, data.get("collection_id"))
+    authorize(actor, "catalog.manage", SYSTEM)
     dtype = data.get("type")
     if dtype not in SourceDocument.TYPES:
         raise ValidationFailedError(fields={"type": "문서 종류를 선택하세요."})
     material = None
     if data.get("material_id"):
         material = _get(Material, data["material_id"], "material_id")
-        authorize(actor, "catalog.read", ResourceRef("collection", material.collection_id))
+        authorize(actor, "catalog.read", SYSTEM)
     title = text(data.get("title"), "title")
     supplier = text(data.get("supplier_name"), "supplier_name", required=False, max_len=200)
 
     def apply():
-        d = SourceDocument.objects.create(collection=coll, type=dtype, title=title, material=material, supplier_name=supplier)
+        d = SourceDocument.objects.create(type=dtype, title=title, material=material, supplier_name=supplier)
         _audit(actor, "document.registered", "source_document", d.id, meta)
         return d.id, 0
 
-    return run_once(actor, "documents.create", str(coll.id), meta, {"t": dtype, "title": title, "m": str(material and material.id)}, apply).resource_id
+    return run_once(actor, "documents.create", "-", meta, {"t": dtype, "title": title, "m": str(material and material.id)}, apply).resource_id
 
 
 def add_document_version(actor: ActorContext, document_id, data: dict, meta: CommandMeta) -> UUID:
     doc = _get(SourceDocument, document_id, "document_id")
-    authorize(actor, "catalog.manage", _coll_target(doc.collection))
+    authorize(actor, "catalog.manage", SYSTEM)
     revision = text(data.get("revision_code"), "revision_code", max_len=50)
     issued = date_or_none(data.get("issued_date"), "issued_date")
     lots = [_get(MaterialLot, x, "lot_ids") for x in (data.get("lot_ids") or [])]
     for lot in lots:
-        authorize(actor, "catalog.read", ResourceRef("collection", lot.material.collection_id))
+        authorize(actor, "catalog.read", SYSTEM)
     asset_version = None
     if data.get("asset_version_id"):
         from apps.assets.services import readable_version
@@ -339,14 +273,14 @@ def add_document_version(actor: ActorContext, document_id, data: dict, meta: Com
     return run_once(actor, "documents.version", str(doc.id), meta, payload, apply).resource_id
 
 
-def list_documents(actor: ActorContext, collection_id) -> list:
-    coll = _collection(actor, collection_id, "catalog.read")
+def list_documents(actor: ActorContext) -> list:
+    authorize(actor, "catalog.read", SYSTEM)
     return [
         {"id": str(d.id), "type": d.type, "title": d.title, "material_id": str(d.material_id) if d.material_id else None,
          "versions": [{"id": str(v.id), "revision_code": v.revision_code, "source_kind": v.source_kind,
                        "issued_date": v.issued_date.isoformat() if v.issued_date else None}
                       for v in d.versions.order_by("created_at")]}
-        for d in SourceDocument.objects.filter(collection=coll).order_by("type", "title")
+        for d in SourceDocument.objects.order_by("type", "title")
     ]
 
 
@@ -366,12 +300,12 @@ def record_execution(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID
     fv = None
     if data.get("formulation_version_id"):
         fv = _get(FormulationVersion, data["formulation_version_id"], "formulation_version_id")
-        authorize(actor, "catalog.read", ResourceRef("collection", fv.formulation.collection_id))
+        authorize(actor, "catalog.read", SYSTEM)
     materials = []
     for i, m in enumerate(data.get("materials") or []):
         m = m if isinstance(m, dict) else {}
         lot = _get(MaterialLot, m.get("material_lot_id"), f"materials.{i}.material_lot_id")
-        authorize(actor, "catalog.read", ResourceRef("collection", lot.material.collection_id))
+        authorize(actor, "catalog.read", SYSTEM)
         raw, _ = decimal_text(m.get("actual_value"), f"materials.{i}.actual_value")
         materials.append((lot, raw, text(m.get("unit"), f"materials.{i}.unit", max_len=30)))
 

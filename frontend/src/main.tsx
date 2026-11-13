@@ -148,7 +148,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
     if (h === "#/notifications") return <NotificationsPage />;
 
-    if (h === "#/search") return <SearchPage />;
+    if (h === "#/search") return <SearchPage reviewOnly={reviewOnly} />;
 
     if (h.startsWith("#/notes/")) {
       const [noteId, , revisionId] = h.slice("#/notes/".length).split("/");
@@ -178,7 +178,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
     if (h.startsWith("#/experiments/")) return <ExperimentDetailPage key={h} experimentId={h.slice("#/experiments/".length)} userId={me.id} canWrite={author} />;
 
-    if (h === "#/templates") return <TemplatesPage canWrite={author} />;
+    if (h === "#/templates") return <TemplatesPage canWrite={author} isManager={rolesOf(caps).manager} />;
 
     return null;
   };

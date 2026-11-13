@@ -40,12 +40,6 @@ def both_roles(user):
     PermissionGrant.objects.get_or_create(user=user, action="role.approver", scope_type="SYSTEM", ownership="ANY")
 
 
-def reauth(user):
-    from apps.accounts.services import reauthenticate
-
-    return reauthenticate(actor_for(user), TEST_PASSWORD, meta())
-
-
 @pytest.fixture
 def world(make_user, settings, tmp_path):
     from apps.projects.contracts import ProjectInput
@@ -96,26 +90,23 @@ def as_legacy_note(note_id, project_id):
     Note.objects.filter(id=note_id).update(project_id=project_id, seq=seq, display_number=f"{code}-{seq:04d}")
 
 
-def submit(world, view, reviewer=None, auth=None, version=None, statement="submit-v1", user=None):
+def submit(world, view, reviewer=None, version=None, user=None):
     from apps.notes.contracts import SubmitInput
 
     user = user or world.writer
     data = SubmitInput(
         expected_draft_version=view.draft_version if version is None else version,
         reviewer_id=(reviewer or world.reviewer).id,
-        auth_event_id=auth if auth is not None else reauth(user),
-        statement_version=statement,
     )
     return notes().submit_note(actor_for(user), view.note_id, data, meta())
 
 
-def decide(world, review_id, revision_id, decision="APPROVE", reason="", version=0, user=None, auth=None):
+def decide(world, review_id, revision_id, decision="APPROVE", reason="", version=0, user=None):
     from apps.reviews.contracts import ReviewDecisionInput
 
     user = user or world.reviewer
     data = ReviewDecisionInput(
         expected_review_version=version, target_revision_id=revision_id, decision=decision, reason=reason,
-        auth_event_id=auth if auth is not None else (reauth(user) if decision == "APPROVE" else None),
     )
     return reviews().decide_review(actor_for(user), review_id, data, meta())
 
@@ -153,10 +144,8 @@ def test_explicit_none_and_common_project_can_be_submitted(world):
     assert rev.version == 1
 
 
-def test_submission_creates_immutable_snapshot_with_hash_and_attestation(world):
+def test_submission_creates_immutable_snapshot_with_hash_and_no_signature(world):
     from apps.notes.models import Note, NoteRevision
-    from apps.reviews.models import InternalAttestation
-
     v = complete_draft(world)
     rev = submit(world, v)
     r = NoteRevision.objects.get(id=rev.id)
@@ -165,16 +154,18 @@ def test_submission_creates_immutable_snapshot_with_hash_and_attestation(world):
     from apps.core.idempotency import payload_hash
 
     assert r.snapshot_hash == payload_hash(r.snapshot_json)
-    att = InternalAttestation.objects.get(note_revision=r, kind="AUTHOR_SUBMIT")
-    assert (att.actor_id, att.content_hash, att.statement_version) == (world.writer.id, r.snapshot_hash, "submit-v1")
-    assert att.actor_name_snapshot == "합성 사용자"
+    # AT-137: 새 개정본은 서명·재인증 행을 만들지 않고, 제출자·시각은 개정본과 감사기록에 남는다
+    from apps.accounts.models import AuthenticationEvent
+    from apps.audit.models import AuditEvent
+
+    assert not AuthenticationEvent.objects.exists()
+    ev = AuditEvent.objects.get(action="note.submitted", resource_id=str(v.note_id))
+    assert ev.actor_id == world.writer.id and r.submitted_by_id == world.writer.id and r.submitted_at
     note = Note.objects.get(id=v.note_id)
     assert note.workflow_state == "SUBMITTED" and note.latest_submitted_revision_id == r.id
     r.snapshot_json["title"] = "변조"
     with pytest.raises(PermissionError):
         r.save()
-    with pytest.raises(PermissionError):
-        att.delete()
 
 
 def test_stale_draft_version_is_rejected(world):
@@ -184,34 +175,6 @@ def test_stale_draft_version_is_rejected(world):
     with pytest.raises(DomainError) as e:
         submit(world, v, version=v.draft_version - 1)
     assert (e.value.status, e.value.code) == (409, "DRAFT_VERSION_CONFLICT")
-
-
-def test_reauthentication_is_required_and_expires(world):
-    from apps.accounts.models import AuthenticationEvent
-    from apps.core.errors import DomainError
-
-    v = complete_draft(world)
-    with pytest.raises(DomainError) as e:
-        submit(world, v, auth="00000000-0000-0000-0000-000000000000")
-    assert e.value.code == "REAUTH_REQUIRED"
-    old = reauth(world.writer)
-    AuthenticationEvent.objects.filter(id=old).update(occurred_at=timezone.now() - dt.timedelta(minutes=6))
-    with pytest.raises(DomainError) as e:
-        submit(world, v, auth=old)
-    assert e.value.code == "REAUTH_REQUIRED"
-    other_users = reauth(world.reviewer)
-    with pytest.raises(DomainError) as e:
-        submit(world, v, auth=other_users)
-    assert e.value.code == "REAUTH_REQUIRED"
-
-
-def test_wrong_password_does_not_issue_reauth(world):
-    from apps.accounts.services import reauthenticate
-    from apps.core.errors import DomainError
-
-    with pytest.raises(DomainError) as e:
-        reauthenticate(actor_for(world.writer), "wrong", meta())
-    assert e.value.code == "AUTHENTICATION_FAILED"
 
 
 def test_reviewer_must_be_other_user_with_review_grant(world, make_user):
@@ -225,23 +188,13 @@ def test_reviewer_must_be_other_user_with_review_grant(world, make_user):
         assert "reviewer_id" in e.value.fields
 
 
-def test_unknown_statement_version_rejected(world):
-    from apps.core.errors import ValidationFailedError
-
-    v = complete_draft(world)
-    with pytest.raises(ValidationFailedError):
-        submit(world, v, statement="submit-v0")
-
-
 def _attach(world, v, name, data, work=True):
     from apps.assets.contracts import UploadInput
     from apps.assets import services as assets
-    from apps.catalog.services import create_collection
     from apps.jobs.worker import run_until_idle
 
     w = actor_for(world.writer)
-    coll = create_collection(w, {"scope": "PERSONAL", "name": "내 원본"}, meta())
-    uid = assets.begin_upload(w, UploadInput(coll, name, len(data)), meta())
+    uid = assets.begin_upload(w, UploadInput(name, len(data)), meta())
     assets.write_upload_content(w, uid, io.BytesIO(data))
     assets.complete_upload(w, uid, meta())
     if work:
@@ -272,7 +225,7 @@ def test_attachment_version_is_pinned_in_snapshot(world):
     assert att["asset_version_id"] == res["version_id"] and att["caption"] == "측정 원본"
     # 새 파일 버전을 올려도 제출본이 가리키는 바이트·해시는 그대로다 (AT-027)
     w = actor_for(world.writer)
-    uid = assets.begin_upload(w, UploadInput(None, "a.txt", 6, res["asset_id"]), meta())
+    uid = assets.begin_upload(w, UploadInput("a.txt", 6, res["asset_id"]), meta())
     assets.write_upload_content(w, uid, io.BytesIO(b"second"))
     assets.complete_upload(w, uid, meta())
     att2 = NoteRevision.objects.get(id=rev.id).snapshot_json["attachments"][0]
@@ -284,9 +237,10 @@ def test_attachment_version_is_pinned_in_snapshot(world):
 
 # ---- 검토 ----
 
-def test_approve_finalizes_exact_revision_with_attestation(world):
+def test_approve_finalizes_exact_revision_with_decision_record(world):
+    from apps.audit.models import AuditEvent
     from apps.notes.models import Note
-    from apps.reviews.models import InternalAttestation
+    from apps.reviews.models import ReviewDecision
 
     v = complete_draft(world)
     rev = submit(world, v)
@@ -294,8 +248,9 @@ def test_approve_finalizes_exact_revision_with_attestation(world):
     decide(world, review.id, rev.id)
     note = Note.objects.get(id=v.note_id)
     assert note.workflow_state == "FINALIZED" and note.latest_finalized_revision_id == rev.id
-    att = InternalAttestation.objects.get(note_revision_id=rev.id, kind="REVIEW_APPROVE")
-    assert att.actor_id == world.reviewer.id and att.statement_version == "review-v1"
+    d = ReviewDecision.objects.get(review_request=review)
+    assert (d.decision, d.actor_id) == ("APPROVE", world.reviewer.id) and d.at
+    assert AuditEvent.objects.filter(action="review.approved", actor_id=world.reviewer.id).count() == 1
 
 
 def test_duplicate_approval_and_wrong_target_rejected(world):
@@ -357,7 +312,7 @@ def test_returned_note_is_resumed_and_resubmitted_as_next_revision(world):
 
 def test_amendment_keeps_previous_final_until_new_approval(world):
     from apps.notes.models import Note, NoteRevision
-    from apps.reviews.models import InternalAttestation
+    from apps.reviews.models import ReviewDecision
 
     v = complete_draft(world)
     rev1 = submit(world, v)
@@ -376,27 +331,27 @@ def test_amendment_keeps_previous_final_until_new_approval(world):
     assert Note.objects.get(id=v.note_id).latest_finalized_revision_id == rev1.id  # 아직 승인 전
     decide(world, open_review(rev2.id).id, rev2.id)
     assert Note.objects.get(id=v.note_id).latest_finalized_revision_id == rev2.id
-    # 이전 확정본과 서명은 그대로 남는다
+    # 이전 확정본과 검토 결정은 그대로 남는다
     assert NoteRevision.objects.get(id=rev1.id).snapshot_json["work_date"] == "2026-10-18"
-    assert InternalAttestation.objects.filter(note_revision_id=rev1.id).count() == 2
+    assert ReviewDecision.objects.filter(review_request__note_revision_id=rev1.id).count() == 1
 
 
-def test_signature_is_not_rewritten_by_later_changes(world):
-    """AT-031: 표시명 변경·업무일 수정이 과거 서명·서버 시각을 바꾸지 않는다."""
-    from apps.reviews.models import InternalAttestation
+def test_new_revision_shows_decisions(world):
+    """AT-138: 개정본 조회는 검토 결정을 보이고 옛 서명 필드는 없다."""
+    from apps.notes import submission
 
     v = complete_draft(world)
     rev = submit(world, v)
-    att = InternalAttestation.objects.get(note_revision_id=rev.id)
-    world.writer.display_name = "개명한 사용자"
-    world.writer.save()
-    att.refresh_from_db()
-    assert att.actor_name_snapshot == "합성 사용자"
-    field_names = {f.name for f in InternalAttestation._meta.get_fields()}
-    assert not any(k in name for name in field_names for k in ("tsa", "timestamp_token", "certificate"))
+    shown = submission.get_revision(actor_for(world.reviewer), v.note_id, rev.id)
+    assert "attestations" not in shown and shown["decisions"] == []
+    decide(world, open_review(rev.id).id, rev.id, decision="RETURN", reason="보완")
+    again = submission.get_revision(actor_for(world.reviewer), v.note_id, rev.id)
+    assert [(d["decision"], d["actor_id"], d["actor_name"], d["reason"]) for d in again["decisions"]] == [
+        ("RETURN", str(world.reviewer.id), world.reviewer.display_name, "보완")]
+    assert again["decisions"][0]["at"]
 
 
-def test_closed_project_still_allows_existing_review_but_archive_is_blocked(world):
+def test_archive_is_blocked_while_review_is_open_and_archived_blocks_decision(world):
     from apps.core.errors import StateConflictError
     from apps.projects.contracts import LifecycleInput
     from apps.projects.services import change_project_state, get_project
@@ -405,11 +360,10 @@ def test_closed_project_still_allows_existing_review_but_archive_is_blocked(worl
     as_legacy_note(v.note_id, world.project)  # 프로젝트 규칙은 옛 노트에만 걸린다
     rev = submit(world, v)
     a = actor_for(world.admin)
-    r = change_project_state(a, world.project, LifecycleInput("CLOSED", get_project(a, world.project)["row_version"], "종료"), meta())
     with pytest.raises(StateConflictError):  # 미처리 제출본이 있으면 보관 차단
-        change_project_state(a, world.project, LifecycleInput("ARCHIVED", r.version, "보관"), meta())
-    decide(world, open_review(rev.id).id, rev.id)  # 종료 프로젝트에서도 기존 검토는 처리
-    change_project_state(a, world.project, LifecycleInput("ARCHIVED", r.version, "보관"), meta())
+        change_project_state(a, world.project, LifecycleInput("ARCHIVED", get_project(a, world.project)["row_version"], "보관"), meta())
+    decide(world, open_review(rev.id).id, rev.id)
+    change_project_state(a, world.project, LifecycleInput("ARCHIVED", get_project(a, world.project)["row_version"], "보관"), meta())
 
 
 def test_review_inbox_and_notifications(world, make_user):
@@ -445,12 +399,11 @@ def test_submission_api_flow(api, world):
     v = complete_draft(world)
     w = api()
     w.login("writer")
-    auth = w.post("/api/v1/auth/reauthenticate", {"password": TEST_PASSWORD}).json()["data"]["auth_event_id"]
+    assert w.post("/api/v1/auth/reauthenticate", {"password": TEST_PASSWORD}).status_code == 404
     reviewers = w.get(f"/api/v1/projects/{world.project}/reviewers").json()["data"]
     assert [r["login_name"] for r in reviewers] == ["reviewer"]
     res = w.post(f"/api/v1/notes/{v.note_id}/submissions", {
-        "expected_draft_version": v.draft_version, "reviewer_id": str(world.reviewer.id),
-        "auth_event_id": auth, "statement_version": "submit-v1"}, key="sub1")
+        "expected_draft_version": v.draft_version, "reviewer_id": str(world.reviewer.id)}, key="sub1")
     assert res.status_code == 201
     rev_id = res.json()["data"]["revision_id"]
     revs = w.get(f"/api/v1/notes/{v.note_id}/revisions").json()["data"]
@@ -462,9 +415,26 @@ def test_submission_api_flow(api, world):
     review = ReviewRequest.objects.get(note_revision_id=rev_id)
     detail = r.get(f"/api/v1/reviews/{review.id}").json()["data"]
     assert detail["revision"]["snapshot"]["title"] == "업무 결과 기록" and inbox[0]["id"] == str(review.id)
-    auth2 = r.post("/api/v1/auth/reauthenticate", {"password": TEST_PASSWORD}).json()["data"]["auth_event_id"]
+    assert "statement" not in detail and "statement_version" not in detail
     res = r.post(f"/api/v1/reviews/{review.id}/decisions", {
-        "expected_review_version": detail["row_version"], "target_revision_id": rev_id, "decision": "APPROVE",
-        "auth_event_id": auth2}, key="d1")
+        "expected_review_version": detail["row_version"], "target_revision_id": rev_id, "decision": "APPROVE"}, key="d1")
     assert res.status_code == 200
     assert w.get(f"/api/v1/notes/{v.note_id}").json()["data"]["workflow_state"] == "FINALIZED"
+
+
+def test_revision_list_loads_decisions_in_one_query(world):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.notes import submission
+
+    v = complete_draft(world)
+    rev1 = submit(world, v)
+    decide(world, open_review(rev1.id).id, rev1.id, decision="RETURN", reason="보완")
+    w = actor_for(world.writer)
+    view = notes().resume_returned(w, v.note_id, meta())
+    submit(world, notes().save_draft(w, v.note_id, {"result_summary": "보완함"}, view.etag, meta()))
+    with CaptureQueriesContext(connection) as ctx:
+        revs = submission.list_revisions(actor_for(world.reviewer), v.note_id)
+    assert [len(r["decisions"]) for r in revs] == [1, 0]
+    assert sum("reviews_reviewdecision" in q["sql"] for q in ctx.captured_queries) == 1

@@ -1,6 +1,6 @@
 import { api } from "../../api/client";
 
-export type ProjectStatus = "ACTIVE" | "CLOSED" | "ARCHIVED";
+export type ProjectStatus = "ACTIVE" | "ARCHIVED";
 
 export type Project = {
   id: string;
@@ -24,7 +24,7 @@ export const FORMAT_LABEL: Record<FormulationFormat, string> = {
 
 export type Folder = { id: string; name: string; parent_id: string | null; display_order: number };
 
-export const STATUS_LABEL: Record<ProjectStatus, string> = { ACTIVE: "진행", CLOSED: "종료", ARCHIVED: "보관" };
+export const STATUS_LABEL: Record<ProjectStatus, string> = { ACTIVE: "진행", ARCHIVED: "보관" };
 
 export const listProjects = () => api.get<Project[]>("/projects");
 export const listFolders = () => api.get<Folder[]>("/folders");

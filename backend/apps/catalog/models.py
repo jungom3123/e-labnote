@@ -12,30 +12,17 @@ def _id():
     return models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
 
-class Collection(models.Model):
-    """자료 권한 범위. 공개 자료실 범위는 없다."""
+class FormulationTable(models.Model):
+    """프로젝트의 배합표(T16·T22·T29). 옛 이름은 자료 묶음(Collection) — T36에서 배합표만 남기고 제자리에서 이름을 바꿨다."""
 
     id = _id()
-    scope = models.CharField(max_length=10)  # PERSONAL/PROJECT/LAB
     name = models.CharField(max_length=200)
-    owner_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
-    project = models.ForeignKey("projects.Project", null=True, on_delete=models.PROTECT, related_name="+")
-    is_formulation_table = models.BooleanField(default=False)  # 프로젝트 배합표(T16·T22)
+    project = models.ForeignKey("projects.Project", on_delete=models.PROTECT, related_name="+")
     table_columns = models.JSONField(default=list)  # 배합표 열 [{id, name, kind: NUMBER/TEXT, material_id?}] (화면 구성, 값은 버전에 고정)
     table_unit = models.CharField(max_length=4, blank=True)  # 숫자 열 단위 % / g (A-23)
     table_role = models.CharField(max_length=50, blank=True, default="")  # 상도·하도 등 표 역할(T29, 번호에는 넣지 않는다)
     table_code = models.CharField(max_length=10, null=True, blank=True)  # 표 코드(번호 `약어-표코드-NNN`). 옛 기본 표는 NULL, 만든 뒤 바꾸지 않는다
     table_position = models.IntegerField(default=1)  # 프로젝트 안 표 순서. 가장 작은 표가 기본 표
-
-    class Meta:
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(scope="PERSONAL", owner_user__isnull=False, project__isnull=True)
-                | Q(scope="PROJECT", project__isnull=False, owner_user__isnull=True)
-                | Q(scope="LAB", owner_user__isnull=True, project__isnull=True),
-                name="collection_scope_shape",
-            )
-        ]
 
 
 def default_slots():
@@ -72,7 +59,6 @@ class Experiment(models.Model):
 
 class Material(models.Model):
     id = _id()
-    collection = models.ForeignKey(Collection, on_delete=models.PROTECT, related_name="materials")
     code = models.CharField(max_length=100)
     name = models.CharField(max_length=300)
     supplier_name = models.CharField(max_length=200, blank=True)
@@ -80,7 +66,7 @@ class Material(models.Model):
     aliases = models.JSONField(default=list)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["collection", "code"], name="uniq_material_code")]
+        constraints = [models.UniqueConstraint(fields=["code"], name="uniq_material_code")]
 
 
 class MaterialLot(models.Model):
@@ -101,7 +87,8 @@ def code_key(code: str) -> str:
 
 class Formulation(models.Model):
     id = _id()
-    collection = models.ForeignKey(Collection, on_delete=models.PROTECT, related_name="formulations")
+    # 표가 없는 옛 자료실 배합은 읽기 전용으로 남는다(T36, A-103). 새 배합은 배합표에서만 만든다
+    table = models.ForeignKey(FormulationTable, null=True, on_delete=models.PROTECT, related_name="formulations")
     code = models.CharField(max_length=100)
     code_key = models.CharField(max_length=100)
     seq = models.IntegerField(default=0)  # 표에 들어온 순서. ‘이전 행’ 판정 기준(D-23)
@@ -110,17 +97,16 @@ class Formulation(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["collection", "code"], name="uniq_formulation_code"),
-            models.UniqueConstraint(fields=["collection", "code_key"], name="uniq_formulation_code_key"),
+            models.UniqueConstraint(fields=["table", "code"], name="uniq_formulation_code"),
+            models.UniqueConstraint(fields=["table", "code_key"], name="uniq_formulation_code_key"),
         ]
 
     def save(self, *args, **kwargs):
         self.code_key = code_key(self.code)
-        if not self.seq:
-            c = Collection.objects.filter(id=self.collection_id).values("project_id", "is_formulation_table").first()
-            scope = {"collection__project_id": c["project_id"], "collection__is_formulation_table": True}                 if c and c["project_id"] and c["is_formulation_table"] else {"collection_id": self.collection_id}  # 배합표 seq는 프로젝트 범위(T29)
-            last = Formulation.objects.filter(**scope).aggregate(m=models.Max("seq"))["m"]
-            self.seq = (last or 0) + 1
+        if not self.seq:  # 배합표 seq는 프로젝트 범위(T29). 표가 없는 옛 배합은 새로 만들지 않는다
+            t = FormulationTable.objects.filter(id=self.table_id).values("project_id").first() if self.table_id else None
+            scope = {"table__project_id": t["project_id"]} if t else {"table__isnull": True}
+            self.seq = (Formulation.objects.filter(**scope).aggregate(m=models.Max("seq"))["m"] or 0) + 1
         super().save(*args, **kwargs)
 
 
@@ -157,7 +143,6 @@ class SourceDocument(models.Model):
     TYPES = ["SDS", "MSDS", "TDS", "COA", "RAW", "OTHER"]
 
     id = _id()
-    collection = models.ForeignKey(Collection, on_delete=models.PROTECT, related_name="documents")
     type = models.CharField(max_length=10)
     title = models.CharField(max_length=300)
     material = models.ForeignKey(Material, null=True, on_delete=models.PROTECT, related_name="documents")

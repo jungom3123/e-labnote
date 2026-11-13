@@ -23,7 +23,7 @@ export type Owner = { id: string; display_name: string };
 
 export type TableSummary = { id: string; name: string; role: string; code: string | null; owner: Owner | null; position: number; unit: string };
 
-export type Material = { id: string; code: string; name: string; supplier_name: string; grade: string; aliases: string[]; collection_id: string };
+export type Material = { id: string; code: string; name: string; supplier_name: string; grade: string; aliases: string[] };
 
 export type PreviewRow = { line: number; code: string; cells: Record<string, string>; remark: string; error: string };
 

@@ -2,14 +2,13 @@
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts.services import verify_reauth
 from apps.audit.services import append_event
 from apps.authorization.services import authorize, role_holders
 from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, ResourceRef, VersionRef
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
 from apps.core.idempotency import payload_hash, run_once
 from apps.core.validation import get_or_404
-from apps.notes.contracts import STATEMENTS, SubmitInput
+from apps.notes.contracts import SubmitInput
 from apps.notes.models import DraftAttachment, Note, NoteRevision, NoteWorkingCopy
 from apps.search.indexing import index_draft, index_revision
 from apps.notes import services as s
@@ -119,18 +118,15 @@ def _check_reviewer(note: Note, reviewer_id, submitter_id):
 
 
 def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMeta) -> VersionRef:
-    """버전 확인 → 필수 검사 → 불변 스냅샷·작성자 확인 서명·검토 요청·알림을 한 트랜잭션에서 만든다."""
+    """버전 확인 → 필수 검사 → 불변 스냅샷·검토 요청·알림을 한 트랜잭션에서 만든다."""
     from apps.accounts.models import User
     from apps.notifications.services import notify
-    from apps.reviews.models import InternalAttestation, ReviewRequest
+    from apps.reviews.models import ReviewRequest
 
     note = _readable_draft(actor, note_id)
     if not _can(actor, "notes.submit", note, (note.responsible_user_id,)):
         raise PermissionDeniedError()
     _require_editable(actor, note)
-    if data.statement_version not in STATEMENTS or not data.statement_version.startswith("submit-"):
-        raise ValidationFailedError(fields={"statement_version": "현재 제출 확인 문구 버전이 아닙니다."})
-    auth_event_id = verify_reauth(actor, data.auth_event_id)
     reviewer = _check_reviewer(note, data.reviewer_id, actor.user_id)
     submitter = User.objects.get(id=actor.user_id)
 
@@ -150,10 +146,6 @@ def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMe
             note=locked, revision_no=no, base_revision_id=d.base_revision_id, snapshot_json=snap,
             snapshot_hash=payload_hash(snap), submitted_by=submitter, amendment_reason=d.amendment_reason,
         )
-        InternalAttestation.objects.create(
-            note_revision=rev, content_hash=rev.snapshot_hash, actor=submitter, actor_name_snapshot=submitter.display_name,
-            kind="AUTHOR_SUBMIT", statement_version=data.statement_version, auth_event_id=auth_event_id,
-        )
         ReviewRequest.objects.create(note_revision=rev, reviewer=reviewer)
         if Note.objects.filter(id=locked.id, workflow_state="DRAFT").update(
             workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id) != 1:
@@ -164,7 +156,7 @@ def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMe
         append_event(actor, "note.submitted", ResourceRef("note", locked.id), meta, after_ref=f"revision:{rev.id}")
         return rev.id, no
 
-    payload = {"v": data.expected_draft_version, "r": str(reviewer.id), "s": data.statement_version}
+    payload = {"v": data.expected_draft_version, "r": str(reviewer.id)}
     r = run_once(actor, "notes.submit", str(note.id), meta, payload, apply)
     return VersionRef(r.resource_id, r.version)
 
@@ -224,18 +216,29 @@ def can_view_revision(actor: ActorContext, rev: NoteRevision) -> bool:
     return _can(actor, "notes.read", rev.note, (None,))
 
 
-def _revision_view(rev: NoteRevision, full=True) -> dict:
+def review_decisions_by_revision(revisions) -> dict:
+    """개정본 ID -> 검토 결정 목록(at 순). 한 번의 조회로 모은다. 이름은 지금 표시명이다(이름 스냅샷 없음)."""
+    from apps.reviews.models import ReviewDecision
+
+    out = {r.id: [] for r in revisions}
+    for d in ReviewDecision.objects.filter(review_request__note_revision__in=list(out)).select_related("actor", "review_request").order_by("at"):
+        out[d.review_request.note_revision_id].append(
+            {"decision": d.decision, "actor_id": str(d.actor_id), "actor_name": d.actor.display_name, "at": d.at.isoformat(), "reason": d.reason})
+    return out
+
+
+def review_decisions(rev: NoteRevision) -> list:
+    return review_decisions_by_revision([rev])[rev.id]
+
+
+def _revision_view(rev: NoteRevision, full=True, decisions=None) -> dict:
     review = getattr(rev, "review", None)
     out = {
         "id": str(rev.id), "revision_no": rev.revision_no, "name": s.report_name(rev.snapshot_json.get("title", ""), rev.revision_no),
         "snapshot_hash": rev.snapshot_hash,
         "submitted_at": rev.submitted_at.isoformat(), "submitted_by": str(rev.submitted_by_id),
         "amendment_reason": rev.amendment_reason, "review_status": review.status if review else None,
-        "attestations": [
-            {"kind": a.kind, "actor_name": a.actor_name_snapshot, "statement": STATEMENTS.get(a.statement_version),
-             "statement_version": a.statement_version, "content_hash": a.content_hash, "occurred_at": a.occurred_at.isoformat()}
-            for a in rev.attestations.order_by("occurred_at")
-        ],
+        "decisions": review_decisions(rev) if decisions is None else decisions,
     }
     if full:
         out["snapshot"] = rev.snapshot_json
@@ -247,7 +250,8 @@ def list_revisions(actor: ActorContext, note_id) -> list:
     revs = list(note.revisions.order_by("revision_no"))
     if revs and not can_view_revision(actor, revs[-1]):
         raise NotFoundError()
-    return [_revision_view(r, full=False) for r in revs]
+    by = review_decisions_by_revision(revs)
+    return [_revision_view(r, full=False, decisions=by[r.id]) for r in revs]
 
 
 def get_revision(actor: ActorContext, note_id, revision_id) -> dict:

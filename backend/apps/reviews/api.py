@@ -26,7 +26,7 @@ def review(request, rid):
 def decisions(request, rid):
     d = body(request)
     data = ReviewDecisionInput(version(d, "expected_review_version"), str(d.get("target_revision_id") or ""),
-                               str(d.get("decision") or ""), str(d.get("reason") or ""), d.get("auth_event_id"))
+                               str(d.get("decision") or ""), str(d.get("reason") or ""))
     return mutation(s.decide_review(actor_of(request), rid, data, command_meta(request)))
 
 

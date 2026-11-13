@@ -5,13 +5,9 @@ import { loginAs, openScreen } from "./helpers";
 test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "실험·원료");
-  await page.getByLabel("묶음 이름").fill("양식");
-  await page.getByRole("button", { name: "개인 자료 묶음 만들기" }).click();
-
-  await expect(page.getByLabel("자료 묶음 선택")).toContainText("양식");
   await openScreen(page, "템플릿");
   await expect(page.getByRole("heading", { name: "템플릿 만들기" })).toBeVisible();
-  await page.getByLabel("자료 묶음").selectOption({ label: "양식" });
+  await expect(page.getByLabel("자료 묶음")).toHaveCount(0);
   await page.getByLabel("새 템플릿 이름").fill("합성 기록");
   await page.getByRole("button", { name: "템플릿 만들기", exact: true }).click();
 

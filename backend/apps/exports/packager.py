@@ -13,11 +13,8 @@ from apps.core.contracts import ActorContext, SessionMode
 from apps.core.errors import PermissionDeniedError
 from apps.exports.models import ExportJob
 from apps.exports.services import EXPIRY, _authorize_scope
-from apps.notes.contracts import STATEMENTS
 from apps.notes.models import NoteRevision
 from apps.notes.services import can_view_revision
-
-KIND = {"AUTHOR_SUBMIT": "작성자 확인", "REVIEW_APPROVE": "검토 확인"}
 
 
 def _requester(job) -> ActorContext:
@@ -31,13 +28,16 @@ def _safe(name: str) -> str:
     return re.sub(r"[^\w.\-가-힣]", "_", name)[:80] or "file"
 
 
-def _attestations(rev) -> list:
-    return [{"kind": a.kind, "actor_id": str(a.actor_id), "actor_name": a.actor_name_snapshot, "statement_version": a.statement_version,
-             "statement": STATEMENTS.get(a.statement_version), "content_hash": a.content_hash, "occurred_at": a.occurred_at.isoformat()}
-            for a in rev.attestations.order_by("occurred_at")]
+def _decisions(rev) -> list:
+    from apps.notes.submission import review_decisions
+
+    return review_decisions(rev)
 
 
-def _markdown(rev, snap, attestations) -> str:
+DECISION = {"APPROVE": "승인", "RETURN": "반려"}
+
+
+def _markdown(rev, snap, decisions) -> str:
     def ref(kind):
         if kind == "experiment" and "experiments" in snap:  # schema 2
             return ", ".join(e["code"] for e in snap["experiments"]) or ("없음" if snap.get("no_experiments") else "미선택")
@@ -66,9 +66,9 @@ def _markdown(rev, snap, attestations) -> str:
         lines += ["## 본문", *blocks, ""]
     if snap.get("attachments"):
         lines += ["## 첨부", *[f"- {a['filename']} ({a.get('caption', '')}) sha256 {a['sha256']}" for a in snap["attachments"]], ""]
-    lines += ["## 내부 확인 서명", *[f"- {KIND.get(a['kind'], a['kind'])} · {a['actor_name']} · {a['occurred_at']} · “{a['statement']}”"
-                                for a in attestations], "",
-              "> 앱 내부 확인 기록이며 공인 전자서명·외부 시점인증이 아닙니다."]
+    decided = [f"- {DECISION.get(d['decision'], d['decision'])} · {d['actor_name']} · {d['at']}" + (f" · {d['reason']}" if d["reason"] else "")
+               for d in decisions]
+    lines += ["## 검토 결정", *(decided or ["- 아직 없음"]), ""]
     return "\n".join(lines)
 
 
@@ -94,11 +94,11 @@ def build_export(export_id) -> None:
         for rev in revisions:
             snap = rev.snapshot_json
             base = f"notes/{_safe(snap['display_number'])}-v{rev.revision_no}"
-            attestations = _attestations(rev)
+            decisions = _decisions(rev)
             z.writestr(f"{base}.json", json.dumps({"revision_id": str(rev.id), "revision_no": rev.revision_no,
                                                    "snapshot_hash": rev.snapshot_hash, "submitted_at": rev.submitted_at.isoformat(),
-                                                   "snapshot": snap, "attestations": attestations}, ensure_ascii=False, indent=2))
-            z.writestr(f"{base}.md", _markdown(rev, snap, attestations))
+                                                   "snapshot": snap, "decisions": decisions}, ensure_ascii=False, indent=2))
+            z.writestr(f"{base}.md", _markdown(rev, snap, decisions))
             manifest_revs.append({"note_id": str(rev.note_id), "display_number": snap["display_number"], "revision_no": rev.revision_no,
                                   "snapshot_hash": rev.snapshot_hash, "redacted": False,
                                   "path": f"{base}.json", "markdown_path": f"{base}.md"})
@@ -114,7 +114,7 @@ def build_export(export_id) -> None:
                     manifest_atts.append({"asset_version_id": str(av.id), "sha256": av.sha256, "byte_size": av.byte_size, "path": path})
         manifest = {
             "export_id": str(job.id), "created_at": timezone.now().isoformat(), "requester_id": str(job.requester_id),
-            "mode": job.mode, "scope": {"type": job.scope_type, "id": str(job.scope_id)},
+            "scope": {"type": job.scope_type, "id": str(job.scope_id)},
             "complete": True,
             "attachments_included": job.include_attachments, "history_included": job.include_history,
             "revisions": manifest_revs, "attachments": manifest_atts, "restrictions": [],

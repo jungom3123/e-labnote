@@ -71,12 +71,6 @@ def logout(request):
     return Response(status=204)
 
 
-@api_view(["POST"])
-def reauthenticate(request):
-    event_id = services.reauthenticate(actor_of(request), text(request, "password"), anonymous_meta(request))
-    return ok({"auth_event_id": str(event_id), "valid_seconds": int(services.REAUTH_WINDOW.total_seconds())})
-
-
 @api_view(["GET"])
 def me(request):
     return ok(me_payload(request))
@@ -149,7 +143,6 @@ urlpatterns = [
     path("auth/csrf", csrf),
     path("auth/login", login),
     path("auth/logout", logout),
-    path("auth/reauthenticate", reauthenticate),
     path("auth/password-reset/request", password_reset_request),
     path("auth/password-reset/complete", password_reset_complete),
     path("me", me),

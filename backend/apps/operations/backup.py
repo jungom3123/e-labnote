@@ -43,12 +43,11 @@ def _counts() -> dict:
     from apps.assets.models import AssetVersion
     from apps.authorization.models import PermissionGrant
     from apps.notes.models import Note, NoteRevision
-    from apps.reviews.models import InternalAttestation
 
     return {
         "users": User.objects.count(), "inactive_users": User.objects.filter(is_active=False).count(),
         "grants": PermissionGrant.objects.count(), "notes": Note.objects.count(), "revisions": NoteRevision.objects.count(),
-        "attestations": InternalAttestation.objects.count(), "audit_events": AuditEvent.objects.count(),
+        "audit_events": AuditEvent.objects.count(),
         "asset_versions": AssetVersion.objects.count(),
     }
 
@@ -184,84 +183,6 @@ def verify_backup_files(source) -> dict:
             "manifest_status": manifest["status"]}
 
 
-def _upgrade_legacy_experiments(records: list) -> list:
-    """catalog 0006(T30) 이전 세트의 실험·수행 기록을 이관과 같게 바꾼다: 상태 이름·SUBMITTED, 차시 번호, 첫 칸(s1)의 배합."""
-    legacy = {r["pk"] for r in records if r["model"] == "catalog.experiment" and "status" not in r["fields"]}
-    if not legacy:
-        return records
-    by_exp = {}
-    for r in records:
-        if r["model"] == "catalog.experiment" and r["pk"] in legacy:
-            r["fields"].pop("registration_status", None)
-            r["fields"]["status"] = "SUBMITTED"
-        elif r["model"] == "catalog.executionrecord" and r["fields"]["experiment"] in legacy:
-            by_exp.setdefault(r["fields"]["experiment"], []).append(r)
-    extra, seq = [], {}
-    for eid, runs in by_exp.items():
-        for n, r in enumerate(sorted(runs, key=lambda r: (r["fields"]["executed_date"], r["pk"])), start=1):
-            r["fields"]["run_no"], seq[eid] = n, n
-            if r["fields"].get("formulation_version"):
-                extra.append({"model": "catalog.executionformulation",
-                              "fields": {"execution": r["pk"], "slot_id": "s1", "formulation_version": r["fields"]["formulation_version"]}})
-    for r in records:
-        if r["model"] == "catalog.experiment" and r["pk"] in seq:
-            r["fields"]["run_seq"] = seq[r["pk"]]
-    return records + extra
-
-
-def _upgrade_legacy_notes(records: list) -> list:
-    """notes 0005(T32) 이전 세트의 작업 초안을 이관과 같게 바꾼다: 제출된 실험에 LINKED → 포함 목록 1건, NONE → no_experiments."""
-    from uuid import uuid4
-
-    from django.utils import timezone
-
-    legacy = [r for r in records if r["model"] == "notes.noteworkingcopy" and "no_experiments" not in r["fields"]]
-    if not legacy:
-        return records
-    status = {r["pk"]: r["fields"]["status"] for r in records if r["model"] == "catalog.experiment"}
-    extra = []
-    for r in legacy:
-        f = r["fields"]
-        f["no_experiments"] = f.get("primary_experiment_state") == "NONE"
-        if f.get("primary_experiment_state") == "LINKED" and status.get(str(f.get("primary_experiment"))) == "SUBMITTED":
-            extra.append({"model": "notes.noteexperiment", "pk": str(uuid4()), "fields": {
-                "note": r["pk"], "experiment": f["primary_experiment"], "excerpts": [], "added_by": f["updated_by"],
-                "added_at": timezone.now().isoformat()}})
-    return records + extra
-
-
-def _upgrade_legacy_measurements(records: list) -> list:
-    """catalog 0007(T31) 이전 세트의 item 없는 측정 결과를 이관(0004)과 같은 규칙으로 항목에 연결한다: (이름 키, 단위 키)마다 항목, 세트에 있으면 그것."""
-    from collections import Counter
-    from uuid import uuid4
-
-    from django.utils import timezone
-
-    from apps.core.validation import norm_key
-
-    def common(values):  # 0004 _most_common: 가장 많이 쓰인 값, 동률이면 사전순 첫째
-        c = Counter(values)
-        return sorted(c, key=lambda v: (-c[v], v))[0]
-
-    todo = [r for r in records if r["model"] == "catalog.measurementresult" and not r["fields"].get("item")]
-    if not todo:
-        return records
-    by_key = {r["fields"]["key"]: r["pk"] for r in records if r["model"] == "measurements.measurementitem"}
-    groups = {}
-    for r in todo:  # 0004와 같은 키: 이름키 200자 + U+001F + 단위키 100자
-        groups.setdefault(f"{norm_key(r['fields']['metric_name'])[:200]}{norm_key(r['fields']['unit'])[:100]}", []).append(r)
-    extra = []
-    for key, rows in groups.items():
-        if key not in by_key:
-            by_key[key] = str(uuid4())
-            extra.append({"model": "measurements.measurementitem", "pk": by_key[key], "fields": {
-                "name": common(r["fields"]["metric_name"] for r in rows), "key": key, "unit": common(r["fields"]["unit"] for r in rows),
-                "kind": "NUMBER", "grade_options": [], "active": True, "created_by": None, "created_at": timezone.now().isoformat()}})
-        for r in rows:
-            r["fields"]["item"] = by_key[key]
-    return records + extra
-
-
 def reset_sequences() -> None:
     """PostgreSQL: 명시한 기본키로 복원한 표의 번호 순서를 최댓값 뒤로 맞춘다(안 하면 복원 뒤 첫 쓰기가 키 충돌)."""
     if connection.vendor != "postgresql":
@@ -288,6 +209,8 @@ def restore_backup(source) -> dict:
     if not check["ok"]:
         raise RuntimeError(f"백업 세트 검증 실패: {check}")
     manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("schema") != _schema():  # 다른 버전의 스키마로 만든 세트는 변환하지 않고 거부한다
+        raise RuntimeError(f"백업 세트의 스키마가 현재와 다르다: {manifest.get('schema')} != {_schema()}")
     root = Path(settings.ASSET_ROOT)
     for item in manifest["assets"] + [{"storage_key": d["key"]} for d in manifest["derived"]]:
         dst = root / item["storage_key"]
@@ -298,7 +221,7 @@ def restore_backup(source) -> dict:
 
         Project.objects.filter(is_common=True).delete()  # 마이그레이션이 새로 만든 공통 업무 행 → 백업의 원래 행으로 대체
         with open(source / "db.json", encoding="utf-8") as f:
-            records = _upgrade_legacy_measurements(_upgrade_legacy_notes(_upgrade_legacy_experiments(json.load(f))))
+            records = json.load(f)
         for obj in serializers.deserialize("python", records):
             obj.save()
     connection.check_constraints()
@@ -315,7 +238,6 @@ def verify_restore(source) -> dict:
     from apps.core.idempotency import payload_hash
     from apps.notes.models import NoteRevision
     from apps.notes.services import can_view_revision
-    from apps.reviews.models import InternalAttestation
     from apps.search.models import SearchDocument
 
     started = time.monotonic()
@@ -326,12 +248,10 @@ def verify_restore(source) -> dict:
         checks.append({"name": name, "ok": bool(ok), "detail": detail})
 
     actual = _counts()
-    check("counts_match_manifest", actual == manifest["counts"], {"expected": manifest["counts"], "actual": actual})
+    expected = dict(manifest["counts"])
+    check("counts_match_manifest", actual == expected, {"expected": expected, "actual": actual})
     bad_snapshots = [str(r.id) for r in NoteRevision.objects.all() if payload_hash(r.snapshot_json) != r.snapshot_hash]
     check("revision_snapshot_hashes", not bad_snapshots, bad_snapshots)
-    bad_atts = [str(a.id) for a in InternalAttestation.objects.select_related("note_revision")
-                if a.content_hash != a.note_revision.snapshot_hash]
-    check("attestations_bound_to_revision_hash", not bad_atts, bad_atts)
     bad_files = []
     for v in AssetVersion.objects.all():
         p = storage.path_of(v.storage_key)

@@ -56,8 +56,7 @@ def test_review_only_blocks_writes_even_via_direct_api(world):
         a.post("/api/v1/projects", {"code": "M", "name": "m"}, key="4"),
         a.put(f"/api/v1/users/{world.writer.id}/roles", {"manager": False, "approver": False, "author": False, "expected_authz_epoch": 0, "reason": "x"}, key="5"),
         a.post("/api/v1/exports", {"scope_type": "NOTE", "scope_id": str(v.note_id)}, key="6"),
-        a.post("/api/v1/assets/uploads", {"collection_id": str(world.project), "filename": "a.txt", "byte_size": 1}, key="7"),
-        a.post(f"/api/v1/notes/{v.note_id}/restore-checkpoint", {"checkpoint_id": str(v.note_id), "expected_version": 1}, key="8"),
+        a.post("/api/v1/assets/uploads", {"filename": "a.txt", "byte_size": 1}, key="7"),
     ]
     for res in blocked:
         assert res.status_code == 403 and res.json()["error"]["code"] == "MODE_RESTRICTED", res.content
@@ -76,10 +75,9 @@ def test_review_only_allows_reading_review_and_comments(world):
     assert r.get(f"/api/v1/notes/{v.note_id}/revisions/{rev.id}").status_code == 200
     assert r.get("/api/v1/search?q=업무").json()["data"]["total"] >= 1
     assert r.post(f"/api/v1/notes/{v.note_id}/comments", {"text": "모바일 의견"}, key="c").status_code == 201
-    auth = r.post("/api/v1/auth/reauthenticate", {"password": TEST_PASSWORD}).json()["data"]["auth_event_id"]
     review = ReviewRequest.objects.get(note_revision_id=rev.id)
     res = r.post(f"/api/v1/reviews/{review.id}/decisions", {
-        "expected_review_version": 0, "target_revision_id": str(rev.id), "decision": "APPROVE", "auth_event_id": auth}, key="d")
+        "expected_review_version": 0, "target_revision_id": str(rev.id), "decision": "APPROVE"}, key="d")
     assert res.status_code == 200
 
 

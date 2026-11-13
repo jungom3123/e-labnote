@@ -33,12 +33,10 @@ def card(dash, key):
 def upload(user, data=b"bytes", name="a.txt"):
     from apps.assets import services as assets
     from apps.assets.contracts import UploadInput
-    from apps.catalog.services import create_collection
     from apps.jobs.worker import run_until_idle
 
     a = actor_for(user)
-    coll = create_collection(a, {"scope": "PERSONAL", "name": "원본"}, meta())
-    uid = assets.begin_upload(a, UploadInput(coll, name, len(data)), meta())
+    uid = assets.begin_upload(a, UploadInput(name, len(data)), meta())
     assets.write_upload_content(a, uid, io.BytesIO(data))
     assets.complete_upload(a, uid, meta())
     run_until_idle()
@@ -449,3 +447,14 @@ def test_backup_target_with_trailing_separator_runs(api, env, settings):
     assert a.post(BACKUPS, {"target": str(root) + os.sep}, key="k1").status_code == 202
     run_until_idle()
     assert BackgroundJob.objects.get().status == "SUCCEEDED"
+
+
+def test_restore_rejects_backup_from_other_schema(settings, tmp_path, monkeypatch):
+    """A-105: 옛 형식 세트는 변환하지 않고 거부한다."""
+    from apps.operations import backup
+
+    settings.ASSET_ROOT = tmp_path / "assets"
+    backup.create_backup(tmp_path / "b")
+    monkeypatch.setattr(backup, "_schema", lambda: {"notes": "0001_initial"})
+    with pytest.raises(RuntimeError, match="스키마"):
+        backup.restore_backup(tmp_path / "b")

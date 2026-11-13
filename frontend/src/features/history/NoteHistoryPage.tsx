@@ -1,7 +1,7 @@
 import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
-import { copyNote } from "../clipboard/copy";
+import { copyNotes } from "../clipboard/copy";
 import { ExportPanel } from "../exports/ExportPanel";
 import { todaySeoul } from "../daily-notes/api";
 import { experimentsLine, Revision } from "../reviews/api";
@@ -21,9 +21,9 @@ const FIELD = new Map(Object.entries({
 }));
 
 const REVIEW = new Map(Object.entries({ OPEN: "검토 대기", APPROVED: "승인", RETURNED: "반려" }));
-const KIND = new Map(Object.entries({ AUTHOR_SUBMIT: "작성자 확인", REVIEW_APPROVE: "검토 확인" }));
+const DECISION = new Map(Object.entries({ APPROVE: "승인", RETURN: "반려" }));
 
-/** 노트 열람·이력: 특정 개정본(불변 스냅샷), 내부 확인 서명, 두 버전 비교, 후속 의견(본문과 분리). */
+/** 노트 열람·이력: 특정 개정본(불변 스냅샷), 검토 결정, 두 버전 비교, 후속 의견(본문과 분리). */
 export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false }: { noteId: string; userId: string; revisionId?: string; reviewOnly?: boolean }) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [selected, setSelected] = useState<Revision | null>(null);
@@ -33,7 +33,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
 
-  async function runCopy(fn: () => Promise<void>, done: string) {
+  async function runCopy(fn: () => Promise<{ copied: number }>, done: string) {
     setCopied(""); setError("");
 
     try { await fn(); setCopied(done); } catch (e) { setError(e instanceof ApiError ? e.message : String(e)); }
@@ -88,26 +88,29 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
             <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
             {!reviewOnly && (
               <>
-                <button onClick={() => runCopy(() => copyNote(noteId, "TEXT", selected.id), "텍스트를 복사했습니다.")}>텍스트 복사</button>
-                <button onClick={() => runCopy(() => copyNote(noteId, "IMAGE", selected.id), "이미지를 복사했습니다.")}>이미지 복사</button>
+                <button onClick={() => runCopy(() => copyNotes([noteId], "TEXT", selected.id), "텍스트를 복사했습니다.")}>텍스트 복사</button>
+                <button onClick={() => runCopy(() => copyNotes([noteId], "IMAGE", selected.id), "이미지를 복사했습니다.")}>이미지 복사</button>
               </>
             )}
-            <small>링크를 받아도 권한이 생기지 않습니다. 텍스트·이미지는 한 번에 노트 하나만 복사됩니다.</small>
+            <small>링크를 받아도 권한이 생기지 않습니다.</small>
           </div>
           {copied && <p role="status">{copied}</p>}
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · {snap.project && `${snap.project.code} · `}작성 {snap.author.display_name}</p>
           <p style={{ margin: 0 }}>{experimentsLine(snap)}</p>
           <p style={{ margin: 0 }}>결과: {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
-          <h3 style={{ margin: "8px 0 0" }}>내부 확인 서명</h3>
-          <ul>
-            {selected.attestations.map((a) => (
-              <li key={a.kind + a.occurred_at}>
-                {KIND.get(a.kind) ?? a.kind} · {a.actor_name} · {new Date(a.occurred_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (KST) · “{a.statement}” · 지문 {a.content_hash.slice(0, 12)}…
-              </li>
-            ))}
-          </ul>
-          <small className="caption">앱 내부 확인 기록이며 공인 전자서명·외부 시점인증이 아닙니다.</small>
+          {(selected.decisions ?? []).length > 0 && (
+            <>
+              <h3 style={{ margin: "8px 0 0" }}>검토 결정</h3>
+              <ul aria-label="검토 결정">
+                {selected.decisions!.map((d) => (
+                  <li key={d.at + d.decision}>
+                    {DECISION.get(d.decision) ?? d.decision} · {d.actor_name} · {new Date(d.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (KST){d.reason && ` · ${d.reason}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       )}
       {revisions.length > 1 && (

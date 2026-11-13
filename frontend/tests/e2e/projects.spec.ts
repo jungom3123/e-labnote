@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, loginAs, openScreen, setRoles } from "./helpers";
 
-test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 종료할 수 있다", async ({ page }) => {
+test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보관할 수 있다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "프로젝트");
   await expect(page.getByRole("button", { name: /공통 업무/ })).toBeVisible();
@@ -25,9 +25,10 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 종�
   await expect(tree.getByRole("group", { name: "미분류" }).getByRole("button", { name: /E2E-001/ })).toBeVisible();
   await expect(detail).toContainText("코드 E2E-001");
 
-  await detail.getByLabel("상태 변경 사유").fill("과제 종료");
-  await detail.getByRole("button", { name: "종료" }).click();
-  await expect(detail).toContainText("상태 종료");
+  await detail.getByLabel("상태 변경 사유").fill("과제 보관");
+  await detail.getByRole("button", { name: "보관" }).click();
+  await expect(detail).toContainText("상태 보관");
+  await expect(detail.getByRole("button", { name: "종료" })).toHaveCount(0);
 });
 
 test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Author에게 인계한다 (AT-051)", async ({ browser }) => {
@@ -54,7 +55,7 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
 });
 
 // AT-090: 프로젝트는 누구나 만들지만 역할은 생기지 않는다. Author는 어느 프로젝트에든 쓴다. 상태 변경은 Manager만.
-test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 프로젝트에든 쓴다. 보관·종료는 Manager만 보인다", async ({ page }) => {
+test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 프로젝트에든 쓴다. 보관은 Manager만 보인다", async ({ page }) => {
   const admin = await (await page.context().browser()!.newContext()).newPage();
   await loginAs(admin, E2E_USER);
   // 앞선 spec 상태와 무관하게 Approver(Manager 아님)에서 시작한다

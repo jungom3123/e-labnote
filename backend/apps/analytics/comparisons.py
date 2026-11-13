@@ -136,7 +136,7 @@ def _run_label(r) -> str:
 def pivot(actor: ActorContext, d: dict) -> dict:
     authorize(actor, "catalog.read", SYSTEM)
     fids, iids, excluded = d["formulation_ids"], d["item_ids"], set(d["excluded_run_ids"])
-    forms = {str(f.id): f for f in Formulation.objects.filter(id__in=fids).select_related("collection__project")}
+    forms = {str(f.id): f for f in Formulation.objects.filter(id__in=fids).select_related("table__project")}
     items = {str(i.id): i for i in MeasurementItem.objects.filter(id__in=iids)}
 
     runs = list(ExecutionRecord.objects.filter(experiment__in=visible(actor), formulations__formulation_version__formulation_id__in=fids)
@@ -202,8 +202,8 @@ def pivot(actor: ActorContext, d: dict) -> dict:
         manual.append({"label": mr["label"], "cells": cells})
 
     return {
-        "formulations": [{"formulation_id": f, "code": forms[f].code, "project_code": p.code if (p := forms[f].collection.project) else "",
-                          "table_name": forms[f].collection.name, "row_count": counts.get(f, 0)} for f in fids],
+        "formulations": [{"formulation_id": f, "code": forms[f].code, "project_code": forms[f].table.project.code if forms[f].table_id else "",
+                          "table_name": forms[f].table.name if forms[f].table_id else None, "row_count": counts.get(f, 0)} for f in fids],
         "columns": [_col(items[i]) for i in iids],
         "rows": rows,
         "manual_rows": manual,

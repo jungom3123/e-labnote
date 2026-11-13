@@ -56,19 +56,6 @@ def draft(request, nid):
     return _draft_response(result, extra={"replayed": result.replayed, "warnings": list(result.warnings)})
 
 
-@api_view(["GET"])
-def checkpoints(request, nid):
-    return ok(s.list_checkpoints(actor_of(request), nid))
-
-
-@api_view(["POST"])
-def restore_checkpoint(request, nid):
-    d = body(request)
-    view = s.restore_checkpoint(actor_of(request), nid, _uuid(d.get("checkpoint_id"), "checkpoint_id"),
-                                version(d, "expected_version"), command_meta(request))
-    return _draft_response(view)
-
-
 @api_view(["POST"])
 def lifecycle(request, nid):
     d = body(request)
@@ -124,8 +111,7 @@ def submissions(request, nid):
     from apps.notes.contracts import SubmitInput
 
     d = body(request)
-    data = SubmitInput(version(d, "expected_draft_version"), _uuid(d.get("reviewer_id"), "reviewer_id"),
-                       d.get("auth_event_id"), str(d.get("statement_version") or ""))
+    data = SubmitInput(version(d, "expected_draft_version"), _uuid(d.get("reviewer_id"), "reviewer_id"))
     rev = s.submit_note(actor_of(request), nid, data, command_meta(request))
     return ok({"revision_id": str(rev.id), "revision_no": rev.version}, status=201)
 
@@ -200,8 +186,6 @@ urlpatterns = [
     path("notes", notes),
     path("notes/<uuid:nid>", note),
     path("notes/<uuid:nid>/draft", draft),
-    path("notes/<uuid:nid>/checkpoints", checkpoints),
-    path("notes/<uuid:nid>/restore-checkpoint", restore_checkpoint),
     path("notes/<uuid:nid>/lifecycle", lifecycle),
     path("notes/<uuid:nid>/submissions", submissions),
     path("notes/<uuid:nid>/revisions", revisions),

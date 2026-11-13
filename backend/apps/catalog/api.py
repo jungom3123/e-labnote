@@ -24,6 +24,14 @@ def _list_or_create(lister, param, creator):
     return view
 
 
+def _list_only(lister):
+    @api_view(["GET"])
+    def view(request):
+        return ok(lister(actor_of(request)))
+
+    return view
+
+
 def _expected(request) -> int:
     d = body(request)
     return version(d, "expected_row_version")
@@ -123,7 +131,7 @@ def issue_formulation(request, pid):
 def materials(request):
     actor = actor_of(request)
     if request.method == "GET":
-        return ok(s.list_materials(actor, request.query_params.get("collection_id") or None, request.query_params.get("q")))
+        return ok(s.list_materials(actor, request.query_params.get("q")))
     return created(s.register_material(actor, body(request), command_meta(request)))
 
 
@@ -155,7 +163,6 @@ def _create_only(creator):
 
 
 urlpatterns = [
-    path("collections", _list_or_create(s.list_collections, None, s.create_collection)),
     path("experiments", experiments),
     path("experiments/<uuid:eid>", experiment),
     path("experiments/<uuid:eid>/submit", experiment_submit),
@@ -173,10 +180,10 @@ urlpatterns = [
     path("materials", materials),
     path("material-lots", _list_or_create(s.list_lots, "material_id", s.register_lot)),
     path("material-lots/<uuid:lid>/trace", lot_trace),
-    path("formulations", _list_or_create(s.list_formulations, "collection_id", s.register_formulation)),
+    path("formulations", _list_only(s.list_formulations)),
     path("formulations/<uuid:fid>/versions", formulation_versions),
     path("projects/<uuid:pid>/formulation-numbers", issue_formulation),
-    path("source-documents", _list_or_create(s.list_documents, "collection_id", s.register_document)),
+    path("source-documents", _list_or_create(s.list_documents, None, s.register_document)),
     path("source-documents/<uuid:did>/versions", document_versions),
     path("samples", _list_or_create(s.list_samples, "experiment_id", s.register_sample)),
     # 수행·측정 조회는 시료 목록(samples)과 로트 추적(trace)에 포함된다

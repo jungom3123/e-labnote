@@ -13,13 +13,11 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def env(world):
-    from apps.catalog.services import create_collection
     from apps.notes.contracts import DraftCreateInput
     from apps.notes.services import create_note
 
-    coll = create_collection(actor_for(world.admin), {"scope": "PERSONAL", "name": "원본"}, meta())
     note = create_note(actor_for(world.writer), DraftCreateInput(work_date=dt.date(2026, 10, 2)), meta())
-    return type("E", (), {"world": world, "coll": coll, "note": note})
+    return type("E", (), {"world": world, "note": note})
 
 
 def attach(env, filename, data, attach_to_note=True):
@@ -29,7 +27,7 @@ def attach(env, filename, data, attach_to_note=True):
     from apps.notes.services import add_attachment
 
     a = actor_for(env.world.writer)
-    uid = services.begin_upload(a, UploadInput(env.coll, filename, len(data), None), meta())
+    uid = services.begin_upload(a, UploadInput(filename, len(data), None), meta())
     services.write_upload_content(a, uid, io.BytesIO(data))
     services.complete_upload(a, uid, meta())
     run_until_idle()

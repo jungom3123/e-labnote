@@ -28,8 +28,7 @@ def default_id(world):
 def material(world, code="AC-100", name="아크릴 수지", aliases=("acrylic",)):
     from apps.catalog import services as cat
 
-    coll = cat.create_collection(actor_for(world.writer), {"scope": "PERSONAL", "name": f"{code} 자료"}, meta())
-    mid = cat.register_material(actor_for(world.writer), {"collection_id": coll, "code": code, "name": name, "aliases": list(aliases)}, meta())
+    mid = cat.register_material(actor_for(world.writer), {"code": code, "name": name, "aliases": list(aliases)}, meta())
     return mid
 
 
@@ -80,11 +79,11 @@ def test_paste_into_second_table_rejects_codes_of_first_table(world):
 
 
 def test_default_table_survives_0005_defaults_and_format_f_continues(world):
-    from apps.catalog.models import Collection
+    from apps.catalog.models import FormulationTable
 
     setup_format(world, "F")
     tid = default_id(world)
-    c = Collection.objects.get(id=tid)
+    c = FormulationTable.objects.get(id=tid)
     assert (c.table_position, c.table_role) == (1, "")
     issue(world, tid, serial=5)
     assert issue(world, tid)["code"] == "F6"
@@ -97,25 +96,23 @@ def test_table_create_validation_and_inactive_project(world):
     for bad in ({"name": "", "code": "A"}, {"name": "x" * 201, "code": "A"}, {"name": "a", "role": "r" * 51, "code": "A"}):
         with pytest.raises(ValidationFailedError):
             t().create_table(actor_for(world.writer), world.project, bad, meta())
-    Project.objects.filter(id=world.project).update(status="CLOSED")
+    Project.objects.filter(id=world.project).update(status="ARCHIVED")
     with pytest.raises(StateConflictError):
         new_table(world)
 
 
-def test_generic_catalog_paths_reject_formulation_table_collections(world):
+def test_no_generic_formulation_registration_and_old_library_formulations_are_read_only(world):
+    """A-103: POST /formulations는 없고, 표가 없는 옛 배합은 목록으로만 보이며 새 버전을 만들 수 없다."""
     from apps.catalog import services as cat
-    from apps.core.errors import ValidationFailedError
+    from apps.catalog.models import Formulation
+    from apps.core.errors import StateConflictError
 
-    two = new_table(world)["id"]
-    w = actor_for(world.writer)
-    for call in (
-        lambda: cat.register_formulation(w, {"collection_id": str(two), "code": "X-1", "name": "a"}, meta()),
-        lambda: cat.register_material(w, {"collection_id": str(two), "code": "M", "name": "m"}, meta()),
-        lambda: cat.register_document(w, {"collection_id": str(two), "type": "COA", "title": "t"}, meta()),
-    ):
-        with pytest.raises(ValidationFailedError) as e:
-            call()
-        assert "collection_id" in e.value.fields
+    assert not hasattr(cat, "register_formulation") and cat.list_formulations(actor_for(world.writer)) == []
+    old = Formulation.objects.create(table=None, code="OLD-1", name="옛 배합")
+    assert [f["code"] for f in cat.list_formulations(actor_for(world.reviewer))] == ["OLD-1"]
+    with pytest.raises(StateConflictError):
+        cat.create_formulation_version(actor_for(world.writer), old.id, {"registration_status": "REFERENCE_ONLY"}, meta())
+    assert old.seq == 1 and Formulation.objects.create(table=None, code="OLD-2", name="x").seq == 2
 
 
 def test_alias_without_any_table_asks_to_create_one_first(world):
@@ -128,13 +125,13 @@ def test_alias_without_any_table_asks_to_create_one_first(world):
 
 def test_next_number_skips_codes_already_taken_in_project(world):
     from apps.catalog.numbering import register_legacy_code
-    from apps.catalog.models import Collection
+    from apps.catalog.models import FormulationTable
 
     tb = new_table(world, code="L")
-    register_legacy_code(world.project, "P-1-L-001", Collection.objects.get(id=tb["id"]))
+    register_legacy_code(world.project, "P-1-L-001", FormulationTable.objects.get(id=tb["id"]))
     own_default_table(world)
     # 다른 표에 이미 쓰인 L-002를 가진 경우: 새 표 L에서 001 다음이 막히지 않고 계속 올라간다
-    register_legacy_code(world.project, "P-1-L-002", Collection.objects.filter(project=world.project).exclude(id=tb["id"]).first())
+    register_legacy_code(world.project, "P-1-L-002", FormulationTable.objects.filter(project=world.project).exclude(id=tb["id"]).first())
     assert issue(world, tb["id"])["code"] == "P-1-L-003"
 
 
@@ -190,20 +187,18 @@ def test_material_search_matches_name_code_alias_and_spaces(world):
     mid = material(world)
     material(world, code="XX-1", name="다른 원료", aliases=())
     for q in ("아크", "ACRYLIC", "acrylic", "아 크 릴", "ac-100"):
-        assert [m["id"] for m in cat.list_materials(actor_for(world.reviewer), None, q)] == [str(mid)], q
-    assert len(cat.list_materials(actor_for(world.reviewer), None, None)) == 2
-    assert len(cat.list_materials(actor_for(world.reviewer), None, None)) <= 50
-    assert cat.list_materials(actor_for(world.reviewer), None, "아크")[0]["collection_id"]
+        assert [m["id"] for m in cat.list_materials(actor_for(world.reviewer), q)] == [str(mid)], q
+    assert len(cat.list_materials(actor_for(world.reviewer))) == 2
+    assert cat.list_materials(actor_for(world.reviewer), "아크")[0].keys()
 
 
 def test_material_search_is_capped_at_20(world):
     from apps.catalog import services as cat
 
-    coll = cat.create_collection(actor_for(world.writer), {"scope": "PERSONAL", "name": "많은"}, meta())
     for i in range(25):
-        cat.register_material(actor_for(world.writer), {"collection_id": coll, "code": f"R-{i:02}", "name": f"수지 {i}"}, meta())
-    assert len(cat.list_materials(actor_for(world.writer), None, "수지")) == 20
-    assert len(cat.list_materials(actor_for(world.writer), coll)) == 25  # 기존 호출은 그대로
+        cat.register_material(actor_for(world.writer), {"code": f"R-{i:02}", "name": f"수지 {i}"}, meta())
+    assert len(cat.list_materials(actor_for(world.writer), "수지")) == 20
+    assert len(cat.list_materials(actor_for(world.writer))) == 25  # 검색어 없이는 전체(A-103 이후 묶음 없음)
 
 
 def test_material_column_fills_component_material_and_name_is_snapshot(world):
@@ -330,7 +325,7 @@ def test_update_table_name_role_only_and_no_code_change(world):
 
 
 def test_copy_table_copies_columns_and_latest_values_with_new_numbers(world):
-    from apps.catalog.models import Collection, FormulationComponent
+    from apps.catalog.models import FormulationTable, FormulationComponent
     from apps.core.errors import ValidationFailedError
 
     w = actor_for(world.writer)
@@ -347,6 +342,6 @@ def test_copy_table_copies_columns_and_latest_values_with_new_numbers(world):
     assert [r["code"] for r in new["rows"]] == ["P-1-C-001", "P-1-C-002"]
     assert new["rows"][0]["cells"] == {col["id"]: "2"} and new["rows"][0]["remark"] == "r" and new["rows"][1]["version_no"] is None
     assert FormulationComponent.objects.get(formulation_version_id=new["rows"][0]["version_id"]).material_id == mid
-    assert len(t().get_table(w, src)["rows"]) == 2 and Collection.objects.get(id=out["table_id"]).table_position == 2
+    assert len(t().get_table(w, src)["rows"]) == 2 and FormulationTable.objects.get(id=out["table_id"]).table_position == 2
     with pytest.raises(ValidationFailedError):
         t().copy_table(w, src, {"name": "또", "code": "c"}, meta())  # 코드 중복(대소문자 무시)

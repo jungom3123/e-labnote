@@ -23,24 +23,17 @@ def admin(make_user):
     return make_user("admin", admin=True)
 
 
-@pytest.fixture
-def coll(admin):
-    from apps.catalog.services import create_collection
-
-    return create_collection(actor_for(admin), {"scope": "PERSONAL", "name": "원본"}, meta())
-
-
 def svc():
     from apps.assets import services
 
     return services
 
 
-def upload(user, coll, filename, data, asset_id=None):
+def upload(user, filename, data, asset_id=None):
     from apps.assets.contracts import UploadInput
 
     a = actor_for(user)
-    uid = svc().begin_upload(a, UploadInput(coll, filename, len(data), asset_id), meta())
+    uid = svc().begin_upload(a, UploadInput(filename, len(data), asset_id), meta())
     svc().write_upload_content(a, uid, io.BytesIO(data))
     svc().complete_upload(a, uid, meta())
     return svc().upload_result(a, uid)
@@ -64,19 +57,19 @@ def extraction(version_id):
     ("a.docx", files.docx(["첫 문단", "둘째 문단"]), "첫 문단\n둘째 문단"),
     ("a.pdf", files.pdf("Viscosity 1200 cP"), "Viscosity 1200 cP"),
 ], ids=["txt", "csv-cp949", "docx", "pdf"])
-def test_text_extraction(admin, coll, name, data, expected):
-    res = upload(admin, coll, name, data)
+def test_text_extraction(admin, name, data, expected):
+    res = upload(admin, name, data)
     work()
     art = extraction(res["version_id"]).get()
     assert art.status == "SUCCEEDED"
     assert expected in svc().extracted_text(actor_for(admin), res["version_id"])
 
 
-def test_extraction_failure_keeps_clean_original(admin, coll):
+def test_extraction_failure_keeps_clean_original(admin):
     from apps.assets.models import AssetScan
 
     broken = b"%PDF-1.4\n garbage without objects"
-    res = upload(admin, coll, "broken.pdf", broken)
+    res = upload(admin, "broken.pdf", broken)
     work()
     assert AssetScan.objects.get(asset_version_id=res["version_id"]).state == "CLEAN"
     art = extraction(res["version_id"]).get()
@@ -87,18 +80,18 @@ def test_extraction_failure_keeps_clean_original(admin, coll):
     assert (detail["scan_state"], detail["extraction_status"]) == ("CLEAN", "FAILED")
 
 
-def test_unsupported_extraction_is_explicit(admin, coll):
-    res = upload(admin, coll, "photo.png", files.PNG)
+def test_unsupported_extraction_is_explicit(admin):
+    res = upload(admin, "photo.png", files.PNG)
     work()
     detail = svc().get_version(actor_for(admin), res["version_id"])
     assert (detail["scan_state"], detail["extraction_status"]) == ("CLEAN", "UNSUPPORTED")
 
 
-def test_new_version_keeps_old_bytes(admin, coll, asset_root):
+def test_new_version_keeps_old_bytes(admin, asset_root):
     from apps.assets.models import AssetVersion
 
-    v1 = upload(admin, coll, "a.txt", b"first")
-    v2 = upload(admin, coll, "a.txt", b"second", asset_id=v1["asset_id"])
+    v1 = upload(admin, "a.txt", b"first")
+    v2 = upload(admin, "a.txt", b"second", asset_id=v1["asset_id"])
     assert v2["asset_id"] == v1["asset_id"] and v2["version_no"] == 2
     old = AssetVersion.objects.get(id=v1["version_id"])
     assert (asset_root / old.storage_key).read_bytes() == b"first"
@@ -107,11 +100,11 @@ def test_new_version_keeps_old_bytes(admin, coll, asset_root):
         old.save()
 
 
-def test_worker_crash_is_retried_without_duplicate_output(admin, coll):
+def test_worker_crash_is_retried_without_duplicate_output(admin):
     from apps.jobs.models import BackgroundJob
     from apps.jobs.worker import claim_next
 
-    res = upload(admin, coll, "a.txt", b"hello")
+    res = upload(admin, "a.txt", b"hello")
     job = claim_next()  # 작업을 가져간 뒤 worker가 죽었다고 가정
     assert job.status == "RUNNING"
     work()  # 임대 만료 전에는 다시 가져가지 않는다
@@ -158,14 +151,14 @@ def test_enqueue_is_unique_per_key():
     assert a.job_id == b.job_id and BackgroundJob.objects.count() == 1
 
 
-def test_document_version_can_link_clean_file(admin, coll):
+def test_document_version_can_link_clean_file(admin):
     from apps.catalog.models import SourceDocumentVersion
     from apps.catalog.services import add_document_version, register_document
 
-    res = upload(admin, coll, "coa.pdf", files.pdf("COA lot 0012A"))
+    res = upload(admin, "coa.pdf", files.pdf("COA lot 0012A"))
     work()
     a = actor_for(admin)
-    doc = register_document(a, {"collection_id": coll, "type": "COA", "title": "COA"}, meta())
+    doc = register_document(a, {"type": "COA", "title": "COA"}, meta())
     dv = add_document_version(a, doc, {"revision_code": "R1", "asset_version_id": res["version_id"]}, meta())
     v = SourceDocumentVersion.objects.get(id=dv)
     assert (v.source_kind, str(v.asset_version_id)) == ("FILE", res["version_id"])

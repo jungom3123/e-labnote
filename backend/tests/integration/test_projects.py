@@ -105,11 +105,10 @@ def test_lifecycle_transitions_and_conflicts(admin, make_user):
 
     pid = svc().create_project(actor_for(admin), inp(), meta())
     v = svc().get_project(actor_for(admin), pid)["row_version"]
-    r = svc().change_project_state(actor_for(admin), pid, lc("CLOSED", v), meta())
+    r = svc().change_project_state(actor_for(admin), pid, lc("ARCHIVED", v), meta())
     with pytest.raises(DomainError) as e:  # 이전 버전으로 다시 시도
         svc().change_project_state(actor_for(admin), pid, lc("ACTIVE", v), meta())
     assert e.value.code == "STATE_CONFLICT"
-    r = svc().change_project_state(actor_for(admin), pid, lc("ARCHIVED", r.version), meta())
     r = svc().change_project_state(actor_for(admin), pid, lc("ACTIVE", r.version, "복원"), meta())
     assert svc().get_project(actor_for(admin), pid)["status"] == "ACTIVE"
 
@@ -117,10 +116,13 @@ def test_lifecycle_transitions_and_conflicts(admin, make_user):
         svc().change_project_state(actor_for(admin), pid, lc("ACTIVE", r.version), meta())
     assert e.value.code == "STATE_CONFLICT"
     with pytest.raises(DomainError) as e:
-        svc().change_project_state(actor_for(admin), pid, lc("CLOSED", r.version, reason=" "), meta())
+        svc().change_project_state(actor_for(admin), pid, lc("ARCHIVED", r.version, reason=" "), meta())
     assert e.value.code == "VALIDATION_FAILED"
+    with pytest.raises(DomainError) as e:  # AT-141: 종료(CLOSED)는 더 없다
+        svc().change_project_state(actor_for(admin), pid, lc("CLOSED", r.version), meta())
+    assert e.value.code == "VALIDATION_FAILED" and "target_status" in e.value.fields
     with pytest.raises(PermissionDeniedError):
-        svc().change_project_state(actor_for(make_user()), pid, lc("CLOSED", r.version), meta())
+        svc().change_project_state(actor_for(make_user()), pid, lc("ARCHIVED", r.version), meta())
 
 
 def test_lifecycle_is_audited_with_reason(admin):
@@ -128,18 +130,18 @@ def test_lifecycle_is_audited_with_reason(admin):
 
     pid = svc().create_project(actor_for(admin), inp(), meta())
     v = svc().get_project(actor_for(admin), pid)["row_version"]
-    svc().change_project_state(actor_for(admin), pid, lc("CLOSED", v, "과제 종료"), meta())
+    svc().change_project_state(actor_for(admin), pid, lc("ARCHIVED", v, "과제 보관"), meta())
     ev = AuditEvent.objects.get(action="project.lifecycle_changed", resource_id=pid)
-    assert ev.reason == "과제 종료" and ev.before_ref == "ACTIVE" and ev.after_ref == "CLOSED"
+    assert ev.reason == "과제 보관" and ev.before_ref == "ACTIVE" and ev.after_ref == "ARCHIVED"
 
 
-def test_common_project_cannot_be_closed_or_deleted(admin):
+def test_common_project_cannot_be_archived_or_deleted(admin):
     from apps.core.errors import DomainError
     from apps.projects.models import Project
 
     common = Project.objects.get(is_common=True)
     for call in (
-        lambda: svc().change_project_state(actor_for(admin), common.id, lc("CLOSED", common.row_version), meta()),
+        lambda: svc().change_project_state(actor_for(admin), common.id, lc("ARCHIVED", common.row_version), meta()),
         lambda: svc().delete_project(actor_for(admin), common.id, meta()),
     ):
         with pytest.raises(DomainError) as e:
@@ -177,8 +179,8 @@ def test_update_is_creator_or_manager_and_state_change_is_manager_only(admin, ma
     r = svc().update_project(actor_for(creator), pid, {"name": "내 것"}, v, meta())
     r = svc().update_project(actor_for(admin), pid, {"name": "관리자"}, r.version, meta())
     with pytest.raises(PermissionDeniedError):
-        svc().change_project_state(actor_for(creator), pid, lc("CLOSED", r.version), meta())
-    svc().change_project_state(actor_for(admin), pid, lc("CLOSED", r.version), meta())
+        svc().change_project_state(actor_for(creator), pid, lc("ARCHIVED", r.version), meta())
+    svc().change_project_state(actor_for(admin), pid, lc("ARCHIVED", r.version), meta())
     with pytest.raises(PermissionDeniedError):
         svc().delete_project(actor_for(other), pid, meta())
 
@@ -192,8 +194,10 @@ def test_projects_api_roundtrip(api, admin):
     detail = a.get(f"/api/v1/projects/{pid}").json()["data"]
     res = a.post(
         f"/api/v1/projects/{pid}/lifecycle",
-        {"target_status": "CLOSED", "expected_version": detail["row_version"], "reason": "완료"}, key="k2",
+        {"target_status": "ARCHIVED", "expected_version": detail["row_version"], "reason": "완료"}, key="k2",
     )
     assert res.status_code == 200
-    assert a.get(f"/api/v1/projects/{pid}").json()["data"]["status"] == "CLOSED"
+    assert a.get(f"/api/v1/projects/{pid}").json()["data"]["status"] == "ARCHIVED"
+    bad = a.post(f"/api/v1/projects/{pid}/lifecycle", {"target_status": "CLOSED", "expected_version": detail["row_version"] + 1, "reason": "x"}, key="k2b")
+    assert bad.status_code == 422 and "target_status" in bad.json()["error"]["fields"]
     assert a.delete(f"/api/v1/projects/{pid}", key="k3").status_code == 204

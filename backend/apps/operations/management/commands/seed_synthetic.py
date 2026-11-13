@@ -11,11 +11,10 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
         from apps.accounts.models import User
-        from apps.accounts.services import deactivate_user, reauthenticate
+        from apps.accounts.services import deactivate_user
         from apps.assets import services as assets
         from apps.assets.contracts import UploadInput
         from apps.authorization.models import PermissionGrant
-        from apps.catalog.services import create_collection
         from apps.core.contracts import ActorContext, CommandMeta, SessionMode
         from apps.jobs.worker import run_until_idle
         from apps.notes import services as notes
@@ -46,9 +45,8 @@ class Command(BaseCommand):
         PermissionGrant.objects.filter(user=reviewer, action="role.author").delete()
         PermissionGrant.objects.create(user=reviewer, action="role.approver", scope_type="SYSTEM")
 
-        coll = create_collection(actor(admin), {"scope": "PERSONAL", "name": "시험 원본"}, meta())
         data = "합성 측정 원본: 점도 1200 cP".encode()
-        uid = assets.begin_upload(actor(admin), UploadInput(coll, "측정원본.txt", len(data)), meta())
+        uid = assets.begin_upload(actor(admin), UploadInput("측정원본.txt", len(data)), meta())
         assets.write_upload_content(actor(admin), uid, io.BytesIO(data))
         assets.complete_upload(actor(admin), uid, meta())
         run_until_idle()
@@ -60,10 +58,8 @@ class Command(BaseCommand):
             "no_experiments": True,
         }, v.etag, meta())
         notes.add_attachment(actor(admin), v.note_id, {"asset_version_id": version_id, "caption": "원본"}, meta())
-        auth = reauthenticate(actor(admin), SYNTHETIC_PASSWORD, meta())
-        rev = notes.submit_note(actor(admin), v.note_id, SubmitInput(v.draft_version, reviewer.id, auth, "submit-v1"), meta())
+        rev = notes.submit_note(actor(admin), v.note_id, SubmitInput(v.draft_version, reviewer.id), meta())
         review = ReviewRequest.objects.get(note_revision_id=rev.id)
-        auth2 = reauthenticate(actor(reviewer), SYNTHETIC_PASSWORD, meta())
-        reviews.decide_review(actor(reviewer), review.id, ReviewDecisionInput(0, rev.id, "APPROVE", "", auth2), meta())
+        reviews.decide_review(actor(reviewer), review.id, ReviewDecisionInput(0, rev.id, "APPROVE", ""), meta())
         deactivate_user(actor(admin), retired.id, meta("퇴사"))
         self.stdout.write(f"seeded project={project} note={v.note_id} revision={rev.id}")

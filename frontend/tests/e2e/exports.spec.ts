@@ -18,8 +18,8 @@ test("특정 버전 링크로 같은 스냅샷을 열고, 내보내기를 만든
     no_experiments: true,
   })).json.data;
 
-  await submitVia(writer, created.note_id, saved.draft_version, m.id, E2E_USER.password);
-  await decideVia(member, created.draft.display_number, "APPROVE", E2E_MEMBER.password);
+  await submitVia(writer, created.note_id, saved.draft_version, m.id);
+  await decideVia(member, created.draft.display_number, "APPROVE");
   const revId = (await apiCall(writer, "GET", `/notes/${created.note_id}/revisions`)).json.data[0].id;
 
   // 특정 버전 링크
