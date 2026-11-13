@@ -3,7 +3,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from apps.core.auth import actor_of, command_meta
-from apps.core.http import body, created, mutation, ok, query
+from apps.core.http import body, created, mutation, ok
 from apps.templates import services as s
 
 
@@ -11,7 +11,7 @@ from apps.templates import services as s
 def templates(request):
     actor = actor_of(request)
     if request.method == "GET":
-        return ok(s.list_templates(actor, query(request, "collection_id")))
+        return ok(s.list_templates(actor))
     return created(s.create_template(actor, body(request), command_meta(request)))
 
 

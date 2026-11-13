@@ -29,9 +29,13 @@ def project(admin):
     return p
 
 
-@pytest.fixture
-def coll(admin):
-    return cat().create_collection(actor_for(admin), {"scope": "PERSONAL", "name": "내 자료"}, meta())
+def make_formulation(project, code, name="x"):
+    """배합표의 행 하나(배합은 배합표에서만 만든다 — T36)."""
+    from apps.catalog.models import Formulation
+    from apps.catalog.numbering import formulation_table
+    from apps.projects.models import Project
+
+    return Formulation.objects.create(table=formulation_table(Project.objects.get(id=project)), code=code, name=name).id
 
 
 def test_legacy_experiment_code_is_kept_and_new_codes_are_issued(admin, project):
@@ -50,11 +54,12 @@ def test_legacy_experiment_code_is_kept_and_new_codes_are_issued(admin, project)
     assert experiments.get_experiment(a, new)["code"] == "P-1-T260401"
 
 
-def test_case_and_hyphen_are_not_merged(admin, coll):
-    a = actor_for(admin)
-    cat().register_formulation(a, {"collection_id": coll, "code": "F-01", "name": "x"}, meta())
-    cat().register_formulation(a, {"collection_id": coll, "code": "f01", "name": "y"}, meta())
-    assert sorted(f["code"] for f in cat().list_formulations(a, coll)) == ["F-01", "f01"]
+def test_case_and_hyphen_are_not_merged(admin, project):
+    from apps.catalog.models import Formulation
+
+    make_formulation(project, "F-01")
+    make_formulation(project, "f01", "y")
+    assert sorted(Formulation.objects.values_list("code", flat=True)) == ["F-01", "f01"]
 
 
 def test_project_with_experiment_cannot_be_deleted(admin, project):
@@ -77,12 +82,12 @@ def test_closed_project_blocks_new_experiment(admin, project):
         new_experiment(admin, project)
 
 
-def test_reference_only_vs_structured_formulation_versions(admin, coll):
+def test_reference_only_vs_structured_formulation_versions(admin, project):
     from apps.core.errors import ValidationFailedError
 
     a = actor_for(admin)
-    mat = cat().register_material(a, {"collection_id": coll, "code": "M-1", "name": "에폭시 수지"}, meta())
-    f = cat().register_formulation(a, {"collection_id": coll, "code": "F-0012", "name": "기준 배합"}, meta())
+    mat = cat().register_material(a, {"code": "M-1", "name": "에폭시 수지"}, meta())
+    f = make_formulation(project, "F-0012", "기준 배합")
     v1 = cat().create_formulation_version(a, f, {"registration_status": "REFERENCE_ONLY"}, meta())
     v2 = cat().create_formulation_version(a, f, {
         "registration_status": "STRUCTURED",
@@ -101,12 +106,12 @@ def test_reference_only_vs_structured_formulation_versions(admin, coll):
         cat().create_formulation_version(a, f, {"registration_status": "STRUCTURED", "components": []}, meta())
 
 
-def test_formulation_versions_are_immutable(admin, coll):
+def test_formulation_versions_are_immutable(admin, project):
     from apps.catalog.models import FormulationComponent, FormulationVersion
 
     a = actor_for(admin)
-    mat = cat().register_material(a, {"collection_id": coll, "code": "M-1", "name": "수지"}, meta())
-    f = cat().register_formulation(a, {"collection_id": coll, "code": "F1", "name": "x"}, meta())
+    mat = cat().register_material(a, {"code": "M-1", "name": "수지"}, meta())
+    f = make_formulation(project, "F1")
     v = cat().create_formulation_version(a, f, {
         "registration_status": "STRUCTURED", "components": [{"material_id": str(mat), "amount": "1", "unit": "g"}]}, meta())
     version = FormulationVersion.objects.get(id=v.id)
@@ -121,15 +126,15 @@ def test_formulation_versions_are_immutable(admin, coll):
         comp.save()
 
 
-def test_material_lot_coa_and_experiment_links(admin, project, coll):
+def test_material_lot_coa_and_experiment_links(admin, project):
     from django.db.models import ProtectedError
 
     from apps.catalog.models import Material
 
     a = actor_for(admin)
-    mat = cat().register_material(a, {"collection_id": coll, "code": "M-7", "name": "경화제", "supplier_name": "합성공급"}, meta())
+    mat = cat().register_material(a, {"code": "M-7", "name": "경화제", "supplier_name": "합성공급"}, meta())
     lot = cat().register_lot(a, {"material_id": mat, "supplier_lot_code": "0012A", "received_date": "2026-10-01"}, meta())
-    doc = cat().register_document(a, {"collection_id": coll, "type": "COA", "title": "경화제 COA", "material_id": mat}, meta())
+    doc = cat().register_document(a, {"type": "COA", "title": "경화제 COA", "material_id": mat}, meta())
     dv = cat().add_document_version(a, doc, {"revision_code": "R1", "issued_date": "2026-09-30", "lot_ids": [str(lot)]}, meta())
     exp = new_experiment(admin, project, work_date="2026-10-02", title="경화 시험")
     ex = cat().record_execution(a, {"experiment_id": exp, "executed_date": "2026-10-02", "materials": [
@@ -183,10 +188,10 @@ def test_no_inventory_or_location_fields_or_routes():
 def test_catalog_api_roundtrip(api, admin, project):
     a = api()
     a.login("admin")
-    coll = a.post("/api/v1/collections", {"scope": "PERSONAL", "name": "내 자료"}, key="c1").json()["data"]["id"]
-    res = a.post("/api/v1/materials", {"collection_id": coll, "code": "M-1", "name": "수지"}, key="m1")
+    assert a.get("/api/v1/collections").status_code == 404 and a.post("/api/v1/formulations", {"code": "F"}, key="f0").status_code == 405
+    res = a.post("/api/v1/materials", {"code": "M-1", "name": "수지"}, key="m1")
     assert res.status_code == 201
-    mats = a.get(f"/api/v1/materials?collection_id={coll}").json()["data"]
+    mats = a.get("/api/v1/materials").json()["data"]
     assert [m["code"] for m in mats] == ["M-1"]
     exp = a.post("/api/v1/experiments", {"project_id": str(project), "work_date": "2026-04-01", "title": "t"}, key="e1")
     assert exp.status_code == 201 and exp.json()["data"]["code"] == "P-1-T260401"

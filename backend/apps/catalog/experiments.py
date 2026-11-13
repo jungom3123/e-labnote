@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.audit.services import append_event
 from apps.authorization.services import authorize
 from apps.catalog.models import (
-    Collection, ExecutionFormulation, ExecutionRecord, Experiment, ExperimentAttachment, Formulation,
+    ExecutionFormulation, ExecutionRecord, Experiment, ExperimentAttachment, Formulation, FormulationTable,
     FormulationVersion, MeasurementResult, Sample, code_key,
 )
 from apps.catalog.services import _project_read, _project_write
@@ -29,7 +29,6 @@ from apps.projects.models import Project
 MAX_TEXT = 20000
 FIELDS = ("title", "purpose", "method", "conclusion")
 MAX_SLOTS, MAX_SLOT_NAME, MAX_ENTRIES, MAX_RANGE = 6, 50, 100, 50
-ATTACHMENT_COLLECTION = "실험 첨부"
 
 
 # ---- 가시성·권한 ----
@@ -113,7 +112,7 @@ def _view(e: Experiment) -> dict:
     from apps.catalog.results import result_table
 
     runs = list(e.executions.order_by("run_no"))
-    links = list(ExecutionFormulation.objects.filter(execution__experiment=e).select_related("formulation_version__formulation__collection"))
+    links = list(ExecutionFormulation.objects.filter(execution__experiment=e).select_related("formulation_version__formulation__table"))
     latest = dict(FormulationVersion.objects.filter(formulation_id__in={l.formulation_version.formulation_id for l in links})
                   .values_list("formulation_id").annotate(m=Max("version_no")))
     by = {(l.execution_id, l.slot_id): l for l in links}
@@ -125,8 +124,8 @@ def _view(e: Experiment) -> dict:
             return None
         v, f = l.formulation_version, l.formulation_version.formulation
         return {"formulation_id": str(f.id), "code": f.code, "version_id": str(v.id), "version_no": v.version_no,
-                "latest_version_no": latest.get(f.id, v.version_no), "table_id": str(f.collection_id),
-                "table_code": f.collection.table_code, "table_name": f.collection.name}
+                "latest_version_no": latest.get(f.id, v.version_no), "table_id": str(f.table_id) if f.table_id else None,  # 표가 없는 옛 자료실 배합(A-103)은 null
+                "table_code": f.table.table_code if f.table_id else None, "table_name": f.table.name if f.table_id else None}
 
     out_runs, warnings = [], []
     for r in runs:
@@ -377,7 +376,7 @@ def _serial(code):
 
 class _Resolver:
     def __init__(self, project_id, table_id):
-        self.tables = list(Collection.objects.filter(project_id=project_id, is_formulation_table=True))
+        self.tables = list(FormulationTable.objects.filter(project_id=project_id))
         self.table = None
         if table_id:
             self.table = next((t for t in self.tables if t.id == uuid_of(table_id, "table_id")), None)
@@ -385,11 +384,11 @@ class _Resolver:
                 raise ValidationFailedError(fields={"table_id": "이 프로젝트의 배합표가 아닙니다."})
         elif len(self.tables) == 1:
             self.table = self.tables[0]
-        self.rows = list(Formulation.objects.filter(collection__in=self.tables).select_related("collection")
-                         .order_by("collection__table_position", "seq"))
+        self.rows = list(Formulation.objects.filter(table__in=self.tables).select_related("table")
+                         .order_by("table__table_position", "seq"))
 
     def in_table(self, coll_id, n):
-        return [f for f in self.rows if f.collection_id == coll_id and _serial(f.code) == n]
+        return [f for f in self.rows if f.table_id == coll_id and _serial(f.code) == n]
 
     def single(self, text_):
         """(배합, None) 또는 (None, 사유)."""
@@ -422,13 +421,13 @@ class _Resolver:
             end = int(en.right)
         else:
             right, _ = self.single(en.right)
-            end = _serial(right.code) if right and right.collection_id == left.collection_id else None
+            end = _serial(right.code) if right and right.table_id == left.table_id else None
         if start is None or end is None or start > end or end - start + 1 > MAX_RANGE:
             return [], [(en.raw, "BAD_RANGE")]
         width = len(re.search(r"(\d+)$", left.code)[1])
         found, missing = [], []
         for n in range(start, end + 1):
-            hits = self.in_table(left.collection_id, n)
+            hits = self.in_table(left.table_id, n)
             if len(hits) == 1:
                 found.append(hits[0])
             else:
@@ -442,7 +441,7 @@ def _resolve(project_id, data: dict):
     found, bad = [], []  # bad: (순서, text, reason)
     if data.get("formulation_ids"):
         ids = [uuid_of(i, "formulation_ids") for i in data["formulation_ids"]]
-        have = {f.id: f for f in Formulation.objects.filter(id__in=ids).select_related("collection")}
+        have = {f.id: f for f in Formulation.objects.filter(id__in=ids).select_related("table")}
         mine = {f.id for f in rv.rows}
         for i in ids:
             if i not in have:
@@ -571,17 +570,17 @@ def delete_run(actor: ActorContext, experiment_id, run_id, expected: int, meta: 
 
 def list_project_formulations(actor: ActorContext, project_id, q=None, table_id=None) -> list:
     project = _project_read(actor, project_id)
-    qs = Formulation.objects.filter(collection__project=project, collection__is_formulation_table=True).select_related("collection")
+    qs = Formulation.objects.filter(table__project=project).select_related("table")
     if table_id:
-        qs = qs.filter(collection_id=uuid_of(table_id, "table_id"))
+        qs = qs.filter(table_id=uuid_of(table_id, "table_id"))
     key = "".join(unicodedata.normalize("NFKC", str(q or "")).lower().split())
     # shortcut: 프로젝트 배합 전체 로드 후 파이썬 필터, 수천 건을 넘으면 DB 검색으로 바꾼다
-    rows = [f for f in qs.order_by("collection__table_position", "seq") if key in f.code_key.lower()][:20]
+    rows = [f for f in qs.order_by("table__table_position", "seq") if key in f.code_key.lower()][:20]
     latest = {}
     for v in FormulationVersion.objects.filter(formulation__in=rows).order_by("version_no"):
         latest[v.formulation_id] = v
-    return [{"formulation_id": str(f.id), "code": f.code, "table_id": str(f.collection_id), "table_code": f.collection.table_code,
-             "table_name": f.collection.name, "table_role": f.collection.table_role,
+    return [{"formulation_id": str(f.id), "code": f.code, "table_id": str(f.table_id), "table_code": f.table.table_code,
+             "table_name": f.table.name, "table_role": f.table.table_role,
              "latest_version_id": str(latest[f.id].id) if f.id in latest else None,
              "latest_version_no": latest[f.id].version_no if f.id in latest else None} for f in rows]
 
@@ -593,9 +592,7 @@ def begin_attachment_upload(actor: ActorContext, experiment_id, data: dict, meta
     from apps.assets.services import begin_upload
 
     e = writable(actor, experiment_id)  # 바이트를 받기 전에 거부한다
-    coll = Collection.objects.filter(scope="LAB", name=ATTACHMENT_COLLECTION).order_by("id").first() \
-        or Collection.objects.create(scope="LAB", name=ATTACHMENT_COLLECTION)
-    return begin_upload(actor, UploadInput(coll.id, str(data.get("filename") or ""), data.get("byte_size"), None), meta)
+    return begin_upload(actor, UploadInput(str(data.get("filename") or ""), data.get("byte_size"), None, True), meta)  # for_experiment: 제출 전 숨김(A-77)
 
 
 def add_attachment(actor: ActorContext, experiment_id, data: dict, meta: CommandMeta) -> dict:
@@ -603,6 +600,8 @@ def add_attachment(actor: ActorContext, experiment_id, data: dict, meta: Command
 
     e = writable(actor, experiment_id)
     av = _readable_version(actor, data.get("asset_version_id"))  # 보이지 않는 원본은 404
+    if not av.asset.for_experiment:  # 전원 공개 원본을 초안 실험에 붙여 숨김 규칙을 흐리지 않는다
+        raise ValidationFailedError(fields={"asset_version_id": "실험 첨부로 올린 원본만 붙일 수 있습니다."})
     caption = text(data.get("caption"), "caption", required=False, max_len=200)
 
     def apply():

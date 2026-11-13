@@ -168,14 +168,12 @@ def test_http_contract_and_error_codes(world, rows):
     assert res.status_code == 403 and code_of(res) == "MODE_RESTRICTED"
 
 
-def test_project_collection_template_is_creator_only(world, rows):
-    """_collection_rule 변경의 부수 효과(A-52): PROJECT 묶음 양식도 새 버전·폐기는 만든 사람만."""
-    from apps.catalog import services as cat
+def test_template_is_creator_only(world, rows):
+    """_catalog_rule(A-52): 템플릿의 새 버전·폐기는 만든 사람만."""
     from apps.core.errors import PermissionDeniedError
     from apps.templates import services as tpl
 
-    coll = cat.create_collection(actor_for(world.admin), {"scope": "PROJECT", "project_id": world.project, "name": "양식"}, meta())
-    tid = tpl.create_template(actor_for(world.writer), {"collection_id": coll, "name": "양식"}, meta())
+    tid = tpl.create_template(actor_for(world.writer), {"name": "양식"}, meta())
     body = {"field_schema": [], "initial_body": {}}
     with pytest.raises(PermissionDeniedError):
         tpl.create_template_version(actor_for(rows.other), tid, body, meta())

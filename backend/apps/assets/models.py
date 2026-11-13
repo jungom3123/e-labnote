@@ -16,11 +16,11 @@ class UploadSession(models.Model):
 
     id = _id()
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
-    collection = models.ForeignKey("catalog.Collection", on_delete=models.PROTECT, related_name="+")
     asset = models.ForeignKey("Asset", null=True, on_delete=models.PROTECT, related_name="+")  # 새 버전 업로드
     filename = models.CharField(max_length=200)
     declared_type = models.CharField(max_length=10)
     declared_size = models.BigIntegerField()
+    for_experiment = models.BooleanField(default=False)  # 새 Asset을 만들 때만 뜻이 있다(실험 첨부 업로드)
     received_size = models.BigIntegerField(null=True)
     sha256 = models.CharField(max_length=64, blank=True)
     state = models.CharField(max_length=10, default="OPEN")  # OPEN/RECEIVED/COMPLETED
@@ -29,10 +29,10 @@ class UploadSession(models.Model):
 
 
 class Asset(models.Model):
-    """논리 파일. 원본 다운로드 권한의 대상(자료 묶음 범위)."""
+    """논리 파일. 연구실 공통. for_experiment=True인 원본은 제출된 실험에 붙기 전까지 올린 사람만 본다(A-77)."""
 
     id = _id()
-    collection = models.ForeignKey("catalog.Collection", on_delete=models.PROTECT, related_name="assets")
+    for_experiment = models.BooleanField(default=False)
     owner_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     display_name = models.CharField(max_length=200)
     created_at = models.DateTimeField(auto_now_add=True)

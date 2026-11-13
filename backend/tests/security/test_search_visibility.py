@@ -114,13 +114,11 @@ def test_old_revisions_hidden_by_default(world):
 def test_source_extraction_is_searchable_by_any_logged_in_user(world):
     from apps.assets import services as assets
     from apps.assets.contracts import UploadInput
-    from apps.catalog.services import create_collection
     from apps.jobs.worker import run_until_idle
 
     w = actor_for(world.writer)
-    coll = create_collection(w, {"scope": "PERSONAL", "name": "개인 원본"}, meta())
     data = "원본 전용 문구 점도계 교정값".encode()
-    uid = assets.begin_upload(w, UploadInput(coll, "교정.txt", len(data)), meta())
+    uid = assets.begin_upload(w, UploadInput("교정.txt", len(data)), meta())
     assets.write_upload_content(w, uid, io.BytesIO(data))
     assets.complete_upload(w, uid, meta())
     run_until_idle()

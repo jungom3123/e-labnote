@@ -13,7 +13,7 @@ from apps.assets.models import Asset, AssetScan, AssetVersion, UploadSession
 from apps.assets.processing import ALLOWED
 from apps.audit.services import append_event
 from apps.authorization.services import authorize
-from apps.catalog.models import Collection
+from apps.authorization.policy import SYSTEM
 from apps.core.contracts import ActorContext, CommandMeta, JobRef, ResourceRef
 from apps.core.errors import DomainError, NotFoundError
 from apps.core.validation import get_or_404
@@ -37,14 +37,13 @@ class AssetNotAvailableError(DomainError):
     status, code, message = 409, "ASSET_NOT_AVAILABLE", "안전 검사를 통과하지 않은 원본은 열 수 없습니다."
 
 
+LIST_LIMIT = 200
+
+
 def safe_display_name(filename: str) -> str:
     name = re.split(r"[\\/]", str(filename or ""))[-1]
     name = "".join(ch for ch in name if ch.isprintable()).strip()[:200]
     return name or "file"
-
-
-def _coll_ref(collection_id) -> ResourceRef:
-    return ResourceRef("collection", collection_id)
 
 
 def _my_session(actor: ActorContext, upload_id, lock=False) -> UploadSession:
@@ -59,10 +58,7 @@ def begin_upload(actor: ActorContext, data: UploadInput, meta: CommandMeta) -> U
     asset = None
     if data.asset_id:
         asset = get_or_404(Asset, data.asset_id, "asset_id")
-        collection = asset.collection
-    else:
-        collection = get_or_404(Collection, data.collection_id, "collection_id")
-    authorize(actor, "assets.upload", _coll_ref(collection.id), owner_id=asset.owner_user_id if asset else None)
+    authorize(actor, "assets.upload", SYSTEM, owner_id=asset.owner_user_id if asset else None)
     name = safe_display_name(data.filename)
     kind = ALLOWED.get(os.path.splitext(name)[1].lower())
     if kind is None:
@@ -72,7 +68,8 @@ def begin_upload(actor: ActorContext, data: UploadInput, meta: CommandMeta) -> U
     if data.byte_size > settings.ASSET_MAX_BYTES:
         raise PayloadTooLargeError()
     s = UploadSession.objects.create(
-        actor_id=actor.user_id, collection=collection, asset=asset, filename=name, declared_type=kind, declared_size=data.byte_size,
+        actor_id=actor.user_id, asset=asset, filename=name, declared_type=kind, declared_size=data.byte_size,
+        for_experiment=asset.for_experiment if asset else bool(data.for_experiment),
     )
     return s.id
 
@@ -98,7 +95,7 @@ def complete_upload(actor: ActorContext, upload_id, meta: CommandMeta) -> JobRef
         if s.state != "RECEIVED" or s.received_size != s.declared_size:
             raise UploadIncompleteError()
         key = storage.promote(s.id, s.sha256)
-        asset = s.asset or Asset.objects.create(collection=s.collection, owner_user_id=actor.user_id, display_name=s.filename)
+        asset = s.asset or Asset.objects.create(owner_user_id=actor.user_id, display_name=s.filename, for_experiment=s.for_experiment)
         locked = Asset.objects.select_for_update().get(id=asset.id)
         no = (locked.versions.order_by("-version_no").values_list("version_no", flat=True).first() or 0) + 1
         v = AssetVersion.objects.create(
@@ -138,13 +135,12 @@ def _version_view(v: AssetVersion) -> dict:
 
 
 def hidden_versions(user_id):
-    """O-36: '실험 첨부' 묶음의 원본 버전은 제출된 실험에 붙기 전에는 올린 사람만 본다(버전마다 판정).
+    """O-36: 실험 첨부(Asset.for_experiment)의 원본 버전은 제출된 실험에 붙기 전에는 올린 사람만 본다(버전마다 판정).
     열람·미리보기·내려받기·추출·목록·검색·다른 기록에 연결·내보내기가 모두 이 한 곳을 지난다."""
-    from apps.catalog.experiments import ATTACHMENT_COLLECTION
     from apps.catalog.models import ExperimentAttachment
 
     published = ExperimentAttachment.objects.filter(experiment__status="SUBMITTED").values("asset_version_id")
-    return (AssetVersion.objects.filter(asset__collection__scope="LAB", asset__collection__name=ATTACHMENT_COLLECTION)
+    return (AssetVersion.objects.filter(asset__for_experiment=True)
             .exclude(uploaded_by_id=user_id).exclude(id__in=published))
 
 
@@ -152,7 +148,7 @@ def _readable_version(actor: ActorContext, version_id, action="assets.read") -> 
     v = get_or_404(AssetVersion, version_id, "version_id")
     if hidden_versions(actor.user_id).filter(id=v.id).exists():
         raise NotFoundError()
-    authorize(actor, action, _coll_ref(v.asset.collection_id))
+    authorize(actor, action, SYSTEM)
     return v
 
 
@@ -163,12 +159,15 @@ def get_version(actor: ActorContext, version_id) -> dict:
     return _version_view(_readable_version(actor, version_id))
 
 
-def list_assets(actor: ActorContext, collection_id) -> list:
-    coll = get_or_404(Collection, collection_id, "collection_id")
-    authorize(actor, "assets.read", _coll_ref(coll.id))
+def list_assets(actor: ActorContext, q=None) -> list:
+    """연구실 원본 이름 순 최대 200건. 실험 첨부(for_experiment)는 목록에 두지 않는다. q는 이름 부분 일치."""
+    authorize(actor, "assets.read", SYSTEM)
     out = []
     hidden = hidden_versions(actor.user_id).values("id")
-    for a in coll.assets.order_by("display_name"):
+    qs = Asset.objects.filter(for_experiment=False)
+    if str(q or "").strip():
+        qs = qs.filter(display_name__icontains=str(q).strip())
+    for a in qs.order_by("display_name")[:LIST_LIMIT]:
         latest = a.versions.exclude(id__in=hidden).order_by("-version_no").first()
         if latest is None and a.versions.exists():
             continue  # 보이는 버전이 없다

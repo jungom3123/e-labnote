@@ -7,17 +7,16 @@ from apps.core.models import ImmutableModel
 
 
 class Template(models.Model):
-    """삭제하지 않고 사용 중지한다."""
+    """삭제하지 않고 사용 중지한다. 연구실 공통 하나이고 기본 템플릿은 연구실에 하나(T36)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    collection = models.ForeignKey("catalog.Collection", on_delete=models.PROTECT, related_name="templates")
     name = models.CharField(max_length=200)
     active = models.BooleanField(default=True)
     is_default = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["collection"], condition=models.Q(is_default=True), name="one_default_template"),
+            models.UniqueConstraint(fields=["is_default"], condition=models.Q(is_default=True), name="one_default_template"),
         ]
 
     def delete(self, *args, **kwargs):

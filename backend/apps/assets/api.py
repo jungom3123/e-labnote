@@ -8,7 +8,7 @@ from apps.assets import services as s
 from apps.assets.contracts import UploadInput
 from apps.core.auth import actor_of, command_meta
 from apps.core.errors import DomainError, NotFoundError
-from apps.core.http import body, created, ok, query
+from apps.core.http import body, created, ok
 
 
 def _uuid(value, field):
@@ -22,14 +22,14 @@ def _uuid(value, field):
 
 @api_view(["GET"])
 def assets(request):
-    return ok(s.list_assets(actor_of(request), query(request, "collection_id")))
+    return ok(s.list_assets(actor_of(request), request.query_params.get("q")))
 
 
 @api_view(["POST"])
 def uploads(request):
     d = body(request)
-    data = UploadInput(_uuid(d.get("collection_id"), "collection_id"), str(d.get("filename") or ""),
-                       d.get("byte_size"), _uuid(d.get("asset_id"), "asset_id"))
+    data = UploadInput(str(d.get("filename") or ""), d.get("byte_size"), _uuid(d.get("asset_id"), "asset_id"),
+                       d.get("for_experiment") is True)
     return created(s.begin_upload(actor_of(request), data, command_meta(request)))
 
 

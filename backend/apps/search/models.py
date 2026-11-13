@@ -12,7 +12,6 @@ class SearchDocument(models.Model):
     owner_id = models.UUIDField()
     note_id = models.UUIDField(null=True)
     project_id = models.UUIDField(null=True, db_index=True)
-    collection_id = models.UUIDField(null=True, db_index=True)
     asset_version_id = models.UUIDField(null=True)
     revision_no = models.IntegerField(null=True)
     is_latest = models.BooleanField(default=True)

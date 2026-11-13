@@ -64,11 +64,11 @@ def test_rule_table_per_role(make_user):
     for action in ("notes.archive", "notes.transfer", "projects.archive", "permissions.manage", "users.manage", "operations.view"):
         denied(author, action); denied(approver, action); ok(manager, action)
     ok(author, "projects.update", owner=author.id); denied(author, "projects.update", owner=other.id); ok(manager, "projects.update", owner=other.id)
-    ok(nobody, "assets.upload", ResourceRef("collection", A)); ok(nobody, "assets.upload", ResourceRef("collection", A), owner=nobody.id)
-    denied(nobody, "assets.upload", ResourceRef("collection", A), owner=other.id)
-    # catalog.manage·templates.manage: 묶음 대상은 새로 만들면 누구나·고치면 만든 사람, 프로젝트 대상은 Author
+    ok(nobody, "assets.upload", ResourceRef("system", A)); ok(nobody, "assets.upload", ResourceRef("system", A), owner=nobody.id)
+    denied(nobody, "assets.upload", ResourceRef("system", A), owner=other.id)
+    # catalog.manage·templates.manage: SYSTEM 대상(원료·문서·템플릿)은 새로 만들면 누구나·고치면 만든 사람, 프로젝트 대상(배합표)은 Author
     for action in ("catalog.manage", "templates.manage"):
-        c = ResourceRef("collection", A)
+        c = ResourceRef("system", A)
         ok(nobody, action, c); ok(nobody, action, c, nobody.id); denied(nobody, action, c, other.id)
         ok(author, action, proj(A)); denied(nobody, action, proj(A)); ok(author, action, proj(B))
     ok(author, "measurements.manage"); ok(author, "measurements.manage", owner=author.id); denied(author, "measurements.manage", owner=other.id)
@@ -259,8 +259,9 @@ def test_user_without_roles_reads_everything_but_anonymous_cannot(api, make_user
     assert res.status_code == 403 and res.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
     k = api()
     k.login("kim")
-    for path in ("/api/v1/projects", "/api/v1/folders", "/api/v1/collections", "/api/v1/audit-events", "/api/v1/search?q=a"):
+    for path in ("/api/v1/projects", "/api/v1/folders", "/api/v1/materials", "/api/v1/source-documents", "/api/v1/templates", "/api/v1/assets", "/api/v1/audit-events", "/api/v1/search?q=a"):
         assert k.get(path).status_code == 200, path
+    assert k.get("/api/v1/collections").status_code == 404  # T36: 자료 묶음 끝점은 없다
 
 
 def test_only_project_authors_write_and_only_owners_edit(world, make_user):
@@ -321,23 +322,18 @@ def test_migration_0004_maps_old_grants_to_roles(make_user):
 
 # ---- 보안 검토 보완 (T35) ----
 
-def test_template_and_formulation_owner_is_the_creator_even_before_first_version(make_user):
-    from apps.catalog import services as cat
+def test_template_owner_is_the_creator_even_before_first_version(make_user):
     from apps.core.errors import PermissionDeniedError
     from apps.templates import services as tpl
 
     kim, lee = make_user("kim"), make_user("lee")
-    coll = cat.create_collection(actor_for(kim), {"scope": "PERSONAL", "name": "김"}, meta())
-    tid = tpl.create_template(actor_for(lee), {"collection_id": coll, "name": "lee 템플릿"}, meta())
-    fid = cat.register_formulation(actor_for(lee), {"collection_id": coll, "code": "F", "name": "x"}, meta())
+    tid = tpl.create_template(actor_for(lee), {"name": "lee 템플릿"}, meta())
     with pytest.raises(PermissionDeniedError):  # 버전이 없어도 남이 선점할 수 없다
         tpl.create_template_version(actor_for(kim), tid, {"field_schema": [], "initial_body": {}}, meta())
-    with pytest.raises(PermissionDeniedError):
-        cat.create_formulation_version(actor_for(kim), fid, {"registration_status": "REFERENCE_ONLY"}, meta())
     tpl.create_template_version(actor_for(lee), tid, {"field_schema": [], "initial_body": {}}, meta())
-    with pytest.raises(PermissionDeniedError):  # 기본 지정은 묶음 소유자만(템플릿 생성자도 불가)
+    with pytest.raises(PermissionDeniedError):  # 기본 지정은 Manager만(템플릿 생성자도 불가)
         tpl.set_default_template(actor_for(lee), tid, meta())
-    tpl.set_default_template(actor_for(kim), tid, meta())
+    tpl.set_default_template(actor_for(make_user("boss", admin=True)), tid, meta())
 
 
 def test_folder_changes_are_manager_only_and_audited(make_user):

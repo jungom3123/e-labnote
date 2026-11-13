@@ -56,7 +56,7 @@ def test_review_only_blocks_writes_even_via_direct_api(world):
         a.post("/api/v1/projects", {"code": "M", "name": "m"}, key="4"),
         a.put(f"/api/v1/users/{world.writer.id}/roles", {"manager": False, "approver": False, "author": False, "expected_authz_epoch": 0, "reason": "x"}, key="5"),
         a.post("/api/v1/exports", {"scope_type": "NOTE", "scope_id": str(v.note_id)}, key="6"),
-        a.post("/api/v1/assets/uploads", {"collection_id": str(world.project), "filename": "a.txt", "byte_size": 1}, key="7"),
+        a.post("/api/v1/assets/uploads", {"filename": "a.txt", "byte_size": 1}, key="7"),
     ]
     for res in blocked:
         assert res.status_code == 403 and res.json()["error"]["code"] == "MODE_RESTRICTED", res.content

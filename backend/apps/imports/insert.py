@@ -7,7 +7,7 @@ import uuid
 
 from apps.audit.services import append_event
 from apps.authorization.services import authorize
-from apps.catalog.models import Collection, FormulationVersion
+from apps.catalog.models import FormulationTable, FormulationVersion
 from apps.core.contracts import ActorContext, CommandMeta, NoteDraftView, ResourceRef
 from apps.core.errors import ValidationFailedError
 from apps.core.idempotency import run_once
@@ -69,11 +69,11 @@ def insert_table(actor: ActorContext, note_id, data: dict, meta: CommandMeta) ->
     _require_editable(actor, note)
     source = get_or_404(Project, data.get("source_project_id"), "source_project_id")
     authorize(actor, "notes.read", ResourceRef("project", source.id))  # 고른 값만 대상 노트에 공개한다
-    table = Collection.objects.filter(project=source, is_formulation_table=True).order_by("table_position", "name").first()
+    table = FormulationTable.objects.filter(project=source).order_by("table_position", "name").first()
     if table is None:
         raise ValidationFailedError(fields={"source_project_id": "이 프로젝트에는 배합표가 없습니다."})
     version_ids, column_ids = _ids(data.get("version_ids"), "version_ids"), _ids(data.get("column_ids"), "column_ids")
-    versions = list(FormulationVersion.objects.filter(id__in=_uuids(version_ids), formulation__collection=table)
+    versions = list(FormulationVersion.objects.filter(id__in=_uuids(version_ids), formulation__table=table)
                     .select_related("formulation").order_by("formulation__seq"))
     if len(versions) != len(version_ids):
         raise ValidationFailedError(fields={"version_ids": "배합표에 없는 배합 버전이 있습니다."})

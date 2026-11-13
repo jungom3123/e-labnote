@@ -88,8 +88,7 @@ def test_draft_does_not_leak_to_samples_trace_and_notes(cast):
     from apps.core.errors import NotFoundError, ValidationFailedError
 
     w, other = actor_for(cast.world.writer), actor_for(cast.people["author"])
-    coll = cat.create_collection(actor_for(cast.world.admin), {"scope": "PERSONAL", "name": "원료"}, meta())
-    mat = cat.register_material(actor_for(cast.world.admin), {"collection_id": coll, "code": "M", "name": "m"}, meta())
+    mat = cat.register_material(actor_for(cast.world.admin), {"code": "M", "name": "m"}, meta())
     lot = cat.register_lot(actor_for(cast.world.admin), {"material_id": mat, "supplier_lot_code": "L1"}, meta())
     run = cat.record_execution(w, {"experiment_id": str(cast.eid), "executed_date": "2026-04-01",
                                    "materials": [{"material_lot_id": str(lot), "actual_value": "1", "unit": "g"}]}, meta())
@@ -156,8 +155,6 @@ def test_draft_attachment_bytes_are_author_only_until_submit(cast):
     ex().add_attachment(w, cast.eid, {"asset_version_id": vid}, meta())
     run_until_idle()
     v = AssetVersion.objects.get(id=vid)
-    coll = v.asset.collection_id
-    aid = str(v.asset_id)
 
     def probe(who):
         a = actor_for(who)
@@ -166,13 +163,13 @@ def test_draft_attachment_bytes_are_author_only_until_submit(cast):
 
     # 작성자는 모두 열린다
     assert assets.fetch_asset(w, vid, "download").status_code == 200
-    assert [x["id"] for x in assets.list_assets(w, coll)] == [aid]
+    assert assets.list_assets(w) == []  # 실험 첨부는 자료실 목록에 두지 않는다(T36)
     assert search_records(w, SearchQuery(q="청색")).total == 1
     for who in cast.people.values():
         for name, call in probe(who).items():
             with pytest.raises(NotFoundError):
                 call()
-        assert assets.list_assets(actor_for(who), coll) == []
+        assert assets.list_assets(actor_for(who)) == []
         assert search_records(actor_for(who), SearchQuery(q="청색")).total == 0
         assert search_records(actor_for(who), SearchQuery(q="메모")).total == 0
     # 제출하면 로그인 사용자 전원이 읽는다(A-55)
@@ -182,7 +179,7 @@ def test_draft_attachment_bytes_are_author_only_until_submit(cast):
         assert assets.get_version(a, vid)["id"] == vid
         assert assets.fetch_asset(a, vid, "download").status_code == 200
         assert "청색" in assets.extracted_text(a, vid)
-        assert [x["id"] for x in assets.list_assets(a, coll)] == [aid]
+        assert assets.list_assets(a) == []
         assert search_records(a, SearchQuery(q="청색")).total == 1
     # 연결을 지우면(작성자 편집) 다시 올린 사람만
     att = ex().get_experiment(w, cast.eid)["attachments"][0]["id"]
@@ -244,8 +241,7 @@ def test_hidden_version_cannot_be_linked_to_documents_or_notes_by_others(cast, h
     other = cast.people["author"]
     grant(other, cast.world.project, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "notes.amend")
     o = actor_for(other)
-    coll = cat.create_collection(o, {"scope": "PERSONAL", "name": "내 자료"}, meta())
-    doc = cat.register_document(o, {"collection_id": coll, "type": "COA", "title": "d"}, meta())
+    doc = cat.register_document(o, {"type": "COA", "title": "d"}, meta())
     note = notes.create_note(o, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
     with pytest.raises(NotFoundError):
         cat.add_document_version(o, doc, {"revision_code": "R1", "asset_version_id": hidden}, meta())
@@ -314,7 +310,7 @@ def test_hiding_is_per_version(cast, hidden):
     w, other = actor_for(cast.world.writer), actor_for(cast.people["author"])
     ex().submit_experiment(w, cast.eid, 0, meta())  # v1 공개
     asset_id = AssetVersion.objects.get(id=hidden).asset_id
-    uid = assets.begin_upload(w, UploadInput(None, "비공개.png", len(files.PNG), asset_id), meta())
+    uid = assets.begin_upload(w, UploadInput("비공개.png", len(files.PNG), asset_id), meta())
     assets.write_upload_content(w, uid, io.BytesIO(files.PNG))
     assets.complete_upload(w, uid, meta())
     run_until_idle()
@@ -323,5 +319,4 @@ def test_hiding_is_per_version(cast, hidden):
     with pytest.raises(NotFoundError):
         assets.get_version(other, v2)
     assert assets.get_version(w, v2)["id"] == v2
-    coll = AssetVersion.objects.get(id=hidden).asset.collection_id
-    assert [x["version_id"] for x in assets.list_assets(other, coll)] == [hidden]
+    assert assets.list_assets(other) == []

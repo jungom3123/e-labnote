@@ -8,8 +8,7 @@ from django.db import transaction
 from apps.audit.services import append_event
 from apps.authorization.policy import SYSTEM
 from apps.authorization.services import authorize
-from apps.catalog.models import Collection
-from apps.catalog.services import _coll_target, creator_of
+from apps.catalog.services import creator_of
 from apps.core.contracts import ActorContext, CommandMeta, MutationResult, ResourceRef, VersionRef
 from apps.core.errors import StateConflictError, ValidationFailedError
 from apps.core.idempotency import run_once
@@ -19,10 +18,6 @@ from apps.templates.models import Template, TemplateVersion
 FIELD_TYPES = {"text", "number", "date", "select"}
 KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,49}$")
 MAX_BODY_BYTES = 200_000
-
-
-def _coll_ref(template: Template) -> ResourceRef:
-    return _coll_target(template.collection)
 
 
 def _owner(template: Template):
@@ -65,21 +60,20 @@ def _view(t: Template) -> dict:
 
 
 def create_template(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
-    coll = _get(Collection, data.get("collection_id"), "collection_id")
-    authorize(actor, "templates.manage", _coll_target(coll))
+    authorize(actor, "templates.manage", SYSTEM)  # 새로 만들기는 로그인 전원(T36)
     name = text(data.get("name"), "name", max_len=200)
 
     def apply():
-        t = Template.objects.create(collection=coll, name=name)
+        t = Template.objects.create(name=name)
         append_event(actor, "template.created", ResourceRef("template", t.id), meta)
         return t.id, 0
 
-    return run_once(actor, "templates.create", str(coll.id), meta, {"name": name}, apply).resource_id
+    return run_once(actor, "templates.create", "-", meta, {"name": name}, apply).resource_id
 
 
 def create_template_version(actor: ActorContext, template_id, data: dict, meta: CommandMeta) -> VersionRef:
     t = _get(Template, template_id, "template_id")
-    authorize(actor, "templates.manage", _coll_ref(t), owner_id=_owner(t))
+    authorize(actor, "templates.manage", SYSTEM, owner_id=_owner(t))
     schema, body = _validate_schema(data.get("field_schema")), _validate_body(data.get("initial_body"))
 
     def apply():
@@ -97,7 +91,7 @@ def create_template_version(actor: ActorContext, template_id, data: dict, meta: 
 
 def retire_template(actor: ActorContext, template_id, meta: CommandMeta) -> MutationResult:
     t = _get(Template, template_id, "template_id")
-    authorize(actor, "templates.manage", _coll_ref(t), owner_id=_owner(t))
+    authorize(actor, "templates.manage", SYSTEM, owner_id=_owner(t))
 
     def apply():
         locked = Template.objects.select_for_update().get(id=t.id)
@@ -113,36 +107,30 @@ def retire_template(actor: ActorContext, template_id, meta: CommandMeta) -> Muta
 
 def set_default_template(actor: ActorContext, template_id, meta: CommandMeta) -> None:
     t = _get(Template, template_id, "template_id")
-    c = t.collection  # 묶음 전체에 걸리는 설정이므로 묶음 소유자만(PERSONAL 소유자·PROJECT Author·LAB Manager)
-    if c.scope == "LAB":
-        authorize(actor, "permissions.manage", SYSTEM)
-    else:
-        authorize(actor, "templates.manage", _coll_ref(t), owner_id=c.owner_user_id)
+    authorize(actor, "permissions.manage", SYSTEM)  # 연구실에 기본 템플릿 하나 — Manager만(T36)
     if not t.active:
         raise StateConflictError("사용 중지된 템플릿은 기본으로 지정할 수 없습니다.")
     with transaction.atomic():
-        Template.objects.filter(collection_id=t.collection_id, is_default=True).update(is_default=False)
+        Template.objects.filter(is_default=True).update(is_default=False)
         Template.objects.filter(id=t.id).update(is_default=True)
         append_event(actor, "template.default_set", ResourceRef("template", t.id), meta)
 
 
-def list_templates(actor: ActorContext, collection_id) -> list:
-    coll = _get(Collection, collection_id, "collection_id")
-    authorize(actor, "catalog.read", ResourceRef("collection", coll.id))
-    return [_view(t) for t in coll.templates.order_by("name")]
+def list_templates(actor: ActorContext) -> list:
+    authorize(actor, "catalog.read", SYSTEM)
+    return [_view(t) for t in Template.objects.order_by("name")]
 
 
-def default_template(actor: ActorContext, collection_id):
-    coll = _get(Collection, collection_id, "collection_id")
-    authorize(actor, "catalog.read", ResourceRef("collection", coll.id))
-    t = coll.templates.filter(is_default=True, active=True).first()
+def default_template(actor: ActorContext):
+    authorize(actor, "catalog.read", SYSTEM)
+    t = Template.objects.filter(is_default=True, active=True).first()
     return _view(t) if t else None
 
 
 def version_for_new_note(actor: ActorContext, version_id) -> dict:
     """새 노트에 쓸 템플릿 버전의 사본. 사용 중지된 템플릿은 새로 선택할 수 없다."""
     v = _get(TemplateVersion, version_id, "template_version_id")
-    authorize(actor, "catalog.read", _coll_ref(v.template))
+    authorize(actor, "catalog.read", SYSTEM)
     if not v.template.active:
         raise StateConflictError("사용 중지된 템플릿은 새 노트에 선택할 수 없습니다.")
     return {"id": str(v.id), "template_id": str(v.template_id), "version_no": v.version_no,

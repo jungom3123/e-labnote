@@ -17,7 +17,7 @@ from django.db import transaction
 
 from apps.audit.services import append_event
 from apps.authorization.services import authorize
-from apps.catalog.models import Collection, Formulation, FormulationComponent, FormulationVersion, Material, code_key
+from apps.catalog.models import FormulationTable, Formulation, FormulationComponent, FormulationVersion, Material, code_key
 from apps.catalog.numbering import (
     issue_format, next_serial, parse, project_codes, register_legacy_code, render, table_codes_taken,
 )
@@ -107,7 +107,7 @@ def parse_table(text: str, fmt, project_code: str, number_column=None) -> dict:
 
 def _mark_existing(preview: dict, project) -> dict:
     """프로젝트의 모든 배합표에 있는 번호와 겹치면 오류 행(번호는 프로젝트 범위, T29)."""
-    existing = set(Formulation.objects.filter(collection__project=project, collection__is_formulation_table=True)
+    existing = set(Formulation.objects.filter(table__project=project)
                    .values_list("code_key", flat=True))
     for r in preview["rows"]:
         if not r["error"] and code_key(r["code"]) in existing:
@@ -129,7 +129,7 @@ def _unit(value) -> str:
 
 
 def _find_table(target):
-    return Collection.objects.filter(id=uuid_of(target, "table_id"), is_formulation_table=True).first()
+    return FormulationTable.objects.filter(id=uuid_of(target, "table_id")).first()
 
 
 def _require_table_owner(actor, table):
@@ -154,7 +154,7 @@ def _table_of(actor, target, meta):
 def _locked(project, table):
     """프로젝트 잠금(발급·열·붙여넣기 직렬화) 뒤 최신 표를 다시 읽는다."""
     Project.objects.select_for_update().get(id=project.id)
-    return Collection.objects.get(id=table.id)
+    return FormulationTable.objects.get(id=table.id)
 
 
 def default_table(actor: ActorContext, project_id, meta: CommandMeta):
@@ -275,14 +275,14 @@ def _owner_views(tables) -> dict:
             for tid, v in uid.items()}
 
 
-def _summary(t: Collection, owner=...) -> dict:
+def _summary(t: FormulationTable, owner=...) -> dict:
     owner = _owner_views([t])[t.id] if owner is ... else owner
     return {"id": str(t.id), "name": t.name, "role": t.table_role, "code": t.table_code, "position": t.table_position,
             "unit": t.table_unit, "owner": owner}
 
 
 def _tables(project):
-    return Collection.objects.filter(project=project, is_formulation_table=True).order_by("table_position", "name")
+    return FormulationTable.objects.filter(project=project).order_by("table_position", "name")
 
 
 def get_table(actor: ActorContext, target) -> dict:
@@ -291,7 +291,7 @@ def get_table(actor: ActorContext, target) -> dict:
     project = table.project if table else get_or_404(Project, target, "project_id")
     authorize(actor, "notes.read", ResourceRef("project", project.id))
     table = table or _tables(project).first()
-    formulations = list(Formulation.objects.filter(collection=table).order_by("seq")) if table else []
+    formulations = list(Formulation.objects.filter(table=table).order_by("seq")) if table else []
     return {
         "table_id": str(table.id) if table else None, "project_id": str(project.id), "project_code": project.code,
         "name": table.name if table else f"{project.code} 배합표", "role": table.table_role if table else "",
@@ -324,13 +324,13 @@ def _table_fields(data: dict) -> tuple:
     return name, role, code
 
 
-def _new_table(project, name, role, code) -> Collection:
+def _new_table(project, name, role, code) -> FormulationTable:
     """프로젝트 잠금 안에서 부른다. 표 코드는 프로젝트 안에서 대소문자 구분 없이 유일하다."""
     if code.casefold() in table_codes_taken(project):
         raise ValidationFailedError(fields={"code": "이 프로젝트에 이미 있는 표 코드입니다."})
     last = _tables(project).order_by("-table_position").values_list("table_position", flat=True).first() or 0
-    return Collection.objects.create(scope="PROJECT", project=project, name=name, is_formulation_table=True,
-                                     table_role=role, table_code=code, table_position=last + 1)
+    return FormulationTable.objects.create(project=project, name=name, table_role=role, table_code=code,
+                                           table_position=last + 1)
 
 
 def create_table(actor: ActorContext, project_id, data: dict, meta: CommandMeta) -> dict:
@@ -340,11 +340,11 @@ def create_table(actor: ActorContext, project_id, data: dict, meta: CommandMeta)
     def apply():
         Project.objects.select_for_update().get(id=project.id)
         t = _new_table(project, name, role, code)
-        append_event(actor, "formulation_table.created", ResourceRef("collection", t.id), meta, after_ref=name)
+        append_event(actor, "formulation_table.created", ResourceRef("formulation_table", t.id), meta, after_ref=name)
         return t.id, 0
 
     r = run_once(actor, "formulation_table.create", str(project.id), meta, {"n": name, "r": role, "c": code}, apply)
-    return _summary(Collection.objects.get(id=r.resource_id))
+    return _summary(FormulationTable.objects.get(id=r.resource_id))
 
 
 def update_table(actor: ActorContext, target, data: dict, meta: CommandMeta) -> dict:
@@ -366,7 +366,7 @@ def update_table(actor: ActorContext, target, data: dict, meta: CommandMeta) -> 
             raise ValidationFailedError(fields={"role": "역할은 50자 이내입니다."})
     with transaction.atomic():
         table.save(update_fields=["name", "table_role"])
-        append_event(actor, "formulation_table.updated", ResourceRef("collection", table.id), meta, after_ref=table.name)
+        append_event(actor, "formulation_table.updated", ResourceRef("formulation_table", table.id), meta, after_ref=table.name)
     return _summary(table)
 
 
@@ -381,11 +381,11 @@ def copy_table(actor: ActorContext, target, data: dict, meta: CommandMeta) -> di
     def apply():
         Project.objects.select_for_update().get(id=project.id)
         t = _new_table(project, name, role, code)
-        src = Collection.objects.get(id=source.id)  # 잠금 뒤 최신 열·단위
+        src = FormulationTable.objects.get(id=source.id)  # 잠금 뒤 최신 열·단위
         t.table_columns, t.table_unit = copy.deepcopy(src.table_columns), src.table_unit
         t.save(update_fields=["table_columns", "table_unit"])
         columns_by_id = {c["id"]: c for c in t.table_columns}
-        for n, f in enumerate(Formulation.objects.filter(collection=source).order_by("seq"), start=1):
+        for n, f in enumerate(Formulation.objects.filter(table=source).order_by("seq"), start=1):
             new = register_legacy_code(project.id, f"{project.code}-{code}-{n:03d}", t)
             v = _latest(f)
             if v is None:
@@ -396,7 +396,7 @@ def copy_table(actor: ActorContext, target, data: dict, meta: CommandMeta) -> di
                 frozen_metadata={"cells": md.get("cells", {}), "remark": md.get("remark", ""), "unit": md.get("unit", ""),
                                  "source": {"copied_from": str(v.id)}})
             _components(nv, columns_by_id, nv.frozen_metadata["cells"], nv.frozen_metadata["unit"])
-        append_event(actor, "formulation_table.copied", ResourceRef("collection", t.id), meta,
+        append_event(actor, "formulation_table.copied", ResourceRef("formulation_table", t.id), meta,
                      before_ref=source.name, after_ref=name)
         return t.id, 0
 
@@ -431,14 +431,14 @@ def add_column(actor: ActorContext, target, data: dict, meta: CommandMeta) -> di
         return tbl.id, len(tbl.table_columns)
 
     r = run_once(actor, "formulation_table.column", str(table.id), meta, {"n": name, "k": kind, "m": mid}, apply)
-    return _columns_view(Collection.objects.get(id=r.resource_id))[r.version - 1]
+    return _columns_view(FormulationTable.objects.get(id=r.resource_id))[r.version - 1]
 
 
 def set_unit(actor: ActorContext, target, data: dict, meta: CommandMeta) -> dict:
     project, table = _table_of(actor, target, meta)
     unit = _unit(data.get("unit"))
     with transaction.atomic():
-        Collection.objects.filter(id=table.id).update(table_unit=unit)
+        FormulationTable.objects.filter(id=table.id).update(table_unit=unit)
         append_event(actor, "formulation_table.unit_set", ResourceRef("project", project.id), meta, after_ref=unit)
     return {"unit": unit}
 
@@ -471,8 +471,8 @@ def _need_unit(table, columns_by_id):
 def save_row(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta) -> dict:
     """행 저장 = 새 배합 버전(불변). 이미 노트가 참조한 값은 바뀌지 않는다(규칙 5). 만든 사람만 고친다(A-52)."""
     f = get_or_404(Formulation, formulation_id, "formulation_id")
-    table = f.collection
-    if not table.is_formulation_table:
+    table = f.table
+    if table is None:
         raise ValidationFailedError(fields={"formulation_id": "프로젝트 배합표의 행이 아닙니다."})
     _project_write(actor, table.project_id)
     _require_table_owner(actor, table)
@@ -532,7 +532,7 @@ def issue_formulation(actor: ActorContext, target, data: dict, meta: CommandMeta
     remark = ""
     if copy_from:
         source = get_or_404(Formulation, copy_from, "copy_from")
-        if source.collection_id != table.id:
+        if source.table_id != table.id:
             raise ValidationFailedError(fields={"copy_from": "원료 열과 값은 같은 배합표 안에서만 복사합니다."})
         src_version = _latest(source)
         if src_version is None:
@@ -547,7 +547,7 @@ def issue_formulation(actor: ActorContext, target, data: dict, meta: CommandMeta
         tbl = _locked(project, table)
         if tbl.table_code:  # 새 표: `약어-표코드-NNN`, 일련번호는 표마다 001부터(프로젝트 범위 유일성은 register_legacy_code가 검사)
             fmt, prefix = "PROJECT_SERIAL", f"{project.code}-{tbl.table_code}"
-            codes = list(Formulation.objects.filter(collection=tbl).order_by("seq").values_list("code", flat=True))
+            codes = list(Formulation.objects.filter(table=tbl).order_by("seq").values_list("code", flat=True))
         else:
             fmt, prefix, codes = issue_format(project), project.code, project_codes(project)
         # 형식 3 프로젝트: 기존 일련번호와 겹치지 않게 최댓값 다음부터
@@ -556,7 +556,7 @@ def issue_formulation(actor: ActorContext, target, data: dict, meta: CommandMeta
         serial, width = next_serial(fmt, prefix, codes, requested, legacy)
         code = render(fmt, prefix, "", serial, width)
         while requested is None and Formulation.objects.filter(  # 프로젝트 어딘가에 이미 있으면 빈 번호까지 올린다
-                collection__project=project, collection__is_formulation_table=True, code_key=code_key(code)).exists():
+                table__project=project, code_key=code_key(code)).exists():
             serial += 1
             code = render(fmt, prefix, "", serial, width)
         f = register_legacy_code(project.id, code, tbl)

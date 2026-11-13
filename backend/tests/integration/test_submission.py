@@ -193,12 +193,10 @@ def test_reviewer_must_be_other_user_with_review_grant(world, make_user):
 def _attach(world, v, name, data, work=True):
     from apps.assets.contracts import UploadInput
     from apps.assets import services as assets
-    from apps.catalog.services import create_collection
     from apps.jobs.worker import run_until_idle
 
     w = actor_for(world.writer)
-    coll = create_collection(w, {"scope": "PERSONAL", "name": "내 원본"}, meta())
-    uid = assets.begin_upload(w, UploadInput(coll, name, len(data)), meta())
+    uid = assets.begin_upload(w, UploadInput(name, len(data)), meta())
     assets.write_upload_content(w, uid, io.BytesIO(data))
     assets.complete_upload(w, uid, meta())
     if work:
@@ -229,7 +227,7 @@ def test_attachment_version_is_pinned_in_snapshot(world):
     assert att["asset_version_id"] == res["version_id"] and att["caption"] == "측정 원본"
     # 새 파일 버전을 올려도 제출본이 가리키는 바이트·해시는 그대로다 (AT-027)
     w = actor_for(world.writer)
-    uid = assets.begin_upload(w, UploadInput(None, "a.txt", 6, res["asset_id"]), meta())
+    uid = assets.begin_upload(w, UploadInput("a.txt", 6, res["asset_id"]), meta())
     assets.write_upload_content(w, uid, io.BytesIO(b"second"))
     assets.complete_upload(w, uid, meta())
     att2 = NoteRevision.objects.get(id=rev.id).snapshot_json["attachments"][0]

@@ -15,7 +15,6 @@ class Command(BaseCommand):
         from apps.assets import services as assets
         from apps.assets.contracts import UploadInput
         from apps.authorization.models import PermissionGrant
-        from apps.catalog.services import create_collection
         from apps.core.contracts import ActorContext, CommandMeta, SessionMode
         from apps.jobs.worker import run_until_idle
         from apps.notes import services as notes
@@ -46,9 +45,8 @@ class Command(BaseCommand):
         PermissionGrant.objects.filter(user=reviewer, action="role.author").delete()
         PermissionGrant.objects.create(user=reviewer, action="role.approver", scope_type="SYSTEM")
 
-        coll = create_collection(actor(admin), {"scope": "PERSONAL", "name": "시험 원본"}, meta())
         data = "합성 측정 원본: 점도 1200 cP".encode()
-        uid = assets.begin_upload(actor(admin), UploadInput(coll, "측정원본.txt", len(data)), meta())
+        uid = assets.begin_upload(actor(admin), UploadInput("측정원본.txt", len(data)), meta())
         assets.write_upload_content(actor(admin), uid, io.BytesIO(data))
         assets.complete_upload(actor(admin), uid, meta())
         run_until_idle()
