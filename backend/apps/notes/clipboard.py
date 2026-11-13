@@ -31,9 +31,7 @@ def _ref(snap, kind) -> str:
 def _content(actor, note: Note, revision_id):
     if revision_id:
         rev = NoteRevision.objects.filter(id=revision_id, note=note).select_related("note").first()
-        if rev is None:
-            raise ValidationFailedError(fields={"revision_id": "이 노트의 개정본이 아닙니다."})
-        if not can_view_revision(actor, rev):
+        if rev is None or not can_view_revision(actor, rev):  # 다른 노트의 개정본도 404: 볼 수 없는 노트의 존재를 드러내지 않는다
             raise NotFoundError()
         return rev.snapshot_json, rev
     rev_id = note.latest_finalized_revision_id or note.latest_submitted_revision_id
@@ -80,6 +78,7 @@ def clipboard_content(actor: ActorContext, data: dict, meta: CommandMeta) -> dic
     revision_id = data.get("revision_id")
     if revision_id and len(ids) > 1:
         raise ValidationFailedError(fields={"revision_id": "개정본 지정은 노트 하나일 때만 됩니다."})
+    revision_id = uuid_of(revision_id, "revision_id") if revision_id else None
     items, skipped = [], []
     for nid in ids:
         try:

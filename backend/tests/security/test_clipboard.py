@@ -109,9 +109,14 @@ def test_specific_revision_and_permission(world, make_user):
     v = complete_draft(world)
     rev = submit(world, v)
     assert clip(world.reviewer, [v.note_id], revision_id=str(rev.id))["items"][0]["revision_no"] == 1
-    other = complete_draft(world)
-    with pytest.raises((NotFoundError, ValidationFailedError)):
-        clip(world.reviewer, [other.note_id], revision_id=str(rev.id))  # 다른 노트의 개정본
+    other = complete_draft(world)  # 검토자가 볼 수 없는 남의 초안
+    with pytest.raises(NotFoundError):  # 다른 노트의 개정본: 볼 수 없는 노트와 같은 404(존재 여부 비노출)
+        clip(world.reviewer, [other.note_id], revision_id=str(rev.id))
+    with pytest.raises(NotFoundError):
+        clip(world.reviewer, ["00000000-0000-4000-8000-000000000000"], revision_id=str(rev.id))
+    with pytest.raises(ValidationFailedError) as e:  # 형식이 틀린 개정본 ID는 500이 아니라 422
+        clip(world.reviewer, [v.note_id], revision_id="abc")
+    assert "revision_id" in e.value.fields
     assert clip(make_user("outsider"), [v.note_id])["items"][0]["revision_no"] == 1  # 제출본은 로그인 사용자 모두 열람
 
 
