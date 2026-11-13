@@ -215,7 +215,7 @@ def test_legacy_snapshot_schema1_is_readable(world):
     legacy.pop("experiments", None)
     NoteRevision.objects.filter(id=r.id).update(snapshot_json=legacy)
     out = clipboard_content(actor_for(world.writer), {"note_ids": [str(v.note_id)], "format": "TEXT", "revision_id": str(r.id)}, meta())
-    assert "E-9" in out["text"]
+    assert "E-9" in out["items"][0]["text"]
     compare_revisions(actor_for(world.writer), r.id, r.id)
 
 

@@ -30,7 +30,7 @@ for rev in revs:
     assert snap["title"] in _markdown(rev, snap, _attestations(rev), _decisions(rev))
     copied = clipboard_content(actor, {"note_ids": [str(rev.note_id)], "format": "TEXT", "revision_id": str(rev.id)},
                                CommandMeta("upgrade-check", uuid.uuid4().hex, None))
-    assert snap["title"] in copied["text"]
+    assert snap["title"] in copied["items"][0]["text"]
     assert search_records(actor, SearchQuery(q=snap["title"])).total >= 1, f"검색 안 됨 {snap['title']}"
     if rev.revision_no > 1:
         prev = next(r for r in revs if r.note_id == rev.note_id and r.revision_no == rev.revision_no - 1)
