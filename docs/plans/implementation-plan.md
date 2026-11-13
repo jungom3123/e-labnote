@@ -1,6 +1,6 @@
 # 구현 계획
 
-> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-11 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
 
 아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
 
@@ -446,7 +446,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-028~FR-032, A-49~A-56 · **세부 계획:** [기획안 구현 계획](sketch-pages-plan.md)
 - **순서:** T35 권한 최소화 → T28 측정 항목·템플릿 → T29 배합 페이지 → T30 실험 페이지 → T31 실험 결과 표 → T32 보고서 → T33 측정 결과 비교 → T34 탭·좌우 분할·칸별 확대축소·배합 드롭
-- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29·T30·T31·T32(2026-11-11) 외에는 아직 구현하지 않았다.
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀 → 기능 단위 커밋. AT는 각 T 착수 때 추가하고 추적표를 같은 변경에서 갱신한다. T35(2026-11-10)·T28·T29·T30·T31·T32·T33·T34(2026-11-11)·T36(2026-11-13)을 구현했고 T37은 아직이다.
 
 #### T35. 권한 최소화
 
@@ -550,6 +550,15 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 커밋: (기입)
 
 > **T34 작업 기록 (2026-11-11):** 시험 결과(SQLite, 2026-11-11): 백엔드 `pytest -q` 493 passed·9 skipped, `makemigrations --check` 변경 없음, `test_upgrade.sh` 통과, secret scan 0건, 프론트 typecheck·lint 오류 0, vitest 23 passed, e2e 전체 83 passed. 명세와 달리 구현한 점 — `TabApi.visible`과 보일 때만 도는 주기 요청(`AssetsPanel` 2초·`OperationsPage` 30초, 백업 진행 5초는 그대로), 렌더 중 `open(state, hash)`로 보기 끌어내기와 방금 닫은 탭 재열기 방지, `NoteCard` 미저장에 `auth` 포함·로그아웃 때 저장 멈춤 플래그, 마지막 탭 Delete 뒤 홈 첫 타일 포커스, `forget()`의 스크롤·nonce 정리, `aria-controls`는 보이는 탭에만, 칸 초점은 DOM 캡처 리스너, 분할을 풀어도 배율 유지, 끌기 세부(`pointerId`·선택 유지·쓰기 중 놓기 무시 등), 서버 422 문구 `한 행의 한 칸에는…`, e2e 준비의 `GET` 뒤 `PUT …/slots`, 기존 e2e 하나(`report-page.spec.ts`) 수정 — 는 [명세 12장](../design/t34-workspace-tabs-spec.md)에 적었다. 결정 O-52~O-55(명세 초안)는 A-96~A-99로 확정, 남은 결정 필요 없음. 문서는 명세 10장대로 같은 날 갱신했다.
+
+#### T36. A-56 나머지 삭제 정리 — **구현(2026-11-13)**
+
+- **요구사항:** FR-011·FR-008·FR-025·FR-002·FR-009·FR-004·FR-029·NFR-008(A-56·A-89, A-101~A-104), AT-137~AT-143 · **선행:** T33 · **설계:** [T36 정리 명세](../design/t36-a56-cleanup-spec.md)(구현 모델 D-41, 결정 필요 O-56~O-60 → A-101~A-104·O-59 임시 기준, 구현 편차 13장)
+- **범위:** 제출·승인 때 전자서명·재인증, 초안 체크포인트, 복사 한 노트 제한(→ 1~20개), 프로젝트 `CLOSED`, 자료 묶음(`Collection` → `FormulationTable`)·`ProjectMembership`·`ExportJob.mode`·grant 범위 `COLLECTION`. 쌓인 서명·인증 이벤트·체크포인트 행은 읽기 전용 보존
+- **마이그레이션:** `templates/0002`·`assets/0002`·`search/0002`·`catalog/0008`·`projects/0004`·`exports/0003`·`authorization/0005`. `catalog/0008`·`projects/0004`·`templates/0002`·`assets/0002`는 되돌릴 수 없다(적용 전 백업). 구버전 백업 복원은 `_upgrade_legacy_projects`·`_upgrade_legacy_collections`
+- **시험 파일:** 새 `backend/tests/integration/test_t36_migrations.py`, `ops/restore/t36_check.py`(`test_upgrade.sh` 2A·2B 공통), 그 밖은 명세 8.2의 기존 시험 수정
+
+> **T36 작업 기록 (2026-11-13):** 명세와 달리 구현한 점은 [T36 명세 13장](../design/t36-a56-cleanup-spec.md)(실제 경로 `POST /notes/{id}/submissions`·`POST /reviews/{id}/decisions`, `UploadSession.for_experiment` 추가, 실험 첨부 연결의 `for_experiment` 검사 신설, `OLD_REF` 한계로 배합표 보존 단언은 `test_t36_migrations.py`로 옮김 등). 시험 결과(SQLite, 2026-11-13): 백엔드 `pytest -q` 497 passed·9 skipped, `ELN_TEST_PG=1` 506 passed, `makemigrations --check` 변경 없음, `test_upgrade.sh` 통과(2A·2B), secret scan 0건(442 파일), 프론트 typecheck·lint 오류 0, vitest 23 passed, e2e 전체 83 passed
 
 ## 8. 개발 순서와 병렬화 경계
 
