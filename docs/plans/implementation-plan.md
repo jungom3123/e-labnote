@@ -641,7 +641,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 검증: T38과 같음
 - [x] 커밋: `feat: coach marks behind a help button on every screen (T42, A-114)`
 
-> **T42 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(`CoachMarks`를 `document.body` 포털로 그림, 숨은 탭·칸 밖 이탈 시 닫기, 아이콘 버튼 `.coach-label`, 원 크기 한도, 화면당 `data-coach` 2~4개, 확인하지 못한 것)에 있다. 시험: vitest 60개(`coach.test.ts` 4개 포함), 전체 e2e 111개 통과.
+> **T42 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(`CoachMarks`를 `document.body` 포털로 그림, 숨은 탭·칸 밖 이탈 시 닫기, 아이콘 버튼 `.coach-label`, 원 크기 한도, 화면당 `data-coach` 2~4개, 확인하지 못한 것)에 있다. 시험: vitest 60개(`coach.test.ts` 4개 포함), 전체 e2e 113개 통과.
 ```
 
 ## 8. 개발 순서와 병렬화 경계

@@ -517,7 +517,7 @@ body[data-dragging] { user-select: none; cursor: grabbing; }
 .step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 dialog.coach { inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: transparent; color: var(--c-text); overflow: visible; }
 dialog.coach::backdrop { background: transparent; }
-.coach-tip { position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: var(--space-12) var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
+.coach-tip { visibility: hidden; position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: var(--space-12) var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
 .coach-controls { position: fixed; right: 24px; bottom: 24px; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-md) var(--space-12); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
 .coach-count { font-size: 14px; font-weight: 600; color: var(--c-text-sub); min-width: 3.5em; text-align: center; }
 h1[data-coach] { width: fit-content; max-width: 100%; }
@@ -525,3 +525,4 @@ h1[data-coach] { width: fit-content; max-width: 100%; }
   .coach-start, .step-sidebar[data-folded] .coach-start { position: sticky; right: 0; margin: 0 0 0 auto; width: 44px; min-height: 44px; padding: 0; justify-content: center; border: 0; border-left: 1px solid var(--c-line); border-radius: 0; }
   .coach-label, .step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+html:has(dialog.coach[open]) [data-coach] { scroll-margin: 0; } /* 사용 방법 중에는 붙박이 머리줄 여백 없이 대상을 정확히 가운데로 */

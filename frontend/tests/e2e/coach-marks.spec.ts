@@ -44,6 +44,9 @@ test("사용 방법: 원형 강조·이전/다음·키보드·포커스 복귀",
   const start = page.getByRole("button", { name: "사용 방법" });
   const c = coach(page);
   const first = page.locator("[data-coach]").first();
+  const last = page.locator("[data-coach]:visible").last();
+
+  await expect(last).not.toBeInViewport(); // 시작 전에는 화면 밖
   const before = await first.evaluate((el) => `${el.className}|${el.getAttribute("style")}`);
 
   await start.click();
@@ -83,6 +86,19 @@ test("사용 방법: 원형 강조·이전/다음·키보드·포커스 복귀",
   await page.keyboard.press("ArrowLeft");
   await expect(progress(c)).toHaveText(`2 / ${n}`);
 
+  // 이전을 눌러 비활성이 돼도 키보드가 계속 동작하고 설명 글이 창 설명으로 연결된다
+  await page.keyboard.press("ArrowLeft");
+  await expect(progress(c)).toHaveText(`1 / ${n}`);
+  await expect(c.getByRole("button", { name: "다음" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(progress(c)).toHaveText(`2 / ${n}`);
+  await c.getByRole("button", { name: "이전" }).click(); // 눌러서 비활성이 되는 경우
+  await expect(progress(c)).toHaveText(`1 / ${n}`);
+  await expect(c.getByRole("button", { name: "다음" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(progress(c)).toHaveText(`2 / ${n}`);
+  await expect(c).toHaveAccessibleDescription(await text.innerText());
+
   // 끝까지: 화면 밖 대상은 가운데로 스크롤되고 마지막 버튼은 마침
   for (let i = 2; i < n; i++) await page.keyboard.press("ArrowRight");
 
@@ -90,12 +106,11 @@ test("사용 방법: 원형 강조·이전/다음·키보드·포커스 복귀",
   await expect(c.getByRole("button", { name: "마침" })).toBeVisible();
   await expect(c.getByRole("button", { name: "다음" })).toHaveCount(0);
 
-  const last = page.locator("[data-coach]:visible").last();
-  const lb = (await last.boundingBox())!;
+  await expect.poll(async () => {
+    const lb = (await last.boundingBox())!;
 
-  expect(lb.y + lb.height / 2).toBeGreaterThan(0);
-  expect(lb.y + lb.height / 2).toBeLessThan(vp.height);
-  expect(Math.abs(lb.y + lb.height / 2 - vp.height / 2)).toBeLessThan(vp.height / 2);
+    return Math.abs(lb.y + lb.height / 2 - vp.height / 2);
+  }).toBeLessThan(6); // 화면 밖이던 대상이 가운데로 온다
 
   await c.getByRole("button", { name: "마침" }).click();
   await expect(c).toHaveCount(0);
@@ -187,4 +202,41 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await phone.click();
   await expect(coach(page)).toBeVisible();
   await walk(page);
+});
+
+// 검토 반영: 도중에 사라진 대상은 건너뛰고, 화면이 바뀌면 닫히며, 좁은 띠에서 현재 단계가 사용 방법 버튼에 가려지지 않는다
+test("사용 방법: 사라진 대상은 건너뛰고 화면이 바뀌면 닫힌다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await newReport(page);
+  const c = coach(page);
+
+  await page.getByRole("button", { name: "사용 방법" }).click();
+  const n = +(await progress(c).innerText()).split(" / ")[1];
+
+  expect(n).toBeGreaterThanOrEqual(3);
+  await page.locator("[data-coach]").nth(1).evaluate((el: HTMLElement) => { el.style.display = "none"; });
+  await c.getByRole("button", { name: "다음" }).click();
+  await expect(progress(c)).toHaveText(`3 / ${n}`);
+
+  await go(page, "#/projects");
+  await expect(c).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "사용 방법" })).toBeFocused();
+});
+
+test("사용 방법: 375px 띠에서 현재 단계가 사용 방법 버튼에 가려지지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await loginAs(page, E2E_USER);
+  const card = await newReport(page);
+  const bar = page.getByRole("navigation", { name: "진행 순서" });
+
+  await card.locator(".ProseMirror").focus(); // 맨 끝 단계(본문)
+  const cur = bar.locator('[aria-current="step"]');
+  const help = bar.getByRole("button", { name: "사용 방법" });
+
+  await expect(cur).toContainText("본문");
+  await expect.poll(async () => {
+    const [a, b, n] = [(await cur.boundingBox())!, (await help.boundingBox())!, (await bar.boundingBox())!];
+
+    return a.x + a.width <= b.x + 1 && a.x >= n.x - 1;
+  }).toBe(true);
 });

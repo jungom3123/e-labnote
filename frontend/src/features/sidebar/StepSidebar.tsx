@@ -143,7 +143,9 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
       const [nr, cr] = [n.getBoundingClientRect(), cur.getBoundingClientRect()];
       const scale = nr.width / n.clientWidth; // 칸 배율(zoom)이 있으면 화면 px과 칸 안 px이 다르다
 
-      n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - nr.right)) / scale;
+      const hr = help.current ? help.current.getBoundingClientRect().width : 0; // 오른쪽 끝에 붙박이인 사용 방법 버튼이 가리지 않게
+
+      n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - (nr.right - hr))) / scale;
     };
 
     const ro = new ResizeObserver(fit);
@@ -206,7 +208,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
         <LauncherIcon id="help" />
         <span className="coach-label">사용 방법</span>
       </button>
-      {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); help.current?.focus(); }} />, document.body)}
+      {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); (help.current?.isConnected ? help.current : document.querySelector<HTMLElement>(".coach-start"))?.focus(); }} />, document.body)}
     </nav>
   );
 }
