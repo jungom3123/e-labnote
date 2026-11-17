@@ -1,0 +1,91 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// AT-149: 5색 + 파생 6개, 대비, 그림자 0건. 손 계산(명세 3.2)을 코드로 고정한다.
+const SRC = join(__dirname, "..");
+const css = readFileSync(join(SRC, "styles.css"), "utf8");
+const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+const decls = new Map([...root.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+
+type Rgb = [number, number, number];
+
+const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+/** `#rrggbb` 또는 `color-mix(in srgb, var(--a) N%, var(--b))`를 sRGB 값으로 푼다(투명 섞기는 제외). */
+function resolve(name: string): Rgb {
+  const v = decls.get(name) ?? "";
+
+  if (v.startsWith("#")) return hex(v);
+
+  const m = /^color-mix\(in srgb,\s*var\((--[\w-]+)\)\s*(\d+)%,\s*var\((--[\w-]+)\)\)$/.exec(v);
+
+  if (!m) throw new Error(`${name}: 풀 수 없는 값 ${v}`);
+
+  const [a, b, p] = [resolve(m[1]), resolve(m[3]), Number(m[2]) / 100];
+
+  return [a[0] * p + b[0] * (1 - p), a[1] * p + b[1] * (1 - p), a[2] * p + b[2] * (1 - p)];
+}
+
+const channel = (x: number) => {
+  const s = x / 255;
+
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+};
+
+const lum = (c: Rgb) => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+
+const ratio = (a: Rgb, b: Rgb) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+
+  return (x + 0.05) / (y + 0.05);
+};
+
+const on = (fg: string, bg: string) => ratio(resolve(fg), resolve(bg));
+
+const COLORS = ["--c-bg", "--c-text", "--c-line", "--c-point", "--c-danger", "--c-text-sub", "--c-control", "--c-point-tint", "--c-danger-tint", "--c-point-press", "--c-shade"];
+
+describe("색 토큰", () => {
+  it(":root의 색 변수는 11개뿐이다", () => {
+    expect([...decls.keys()].filter((k) => k.startsWith("--c-")).sort()).toEqual([...COLORS].sort());
+    expect([...decls.keys()].filter((k) => /porcelain|ink|graphite|reagent|iron-oxide|green|--color-|shadow/.test(k))).toEqual([]);
+  });
+
+  it("보조 글자·입력 테두리·옅은 면 대비가 명세 3.2와 같다", () => {
+    expect(on("--c-text-sub", "--c-bg")).toBeCloseTo(6.8, 1);
+    expect(on("--c-text-sub", "--c-line")).toBeGreaterThanOrEqual(4.5);
+    expect(on("--c-control", "--c-bg")).toBeGreaterThanOrEqual(3);
+    expect(on("--c-point", "--c-bg")).toBeCloseTo(6.32, 1);
+    expect(on("--c-danger", "--c-bg")).toBeCloseTo(6.65, 1);
+    expect(on("--c-text", "--c-line")).toBeCloseTo(12.42, 1);
+  });
+
+  it("흰 글자가 채움 위에서, 색 글자가 옅은 면 위에서 4.5:1 이상이다", () => {
+    for (const bg of ["--c-point", "--c-danger", "--c-text", "--c-point-press"]) expect(on("--c-bg", bg)).toBeGreaterThanOrEqual(4.5);
+
+    expect(on("--c-point", "--c-point-tint")).toBeGreaterThanOrEqual(4.5);
+    expect(on("--c-danger", "--c-danger-tint")).toBeGreaterThanOrEqual(4.5);
+    expect(on("--c-text", "--c-point-tint")).toBeGreaterThanOrEqual(13);
+  });
+});
+
+describe("플랫 규칙", () => {
+  const T37 = /\/\* T37-COLORS:BEGIN \*\/[\s\S]*?\/\* T37-COLORS:END \*\//;
+  const plain = css.replace(T37, "").replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("box-shadow·그림자 변수가 없다", () => {
+    expect(plain).not.toMatch(/box-shadow\s*:\s*(?!none)/);
+    expect(plain).not.toMatch(/--shadow/);
+  });
+
+  it("hex 색은 5색뿐이다(T37 표 칸 색 제외)", () => {
+    const found = new Set([...plain.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toLowerCase()));
+    expect([...found].sort()).toEqual(["#1d2530", "#1f5fb0", "#a8322a", "#e3e7ea", "#ffffff"]);
+  });
+
+  it("TSX에는 hex 색이 없다", () => {
+    const files = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"));
+    const bad = files.filter((f) => /#[0-9a-fA-F]{3,8}\b/.test(readFileSync(join(SRC, f), "utf8")));
+    expect(bad).toEqual([]);
+  });
+});

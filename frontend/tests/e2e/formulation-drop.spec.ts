@@ -181,7 +181,7 @@ test("작성자가 아니면 배합 칸에 놓을 자리가 없다", async ({ pa
 
   await go(page, `#/experiments/${eid}`);
   await expect(page.locator("th[data-formulation-drop]")).toHaveCount(2);
-  await page.getByRole("button", { name: "제출(모두에게 공개)" }).click();
+  await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("group", { name: "제출 확인" }).getByRole("button", { name: "제출" }).click();
   await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
 

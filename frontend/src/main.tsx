@@ -187,7 +187,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     <>
       {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} /></TopBar>}
       {reviewOnly && (
-        <p role="status" aria-label="세션 모드" className="notice info" style={{ borderRadius: 0 }}>
+        <p role="status" aria-label="세션 모드" className="notice info">
           검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.
         </p>
       )}

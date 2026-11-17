@@ -62,7 +62,7 @@ export function MaterialCombobox({ taken, disabled, onPick }: { taken: string[];
 
           return (
             <li key={m.id} role="option" id={`${id}-${i}`} aria-selected={i === active} aria-disabled={added || undefined}
-              style={{ cursor: added ? "default" : "pointer", background: i === active ? "var(--selected, #e8eefc)" : undefined }}
+              style={{ cursor: added ? "default" : "pointer", background: i === active ? "var(--c-point-tint)" : undefined }}
               onMouseDown={(e) => { e.preventDefault(); pick(m); }}>
               {m.name} · {m.code}{added && " (추가됨)"}{m.supplier_name && <small> {m.supplier_name}</small>}
             </li>

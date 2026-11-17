@@ -9,6 +9,7 @@ import { ImportDialog } from "../formulation-table/ImportDialog";
 import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
 import { discardNote, Draft, DraftChanges, DraftResponse, getDraft, removeExperiment, resumeReturned, saveDraft, startAmendment } from "./api";
+import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
 import { SaveQueue, SaveStatus } from "./saveQueue";
@@ -218,6 +219,14 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <strong className="number">{draft.display_number}</strong>
         <span className="project">{draft.name} (초안){draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
         <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
+        <div className="actions">
+          <div className="group"><button className="danger" onClick={() => setDiscarding(true)}>폐기</button></div>
+          <div className="group">
+            <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
+            <a href="#/daily">목록으로</a>
+          </div>
+          <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</button>
+        </div>
       </header>
       {draft.latest_finalized_revision_no && (
         <p className="notice info">정정 작성 중 · 기존 v{draft.latest_finalized_revision_no} 확정</p>
@@ -231,7 +240,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       {status === "conflict" && (
         <div role="region" aria-label="충돌 안내" className="notice danger">
           다른 곳에서 먼저 저장했습니다. 내 입력은 지우지 않았습니다.{" "}
-          <button onClick={reloadFromServer}>서버 최신본 열기(내 입력은 복구 안내로 보관)</button>
+          <button onClick={reloadFromServer}>서버 최신본 열기</button> <Hint text="내 입력은 복구 안내로 보관됩니다." />
         </div>
       )}
       <label>제목 <input value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
@@ -262,12 +271,6 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
           ))}
         </section>
       )}
-      <footer>
-        <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
-        <a href="#/daily">목록으로</a>
-        <button className="danger" onClick={() => setDiscarding(true)}>폐기</button>
-        <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary" style={{ marginLeft: "auto" }}>제출</button>
-      </footer>
       {/* 커서 번호는 편집기가 끝에 몰래 더한 빈 문단 때문에 폼 길이를 넘을 수 있어 자른다 */}
       {excerpting && (
         <ExcerptDialog prepare={prepareImport} cursor={cursor.current === null ? null : Math.min(cursor.current, form.body.content?.length ?? 0)} onCancel={() => setExcerpting(false)}
@@ -288,7 +291,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       {discarding && (
         <div>
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button className="danger" disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</button>
+          <button className="danger primary" disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</button>
           <button onClick={() => setDiscarding(false)}>취소</button>
         </div>
       )}
@@ -326,11 +329,11 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
         <span role="status" className={`badge ${draft.workflow_state === "FINALIZED" ? "ok" : draft.workflow_state === "RETURNED" ? "warn" : "info"}`}>{label}</span>
       </header>
       <p style={{ margin: 0 }}><strong>{draft.title}</strong> — {draft.result_summary}</p>
-      {draft.workflow_state === "RETURNED" && <button onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</button>}
+      {draft.workflow_state === "RETURNED" && <button className="primary" onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</button>}
       {draft.workflow_state === "FINALIZED" && draft.latest_finalized_revision_id && (
         <div>
           <label>정정 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button disabled={!reason.trim()} onClick={() => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))}>
+          <button className="primary" disabled={!reason.trim()} onClick={() => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))}>
             정정 시작
           </button>
         </div>

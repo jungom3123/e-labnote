@@ -6,6 +6,7 @@ import {
   addColumn, addRow, Column, commitPaste, copyTable, createTable, getTable, getTableById, listTables, Preview, previewPaste, Row, saveRow, setUnit, Table, TableSummary, updateTable,
 } from "./api";
 import { MaterialCombobox } from "./MaterialCombobox";
+import { Hint } from "../nav/Hint";
 import { startFormulationDrag } from "../workspace/formulationDrag";
 import { useTab } from "../workspace/Workspace";
 
@@ -209,7 +210,7 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
   return (
     <section aria-label="배합 구성">
       {split && (
-        <p><small>번호 칸을 끌어 실험의 배합 칸에 놓으세요. 여러 행은 먼저 선택하세요. 키보드로는 실험 화면의 ‘배합 고르기’를 씁니다.</small>{" "}
+        <p><Hint text="번호 칸을 끌어 실험의 배합 칸에 놓으세요. 여러 행은 먼저 선택하세요. 키보드로는 실험 화면의 ‘배합 고르기’를 씁니다." />{" "}
           <span role="status">{selected.length > 0 && `선택 ${selected.length}개`}</span></p>
       )}
       <table aria-label="배합표">

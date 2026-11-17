@@ -2,10 +2,10 @@ export type Level = "OK" | "WARN" | "FAILED" | "UNCHECKED";
 
 // 색만으로 구분하지 않도록 숫자는 항상 글자로도 보여 준다
 const COLOR: Record<Level, string> = {
-  OK: "var(--color-primary-strong)",
-  WARN: "var(--color-orange500)",
-  FAILED: "var(--color-red800)",
-  UNCHECKED: "var(--color-control-border)",
+  OK: "var(--c-point)",
+  WARN: "var(--c-danger)",
+  FAILED: "var(--c-danger)",
+  UNCHECKED: "var(--c-control)",
 };
 
 /** 가로 막대. label은 스크린리더용 이름이면서 막대 옆에 글자로도 보인다. */
@@ -48,7 +48,7 @@ export function Sparkline({ values, unit, name }: { values: number[]; unit: stri
 
   return (
     <svg viewBox="0 0 100 24" width="100%" height="24" preserveAspectRatio="none" role="img" aria-label={`${name}: 최근 ${values.length}회, 최저 ${lo}${unit}, 최고 ${hi}${unit}`}>
-      <polyline points={points} fill="none" stroke="var(--color-primary-strong)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      <polyline points={points} fill="none" stroke="var(--c-point)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

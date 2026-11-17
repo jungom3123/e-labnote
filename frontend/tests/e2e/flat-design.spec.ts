@@ -1,0 +1,173 @@
+import { expect, Locator, Page, test } from "@playwright/test";
+import { E2E_MEMBER, E2E_USER } from "./e2e-user";
+import { apiCall, createProject, loginAs, newReport, setRoles, submitVia } from "./helpers";
+
+// T38 / AT-150~AT-153: 플랫 디자인(그림자 0·5색), 버튼 위계·간격, 휴대폰 버튼, 설명 툴팁.
+const WHITE = "rgb(255, 255, 255)";
+const POINT = "rgb(31, 95, 176)";
+const DANGER = "rgb(168, 50, 42)";
+const TEXT = "rgb(29, 37, 48)";
+
+/** 일치하는 모든 요소의 화면 상자를 문서 순서로 돌려준다. */
+async function boxes(loc: Locator) {
+  return loc.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+}
+
+async function style(loc: Locator, props: string[]) {
+  return loc.evaluate((e, p) => p.map((k) => getComputedStyle(e).getPropertyValue(k)), props);
+}
+
+async function noShadows(page: Page, selector: string) {
+  const bad = await page.locator(selector).evaluateAll((els) => els.filter((e) => getComputedStyle(e).boxShadow !== "none").length);
+  expect(bad, `${selector}의 그림자`).toBe(0);
+}
+
+/** 제출된 보고서(노트 열람용)를 만든다. */
+async function submittedNote(page: Page) {
+  await setRoles(page, E2E_MEMBER.login, { approver: true });
+  const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
+  const created = (await apiCall(page, "POST", "/notes", { work_date: "2026-07-02" })).json.data;
+
+  const saved = (await apiCall(page, "PATCH", `/notes/${created.note_id}/draft`, {
+    __ifMatch: created.etag, title: "플랫 시험", purpose: "복사 버튼", result_summary: "요약", no_experiments: true,
+  })).json.data;
+
+  await submitVia(page, created.note_id, saved.draft_version, m.id);
+  await setRoles(page, E2E_MEMBER.login, { author: true }); // 다른 시험이 쓰는 구성원 역할을 되돌린다
+
+  return String(created.note_id);
+}
+
+test("AT-150 화면이 플랫이다: 그림자 없음, 흰 바탕, 위 선만 있는 구역", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await expect(page.locator("body")).toHaveCSS("background-color", WHITE);
+  await noShadows(page, ".app-header, button, input, .launcher-tile");
+
+  const card = await newReport(page);
+  await noShadows(page, ".note-card, button, input, textarea, .rich-body");
+  await card.getByRole("button", { name: "제출", exact: true }).click();
+  await expect(page.locator(".dialog").first()).toBeVisible();
+  await noShadows(page, ".dialog");
+  await page.locator(".dialog").getByRole("button", { name: "취소" }).click();
+
+  const pid = (await createProject(page, { code: "FLT-1", name: "플랫" })).json.data.id;
+  const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-07-05", title: "플랫 실험" })).json.data;
+  await page.goto(`/#/experiments/${exp.id}`);
+  const panel = page.locator(".panel").first();
+  await expect(panel).toBeVisible();
+  expect(await style(panel, ["box-shadow", "border-top-left-radius", "background-color", "border-top-width", "padding-top"])).toEqual(["none", "0px", "rgba(0, 0, 0, 0)", "1px", "24px"]);
+
+  for (const route of ["#/reviews", "#/operations"]) {
+    await page.goto(`/${route}`);
+    await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
+    await noShadows(page, ".app-header, button, .panel, .status-card, .notice");
+    await expect(page.locator("body")).toHaveCSS("background-color", WHITE);
+  }
+
+  await page.goto("/#/");
+  const btn = page.getByRole("button", { name: "로그아웃" });
+  await btn.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  expect(await style(btn, ["outline-width", "outline-offset"])).toEqual(["2px", "2px"]);
+});
+
+test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, 간격 12·24px", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const card = await newReport(page);
+  const actions = card.locator("header .actions");
+  const submit = actions.getByRole("button", { name: "제출", exact: true });
+
+  await expect(card.locator(".primary:visible")).toHaveCount(1);
+  await expect(submit).toHaveClass(/primary/);
+  await expect(card.locator("footer")).toHaveCount(0);
+
+  const danger = actions.locator(".group", { has: page.getByRole("button", { name: "폐기" }) });
+  const secondary = actions.locator(".group", { has: page.getByRole("button", { name: "저장" }) });
+  await expect(danger.getByRole("button")).toHaveCount(1);
+  await expect(secondary.getByRole("link", { name: "목록으로" })).toBeVisible();
+
+  const [d, s] = await boxes(actions.locator(":scope > .group"));
+  const [p] = await boxes(submit);
+  expect(s.left - d.right).toBeCloseTo(24, 0);
+  expect(p.left - s.right).toBeCloseTo(24, 0);
+
+  const [save, list] = await boxes(secondary.locator("button, a"));
+  expect(list.left - save.right).toBeCloseTo(12, 0);
+
+  // 위계별 색(명세 3.5)
+  expect(await style(submit, ["background-color", "color"])).toEqual([POINT, WHITE]);
+  expect(await style(secondary.getByRole("button", { name: "저장" }), ["background-color", "color", "border-top-width"])).toEqual([WHITE, TEXT, "1px"]);
+  expect(await style(danger.getByRole("button", { name: "폐기" }), ["background-color", "color", "border-top-color"])).toEqual([WHITE, DANGER, DANGER]);
+
+  // 노트 열람: 복사 4개는 한 묶음의 테두리 버튼
+  const noteId = await submittedNote(page);
+  await page.goto(`/#/notes/${noteId}`);
+  const copy = page.locator(".group", { has: page.getByRole("button", { name: "텍스트 복사" }) });
+  await expect(copy.locator("button:not(.hint)")).toHaveCount(4);
+
+  for (const name of ["이 버전 링크 복사", "현재 노트 링크 복사", "텍스트 복사", "이미지 복사"]) {
+    expect(await style(copy.getByRole("button", { name }), ["background-color", "border-top-width"])).toEqual([WHITE, "1px"]);
+  }
+
+  // 실험: 주요 버튼 이름 `제출`, 폐기 확인의 마지막 버튼은 위험 채움
+  const pid = (await createProject(page, { code: "FLT-2", name: "플랫2" })).json.data.id;
+  const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-07-06", title: "위계" })).json.data;
+  await page.goto(`/#/experiments/${exp.id}`);
+  await expect(page.locator(".page-head .actions .primary")).toHaveText("제출");
+  await page.getByRole("button", { name: "초안 폐기" }).click();
+  const confirm = page.getByRole("group", { name: "폐기 확인" });
+  await confirm.getByLabel("폐기 사유").fill("시험");
+  expect(await style(confirm.getByRole("button", { name: "폐기" }), ["background-color", "color"])).toEqual([DANGER, WHITE]);
+});
+
+test("AT-152 휴대폰에서 복사 버튼이 한 줄이고 화면 안에 있다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const noteId = await submittedNote(page);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(`/#/notes/${noteId}`);
+  const group = page.locator(".group", { has: page.getByRole("button", { name: "텍스트 복사" }) });
+
+  for (const name of ["이 버전 링크 복사", "현재 노트 링크 복사", "텍스트 복사", "이미지 복사"]) {
+    const b = group.getByRole("button", { name });
+    await expect(b).toBeVisible();
+    const [r] = await boxes(b);
+    expect(r.height, name).toBeGreaterThanOrEqual(44);
+    expect(r.height, name).toBeLessThanOrEqual(48);
+    expect(r.left, name).toBeGreaterThanOrEqual(0);
+    expect(r.right, name).toBeLessThanOrEqual(375);
+    await expect(b).toHaveCSS("white-space", "nowrap");
+  }
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에서 화면 안", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const noteId = await submittedNote(page);
+  await page.goto(`/#/notes/${noteId}`);
+  const text = "링크를 받아도 권한이 생기지 않습니다.";
+  const hint = page.locator(".group", { has: page.getByRole("button", { name: "텍스트 복사" }) }).locator(".hint");
+  const tip = page.getByRole("tooltip", { name: text });
+
+  await expect(page.getByText(text)).toBeHidden();
+  await expect(hint).toHaveAccessibleDescription(text);
+
+  await hint.focus();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await expect(hint).toBeFocused();
+
+  await hint.hover();
+  await expect(tip).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.mouse.move(0, 0);
+  await hint.blur();
+  await hint.focus();
+  await expect(tip).toBeVisible();
+  const [r] = await boxes(tip);
+  expect(r.left).toBeGreaterThanOrEqual(0);
+  expect(r.right).toBeLessThanOrEqual(375);
+});

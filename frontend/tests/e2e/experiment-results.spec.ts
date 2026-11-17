@@ -114,7 +114,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toHaveCount(0);
 
   // 제출 뒤 다른 사용자: 글자로만 보이고 입력 없음
-  await page.getByRole("button", { name: "제출(모두에게 공개)" }).click();
+  await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("group", { name: "제출 확인" }).getByRole("button", { name: "제출" }).click();
   await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
 

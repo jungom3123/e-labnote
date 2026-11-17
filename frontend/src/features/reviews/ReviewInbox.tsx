@@ -73,10 +73,12 @@ export function ReviewInbox() {
           )}
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>
+          <div className="actions" style={{ alignItems: "end" }}>
             <button className="primary" onClick={() => submit("APPROVE")} disabled={busy}>승인</button>
-            <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-            <button className="danger" onClick={() => submit("RETURN")} disabled={busy || !reason.trim()}>반려</button>
+            <div className="group" style={{ alignItems: "end" }}>
+              <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+              <button className="danger" onClick={() => submit("RETURN")} disabled={busy || !reason.trim()}>반려</button>
+            </div>
           </div>
           {error && <p role="alert">{error}</p>}
         </section>
