@@ -21,6 +21,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [authors, setAuthors] = useState(new Map<string, string>()); // 본 적 있는 작성자(걸러도 선택지가 줄지 않게)
   const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false); // 목록을 못 읽었으면 "보고서가 없습니다"를 보이지 않는다
   const create = useSubmitKey();
 
   useEffect(() => {
@@ -30,10 +31,11 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       (r) => {
         if (!live) return;
         setRows(r);
+        setFailed(false);
         setError("");
         setAuthors((a) => new Map([...a, ...r.map((x): [string, string] => [x.author.id, x.author.display_name])]));
       },
-      (e) => { if (live) { setRows([]); setError(showError(e)); } },
+      (e) => { if (live) { setRows([]); setFailed(true); setError(showError(e)); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -87,7 +89,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </label>
       </div>
       {error && <p role="alert">{error}</p>}
-      {rows && rows.length === 0 && !error && <p>{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
+      {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
       {rows && rows.length > 0 && (
         <table aria-label="보고서 목록">
           <thead>

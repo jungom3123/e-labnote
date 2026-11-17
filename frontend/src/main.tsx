@@ -67,7 +67,7 @@ function Gate() {
 
   if (me === null) return <LoginPage onLogin={setMe} />;
 
-  return <Signed me={me} hash={hash} onLogout={() => { clearAllRecovery(); clearWorkspace(); logout().finally(() => setMe(null)); }} />;
+  return <Signed me={me} hash={hash} onLogout={() => { clearAllRecovery(); clearWorkspace(); logout().finally(() => { dismiss("banner"); setMe(null); }); }} />;
 }
 
 /** 로그인한 뒤의 화면. 사용자가 바뀌면 새로 마운트되어 권한·배지·홈 배치를 다시 읽는다. */

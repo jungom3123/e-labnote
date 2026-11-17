@@ -49,7 +49,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
       const target = revisionId ?? revs[revs.length - 1]?.id;
 
       if (target) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${target}`));
-    }, () => banner("이 기록을 볼 수 없습니다."));
+    }, () => banner("이 기록을 볼 수 없습니다.")).catch((e) => showError(e));
   }, [noteId, revisionId]);
 
   async function compare() {
@@ -74,7 +74,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
       <ul aria-label="개정본 목록">
         {revisions.map((r) => (
           <li key={r.id}>
-            <button onClick={async () => setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`))} aria-pressed={selected?.id === r.id}>
+            <button onClick={async () => { try { setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`)); } catch (e) { setError(showError(e)); } }} aria-pressed={selected?.id === r.id}>
               v{r.revision_no} · {REVIEW.get(r.review_status ?? "") ?? "-"}
             </button>{" "}
             {r.name && `${r.name} · `}

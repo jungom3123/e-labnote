@@ -360,14 +360,14 @@ button.pick { white-space: normal; text-align: left; }
 @keyframes celebrate-pop { from { transform: scale(0.8); } }
 @keyframes celebrate-draw { from { stroke-dashoffset: 60; } }
 
-/* 로딩 버튼(A-116): 글자는 그대로라 너비가 변하지 않는다. 회전 표시는 왼쪽 여백에 놓고, 여백이 좁은 버튼은 글자를 가리고 가운데에 둔다 */
+/* 로딩 버튼(A-116): 글자는 그대로라 너비가 변하지 않는다. 회전 표시(12px)는 왼쪽 여백(16px)에 놓고, 여백이 좁은 버튼은 글자를 가리고 가운데에 둔다 */
 button[aria-busy="true"] { position: relative; }
 button[aria-busy="true"]::before {
-  content: ""; position: absolute; left: 4px; top: calc(50% - 8px); width: 16px; height: 16px; box-sizing: border-box;
+  content: ""; position: absolute; left: 3px; top: calc(50% - 6px); width: 12px; height: 12px; box-sizing: border-box;
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
 }
 button.small[aria-busy="true"], button.text[aria-busy="true"] { color: transparent; }
-button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { left: calc(50% - 8px); border-color: var(--c-text-sub); border-right-color: transparent; }
+button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { left: calc(50% - 6px); border-color: var(--c-text-sub); border-right-color: transparent; }
 @media (prefers-reduced-motion: no-preference) {
   button[aria-busy="true"]::before { animation: spin 800ms linear infinite; }
 }

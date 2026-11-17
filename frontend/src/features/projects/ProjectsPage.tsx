@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
 import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
   ACTIVE: [{ to: "ARCHIVED", label: "보관" }],
@@ -14,6 +15,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function reload() {
     const [p, f] = await Promise.all([listProjects(), listFolders()]);
@@ -22,22 +24,27 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   }
 
   useEffect(() => {
-    reload().catch((e) => setError(e.message));
+    reload().catch((e) => setError(showError(e)));
   }, []);
 
   async function run<T>(fn: () => Promise<T>) {
     setError("");
+    setBusy(true);
 
     try {
       await fn();
-      await reload();
-
-      return true;
     } catch (e) {
       setError(showError(e));
+      setBusy(false);
 
       return false;
     }
+
+    // 저장은 끝났다. 목록을 다시 못 읽어도 입력은 비워 같은 요청을 새 키로 또 보내지 않게 한다
+    await reload().catch((e) => setError(showError(e)));
+    setBusy(false);
+
+    return true;
   }
 
   function addFolder(e: FormEvent<HTMLFormElement>) {
@@ -88,7 +95,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
             <hr />
             <form onSubmit={addFolder}>
               <label>새 폴더 이름 <input name="name" required /></label>
-              <button type="submit">폴더 추가</button>
+              <LoadingButton type="submit" busy={busy}>폴더 추가</LoadingButton>
             </form>
             <hr />
             <form onSubmit={addProject} style={{ display: "grid", gap: 8 }}>
@@ -102,7 +109,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
                 </select>
               </label>
               <FormatSelect name="formulation_format" defaultValue="" />
-              <button type="submit" className="primary">프로젝트 생성</button>
+              <LoadingButton type="submit" className="primary" busy={busy}>프로젝트 생성</LoadingButton>
             </form>
         </>
       </div>

@@ -30,6 +30,7 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
   const [moved, setMoved] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failures, setFailures] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const current = useRef(order); // 창에 단 끌기 처리기가 다시 그리기 전에도 최신 순서를 읽게 한다
   const dragged = useRef(false); // 끌기 끝에 따라오는 마우스 click은 집기로 치지 않는다
@@ -54,8 +55,8 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
 
   // 저장이 실패하면 [완료]로 포커스를 돌린다(저장 중 잠겼다 풀린 뒤)
   useEffect(() => {
-    if (error) done.current?.focus();
-  }, [error]);
+    if (failures) done.current?.focus();
+  }, [failures]);
 
   useEffect(() => {
     // 끄는 중이면 그 끌기만, 들고 있으면 집은 자리로 되돌리고, 아니면 버리고 나간다. 저장 중에는 무시
@@ -211,6 +212,7 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
     } catch (e) {
       setError(showError(e));
       setBusy(false);
+      setFailures((n) => n + 1);
     }
   }
 
@@ -220,7 +222,7 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
         <p>아이콘을 끌어서 옮기세요</p>
         <button type="button" disabled={busy} onClick={() => { update(DEFAULT_LAYOUT.order); setPicked(null); }}>기본 순서로</button>
         <button type="button" disabled={busy} onClick={() => onExit("")}>취소</button>
-        <button type="button" ref={done} className="primary" disabled={busy} onClick={save}>완료</button>
+        <button type="button" ref={done} className="primary" disabled={busy} aria-busy={busy || undefined} onClick={save}>완료</button>
       </div>
       {/* 끌기 대안 안내(WCAG 2.5.7). hidden이어도 aria-describedby로 읽힌다 */}
       <p id="launcher-edit-keys" hidden>눌러서 집은 뒤 놓을 자리의 아이콘을 누르세요. 키보드는 Space로 집고 화살표로 옮긴 뒤 Space로 놓습니다. Esc는 집은 자리로 되돌립니다.</p>

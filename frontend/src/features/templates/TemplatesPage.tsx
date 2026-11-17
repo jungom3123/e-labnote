@@ -29,16 +29,18 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
 
     try {
       await fn();
-      await reload();
-
-      return true;
     } catch (e) {
       setError(showError(e));
+      setBusy(false);
 
       return false;
-    } finally {
-      setBusy(false);
     }
+
+    // 저장은 끝났다. 목록을 다시 못 읽어도 입력은 비워 같은 요청을 새 키로 또 보내지 않게 한다
+    await reload().catch((e) => setError(showError(e)));
+    setBusy(false);
+
+    return true;
   }
 
   return (
@@ -84,12 +86,12 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
 
 type VersionDraft = { initial_body: LegacyBody; field_schema: { key: string; label: string; type: FieldRow["type"] }[] };
 
-function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => void; onCancel: () => void }) {
+function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => Promise<boolean>; onCancel: () => void }) {
   const [bodyText, setBodyText] = useState("");
   const [fields, setFields] = useState<FieldRow[]>([]);
 
-  function save() {
-    onSave({
+  async function save() {
+    await onSave({
       initial_body: { blocks: bodyText.split("\n").map((line) => ({ type: "paragraph", text: line })) },
       field_schema: fields.filter((f) => f.label.trim()).map((f, i) => ({ key: `field_${i + 1}`, label: f.label.trim(), type: f.type })),
     });

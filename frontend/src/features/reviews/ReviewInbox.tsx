@@ -24,7 +24,12 @@ export function ReviewInbox() {
   async function open(id: string) {
     setError("");
     setResult("");
-    setDetail(await getReview(id));
+
+    try {
+      setDetail(await getReview(id));
+    } catch (e) {
+      setError(showError(e));
+    }
   }
 
   async function submit(decision: "APPROVE" | "RETURN") {

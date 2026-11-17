@@ -32,8 +32,10 @@ export function Feedback() {
           <button type="button" className="text" aria-label="오류 알림 닫기" onClick={() => dismiss("banner")}>닫기</button>
         </div>
       )}
-      <div role="status" aria-live="polite" className="celebrate" hidden={!s.celebrate}>
-        <svg viewBox="0 0 96 96" aria-hidden="true">
+      {/* 늘 있는 알림 영역이라야 글이 채워질 때 읽힌다. 화면에 보이는 완료 화면은 읽기 프로그램에서 숨긴다 */}
+      <p role="status" aria-live="polite" className="sr-only">{s.celebrate}</p>
+      <div aria-hidden="true" className="celebrate" hidden={!s.celebrate}>
+        <svg viewBox="0 0 96 96">
           <circle cx="48" cy="48" r="48" />
           <path d="M28 50 L42 64 L68 34" />
         </svg>
