@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useHeaderHeight } from "../nav/useHeaderHeight";
 import type { Me } from "../auth/session";
 import { ConnectionSignal } from "../connection/ConnectionSignal";
 import { LauncherEditor } from "./LauncherEditor";
@@ -24,7 +25,9 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
+  const head = useRef<HTMLElement>(null);
   const wasEditing = useRef(false);
+  useHeaderHeight(head);
   const close = useCallback(() => { setSettings(false); trigger.current?.focus(); }, []);
 
   // 편집 모드를 마치면 포커스를 [화면 설정]으로 돌린다(편집 중에는 잠겨 있어 다시 그린 뒤에 옮긴다)
@@ -36,7 +39,7 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
 
   return (
     <>
-      <header className="app-header home-head">
+      <header className="app-header home-head" ref={head}>
         <h1 className="home-date">{TODAY.format(new Date())}</h1>
         <span className="home-name">{me.display_name}님</span>
         <span className="home-actions">

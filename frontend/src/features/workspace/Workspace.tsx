@@ -1,4 +1,4 @@
-import { createContext, createElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { close, dump, isSplit, load, MAX_TABS, open, RATIO_MAX, RATIO_MIN, setRatio, setTitle, setZoom, tabDomId, tabKey, toggleSplit, type Pane, type WS } from "./state";
 
@@ -275,10 +275,12 @@ export function Workspace({ w, render }: { w: WorkspaceApi; render: (hash: strin
   const paneOf = (i: Pane) => {
     const key = w.view[i];
     const zoom = w.narrow ? 100 : w.ws.zoom[i];
+    // SAFETY: CSS 변수 이름(--pane-zoom)은 CSSProperties 키가 아니라 단언이 필요하다. 머리줄 높이를 배율만큼 나누는 데 쓴다(T41).
+    const zoomStyle = { zoom: zoom / 100, "--pane-zoom": zoom / 100 } as CSSProperties;
 
     return (
       <section key={i} ref={panes[i]} role="tabpanel" id={`pane-${i}`} aria-labelledby={key ? tabDomId(key) : undefined} className="pane" data-focus={w.split && w.ws.focus === i ? "" : undefined}>
-        <div ref={slots[i]} className="pane-zoom" style={{ zoom: zoom / 100 }} />
+        <div ref={slots[i]} className="pane-zoom" style={zoomStyle} />
       </section>
     );
   };

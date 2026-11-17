@@ -43,7 +43,7 @@ export function NotificationsPage() {
           <NotificationSettings primary prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); }} />
         </details>
       )}
-      <div data-section="알림 목록" style={{ display: "grid", gap: 16 }}>
+      <div data-section="알림 목록" style={{ display: "grid", gap: "var(--space-lg)" }}>
         {[...groups.entries()].map(([key, list]) => {
           const head = list[0];
           const unreadIds = list.filter((n) => !n.read).map((n) => n.id);

@@ -140,7 +140,8 @@ test("분할 칸과 휴대폰에서는 사이드바가 본문 위 띠로 접힌�
     const bodyBox = (await pane.locator(".shell-body").boundingBox())!;
     const barBox = (await bar.boundingBox())!;
 
-    expect(barBox.height).toBe(44);
+    expect(barBox.height).toBeGreaterThanOrEqual(44);
+    expect(barBox.height).toBeLessThanOrEqual(46); // 항목 44px + 아래 선 1px
     expect(barBox.y + barBox.height).toBeLessThanOrEqual(bodyBox.y + 1);
     await expect(bar.getByRole("button", { name: /사이드바/ })).toHaveCount(0);
   }
@@ -154,7 +155,7 @@ test("분할 칸과 휴대폰에서는 사이드바가 본문 위 띠로 접힌�
 
   await expect.poll(async () => (await leftBar.boundingBox())!.x + (await leftBar.boundingBox())!.width <= (await leftBody.boundingBox())!.x + 1).toBe(true);
   await left.getByRole("button", { name: /100%로 되돌리기/ }).click();
-  await expect.poll(async () => (await leftBar.boundingBox())!.height).toBe(44);
+  await expect.poll(async () => (await leftBar.boundingBox())!.height).toBeLessThanOrEqual(46);
 
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
@@ -173,7 +174,7 @@ test("분할 칸과 휴대폰에서는 사이드바가 본문 위 띠로 접힌�
   const strip = page.getByRole("navigation", { name: "진행 순서" });
 
   await expect(strip).toBeVisible();
-  expect((await strip.boundingBox())!.height).toBe(44);
+  expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(46);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   expect(await strip.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true); // 넘침은 띠 안에서만
 
@@ -196,10 +197,101 @@ test("휴대폰 띠가 화면 스크롤을 끌어올리지 않는다", async ({ 
 
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(900);
 
-  for (const y of [0, 300, 600]) {
+  const strip = page.getByRole("navigation", { name: "진행 순서" });
+  const mark = () => strip.locator("[aria-current]").innerText();
+  const first = await mark();
+
+  for (const y of [300, 600]) {
     await page.evaluate((to) => scrollTo(0, to), y);
-    await page.waitForTimeout(250); // 스크롤 추적이 현재 항목을 바꾸는 시간
+    await page.waitForFunction((to) => scrollY >= Math.min(to, document.documentElement.scrollHeight - innerHeight) - 2, y);
   }
 
+  await expect.poll(mark).not.toBe(first); // 스크롤 추적이 현재 항목을 실제로 바꿨다
   expect(await page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(500);
+});
+
+// 접힌 채로 좁은 칸(분할·휴대폰)이 되어도 띠는 칸 너비 전체이고 다시 펼 수 있다
+test("접어 둔 사이드바도 좁은 칸에서는 칸 너비 띠가 된다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/projects");
+  await go(page, "#/operations");
+  await page.getByRole("button", { name: "사이드바 접기" }).click();
+  await page.getByRole("button", { name: "좌우 분할" }).click();
+  await expect(page.getByRole("tabpanel")).toHaveCount(2);
+
+  for (const i of [0, 1]) {
+    const pane = page.getByRole("tabpanel").nth(i);
+    const [bar, body] = [(await nav(pane).boundingBox())!, (await pane.locator(".shell-body").boundingBox())!];
+
+    expect(bar.width).toBeGreaterThan(body.width - 2);
+    await expect(names(nav(pane)).first()).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "좌우 분할" }).click();
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect((await nav(page).boundingBox())!.width).toBeGreaterThan(370);
+  await expect(names(nav(page)).first()).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: "사이드바 펴기" }).click(); // 다른 시험을 위해 되돌린다
+});
+
+// 칸 배율이 100%가 아니어도 붙박이 사이드바는 머리줄 바로 아래에 선다(배율은 분할에서 정하고 분할을 풀어도 남는다)
+test("칸 배율 60%·150%에서도 사이드바가 머리줄 아래에 붙는다", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 500 });
+  await loginAs(page, E2E_USER);
+  await go(page, "#/projects");
+  await go(page, "#/operations");
+  await page.getByRole("button", { name: "좌우 분할" }).click();
+  const group = page.getByRole("group", { name: "왼쪽 칸 배율" });
+  const headerBottom = () => page.locator(".app-header").evaluate((e) => e.getBoundingClientRect().bottom);
+
+  for (const [button, times] of [["축소", 4], ["확대", 9]] as const) {
+    for (let i = 0; i < times; i++) await group.getByRole("button", { name: button }).click();
+
+    await page.getByRole("button", { name: "좌우 분할" }).click(); // 풀면 한 칸(창이 스크롤)에 배율만 남는다
+    await expect(page.getByRole("tabpanel")).toHaveCount(1);
+    const side = nav(page);
+
+    await page.evaluate(() => scrollTo(0, 400));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect.poll(async () => Math.abs((await side.boundingBox())!.y - (await headerBottom())), { message: button }).toBeLessThan(2);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.getByRole("button", { name: "좌우 분할" }).click();
+    await expect(page.getByRole("tabpanel")).toHaveCount(2);
+  }
+});
+
+// 홈에서도 붙박이 머리줄이 사이드바 위쪽(접기 버튼)을 가리지 않는다
+test("홈을 스크롤해도 사이드바 접기 버튼이 머리줄에 가려지지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 500 });
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(100);
+  await page.evaluate(() => scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  const [bar, head] = [(await nav(page).boundingBox())!, await page.locator(".app-header").evaluate((e) => e.getBoundingClientRect().bottom)];
+
+  expect(bar.y).toBeGreaterThanOrEqual(head - 1);
+  await page.getByRole("button", { name: /사이드바/ }).click({ timeout: 3000 });
+  await page.getByRole("button", { name: "사이드바 펴기" }).click();
+});
+
+// 구역은 구역 자체에, 닫힌 <details> 단계는 summary에 포커스가 간다
+test("목차 항목을 누르면 구역·단계 자체에 포커스가 간다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const pid = (await createProject(page, { code: "SB-3", name: "포커스 시험" })).json.data.id;
+  const t = (await apiCall(page, "POST", `/projects/${pid}/formulation-tables`, { name: "상도", role: "상도", code: "U" })).json.data.id;
+  const col = (await apiCall(page, "POST", `/formulation-tables/${t}/columns`, { name: "수지", kind: "NUMBER" })).json.data.id;
+
+  expect((await apiCall(page, "PUT", `/formulation-tables/${t}/unit`, { unit: "g" })).status).toBe(200);
+  expect((await apiCall(page, "POST", `/formulation-tables/${t}/rows`, { cells: { [col]: "10" }, remark: "" })).status).toBe(201);
+
+  await page.goto("/#/operations");
+  await nav(page).getByRole("button", { name: "백업 실행" }).click();
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("data-section"))).toBe("백업 실행");
+
+  await page.goto("/#/formulations");
+  await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "SB-3 · 포커스 시험" });
+  await nav(page).getByRole("button", { name: "기존 시트 붙여넣기" }).click();
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("SUMMARY");
 });

@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { ConnectionSignal } from "../connection/ConnectionSignal";
 import { LauncherIcon } from "../home/icons";
 import { UnreadBadge, type Unread } from "../home/LauncherGrid";
 import { LAUNCHER, type Block, type LauncherItem } from "../home/registry";
 import { AllScreensPopover } from "./AllScreensPopover";
 import { IconButton } from "./IconButton";
+import { useHeaderHeight } from "./useHeaderHeight";
 
 type Props = {
   title: string; hash: string; items: LauncherItem[] | null; badge: Unread | null; userName: string; onLogout: () => void;
@@ -22,18 +23,7 @@ export function TopBar({ title, hash, items, badge, userName, onLogout, block, o
   const badgeId = useId();
   const head = useRef<HTMLElement>(null);
 
-  // 사이드바가 붙박이로 머리줄 바로 아래에 서도록 머리줄 높이를 알린다(T41)
-  useEffect(() => {
-    const root = document.documentElement;
-    const ro = new ResizeObserver(() => root.style.setProperty("--header-h", `${head.current!.offsetHeight}px`));
-
-    ro.observe(head.current!);
-
-    return () => {
-      ro.disconnect();
-      root.style.removeProperty("--header-h");
-    };
-  }, []);
+  useHeaderHeight(head);
 
   return (
     <header className="app-header" ref={head}>

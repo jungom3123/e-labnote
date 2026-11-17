@@ -42,9 +42,16 @@ async function submitFromCard(page: Page, reviewer: string) {
   await dialog.getByRole("button", { name: "제출", exact: true }).click();
 }
 
+/** 제출이 성공하면 뜨는 완료 화면 3초를 기다리지 않고 아무 키로 닫는다(AT-157). */
+async function dismissCelebrate(page: Page) {
+  await page.locator(".celebrate").waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await page.locator(".celebrate").waitFor({ state: "hidden" });
+}
+
 // T32 / AT-123: 목록 → 새 보고서 → 실험 발췌 → 포함한 실험 → 제출 검사 → 목록·찾기 → 승인 → 정정 V2
 test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정하며 목록에서 제목·본문·작성자로 찾는다", async ({ page, browser }) => {
-  test.setTimeout(60_000); // 완료 화면 3초가 세 번 끼어 기본 30초에 빠듯하다(T39부터 간헐 실패의 원인)
+  test.setTimeout(45_000); // 완료 화면은 닫아도 단계가 많아 22초쯤 걸린다. 기본 30초는 느린 실행에서 빠듯하다
   await loginAs(page, E2E_USER);
   await setRoles(page, E2E_MEMBER.login, { approver: true });
   const p1 = (await createProject(page, { code: "RPT-1", name: "보고서 시험 1" })).json.data.id;
@@ -125,6 +132,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await card.getByLabel("결과 요약").fill("1200 cP");
   await expect(card.getByRole("status")).toHaveText("서버 저장 완료", { timeout: 8000 });
   await submitFromCard(page, reviewer);
+  await dismissCelebrate(page);
   await expect(card).toContainText("제출됨 · v1 검토 대기");
 
   // 목록: 이름 제목_V1, 검토 중. 본문 글자·작성자로 찾는다
@@ -155,6 +163,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await page.getByRole("article").getByLabel("결과 요약").fill("1250 cP");
   await expect(page.getByRole("article").getByRole("status")).toHaveText("서버 저장 완료", { timeout: 8000 });
   await submitFromCard(page, reviewer);
+  await dismissCelebrate(page);
   await expect(page.getByRole("article")).toContainText("제출됨 · v2 검토 대기");
 
   await page.goto(`/#/notes/${new URL(page.url()).hash.split("/")[2]}`);

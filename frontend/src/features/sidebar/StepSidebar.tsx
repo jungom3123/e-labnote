@@ -68,7 +68,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
 
       setMode(m);
       setItems((prev) => (same(prev, next) ? prev : next));
-      setDone(els.map((el) => (isDone([...el.querySelectorAll<HTMLInputElement>("[data-required]")].map((i) => i.value)) ? "1" : "0")).join(""));
+      setDone(els.map((el) => (isDone([...el.querySelectorAll<HTMLInputElement>("[data-required]")].map((i) => i.value ?? i.textContent ?? "")) ? "1" : "0")).join(""));
 
       // 중첩이면 가장 안쪽(DOM에서 나중)
       const f = m === "step" ? els.reduce((r, el, i) => (el.contains(document.activeElement) ? i : r), -1) : -1;
@@ -79,9 +79,9 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
     // 입력마다·DOM이 바뀔 때마다 부르므로 한 프레임에 한 번만 읽는다(포커스 이동 중에는 activeElement가 비어 있어 다음 프레임에 읽는다)
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(read); };
     const mo = new MutationObserver(later);
-    const events = ["input", "change", "focusin", "focusout"];
+    const events = ["input", "change", "reset", "focusin", "focusout"];
 
-    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-step", "data-section", "data-required"] });
+    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-step", "data-section", "data-required", "value"] });
     events.forEach((e) => root.addEventListener(e, later));
     read();
 
@@ -111,7 +111,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
       const p = pin.current;
       const el = p && items[p.i]?.el;
 
-      if (p && el && Math.abs(el.getBoundingClientRect().top - p.top) > 4) {
+      if (p && el?.isConnected && Math.abs(el.getBoundingClientRect().top - p.top) > 4) {
         pin.current = null;
         pick();
       }
@@ -126,18 +126,29 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
     };
   }, [items]);
 
-  // 띠(가로 스크롤)일 때만 현재 항목이 띠 안에 보이게 한다. scrollIntoView는 화면 스크롤까지 끌어올리므로 띠만 직접 민다
+  // 띠(가로 스크롤)일 때만 현재 항목이 띠 안에 보이게 한다. scrollIntoView는 화면 스크롤까지 끌어올리므로 띠만 직접 민다.
+  // 현재 항목이 그대로여도 띠가 되거나(칸 폭) 접힘이 바뀌면 다시 맞춘다
   useEffect(() => {
-    const n = nav.current;
-    const cur = n?.querySelector('[aria-current]');
+    const n = nav.current!;
 
-    if (!n || !cur || n.scrollWidth <= n.clientWidth) return;
+    const fit = () => {
+      const cur = n.querySelector('[aria-current]');
 
-    const [nr, cr] = [n.getBoundingClientRect(), cur.getBoundingClientRect()];
-    const scale = nr.width / n.clientWidth; // 칸 배율(zoom)이 있으면 화면 px과 칸 안 px이 다르다
+      if (!cur || n.scrollWidth <= n.clientWidth) return;
 
-    n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - nr.right)) / scale;
-  }, [current]);
+      const [nr, cr] = [n.getBoundingClientRect(), cur.getBoundingClientRect()];
+      const scale = nr.width / n.clientWidth; // 칸 배율(zoom)이 있으면 화면 px과 칸 안 px이 다르다
+
+      n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - nr.right)) / scale;
+    };
+
+    const ro = new ResizeObserver(fit);
+
+    ro.observe(n);
+    fit();
+
+    return () => ro.disconnect();
+  }, [current, fold]);
 
   const go = (i: number) => {
     const { el } = items[i];
@@ -149,10 +160,12 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
       setSpied(i);
     }
 
-    const target = el.matches(INPUTS) ? el : el.querySelector<HTMLElement>(INPUTS);
+    // 구역은 구역 자체에, 단계는 첫 입력(닫힌 <details>면 summary)에. 포커스가 안 받아지면 단계 요소 자체에
+    const target = mode === "section" ? el : el.matches("details:not([open])") ? el.querySelector<HTMLElement>("summary") : el.matches(INPUTS) ? el : el.querySelector<HTMLElement>(INPUTS);
 
-    if (target) target.focus({ preventScroll: true });
-    else {
+    target?.focus({ preventScroll: true });
+
+    if (document.activeElement !== target || !target) {
       if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
 
       el.focus({ preventScroll: true });

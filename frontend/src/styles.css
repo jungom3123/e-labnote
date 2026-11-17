@@ -180,7 +180,7 @@ code { font-size: 14px; background: var(--c-line); padding: 0 var(--space-xs); b
 .shell-body { flex: 1; min-width: 0; border-left: 1px solid var(--c-line); align-self: stretch; }
 .step-sidebar {
   flex: none; width: 220px; display: flex; flex-direction: column; background: var(--c-bg);
-  position: sticky; top: var(--header-h, 0px); max-height: calc(100dvh - var(--header-h, 0px)); overflow-y: auto;
+  position: sticky; top: calc(var(--header-h, 0px) / var(--pane-zoom, 1)); max-height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1)); overflow-y: auto; /* 머리줄은 칸 배율(zoom) 밖이라 배율만큼 나눈다 */
 }
 .workspace.split .step-sidebar { top: 0; }
 .step-sidebar[data-folded] { width: 48px; }
@@ -200,15 +200,17 @@ code { font-size: 14px; background: var(--c-line); padding: 0 var(--space-xs); b
 .step-mark:empty { width: 10px; height: 10px; margin: 7px; } /* 구역 목차: 번호 없는 점 */
 .step-sidebar[data-folded] .step-item { padding: var(--space-xs) 0; justify-content: center; }
 .step-sidebar[data-folded] .step-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-[data-step], [data-section] { scroll-margin-top: calc(var(--header-h, 0px) + var(--space-lg)); }
-[data-step]:focus, [data-section]:focus { outline: none; } /* 구역 전체를 감싸는 큰 포커스 링은 쓰지 않는다 */
+[data-step], [data-section] { scroll-margin-top: calc(var(--header-h, 0px) / var(--pane-zoom, 1) + var(--space-lg)); }
+.workspace.split :is([data-step], [data-section]) { scroll-margin-top: var(--space-lg); } /* 분할은 칸이 스크롤한다 */
+[data-step]:focus, [data-section]:focus { outline: none; } /* 구역 전체를 감싸는 큰 포커스 링은 마우스·누르기에는 쓰지 않는다 */
+[data-step]:focus-visible, [data-section]:focus-visible { outline: 1px solid var(--c-point); outline-offset: 2px; }
 @container (max-width: 767px) {
   .shell-grid { flex-direction: column; align-items: stretch; }
   .shell-body { border-left: 0; align-self: auto; }
-  .step-sidebar { position: static; width: auto; height: 44px; max-height: none; flex-direction: row; align-items: center; overflow: auto hidden; border-bottom: 1px solid var(--c-line); }
+  .step-sidebar, .step-sidebar[data-folded] { position: static; width: auto; min-height: 44px; max-height: none; flex-direction: row; align-items: center; overflow: auto hidden; border-bottom: 1px solid var(--c-line); }
   .sidebar-toggle { display: none; }
   .step-list { display: flex; }
-  .step-item { width: auto; white-space: nowrap; padding: var(--space-xs) var(--space-md); border-left: 0; border-bottom: 2px solid transparent; justify-content: flex-start; }
+  .step-item, .step-sidebar[data-folded] .step-item { width: auto; white-space: nowrap; padding: var(--space-xs) var(--space-md); border-left: 0; border-bottom: 2px solid transparent; justify-content: flex-start; }
   .step-item[aria-current] { border-bottom-color: var(--c-point); }
   .step-sidebar[data-folded] .step-name { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
 }
