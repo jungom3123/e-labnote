@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { CoachMarks } from "../coach/CoachMarks";
 import { useHeaderHeight } from "../nav/useHeaderHeight";
 import type { Me } from "../auth/session";
 import { ConnectionSignal } from "../connection/ConnectionSignal";
 import { LauncherEditor } from "./LauncherEditor";
 import { LauncherGrid, type Unread } from "./LauncherGrid";
 import type { useHomeLayout } from "./layout";
-import { PageShell } from "../sidebar/PageShell";
+import { IconButton } from "../nav/IconButton";
+import { LauncherIcon } from "./icons";
 import { RecentNotifications } from "./RecentNotifications";
 import { ScreenSettingsDialog } from "./ScreenSettingsDialog";
 import { orderedItems, type Block, type LauncherItem } from "./registry";
@@ -26,6 +29,8 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
   const [saved, setSaved] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const head = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const [tour, setTour] = useState(false); // 홈에는 사이드바가 없어 사용 방법을 머리줄에 둔다
   const wasEditing = useRef(false);
   useHeaderHeight(head);
   const close = useCallback(() => { setSettings(false); trigger.current?.focus(); }, []);
@@ -44,6 +49,7 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
         <span className="home-name">{me.display_name}님</span>
         <span className="home-actions">
           <ConnectionSignal />
+          <IconButton label="사용 방법" icon={<LauncherIcon id="help" />} popup="dialog" onClick={() => setTour(true)} />
           <button onClick={onLogout}>로그아웃</button>
           {!reviewOnly && <button type="button" ref={trigger} disabled={layout.loading || editing} onClick={() => setSettings(true)}>화면 설정</button>}
         </span>
@@ -52,20 +58,19 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
       {settings && !reviewOnly && (
         <ScreenSettingsDialog failed={layout.failed} onReorder={() => { setSettings(false); setSaved(""); setEditing(true); }} onClose={close} />
       )}
-      <PageShell>
-        <main className="page home">
-          <div className="home-launcher" data-section="화면 바로가기">
-            {editing && !reviewOnly ? (
-              <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
-            ) : (
-              ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} />
-            )}
-            {/* 늘 두어야 저장 안내가 읽힌다 */}
-            <p role="status" className="launcher-saved">{saved}</p>
-          </div>
-          <RecentNotifications />
-        </main>
-      </PageShell>
+      <main className="page home" ref={main}>
+        <div className="home-launcher">
+          {editing && !reviewOnly ? (
+            <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
+          ) : (
+            ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} />
+          )}
+          {/* 늘 두어야 저장 안내가 읽힌다 */}
+          <p role="status" className="launcher-saved">{saved}</p>
+        </div>
+        <RecentNotifications />
+      </main>
+      {tour && main.current && createPortal(<CoachMarks root={main.current} onClose={() => { setTour(false); head.current?.querySelector<HTMLElement>('[aria-label="사용 방법"]')?.focus(); }} />, document.body)}
     </>
   );
 }

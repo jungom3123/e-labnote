@@ -149,6 +149,13 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   const hashes = ["#/", "#/daily", "#/search", "#/reviews", "#/notifications", "#/projects", "#/formulations", "#/analytics", "#/catalog", "#/templates", "#/permissions", "#/audit", "#/operations",
     `#/reports/${noteId}`, `#/experiments/${exp.id}`, `#/notes/${noteId}`];
 
+  // 홈: 머리줄의 사용 방법, 닫으면 그 버튼으로 포커스가 돌아온다
+  await go(page, "#/");
+  await page.locator(".app-header").getByRole("button", { name: "사용 방법" }).click();
+  await expect(coach(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".app-header").getByRole("button", { name: "사용 방법" })).toBeFocused();
+
   for (const hash of hashes) {
     await go(page, hash);
     await page.getByRole("button", { name: "사용 방법" }).click();

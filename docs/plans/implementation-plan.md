@@ -621,7 +621,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** NFR-006·FR-033(A-108), AT-162~AT-165 · **선행:** T40 · **설계:** 명세 6장(D-46)
 - **경로(프론트):** 새 폴더 `frontend/src/features/sidebar/`(`PageShell.tsx`·`StepSidebar.tsx`·`steps.ts`·`steps.test.ts`), `main.tsx`, `features/nav/TopBar.tsx`(`--header-h`), `styles.css`, 모든 화면 TSX(속성만 — 명세 6.5)
-- **인터페이스:** 화면 규약 `data-step="이름"`·`data-required`·`data-section="이름"`, `isDone(values)`, `currentIndex(focused, spied)`, `localStorage` `eln:sidebar-collapsed`
+- **인터페이스:** 화면 규약 `data-step="이름"`·`data-required`·`data-section="이름"`, `isDone(values)`, `currentIndex(focused, spied)`, 접힘 모듈 저장소(기본 접힘, `foldSidebar()`, A-119)
 - **시험 파일:** vitest `features/sidebar/steps.test.ts`(AT-162), 새 e2e `frontend/tests/e2e/step-sidebar.spec.ts`(AT-163~AT-165), `reflow.spec.ts`·`workspace-tabs.spec.ts`·`home-launcher.spec.ts` 회귀
 - [x] 시험: 단계 판정; 포커스 따라가기·순서 무관 체크·누르면 이동·접기 유지; 구역 목차·스크롤 강조·모든 화면; 분할·휴대폰에서 띠
 - [x] 구현: `PageShell`·`StepSidebar`, 머리줄 높이 변수, 화면별 속성

@@ -39,6 +39,8 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
 
   await phone.goto("/#/daily");
   await expect(phone.getByText("이 화면은 검토 전용 모드에서 열 수 없습니다.")).toBeVisible();
+  // 검토 전용 안내는 머리줄 안에 있어 사이드바 높이 계산(--header-h)에 들어간다
+  await expect(phone.locator(".app-header").getByRole("status", { name: "세션 모드" })).toBeVisible();
 });
 
 // A-46: 쓸 수 없는 화면 아이콘은 숨기지 않고 흐리게 + 자물쇠, 누르면 이동 대신 4초 안내. 팝오버도 같다.

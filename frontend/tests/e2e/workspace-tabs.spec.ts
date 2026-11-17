@@ -389,3 +389,28 @@ test("한도로 닫힌 탭과 닫은 탭은 마운트가 풀려 다시 열면 �
   await expect(tab(page, "프로젝트")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("프로젝트 코드")).toHaveValue("");
 });
+
+// 보기 도구: 좌우 분할은 아이콘 버튼, 배율은 한 상자 안에 − 100% +
+test("좌우 분할은 아이콘이고 배율은 한 상자 안의 − 100% + 이다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/projects");
+  await go(page, "#/operations");
+
+  const split = page.getByRole("button", { name: "좌우 분할" });
+
+  await expect(split.locator("svg")).toHaveCount(1);
+  expect((await split.innerText()).trim()).toBe("");
+
+  const group = page.getByRole("group", { name: "배율" });
+  const [minus, reset, plus] = [group.getByRole("button", { name: "축소" }), group.getByRole("button", { name: /100%로 되돌리기/ }), group.getByRole("button", { name: "확대" })];
+
+  expect([await minus.innerText(), await reset.innerText(), await plus.innerText()]).toEqual(["−", "100%", "+"]);
+  expect(await group.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+  expect(await minus.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+
+  await plus.click();
+  await expect(reset).toHaveText("110%");
+
+  await split.click();
+  await expect(split).toHaveAttribute("aria-pressed", "true");
+});

@@ -1,4 +1,6 @@
 import { useId, type KeyboardEvent } from "react";
+import { LauncherIcon } from "../home/icons";
+import { IconButton } from "../nav/IconButton";
 import { tabDomId, ZOOM_MAX, ZOOM_MIN, type Pane } from "./state";
 import { SIDE, type WorkspaceApi } from "./Workspace";
 
@@ -81,7 +83,7 @@ export function TabBar({ w }: { w: WorkspaceApi }) {
       {!w.narrow && (
         <div className="view-tools">
           <span title={tabs.length < 2 && !w.split ? "탭이 둘 이상일 때 나눌 수 있습니다" : undefined}>
-            <button type="button" className="small" aria-pressed={w.split} disabled={tabs.length < 2 && !w.split} onClick={w.toggleSplit}>좌우 분할</button>
+            <IconButton label="좌우 분할" icon={<LauncherIcon id="split" />} pressed={w.split} disabled={tabs.length < 2 && !w.split} onClick={w.toggleSplit} />
           </span>
           {CAN_ZOOM && panes.map((p) => {
             const name = w.split ? `${SIDE[p]} 칸 ` : "";
@@ -89,9 +91,9 @@ export function TabBar({ w }: { w: WorkspaceApi }) {
 
             return (
               <div key={p} role="group" aria-label={`${name}배율`} className="zoom-group">
-                <button type="button" className="small" disabled={z <= ZOOM_MIN} onClick={() => w.setZoom(p, z - 10)}>축소</button>
+                <button type="button" className="small" aria-label="축소" disabled={z <= ZOOM_MIN} onClick={() => w.setZoom(p, z - 10)}>−</button>
                 <button type="button" className="small" aria-label={`${name}배율 100%로 되돌리기, 지금 ${z}%`} onClick={() => w.setZoom(p, 100)}>{z}%</button>
-                <button type="button" className="small" disabled={z >= ZOOM_MAX} onClick={() => w.setZoom(p, z + 10)}>확대</button>
+                <button type="button" className="small" aria-label="확대" disabled={z >= ZOOM_MAX} onClick={() => w.setZoom(p, z + 10)}>+</button>
               </div>
             );
           })}

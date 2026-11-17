@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LauncherId } from "./registry";
 
 // 24x24 선 그림. 색은 currentColor, 장식이므로 스크린리더에서 숨긴다.
-const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help", ReactNode> = {
+const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split", ReactNode> = {
   daily: <><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" /><path d="M13 3l4 4v1" /><path d="M12 21l1-4 6-6 3 3-6 6z" /></>,
   search: <><circle cx="11" cy="11" r="6" /><path d="M16 16l4 4" /></>,
   templates: <><rect x="8" y="3" width="12" height="15" rx="2" /><rect x="4" y="7" width="12" height="14" rx="2" strokeDasharray="2 2" /></>,
@@ -19,12 +19,13 @@ const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "che
   download: <><path d="M12 4v11" /><path d="M7.5 11L12 15.5 16.5 11" /><path d="M5 20h14" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   sidebar: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
+  split: <><rect x="3" y="5" width="8" height="14" rx="1.5" /><rect x="13" y="5" width="8" height="14" rx="1.5" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><path d="M12 17h.01" /></>,
   home: <><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-5h4v5" /></>,
   grid: <><rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" /><rect x="4" y="14" width="6" height="6" rx="1.5" /><rect x="14" y="14" width="6" height="6" rx="1.5" /></>,
 };
 
-export function LauncherIcon({ id }: { id: LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" }) {
+export function LauncherIcon({ id }: { id: LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" }) {
   return (
     <svg className="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {DRAWINGS[id]}

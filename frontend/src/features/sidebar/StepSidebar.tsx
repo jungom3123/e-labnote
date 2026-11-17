@@ -8,17 +8,11 @@ type Item = { el: HTMLElement; name: string };
 
 type Mode = "step" | "section";
 
-const KEY = "eln:sidebar-collapsed";
 const INPUTS = 'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable="true"]';
 
-// 접힘은 모든 화면·모든 칸이 같이 쓴다. 숨은 탭도 같은 값을 보게 모듈 저장소로 둔다
-let folded = (() => {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-})();
+// 접힘은 모든 화면·모든 칸이 같이 쓴다. 숨은 탭도 같은 값을 보게 모듈 저장소로 둔다.
+// 늘 접힌 채로 시작하고 저장하지 않는다: 사용자가 펴기를 눌러야 펼쳐진다
+let folded = true;
 
 const subs = new Set<() => void>();
 
@@ -28,17 +22,15 @@ const subscribe = (f: () => void) => {
   return () => { subs.delete(f); };
 };
 
-const toggle = () => {
-  folded = !folded;
-
-  try {
-    localStorage.setItem(KEY, folded ? "1" : "0");
-  } catch {
-    // 저장하지 못해도 이번 화면에서는 접힌다
-  }
-
+const setFolded = (v: boolean) => {
+  folded = v;
   subs.forEach((f) => f());
 };
+
+const toggle = () => setFolded(!folded);
+
+/** 좌우 분할을 하면 펴 둔 사이드바도 접는다. */
+export const foldSidebar = () => { if (!folded) setFolded(true); };
 
 const same = (a: Item[], b: Item[]) => a.length === b.length && a.every((x, i) => x.el === b[i].el && x.name === b[i].name);
 
