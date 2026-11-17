@@ -26,7 +26,7 @@ export function NotificationsPage() {
 
   const groups = new Map<string, Item[]>();
 
-  if (prefs?.grouping === "TIME") groups.set("time", items);
+  if (prefs?.grouping === "TIME") { if (items.length) groups.set("time", items); } // 빈 목록은 묶음이 없다(head가 undefined가 됨)
   else for (const n of items) groups.set(n.group, [...(groups.get(n.group) ?? []), n]);
   const unread = items.filter((n) => !n.read).length;
 
