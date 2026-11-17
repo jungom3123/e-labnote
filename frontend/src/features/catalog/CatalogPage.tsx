@@ -1,7 +1,8 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
-import { api, ApiError, JsonBody, newRequestKey } from "../../api/client";
+import { api, JsonBody, newRequestKey } from "../../api/client";
 import { AssetsPanel } from "../assets/AssetsPanel";
 import { ExperimentsPanel } from "../experiments/ExperimentsPanel";
+import { showError } from "../feedback/feedback";
 
 type Material = { id: string; code: string; name: string; supplier_name: string };
 
@@ -33,7 +34,7 @@ function AddForm({ label, fields, onSubmit }: { label: string; fields: [string, 
       await onSubmit(Object.fromEntries(new FormData(form)) as Record<string, string>);
       form.reset();
     } catch (err) {
-      setError(err instanceof ApiError ? Object.values(err.fields ?? {}).join(" ") || err.message : String(err));
+      setError(showError(err));
     }
   }
 

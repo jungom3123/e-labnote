@@ -28,6 +28,8 @@ import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "
 import { screenTitle, TopBar } from "./features/nav/TopBar";
 import { TabBar } from "./features/workspace/TabBar";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
+import { dismiss, snackbar } from "./features/feedback/feedback";
+import { Feedback, Snackbar } from "./features/feedback/FeedbackHost";
 
 type Caps = { policy_version: string; authz_epoch: number; roles: Roles };
 
@@ -48,6 +50,10 @@ function useHash() {
 }
 
 function App() {
+  return <><Feedback /><Gate /></>;
+}
+
+function Gate() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const hash = useHash();
   useEffect(() => {
@@ -68,20 +74,14 @@ function App() {
 function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => void }) {
   // undefined: 읽는 중, null: 못 읽음
   const [caps, setCaps] = useState<Caps | null | undefined>(undefined);
-  const [notice, setNotice] = useState("");
-  const noticeTimer = useRef<number>();
   const capsSeq = useRef(0); // 겹친 다시 읽기에서 늦게 온 옛 응답이 새 값을 덮지 않게
   const noticeSeq = useRef(0); // 안내를 띄운 마지막 누르기
   const [badge, setBadge] = useState<{ unread: number; show_badge: boolean } | null>(null);
   // 홈 그리드와 "모든 화면" 팝오버가 같은 배치를 쓰도록 한 번만 읽는다
   const layout = useHomeLayout();
 
-  // 4초 안내(흐린 타일·탭 한도·탭 새로 고침이 같이 쓴다)
-  const flash = (msg: string) => {
-    clearTimeout(noticeTimer.current);
-    setNotice(msg);
-    noticeTimer.current = window.setTimeout(() => setNotice(""), 4000);
-  };
+  // 4초 안내(흐린 타일·탭 한도·탭 새로 고침이 같이 쓴다) = 스낵바
+  const flash = snackbar;
 
   // 내 것이 아닌 작업 공간 값(로그아웃 없이 끝난 세션이 남긴 것)은 지운다
   useEffect(() => clearWorkspace(me.id), []);
@@ -107,7 +107,6 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   };
 
   useEffect(() => { loadCaps(); }, [hash]);
-  useEffect(() => () => clearTimeout(noticeTimer.current), []);
   useEffect(() => {
     // 화면을 옮길 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
     api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
@@ -126,14 +125,11 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     const why = block(i);
     const n = ++noticeSeq.current;
 
-    clearTimeout(noticeTimer.current);
-    setNotice(why === "mode" ? "검토 전용 모드에서는 열 수 없는 화면입니다." : "접근 권한이 없는 화면입니다.");
-    noticeTimer.current = window.setTimeout(() => setNotice(""), 4000);
+    snackbar(why === "mode" ? "검토 전용 모드에서는 열 수 없는 화면입니다." : "접근 권한이 없는 화면입니다.");
 
     if (why !== "permission" || blockOf(i, reviewOnly, rolesOf(await loadCaps())) || n !== noticeSeq.current) return;
 
-    clearTimeout(noticeTimer.current);
-    setNotice("");
+    dismiss("snack");
     location.hash = i.href;
   }
 
@@ -193,8 +189,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
       )}
       {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} />}
       <Workspace w={ws} render={screenFor} />
-      {/* 흐린 타일 안내(A-46). 늘 있는 알림 영역이라야 화면 읽기 프로그램이 바뀐 글을 읽는다 */}
-      <p role="status" aria-live="polite" className="toast">{notice}</p>
+      <Snackbar />
     </>
   );
 }

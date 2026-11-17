@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { NotificationSettings, type Prefs } from "./NotificationSettings";
+import { showError } from "../feedback/feedback";
 
 type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; title: string | null; display_number: string | null;
@@ -87,7 +88,7 @@ function ResetRequest({ n, onDone }: { n: Item; onDone: () => void }) {
       setLink(await issueResetLink(n.target_id!));
       onDone();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(showError(e));
     } finally {
       setBusy(false);
     }

@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { login, Me } from "./session";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 const box = { display: "grid", gap: 8, maxWidth: 320, margin: "15vh auto", padding: "0 16px" } as const;
 
@@ -61,7 +62,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
         </label>
         {sent && <p role="status">요청을 보냈습니다. 관리자가 재설정 링크를 전달할 때까지 기다리세요.</p>}
         {error && <p role="alert">{error}</p>}
-        <button type="submit" className="primary" disabled={busy}>재설정 요청</button>
+        <LoadingButton type="submit" className="primary" busy={busy}>재설정 요청</LoadingButton>
         <button type="button" onClick={() => switchView(false)}>로그인으로 돌아가기</button>
       </form>
     );
@@ -80,7 +81,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
       </label>
       <label><input type="checkbox" name="review_only" /> 검토 전용으로 로그인(모바일·공용 기기)</label>
       {error && <p role="alert">{error}</p>}
-      <button type="submit" className="primary" disabled={busy}>로그인</button>
+      <LoadingButton type="submit" className="primary" busy={busy}>로그인</LoadingButton>
       <button type="button" className="text" onClick={() => switchView(true)}>암호를 잊었어요</button>
     </form>
   );

@@ -10,6 +10,7 @@ import {
   createComparison, deleteComparison, downloadCsv, getComparison, getPivot, listComparisons, updateComparison,
   type Comparison, type ComparisonRow, type Definition, type Pivot, type PivotColumn,
 } from "./api";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Manual = Definition["manual_rows"][number];
 
@@ -240,7 +241,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
           {canWrite && (
             <>
               <label>표 이름 <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>
-              {own && <button type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</button>}
+              {own && <LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton>}
               {loaded && <button type="button" disabled={!name.trim() || unnamed} onClick={() => save(true)}>다른 이름으로 저장</button>}
               {loaded && own && <button type="button" onClick={() => setAsking(true)}>삭제</button>}
             </>

@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { api, ApiError, newRequestKey, type JsonBody } from "../../api/client";
+import { api, newRequestKey, type JsonBody } from "../../api/client";
+import { showError } from "../feedback/feedback";
 
 export type Item = {
   id: string; name: string; key: string; unit: string; kind: "NUMBER" | "GRADE" | "TEXT"; grade_options: string[];
@@ -20,7 +21,7 @@ export const itemKey = (name: string, unit: string) => `${clientKey(name)}\u001f
 export const asKind = (v: string): Item["kind"] => (v === "GRADE" || v === "TEXT" ? v : "NUMBER");
 export const kindLabel = (i: Item) => (i.kind === "NUMBER" ? "숫자" : i.kind === "TEXT" ? "글자" : `등급: ${i.grade_options.join("/")}`);
 export const splitOptions = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
-export const errorText = (e: Error) => (e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : e.message);
+export const errorText = showError;
 export const itemLabel = (i: Item) => `${i.name} (${i.unit || "단위 없음"})`;
 
 export const searchItems = (q: string, inactive = false) =>

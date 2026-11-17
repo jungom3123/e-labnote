@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import { Bars, Meter, Sparkline, type Level } from "./charts";
 import { useTab } from "../workspace/Workspace";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Status = Level;
 
@@ -173,7 +175,7 @@ const isRunning = (b: Backups | null) => b?.last_job?.status === "QUEUED" || b?.
 
 const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 
-const errorText = (cause: unknown) => (cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause));
+const errorText = showError;
 
 // 색만으로 구분하지 않도록 기호와 문구를 함께 쓴다
 const LABEL: Record<Status, string> = { OK: "✔ 정상", WARN: "▲ 경고", FAILED: "✖ 장애", UNCHECKED: "? 미점검" };
@@ -211,7 +213,7 @@ export function OperationsPage() {
       setJobs(await api.get<Job[]>("/operations/jobs"));
       setBackups(await api.get<Backups>("/operations/backups"));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -347,7 +349,7 @@ export function OperationsPage() {
               </p>
             )}
             <div>
-              <button type="button" className="primary" onClick={() => startBackup(chosen)} disabled={!chosen || running || starting || dash.maintenance}>백업</button>
+              <LoadingButton type="button" className="primary" onClick={() => startBackup(chosen)} disabled={!chosen || running || starting || dash.maintenance}>백업</LoadingButton>
             </div>
             <p role="status" aria-label="백업 진행 상태" style={{ overflowWrap: "anywhere" }}>
               {running ? `백업 진행 중 · ${job?.location}` : job?.status === "FAILED" ? `마지막 백업 작업 실패 · ${job.error_code}` : ""}

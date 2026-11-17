@@ -1,7 +1,8 @@
 import { Hint } from "../nav/Hint";
 import { FormEvent, useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
+import { showError } from "../feedback/feedback";
 
 const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
   ACTIVE: [{ to: "ARCHIVED", label: "보관" }],
@@ -30,8 +31,12 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
     try {
       await fn();
       await reload();
+
+      return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(showError(e));
+
+      return false;
     }
   }
 
@@ -39,7 +44,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
     e.preventDefault();
     const form = e.currentTarget;
     const name = String(new FormData(form).get("name"));
-    run(() => api.post("/folders", { name }, newRequestKey())).then(() => form.reset());
+    run(() => api.post("/folders", { name }, newRequestKey())).then((ok) => { if (ok) form.reset(); });
   }
 
   function addProject(e: FormEvent<HTMLFormElement>) {
@@ -50,7 +55,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
 
     run(() =>
       api.post("/projects", { code: text("code"), name: text("name"), folder_id: text("folder_id") || null, formulation_format: text("formulation_format") || null }, newRequestKey()),
-    ).then(() => form.reset());
+    ).then((ok) => { if (ok) form.reset(); });
   }
 
   const project = projects.find((p) => p.id === selected);
@@ -109,7 +114,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   );
 }
 
-function ProjectDetail({ project, folders, run, isManager }: { project: Project; folders: Folder[]; run: <T>(fn: () => Promise<T>) => Promise<void>; isManager: boolean }) {
+function ProjectDetail({ project, folders, run, isManager }: { project: Project; folders: Folder[]; run: <T>(fn: () => Promise<T>) => Promise<boolean>; isManager: boolean }) {
   const [folderId, setFolderId] = useState(project.folder_id ?? "");
   const [reason, setReason] = useState("");
   const [format, setFormat] = useState(project.formulation_format ?? "");
@@ -183,7 +188,7 @@ function Handover({ projectId }: { projectId: string | null }) {
         { object_type: "note", object_id: row.note_id, to_user_id: String(d.get("to_user_id")), reason: String(d.get("reason")) }, newRequestKey());
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(showError(err));
     }
   }
 

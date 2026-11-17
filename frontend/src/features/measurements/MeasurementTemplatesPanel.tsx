@@ -5,6 +5,7 @@ import {
 } from "./api";
 import type { JsonBody } from "../../api/client";
 import { ItemPicker } from "./ItemPicker";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Run = (fn: () => Promise<void>) => Promise<void>;
 
@@ -79,7 +80,7 @@ function ItemEditor({ item, run, onDone }: { item: Item; run: Run; onDone: () =>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       {item.kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
       <label><input type="checkbox" checked={!active} onChange={(e) => setActive(!e.target.checked)} /> 사용 중지</label>
-      <button className="primary" onClick={save}>저장</button>
+      <LoadingButton className="primary" onClick={save}>저장</LoadingButton>
       <button onClick={onDone}>취소</button>
     </section>
   );
@@ -126,10 +127,10 @@ function ItemCreate({ run }: { run: Run }) {
       {kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
       {dup && <p role="status">같은 이름과 단위의 항목이 이미 있습니다: {dup.name} ({dup.unit || "단위 없음"})</p>}
       {!dup && near.length > 0 && <p role="status">비슷한 항목: {near.map(itemLabel).join(", ")}</p>}
-      <button className="primary" disabled={!key || !!dup}
+      <LoadingButton className="primary" disabled={!key || !!dup}
         onClick={() => run(async () => { await createItem(body, submit.keyFor(JSON.stringify(body))); submit.done(); setName(""); setUnit(""); setOpts(""); })}>
         측정 항목 만들기
-      </button>
+      </LoadingButton>
     </div>
   );
 }
@@ -177,9 +178,9 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
       {canWrite && (
         <div>
           <label>새 측정 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <button className="primary" disabled={!name.trim() || busy} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
+          <LoadingButton className="primary" busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
             측정 템플릿 만들기
-          </button>
+          </LoadingButton>
         </div>
       )}
     </div>
@@ -224,10 +225,10 @@ function VersionEditor({ id, run, busy, onDone }: { id: string; run: Run; onDone
       </ol>
       {retired.length > 0 && <p role="status">사용 중지된 항목은 제거해야 저장할 수 있습니다: {retired.map((r) => r.name).join(", ")}</p>}
       <ItemPicker taken={ids} onPick={(i) => setRows([...rows, i])} onCreated={() => run(async () => undefined)} />
-      <button className="primary" disabled={busy || retired.length > 0}
+      <LoadingButton className="primary" disabled={busy || retired.length > 0}
         onClick={() => run(async () => { await addVersion(id, ids, submit.keyFor(ids.join(","))); submit.done(); onDone(); })}>
         버전 저장
-      </button>
+      </LoadingButton>
       <button onClick={onDone}>취소</button>
     </section>
   );

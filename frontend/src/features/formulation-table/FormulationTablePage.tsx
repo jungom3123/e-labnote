@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, newRequestKey } from "../../api/client";
+import { newRequestKey } from "../../api/client";
 import { useSubmitKey } from "../measurements/api";
 import { listProjects, Project } from "../projects/api";
 import {
@@ -9,8 +9,10 @@ import { MaterialCombobox } from "./MaterialCombobox";
 import { Hint } from "../nav/Hint";
 import { startFormulationDrag } from "../workspace/formulationDrag";
 import { useTab } from "../workspace/Workspace";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
-const message = (cause: unknown) => (cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause));
+const message = showError;
 
 type Run = <T>(fn: () => Promise<T>, done?: (r: T) => string) => Promise<boolean>;
 
@@ -174,7 +176,7 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, o
           <label>{mode === "edit" ? "배합표 이름" : "새 배합표 이름"} <input value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label>역할(선택) <input value={f.role} maxLength={50} placeholder="상도·하도" onChange={(e) => setF({ ...f, role: e.target.value })} /></label>
           {mode !== "edit" && <label>표 약어 <input value={f.code} maxLength={10} placeholder="영문·숫자 10자 이내" onChange={(e) => setF({ ...f, code: e.target.value })} /></label>}
-          <button className="primary" disabled={working || !f.name.trim() || (mode !== "edit" && !f.code.trim())} onClick={go}>{mode === "edit" ? "저장" : "만들기"}</button>
+          <LoadingButton className="primary" busy={working} disabled={!f.name.trim() || (mode !== "edit" && !f.code.trim())} onClick={go}>{mode === "edit" ? "저장" : "만들기"}</LoadingButton>
           <button disabled={working} onClick={() => setMode(null)}>취소</button>
         </>
       )}
@@ -412,7 +414,7 @@ function PastePanel({ table, onDone }: { table: Table; onDone: (notice: string) 
           {errors.length > 0 && (
             <label><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} /> 오류 행 {errors.length}개를 건너뛰고 등록</label>
           )}
-          <button className="primary" disabled={errors.length > 0 && !skip} onClick={commit}>등록</button>
+          <LoadingButton className="primary" disabled={errors.length > 0 && !skip} onClick={commit}>등록</LoadingButton>
         </section>
       )}
       {error && <p role="alert">{error}</p>}

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { createNote, listReports, ReportRow, resumeReturned } from "../daily-notes/api";
 import { useSubmitKey } from "../measurements/api";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
 
@@ -31,7 +33,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         setError("");
         setAuthors((a) => new Map([...a, ...r.map((x): [string, string] => [x.author.id, x.author.display_name])]));
       },
-      (e) => { if (live) { setRows([]); setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : "보고서 목록을 불러오지 못했습니다."); } },
+      (e) => { if (live) { setRows([]); setError(showError(e)); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -48,7 +50,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
 
       // 서버가 답한 실패는 새 요청으로, 응답을 못 받은 실패는 같은 키로 다시 보낸다
       if (e instanceof ApiError) create.done();
-      setError(e instanceof ApiError ? e.fields.initials ?? e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -57,7 +59,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       await resumeReturned(noteId);
       location.hash = `#/reports/${noteId}`;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -67,7 +69,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
     <main className="page">
       <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
         <h1 style={{ margin: 0 }}>보고서</h1>
-        {canWrite && <button className="primary" onClick={add}>새 보고서</button>}
+        {canWrite && <LoadingButton className="primary" onClick={add}>새 보고서</LoadingButton>}
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
         <label>검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>

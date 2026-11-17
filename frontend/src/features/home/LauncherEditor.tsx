@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { ApiError } from "../../api/client";
 import { LauncherIcon } from "./icons";
 import { LockMark, TileLabel } from "./LauncherGrid";
 import { DEFAULT_LAYOUT, LAUNCHER, orderedItems, type Block, type Layout, type LauncherId, type LauncherItem } from "./registry";
+import { showError } from "../feedback/feedback";
 
 type Props = { layout: Layout; block: (i: LauncherItem) => Block; onSave: (l: Layout) => Promise<Layout>; onExit: (message: string) => void };
 
@@ -209,7 +209,7 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
       await onSave({ order: current.current, hidden: [] });
       onExit("홈 아이콘 순서를 저장했습니다.");
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : "저장하지 못했습니다. 다시 시도하세요.");
+      setError(showError(e));
       setBusy(false);
     }
   }

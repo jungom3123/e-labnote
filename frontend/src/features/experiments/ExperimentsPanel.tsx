@@ -1,12 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
-import { ApiError } from "../../api/client";
 import { useSubmitKey } from "../measurements/api";
 import { listProjects, Project } from "../projects/api";
 import { createExperiment, ExperimentSummary, listExperiments } from "./api";
 import { ExperimentCombobox, expNo } from "./ExperimentCombobox";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-const errText = (e: Error) => (e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : "요청을 처리하지 못했습니다.");
 
 export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -45,7 +45,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
       submit.done();
       location.hash = `#/experiments/${r.id}`;
     } catch (err) {
-      setError(err instanceof Error ? errText(err) : "요청을 처리하지 못했습니다.");
+      setError(showError(err));
     } finally {
       setBusy(false);
     }
@@ -89,7 +89,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
           <label>실험일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required /></label>
           <label>제목(선택) <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} /></label>
           <ExperimentCombobox label="이전 실험에서 불러오기(선택)" onPick={setSource} />
-          <button type="submit" className="primary" disabled={busy || !projectId}>만들기</button>
+          <LoadingButton type="submit" className="primary" busy={busy} disabled={!projectId}>만들기</LoadingButton>
           {error && <span role="alert">{error}</span>}
         </form>
       )}

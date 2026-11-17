@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
+import { showError } from "../feedback/feedback";
 
 export type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
 
@@ -19,7 +20,7 @@ export function NotificationSettings({ prefs, onSaved, primary }: { prefs: Prefs
       onSaved(await api.put<Prefs>("/notifications/preferences", draft, newRequestKey()));
       setDone("알림 설정을 저장했습니다.");
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+      setError(showError(e));
     }
   }
 

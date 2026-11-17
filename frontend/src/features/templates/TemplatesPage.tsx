@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import type { LegacyBody } from "../body/doc";
 import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Template = { id: string; name: string; active: boolean; is_default: boolean; latest_version_no: number | null };
 
@@ -28,8 +30,12 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
     try {
       await fn();
       await reload();
+
+      return true;
     } catch (e) {
-      setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
+      setError(showError(e));
+
+      return false;
     } finally {
       setBusy(false);
     }
@@ -66,9 +72,9 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
       </ul>
       <div>
         <label>새 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <button className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then(() => setName(""))}>
+        <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
           템플릿 만들기
-        </button>
+        </LoadingButton>
       </div>
       {error && <p role="alert">{error}</p>}
       <MeasurementTemplatesPanel canWrite={canWrite} />
@@ -106,7 +112,7 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => void
       ))}
       <div>
         <button onClick={() => setFields([...fields, { label: "", type: "text" }])}>입력 항목 추가</button>
-        <button className="primary" onClick={save}>버전 저장</button>
+        <LoadingButton className="primary" onClick={save}>버전 저장</LoadingButton>
         <button onClick={onCancel}>취소</button>
       </div>
     </section>

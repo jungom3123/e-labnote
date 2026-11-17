@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, ApiError } from "../../api/client";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 /** 토큰은 URL 해시(#/reset-password?uid=…&token=…)에만 있어 서버 로그·Referer로 새지 않는다. 처음 한 번만 읽는다. */
 function readLink() {
@@ -62,7 +63,7 @@ export function ResetPasswordPage() {
         <input name="confirm" type="password" autoComplete="new-password" required style={{ display: "block", width: "100%" }} />
       </label>
       {error && <p role="alert">{error}</p>}
-      <button type="submit" className="primary" disabled={busy}>암호 설정</button>
+      <LoadingButton type="submit" className="primary" busy={busy}>암호 설정</LoadingButton>
     </form>
   );
 }

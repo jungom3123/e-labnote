@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../api/client";
+import { api } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
+import { showError } from "../feedback/feedback";
 
 type Event = { id: string; at: string; actor_name: string | null; action: string; resource_type: string; resource_id: string; reason: string };
 
@@ -18,7 +19,7 @@ export function AuditPage() {
     setError("");
     api.get<{ items: Event[] }>(`/audit-events${scope ? `?project_id=${scope}` : ""}`).then(
       (r) => setEvents(r.items),
-      (e) => { setEvents([]); setError(e instanceof ApiError ? e.message : String(e)); },
+      (e) => { setEvents([]); setError(showError(e)); },
     );
   }, [scope]);
 

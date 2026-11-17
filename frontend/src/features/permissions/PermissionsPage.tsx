@@ -2,6 +2,8 @@ import { Hint } from "../nav/Hint";
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type UserRow = {
   id: string; login_name: string; display_name: string; is_active: boolean; authz_epoch: number;
@@ -12,8 +14,7 @@ type RolesView = { policy_version: string; users: UserRow[] };
 
 const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙습니다(예: HGD-261111-1).";
 
-const errorText = (cause: unknown) =>
-  cause instanceof ApiError ? [cause.message, ...Object.values(cause.fields)].join(" ") : String(cause);
+const errorText = showError;
 
 /** 역할 화면(T35): Manager는 독립 역할, Author와 Approver는 계정마다 하나만 갖는다(모두 시스템 전체). 권한은 서버가 매 요청 검사한다. */
 export function PermissionsPage() {
@@ -145,7 +146,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
           <div className="actions">
             <div className="group"><button type="button" className="danger" aria-label={`${name} 비활성화`} onClick={() => onDeactivate(offReason)} disabled={!offReason.trim() || deactivating}>비활성화</button></div>
             <div className="group"><button type="button" aria-label={`${name} 재설정 링크 발급`} onClick={onIssue} disabled={issuing}>재설정 링크 발급</button></div>
-            <button className="primary" aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</button>
+            <LoadingButton className="primary" aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</LoadingButton>
           </div>
         </>
       )}
@@ -196,7 +197,7 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
           이니셜 <input aria-label="이니셜" autoComplete="off" maxLength={5} value={initials} onChange={(e) => setInitials(e.target.value.toUpperCase())} />
           <small className="caption" style={{ display: "block" }}>{INITIALS_HELP}</small>
         </label>
-        <button className="primary" type="submit" disabled={busy || !login.trim() || !display.trim()}>계정 추가</button>
+        <LoadingButton className="primary" type="submit" busy={busy} disabled={!login.trim() || !display.trim()}>계정 추가</LoadingButton>
       </form>
       {link && (
         <>
@@ -224,7 +225,7 @@ function InitialsField({ user, initials, reason, onSaved }: { user: UserRow; ini
       await onSaved();
     } catch (e) {
       setKey(newRequestKey());
-      setError(e instanceof ApiError ? e.fields.initials ?? errorText(e) : String(e));
+      setError(errorText(e));
     }
   }
 
