@@ -52,7 +52,7 @@ export function RecentNotifications() {
 
   return (
     <section className="panel recent" aria-labelledby="recent-title" data-section="최근 알림">
-      <h2 id="recent-title">최근 알림</h2>
+      <h2 id="recent-title" data-coach="안 읽은 알림이 여기에 모입니다.">최근 알림</h2>
       {failed ? (
         <div className="stack">
           <p role="alert">알림을 불러오지 못했습니다.</p>

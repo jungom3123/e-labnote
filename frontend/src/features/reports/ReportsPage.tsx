@@ -70,11 +70,11 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   return (
     <main className="page">
       <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0 }}>보고서</h1>
-        {canWrite && <LoadingButton className="primary" onClick={add}>새 보고서</LoadingButton>}
+        <h1 style={{ margin: 0 }} data-coach="보고서 목록입니다.">보고서</h1>
+        {canWrite && <LoadingButton className="primary" data-coach="새 보고서를 시작합니다." onClick={add}>새 보고서</LoadingButton>}
       </div>
       <div data-section="찾기" style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
-        <label>검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
+        <label data-coach="제목·번호·본문으로 찾습니다.">검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
         <label>
           작성자
           <select value={authorId} onChange={(e) => setAuthorId(e.target.value)}>

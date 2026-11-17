@@ -71,7 +71,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   return (
     <main className="page">
       <div>
-        <h1>프로젝트 관리하기</h1>
+        <h1 data-coach="프로젝트와 담당자를 관리합니다.">프로젝트 관리하기</h1>
         <nav aria-label="프로젝트 폴더" data-step="프로젝트 목록">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);

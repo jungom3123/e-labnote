@@ -80,7 +80,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
 
   return (
     <main className="page">
-      <h1>배합표 정리하기</h1>
+      <h1 data-coach="프로젝트별 배합표를 정리합니다.">배합표 정리하기</h1>
       <label data-step="프로젝트·배합표 고르기">
         프로젝트
         <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>

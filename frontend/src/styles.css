@@ -509,3 +509,19 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .splitter-buttons { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; gap: var(--space-xs); z-index: 2; }
 .splitter-buttons button { min-height: 24px; width: 24px; min-width: 24px; padding: 0; line-height: 1; }
 body[data-dragging] { user-select: none; cursor: grabbing; }
+
+/* ---- 사용 방법 코치마크(T42, D-47): 화면 전체를 덮는 투명한 창. 어둡게 하는 배경은 CoachMarks가 radial-gradient로 넣는다. 전환 없음 ---- */
+.coach-start { display: flex; align-items: center; gap: var(--space-md); margin: auto var(--space-md) var(--space-md); flex: none; }
+.coach-start svg { width: 24px; height: 24px; flex: none; }
+.step-sidebar[data-folded] .coach-start { margin: auto auto var(--space-md); padding: 0; width: 40px; justify-content: center; }
+.step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+dialog.coach { inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: transparent; color: var(--c-text); overflow: visible; }
+dialog.coach::backdrop { background: transparent; }
+.coach-tip { position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: var(--space-12) var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
+.coach-controls { position: fixed; right: 24px; bottom: 24px; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-md) var(--space-12); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
+.coach-count { font-size: 14px; font-weight: 600; color: var(--c-text-sub); min-width: 3.5em; text-align: center; }
+h1[data-coach] { width: fit-content; max-width: 100%; }
+@container (max-width: 767px) {
+  .coach-start, .step-sidebar[data-folded] .coach-start { position: sticky; right: 0; margin: 0 0 0 auto; width: 44px; min-height: 44px; padding: 0; justify-content: center; border: 0; border-left: 1px solid var(--c-line); border-radius: 0; }
+  .coach-label, .step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

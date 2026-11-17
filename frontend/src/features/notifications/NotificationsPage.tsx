@@ -32,10 +32,10 @@ export function NotificationsPage() {
 
   return (
     <main className="page">
-      <h1>알림 보기</h1>
+      <h1 data-coach="받은 알림을 모아 봅니다.">알림 보기</h1>
       <p>
         안 읽은 알림 {unread}건{" "}
-        {unread > 0 && <button onClick={() => markRead()}>모두 읽음</button>}
+        {unread > 0 && <button data-coach="안 읽은 알림을 한 번에 읽음으로 바꿉니다." onClick={() => markRead()}>모두 읽음</button>}
       </p>
       {prefs && (
         <details className="panel" data-section="알림 설정">
