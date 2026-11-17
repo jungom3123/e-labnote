@@ -650,3 +650,14 @@ AT-149~AT-167은 T38~T42(플랫 디자인·화면 공통 UX, [T38~T42 명세](..
 
 | 날짜 | 작업 | 영역 | 편차 |
 |---|---|---|---|
+| 2026-11-17 | T38 | 대비 | 코드 계산(`tokens.test.ts`)이 3.2 표 값과 같다(보조 글자 6.80, 포인트 6.32, 위험 6.65, 글자 / 선·면 12.42, 입력 테두리 ≥ 3). 값 편차 없음 |
+| 2026-11-17 | T38 | 표시 주석 | AT-149가 "T37 표 칸 색 블록"을 가르도록 `styles.css`에 `/* T37-COLORS:BEGIN */`·`/* T37-COLORS:END */` 주석을 더했다. 그 안의 hex·`border-width`는 그대로 |
+| 2026-11-17 | T38 | `Hint` | 설명 상자는 늘 DOM에 두고 `hidden`만 바꾼다(닫혀 있어도 `aria-describedby`로 읽힘). 위치는 `computePosition`(`fixed`, `offset(6)`·`flip`·`shift(8)`)을 열릴 때 한 번 계산. 375px에서 화면 안임을 AT-153이 확인, **320px은 따로 확인하지 않았다**. 마우스가 나가면 포커스가 남아 있어도 닫힌다(포커스를 다시 받으면 열림) |
+| 2026-11-17 | T38 | 버튼 배치 | 보고서 편집(`NoteCard`)은 명세대로 주요 `제출`이 `.actions`의 직계 자식이다. 실험 화면은 `Hint`와 함께 쓰려고 주요 `제출`이 `.group` 안에 있다(`.page-head .actions .primary`). 실험의 `이전 실험에서 불러오기`는 버튼이 아니라 입력칸(콤보박스)이라 보조 `.group`에 넣었고, 화면 머리로 올라가며 이 입력칸이 제목 입력칸보다 앞(DOM 순서)이 되었다 |
+| 2026-11-17 | T38 | `LockedCard` | 제출·반려·확정 카드는 머리줄을 바꾸지 않고 `다시 작성`·`정정 시작`에 `primary`만 붙였다(원래 동작이 하나뿐이라 묶음이 필요 없다) |
+| 2026-11-17 | T38 | 휴대폰 보호 규칙 | `nowrap` 버튼 줄이 320px에서 열을 밀어 `reflow.spec.ts`(`#/permissions`)가 깨졌다. 권한 화면의 저장·재설정 링크 발급·비활성화 줄을 `.actions`로 바꾸고(위험 `비활성화` 분리, `저장` 맨 오른쪽), 같은 종류의 재발을 막으려고 `.page > * { min-width: 0 }` 한 줄을 더했다. 아직 `.actions`로 바꾸지 않은 `display: flex; gap: 8` 줄은 이 규칙 때문에 넘치는 대신 버튼 글자가 줄임표로 잘릴 수 있다 |
+| 2026-11-17 | T38 | `rg` 목록 | `rg "style=\{\{[^}]*gap: 8" src` 38곳(입력칸이 섞인 줄 대부분). **바꾼 곳**: `NoteHistoryPage`(복사 묶음·후속 기록 줄), `NoteCard`(머리줄), `ExperimentDetailPage`(머리), `ReviewInbox`, `PermissionsPage`(저장·재설정·비활성화). 나머지는 입력·라벨 줄이거나 버튼 한두 개라 그대로 둔다 → T39 이후 화면을 고칠 때 함께 정리. `rg "<small>"` 중 두 문장 이상이거나 한 줄을 넘는 안내 4곳(`ComparisonPage` 요약 설명, `FormulationTablePage` 끌어놓기 안내, `PermissionsPage` 역할 설명, `ProjectsPage` 인계 설명)과 `NoteHistoryPage` 2곳(링크 권한, 복제의 실험번호·가져올 항목)을 `Hint`로 옮겼다. 상태·건수 같은 짧은 `<small>`은 그대로 |
+| 2026-11-17 | T38 | 인라인 색 | `var(--color-…, #…)` 같은 인라인 색을 `--c-*`로 바꿨다(`ComparisonPage`·`ExperimentCombobox`·`FormulationEntry`·`FormulationPicker`·`MaterialCombobox`·`charts.tsx`·`formulationDrag.ts`). 목록 상자(listbox) 테두리는 선·면색이 아니라 입력 테두리색. `HomePage`의 인라인 `borderRadius: 0`도 `main.tsx`와 함께 지웠다(명세는 `main.tsx`만 적음). `features/clipboard/copy.ts`의 캔버스 색(`#ffffff`·`#191f28`)은 복사하는 이미지의 색이라 화면 토큰이 아니어서 그대로 둔다(AT-149는 `.tsx`만 검사) |
+| 2026-11-17 | T38 | e2e 갱신 | 이름이 바뀐 버튼 때문에 고친 e2e는 4개(`note-copy`·`experiment-page`·`experiment-results`·`formulation-drop`). 명세가 적은 `autosave`·`report-page`는 정규식·`제출` 이름이 그대로 맞아 바꾸지 않았다 |
+| 2026-11-17 | T38 | 시험 격리 | 새 `flat-design.spec.ts`가 노트 열람용 제출 노트를 만들려고 `e2e-member`를 Approver로 올렸다가, 같은 DB를 쓰는 뒤 시험(`formulation-page`)이 깨졌다. 제출 직후 Author로 되돌린다 |
+| 2026-11-17 | T38 | 시험 범위 | AT-150의 `.dialog`는 보고서 제출 창 하나로 확인(`dialog.modal`은 T40에서 생김). Chromium 밖과 320px `Hint`는 시험하지 않았다 |

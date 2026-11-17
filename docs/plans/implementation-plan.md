@@ -584,10 +584,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **경로(프론트):** `DESIGN.md`(다시 씀), `frontend/src/styles.css`, 새 `frontend/src/features/nav/Hint.tsx`, `features/history/NoteHistoryPage.tsx`, `features/daily-notes/NoteCard.tsx`, `features/experiments/ExperimentDetailPage.tsx`, `features/reviews/ReviewInbox.tsx`, `main.tsx`, 그 밖 버튼 줄·긴 설명이 있는 화면
 - **인터페이스:** 색 변수 11개(`--c-bg`·`--c-text`·`--c-line`·`--c-point`·`--c-danger` + 파생 6개), 버튼 클래스 `primary`·`text`·`danger`·`danger primary`, 배치 클래스 `.actions`·`.group`, `Hint({ text, id? })`
 - **시험 파일:** 새 vitest `frontend/src/design/tokens.test.ts`(AT-149), 새 e2e `frontend/tests/e2e/flat-design.spec.ts`(AT-150~AT-153), `reflow.spec.ts` 회귀, 이름이 바뀐 버튼을 쓰는 e2e 갱신
-- [ ] 시험: 5색·대비 계산·그림자 0건; 화면의 계산된 그림자·배경; 버튼 위계·12px/24px 간격·주요 버튼 하나; 휴대폰에서 버튼 한 줄; 설명 툴팁(포커스·Esc·hover)
-- [ ] 구현: 토큰 교체·옛 변수 삭제, `.panel` 등 상자 → 위 선, 버튼 5종·`nowrap`, `.actions`·`.group`, `Hint`, 명세 3.7의 화면, `DESIGN.md`
-- [ ] 검증: `(cd frontend && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e) && git diff --stat backend/`
-- [ ] 커밋: `feat: flat five-color design system and button hierarchy (T38, A-107)`
+- [x] 시험: 5색·대비 계산·그림자 0건; 화면의 계산된 그림자·배경; 버튼 위계·12px/24px 간격·주요 버튼 하나; 휴대폰에서 버튼 한 줄; 설명 툴팁(포커스·Esc·hover)
+- [x] 구현: 토큰 교체·옛 변수 삭제, `.panel` 등 상자 → 위 선, 버튼 5종·`nowrap`, `.actions`·`.group`, `Hint`, 명세 3.7의 화면, `DESIGN.md`
+- [x] 검증: `(cd frontend && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e) && git diff --stat backend/`
+- [x] 커밋: `feat: flat five-color design system and button hierarchy (T38, A-107)`
+
+> **T38 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(표시 주석 `T37-COLORS`, 실험 화면 주요 버튼은 `.group` 안, `.page > * { min-width: 0 }` 보호 규칙, 권한 화면 버튼 줄 `.actions`, 긴 설명 4곳 `Hint`, 시험이 바꾼 구성원 역할 되돌림 등). 시험 결과(SQLite, 2026-11-17): 프론트 typecheck·lint 오류 0, vitest 29 passed(새 `tokens.test.ts` 6), e2e 전체 92 passed·0 failed·0 skipped(새 `flat-design.spec.ts` 4), `git diff --stat main -- backend/` 비어 있음(백엔드 변경 없음)
 
 #### T39. 공통 피드백(오류 배너·로딩 버튼·완료 화면)
 
