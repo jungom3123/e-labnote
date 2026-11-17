@@ -103,7 +103,14 @@ test("내보내기 실패는 배너, 취소·Esc는 확인을 멈추고, 일부 
     return r.fulfill({ json: { data: job } });
   });
 
-  await page.route("**/api/v1/exports", (r) => r.request().method() === "POST" ? r.fulfill({ status: 201, json: { data: { id: "fake" } } }) : r.continue());
+  let postDelay = 0;
+
+  await page.route("**/api/v1/exports", async (r) => {
+    if (r.request().method() !== "POST") return r.continue();
+
+    await new Promise((res) => setTimeout(res, postDelay));
+    await r.fulfill({ status: 201, json: { data: { id: "fake" } } }).catch(() => {});
+  });
 
   await page.goto(`/#/notes/${created.note_id}`);
   const open = page.getByRole("button", { name: "내보내기" });
@@ -146,4 +153,15 @@ test("내보내기 실패는 배너, 취소·Esc는 확인을 멈추고, 일부 
   await save.click();
   await expect(page.getByText("저장되었습니다. 일부 항목은 빠졌습니다.")).toBeVisible();
   await expect(dialog).toBeHidden();
+
+  // 만들기 요청이 가는 중 취소 → 첫 상태 요청도 보내지 않는다
+  job = { ...job, status: "RUNNING", complete: undefined };
+  postDelay = 800;
+  const before = polls;
+  await open.click();
+  await save.click();
+  await dialog.getByRole("button", { name: "취소" }).click();
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(1800);
+  expect(polls).toBe(before);
 });

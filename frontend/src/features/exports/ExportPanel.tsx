@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { banner, showError, snackbar } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
@@ -15,6 +15,9 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
   const dialog = useRef<HTMLDialogElement>(null);
   const run = useRef(0); // 창을 닫거나 새로 저장하면 올라가서 묵은 확인 반복이 멈춘다
   const [history, setHistory] = useState(false);
+  const downOnBackdrop = useRef(false); // 안에서 눌러 끌어 밖에서 놓는 것은 닫지 않는다
+
+  useEffect(() => () => { run.current += 1; }, []); // 창이 열린 채 화면을 떠나도 확인을 멈춘다
 
   async function save() {
     const mine = ++run.current;
@@ -23,6 +26,8 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
       const { id } = await api.post<{ id: string }>("/exports", {
         scope_type: scopeType, scope_id: scopeId, include_attachments: true, include_history: history,
       }, newRequestKey());
+
+      if (run.current !== mine) return;
 
       let job = await api.get<ExportJob>(`/exports/${id}`);
 
@@ -59,7 +64,7 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
   return (
     <>
       <IconButton label="내보내기" icon={<LauncherIcon id="download" />} popup="dialog" onClick={() => { setHistory(false); dialog.current?.showModal(); }} />
-      <dialog ref={dialog} className="modal" aria-label="내보내기" onClose={() => { run.current += 1; }} onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
+      <dialog ref={dialog} className="modal" aria-label="내보내기" onClose={() => { run.current += 1; }} onMouseDown={(e) => { downOnBackdrop.current = e.target === dialog.current; }} onClick={(e) => { if (downOnBackdrop.current && e.target === dialog.current) dialog.current?.close(); }}>
         <div className="modal-body">
           <label><input type="checkbox" autoFocus checked={history} onChange={(e) => setHistory(e.target.checked)} /> 모든 개정본을 함께</label>
         </div>

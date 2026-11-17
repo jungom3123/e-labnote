@@ -16,7 +16,9 @@ const kst = (iso: string) => `${new Date(iso).toLocaleString("sv-SE", { timeZone
 
 /** 노트 의견: 오래된 것부터 쌓이는 SNS식 스레드. 맨 아래에 입력칸(A-111). */
 export function CommentThread({ noteId, userId, userName, revisions }: { noteId: string; userId: string; userName: string; revisions: Revision[] }) {
-  const [items, setItems] = useState<CommentRow[]>([]);
+  const [items, setItems] = useState<CommentRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const sent = useRef(false);
   const [text, setText] = useState("");
   const [target, setTarget] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -25,10 +27,17 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   const [error, setError] = useState("");
   const list = useRef<HTMLOListElement>(null);
 
-  const reload = () => api.get<CommentRow[]>(`/notes/${noteId}/comments`).then(setItems, () => setItems([]));
+  const reload = () => api.get<CommentRow[]>(`/notes/${noteId}/comments`).then((rows) => { setItems(rows); setFailed(false); }, (e) => { setFailed(true); showError(e); });
   useEffect(() => {
     reload();
   }, [noteId]);
+
+  useEffect(() => {
+    if (!sent.current) return;
+
+    sent.current = false;
+    list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
+  }, [items]);
 
   async function run<T>(fn: () => Promise<T>) {
     setError("");
@@ -50,9 +59,9 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   return (
     <section aria-label="의견" className="panel">
       <h2 style={{ margin: 0 }}>의견 <Hint text="확정 본문과 별도로 남습니다." /></h2>
-      {items.length === 0 && <p style={{ margin: 0 }}>아직 의견이 없습니다.</p>}
+      {items?.length === 0 && !failed && <p style={{ margin: 0 }}>아직 의견이 없습니다.</p>}
       <ol className="comments" aria-label="의견 목록" ref={list}>
-        {items.map((c) => (
+        {(items ?? []).map((c) => (
           <li key={c.id}>
             <span className="avatar" aria-hidden="true">{initials(c.author_name)}</span>
             <div className="comment-body">
@@ -77,7 +86,7 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
               )}
               <div className="comment-actions">
                 {c.author_id === userId && !c.withdrawn && <button className="small text" onClick={() => { setEditing(c.id); setEditText(c.text ?? ""); }}>수정</button>}
-                <button className="small text" onClick={async () => setHistoryOf({ id: c.id, rows: await api.get(`/comments/${c.id}/revisions`) })}>이력</button>
+                <button className="small text" onClick={() => api.get<{ version: number; text: string }[]>(`/comments/${c.id}/revisions`).then((rows) => setHistoryOf({ id: c.id, rows }), showError)}>이력</button>
                 {c.author_id === userId && !c.withdrawn && (
                   <button className="small text danger" style={{ marginLeft: 12 }} onClick={() => run(() => api.post(`/comments/${c.id}/withdraw`, {}, newRequestKey()))}>철회</button>
                 )}
@@ -100,11 +109,10 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
                 {revisions.map((r) => <option key={r.id} value={r.id}>v{r.revision_no}</option>)}
               </select>
             </label>
-            <LoadingButton className="primary" disabled={!text.trim()} onClick={() => run(() => api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey())).then((ok) => {
+            <LoadingButton className="primary" disabled={!text.trim()} onClick={() => run(async () => { await api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey()); sent.current = true; }).then((ok) => {
               if (!ok) return;
 
               setText("");
-              list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
             })}>
               의견 남기기
             </LoadingButton>
