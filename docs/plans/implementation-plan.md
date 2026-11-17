@@ -597,10 +597,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **경로(프론트):** 새 폴더 `frontend/src/features/feedback/`(`feedback.ts`·`Feedback.tsx`·`LoadingButton.tsx`·`feedback.test.ts`), `main.tsx`, `features/workspace/Workspace.tsx`(`hasUnsavedInput`), `styles.css`, `ApiError`를 잡는 화면과 `primary` 버튼이 있는 화면
 - **인터페이스:** `isFieldError(e)`, `showError(e): string`, `banner(msg)`, `snackbar(msg)`, `celebrate(msg)`, `LoadingButton({ busy?, onClick → Promise })`, `hasUnsavedInput(): boolean`
 - **시험 파일:** vitest `features/feedback/feedback.test.ts`(AT-154), 새 e2e `frontend/tests/e2e/feedback.spec.ts`(AT-155~AT-157), `getByRole("alert")`를 쓰는 e2e 9개·`review.spec.ts`·`mobile-review.spec.ts` 회귀
-- [ ] 시험: 오류 분류; 배너·새로고침·탭 유지·확인 창; 로딩 버튼(요청 1번); 완료 화면 3초·동작 줄이기
-- [ ] 구현: 피드백 모듈·`Feedback` 마운트, 토스트 이전, 화면의 `catch` 한 줄 교체, 버튼 교체, `celebrate` 세 곳
-- [ ] 검증: T38과 같음
-- [ ] 커밋: `feat: error banner, loading buttons and completion screen (T39)`
+- [x] 시험: 오류 분류; 배너·새로고침·탭 유지·확인 창; 로딩 버튼(요청 1번); 완료 화면 3초·동작 줄이기
+- [x] 구현: 피드백 모듈·`Feedback` 마운트, 토스트 이전, 화면의 `catch` 한 줄 교체, 버튼 교체, `celebrate` 세 곳
+- [x] 검증: T38과 같음
+- [x] 커밋: `feat: error banner, loading buttons and completion screen (T39)`
+
+> **T39 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(`Feedback.tsx` → `FeedbackHost.tsx` 파일 이름, 스낵바 `Snackbar`는 로그인한 화면에만, 충돌 안내 인라인 예외, 실패 뒤 입력 유지, 로딩 버튼을 바꾸지 않은 곳 등). 시험 결과(SQLite, 2026-11-17): 프론트 typecheck·lint 오류 0, vitest 40 passed(새 `feedback.test.ts` 11), e2e 전체 97 passed·0 failed·0 skipped(새 `feedback.spec.ts` 4), `git diff --stat feat/t38-flat-design -- backend/` 비어 있음(백엔드 변경 없음)
 
 #### T40. 런처 전환·내보내기 창·의견 스레드
 
