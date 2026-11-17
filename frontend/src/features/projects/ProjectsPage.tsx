@@ -72,7 +72,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
     <main className="page">
       <div>
         <h1>프로젝트 관리하기</h1>
-        <nav aria-label="프로젝트 폴더">
+        <nav aria-label="프로젝트 폴더" data-step="프로젝트 목록">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);
 
@@ -98,9 +98,9 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
               <LoadingButton type="submit" busy={busy}>폴더 추가</LoadingButton>
             </form>
             <hr />
-            <form onSubmit={addProject} style={{ display: "grid", gap: 8 }}>
-              <label>프로젝트 코드 <input name="code" required maxLength={50} /></label>
-              <label>프로젝트 이름 <input name="name" required maxLength={200} /></label>
+            <form onSubmit={addProject} data-step="새 프로젝트" style={{ display: "grid", gap: 8 }}>
+              <label>프로젝트 코드 <input data-required name="code" required maxLength={50} /></label>
+              <label>프로젝트 이름 <input data-required name="name" required maxLength={200} /></label>
               <label>
                 생성 위치
                 <select name="folder_id" defaultValue="">
@@ -127,7 +127,7 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
   const [format, setFormat] = useState(project.formulation_format ?? "");
 
   return (
-    <section aria-label="프로젝트 상세" style={{ display: "grid", gap: 8, alignContent: "start" }}>
+    <section aria-label="프로젝트 상세" data-step="프로젝트 상세" style={{ display: "grid", gap: 8, alignContent: "start" }}>
       <h2>{project.name}</h2>
       <p>코드 {project.code} · 상태 {STATUS_LABEL[project.status]}</p>
       <div>
@@ -202,7 +202,7 @@ function Handover({ projectId }: { projectId: string | null }) {
   if (!view) return null;
 
   return (
-    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
+    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
       <h3>{projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}</h3>
       <p><Hint text="작성 중인 노트를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다." /></p>
       {view.notes.length === 0 && <p>작성 중인 노트가 없습니다.</p>}
@@ -216,7 +216,7 @@ function Handover({ projectId }: { projectId: string | null }) {
               {view.candidates.filter((c) => c.id !== n.responsible.id).map((c) => <option key={c.id} value={c.id}>{c.display_name}</option>)}
             </select>
           </label>
-          <label>인계 사유 <input name="reason" required /></label>
+          <label>인계 사유 <input data-required name="reason" required /></label>
           <button type="submit">인계</button>
         </form>
       ))}

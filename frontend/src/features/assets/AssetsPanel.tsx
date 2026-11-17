@@ -63,7 +63,7 @@ export function AssetsPanel() {
   }
 
   return (
-    <section aria-label="원본 파일" className="panel">
+    <section aria-label="원본 파일" className="panel" data-step="원본 파일">
       <h2>원본 파일</h2>
       <label>
         파일 올리기 (PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하)

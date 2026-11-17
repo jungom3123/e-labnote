@@ -38,38 +38,40 @@ export function NotificationsPage() {
         {unread > 0 && <button onClick={() => markRead()}>모두 읽음</button>}
       </p>
       {prefs && (
-        <details className="panel">
+        <details className="panel" data-section="알림 설정">
           <summary>알림 설정</summary>
           <NotificationSettings primary prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); }} />
         </details>
       )}
-      {[...groups.entries()].map(([key, list]) => {
-        const head = list[0];
-        const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
-        const byTime = key === "time";
-        const system = head.group === "system";
-        const name = byTime ? "시간순 알림" : system ? "시스템 알림" : head.accessible ? `${head.display_number} 알림` : "접근할 수 없는 기록 알림";
+      <div data-section="알림 목록" style={{ display: "grid", gap: 16 }}>
+        {[...groups.entries()].map(([key, list]) => {
+          const head = list[0];
+          const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
+          const byTime = key === "time";
+          const system = head.group === "system";
+          const name = byTime ? "시간순 알림" : system ? "시스템 알림" : head.accessible ? `${head.display_number} 알림` : "접근할 수 없는 기록 알림";
 
-        return (
-          <section key={key} aria-label={name} className="panel">
-            {!byTime && <><strong>{system ? "시스템 알림" : head.accessible ? `${head.display_number} · ${head.title}` : "접근할 수 없는 기록"}</strong>{" "}</>}
-            <small>알림 {list.length}건{unreadIds.length ? ` · 안 읽음 ${unreadIds.length}건` : ""}</small>{" "}
-            {unreadIds.length > 0 && <button onClick={() => markRead(unreadIds)}>이 묶음 읽음</button>}
-            <ul>
-              {list.map((n) => (
-                <li key={n.id} style={{ fontWeight: n.read ? "normal" : "bold" }}>
-                  {byTime && n.target_type === "note_revision" && (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ")}
-                  {KIND.get(n.kind) ?? n.kind}{n.subject ? ` · ${n.subject}` : ""}{n.revision_no ? ` · v${n.revision_no}` : ""}
-                  {STATE.get(n.state) && <span className="badge"> {STATE.get(n.state)}</span>}
-                  {n.kind === "BACKUP_DUE" && <> <a href="#/operations">서버·백업 관리하기로</a></>}
-                  {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} onDone={reload} />}
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-      {items.length === 0 && <p>알림이 없습니다.</p>}
+          return (
+            <section key={key} aria-label={name} className="panel">
+              {!byTime && <><strong>{system ? "시스템 알림" : head.accessible ? `${head.display_number} · ${head.title}` : "접근할 수 없는 기록"}</strong>{" "}</>}
+              <small>알림 {list.length}건{unreadIds.length ? ` · 안 읽음 ${unreadIds.length}건` : ""}</small>{" "}
+              {unreadIds.length > 0 && <button onClick={() => markRead(unreadIds)}>이 묶음 읽음</button>}
+              <ul>
+                {list.map((n) => (
+                  <li key={n.id} style={{ fontWeight: n.read ? "normal" : "bold" }}>
+                    {byTime && n.target_type === "note_revision" && (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ")}
+                    {KIND.get(n.kind) ?? n.kind}{n.subject ? ` · ${n.subject}` : ""}{n.revision_no ? ` · v${n.revision_no}` : ""}
+                    {STATE.get(n.state) && <span className="badge"> {STATE.get(n.state)}</span>}
+                    {n.kind === "BACKUP_DUE" && <> <a href="#/operations">서버·백업 관리하기로</a></>}
+                    {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} onDone={reload} />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+        {items.length === 0 && <p>알림이 없습니다.</p>}
+      </div>
     </main>
   );
 }

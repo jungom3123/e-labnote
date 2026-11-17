@@ -683,7 +683,7 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     await expect(open).toBeFocused();
 
     await page.goto("/#/notifications");
-    await page.getByText("알림 설정", { exact: true }).click();
+    await page.locator("summary", { hasText: "알림 설정" }).click();
     await expect(page.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" })).not.toBeChecked();
     await expect(page.getByRole("button", { name: "설정 저장" })).toHaveClass(/primary/);
     await expect(page.getByRole("link", { name: "알림", exact: true }).getByLabel(/안 읽은 알림/)).toHaveCount(0);

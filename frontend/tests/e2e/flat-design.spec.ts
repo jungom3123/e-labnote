@@ -200,7 +200,7 @@ test("AT-152 휴대폰에서 검색 결과의 복사 버튼과 노트 열람 화
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/#/search");
   await page.getByLabel("검색어").fill("플랫 시험");
-  await page.getByRole("button", { name: "검색" }).click();
+  await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByRole("button", { name: "선택한 노트 링크 복사" })).toBeVisible();
   expect(await clippedButtons(page)).toEqual([]);
 });

@@ -245,8 +245,8 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
           <button aria-describedby="hint-note-reload" onClick={reloadFromServer}>서버 최신본 열기</button> <Hint id="hint-note-reload" text="내 입력은 복구 안내로 보관됩니다." />
         </div>
       )}
-      <label>제목 <input value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <label data-step="제목">제목 <input data-required value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
+      <div data-step="결과 상태" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <label>
           결과 상태
           <select value={form.result_status} onChange={(e) => edit({ result_status: e.target.value })}>
@@ -256,14 +256,14 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       </div>
       <IncludedExperiments draft={draft} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
         onNoExperiments={(noExperiments) => edit({ noExperiments })} onAdd={() => setExcerpting(true)} onRemove={removeIncluded} />
-      <label>결과 요약 <textarea value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
-      <div>
+      <label data-step="결과 요약">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
+      <div data-step="본문">
         <span className="field-label">본문</span>
         <RichBody value={form.body} cursorRef={cursor} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
         <button type="button" onClick={() => setImporting(true)} disabled={status === "saving" || status === "conflict"}>배합표에서 불러오기</button>
       </div>
       {(draft.attachments ?? []).length > 0 && (
-        <section aria-label="첨부">
+        <section aria-label="첨부" data-step="첨부">
           <span className="field-label">첨부</span>
           {draft.attachments!.map((a) => (
             <div key={a.id} className="actions">
@@ -324,7 +324,7 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
   }
 
   return (
-    <article aria-label={`보고서 ${draft.display_number}`} className="note-card locked">
+    <article aria-label={`보고서 ${draft.display_number}`} className="note-card locked" data-section="보고서">
       <header>
         <strong className="number">{draft.display_number}</strong>
         <span className="project">{draft.name}{draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>

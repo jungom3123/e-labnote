@@ -42,7 +42,7 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
-    <div>
+    <div data-step="측정 항목">
       <h3>측정 항목</h3>
       <ul aria-label="측정 항목 목록">
         {items.map((i) => (
@@ -117,7 +117,7 @@ function ItemCreate({ run }: { run: Run }) {
 
   return (
     <div>
-      <label>새 측정 항목 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label>새 측정 항목 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       <label>종류
         <select value={kind} onChange={(e) => setKind(asKind(e.target.value))}>
@@ -154,7 +154,7 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
   const toggle = async (id: string) => setOpen(open?.id === id ? null : await getTemplate(id));
 
   return (
-    <div>
+    <div data-step="측정 템플릿">
       <h3>측정 템플릿 목록</h3>
       <ul aria-label="측정 템플릿 목록">
         {templates.map((t) => (
@@ -177,7 +177,7 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
       </ul>
       {canWrite && (
         <div>
-          <label>새 측정 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label>새 측정 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
           <LoadingButton className="primary" busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
             측정 템플릿 만들기
           </LoadingButton>

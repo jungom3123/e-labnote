@@ -121,7 +121,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
   }
 
   return (
-    <section aria-label={`${name} 역할`} className="panel quiet">
+    <section aria-label={`${name} 역할`} className="panel quiet" data-step={`${name} 역할`}>
       <strong>{name} ({user.login_name}){off ? " · 비활성" : ""}</strong>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}><input type="checkbox" aria-label={`${name} Manager`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> Manager</label>
@@ -138,7 +138,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
       {!off && (
         <>
           <label>
-            변경 사유 <input aria-label={`${name} 변경 사유`} value={reason} onChange={(e) => setReason(e.target.value)} />
+            변경 사유 <input aria-label={`${name} 변경 사유`} data-required value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <label>
             비활성화 사유 <input aria-label={`${name} 비활성화 사유`} value={offReason} onChange={(e) => setOffReason(e.target.value)} />
@@ -188,11 +188,11 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
   }
 
   return (
-    <section aria-label="계정 추가" className="panel quiet">
+    <section aria-label="계정 추가" className="panel quiet" data-step="계정 추가">
       <strong>계정 추가</strong>
       <form onSubmit={submit} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
-        <label>로그인명 <input required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
-        <label>표시명 <input required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
+        <label>로그인명 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
+        <label>표시명 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
         <label>
           이니셜 <input aria-label="이니셜" autoComplete="off" maxLength={5} value={initials} onChange={(e) => setInitials(e.target.value.toUpperCase())} />
           <small className="caption" style={{ display: "block" }}>{INITIALS_HELP}</small>

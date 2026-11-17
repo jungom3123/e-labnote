@@ -4,6 +4,7 @@ import { ConnectionSignal } from "../connection/ConnectionSignal";
 import { LauncherEditor } from "./LauncherEditor";
 import { LauncherGrid, type Unread } from "./LauncherGrid";
 import type { useHomeLayout } from "./layout";
+import { PageShell } from "../sidebar/PageShell";
 import { RecentNotifications } from "./RecentNotifications";
 import { ScreenSettingsDialog } from "./ScreenSettingsDialog";
 import { orderedItems, type Block, type LauncherItem } from "./registry";
@@ -48,18 +49,20 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
       {settings && !reviewOnly && (
         <ScreenSettingsDialog failed={layout.failed} onReorder={() => { setSettings(false); setSaved(""); setEditing(true); }} onClose={close} />
       )}
-      <main className="page home">
-        <div className="home-launcher">
-          {editing && !reviewOnly ? (
-            <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
-          ) : (
-            ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} />
-          )}
-          {/* 늘 두어야 저장 안내가 읽힌다 */}
-          <p role="status" className="launcher-saved">{saved}</p>
-        </div>
-        <RecentNotifications />
-      </main>
+      <PageShell>
+        <main className="page home">
+          <div className="home-launcher" data-section="화면 바로가기">
+            {editing && !reviewOnly ? (
+              <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
+            ) : (
+              ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} />
+            )}
+            {/* 늘 두어야 저장 안내가 읽힌다 */}
+            <p role="status" className="launcher-saved">{saved}</p>
+          </div>
+          <RecentNotifications />
+        </main>
+      </PageShell>
     </>
   );
 }

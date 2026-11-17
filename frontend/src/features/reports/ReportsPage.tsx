@@ -73,7 +73,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         <h1 style={{ margin: 0 }}>보고서</h1>
         {canWrite && <LoadingButton className="primary" onClick={add}>새 보고서</LoadingButton>}
       </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
+      <div data-section="찾기" style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
         <label>검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
         <label>
           작성자
@@ -89,9 +89,9 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </label>
       </div>
       {error && <p role="alert">{error}</p>}
-      {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
+      {rows && rows.length === 0 && !error && !failed && <p data-section="보고서 목록">{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
       {rows && rows.length > 0 && (
-        <table aria-label="보고서 목록">
+        <table aria-label="보고서 목록" data-section="보고서 목록">
           <thead>
             <tr><th>번호</th><th>이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th><th>작업</th></tr>
           </thead>

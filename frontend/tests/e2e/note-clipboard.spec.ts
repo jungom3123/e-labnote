@@ -27,7 +27,7 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
 
   await openScreen(page, "노트 찾기");
   await page.getByLabel("검색어").fill("클립보드");
-  await page.getByRole("button", { name: "검색" }).click();
+  await page.getByRole("button", { name: "검색", exact: true }).click();
   await page.getByRole("checkbox", { name: `${numbers[0]} 링크 선택` }).check();
   await page.getByRole("checkbox", { name: `${numbers[1]} 링크 선택` }).check();
   await page.getByRole("button", { name: "선택한 노트 링크 복사" }).click();

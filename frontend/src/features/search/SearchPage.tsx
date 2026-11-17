@@ -63,7 +63,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
   return (
     <main className="page">
       <h1>노트 찾기</h1>
-      <form onSubmit={run} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+      <form onSubmit={run} data-section="검색 조건" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <label>검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
         <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>
         <label>프로젝트
@@ -77,7 +77,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
       </form>
       {error && <p role="alert">{error}</p>}
       {result && (
-        <section aria-label="검색 결과">
+        <section aria-label="검색 결과" data-section="검색 결과">
           <p role="status">총 {result.total}건</p>
           <LinkCopyBar items={result.items} picked={picked} reviewOnly={reviewOnly} />
           <ol>

@@ -25,7 +25,7 @@ export function IncludedExperiments(props: {
   const status = list.length > 0 ? `실험 ${list.length}개` : props.noExperiments ? "실험 없음" : "실험을 아직 고르지 않았습니다";
 
   return (
-    <section aria-label="포함한 실험" className="panel quiet">
+    <section aria-label="포함한 실험" className="panel quiet" data-step="포함한 실험">
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <strong>포함한 실험</strong>
         <span>{status}</span>

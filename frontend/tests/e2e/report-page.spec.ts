@@ -44,6 +44,7 @@ async function submitFromCard(page: Page, reviewer: string) {
 
 // T32 / AT-123: 목록 → 새 보고서 → 실험 발췌 → 포함한 실험 → 제출 검사 → 목록·찾기 → 승인 → 정정 V2
 test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정하며 목록에서 제목·본문·작성자로 찾는다", async ({ page, browser }) => {
+  test.setTimeout(60_000); // 완료 화면 3초가 세 번 끼어 기본 30초에 빠듯하다(T39부터 간헐 실패의 원인)
   await loginAs(page, E2E_USER);
   await setRoles(page, E2E_MEMBER.login, { approver: true });
   const p1 = (await createProject(page, { code: "RPT-1", name: "보고서 시험 1" })).json.data.id;
