@@ -240,7 +240,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       {status === "conflict" && (
         <div role="region" aria-label="충돌 안내" className="notice danger">
           다른 곳에서 먼저 저장했습니다. 내 입력은 지우지 않았습니다.{" "}
-          <button onClick={reloadFromServer}>서버 최신본 열기</button> <Hint text="내 입력은 복구 안내로 보관됩니다." />
+          <button aria-describedby="hint-note-reload" onClick={reloadFromServer}>서버 최신본 열기</button> <Hint id="hint-note-reload" text="내 입력은 복구 안내로 보관됩니다." />
         </div>
       )}
       <label>제목 <input value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
@@ -264,7 +264,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <section aria-label="첨부">
           <span className="field-label">첨부</span>
           {draft.attachments!.map((a) => (
-            <div key={a.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <div key={a.id} className="actions">
               <span>{a.filename}{a.caption ? ` · ${a.caption}` : ""}</span>
               <button type="button" onClick={() => setExtracting(a)}>추출 결과 확인</button>
             </div>

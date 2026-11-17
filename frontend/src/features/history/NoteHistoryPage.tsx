@@ -86,15 +86,15 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}{selected.name && ` (${selected.name})`}</h2>
           <div className="actions">
             <div className="group">
-              <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
-              <button onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
+              <button aria-describedby="hint-link-perm" onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
+              <button aria-describedby="hint-link-perm" onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
               {!reviewOnly && (
                 <>
                   <button onClick={() => runCopy(() => copyNotes([noteId], "TEXT", selected.id), "텍스트를 복사했습니다.")}>텍스트 복사</button>
                   <button onClick={() => runCopy(() => copyNotes([noteId], "IMAGE", selected.id), "이미지를 복사했습니다.")}>이미지 복사</button>
                 </>
               )}
-              <Hint text="링크를 받아도 권한이 생기지 않습니다." />
+              <Hint id="hint-link-perm" text="링크를 받아도 권한이 생기지 않습니다." />
             </div>
           </div>
           {copied && <p role="status">{copied}</p>}
@@ -248,8 +248,8 @@ function CopyPanel({ noteId }: { noteId: string }) {
   return (
     <details className="panel">
       <summary>이 노트를 바탕으로 새 노트 만들기</summary>
-      <fieldset>
-        <legend>가져올 항목 <Hint text="결과·서명·검토 상태는 가져오지 않습니다." /></legend>
+      <fieldset aria-describedby="hint-copy-items">
+        <legend>가져올 항목 <Hint id="hint-copy-items" text="결과·서명·검토 상태는 가져오지 않습니다." /></legend>
         {COPY_ITEMS.map(([id, label]) => (
           <label key={id} style={{ marginRight: 12 }}>
             <input type="checkbox" checked={items.has(id)} onChange={(e) => {
@@ -264,8 +264,8 @@ function CopyPanel({ noteId }: { noteId: string }) {
       <label>새 노트 업무일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></label>
       <div className="actions">
         <div className="group">
-          <button onClick={() => copy("NEW_EXPERIMENT")}>새 실험으로 복제</button>
-          <Hint text="실험번호는 다시 고릅니다." />
+          <button aria-describedby="hint-copy-new" onClick={() => copy("NEW_EXPERIMENT")}>새 실험으로 복제</button>
+          <Hint id="hint-copy-new" text="실험번호는 다시 고릅니다." />
           <button onClick={() => copy("FOLLOW_UP")}>같은 실험 후속 기록</button>
         </div>
       </div>

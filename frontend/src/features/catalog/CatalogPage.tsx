@@ -76,7 +76,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
         <ul>
           {materials.map((m) => (
             <li key={m.id}>
-              <button onClick={() => setMaterialId(m.id)} aria-pressed={m.id === materialId}>{m.code} · {m.name}</button>
+              <button className="pick" onClick={() => setMaterialId(m.id)} aria-pressed={m.id === materialId}>{m.code} · {m.name}</button>
               {m.supplier_name && ` (${m.supplier_name})`}
             </li>
           ))}

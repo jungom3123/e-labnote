@@ -101,6 +101,7 @@ button.small { min-height: 32px; font-size: 14px; padding: 0 var(--space-md); }
 button.text { background: transparent; border-color: transparent; color: var(--c-point); padding: 0 var(--space-xs); min-height: 32px; }
 button.text:hover:not(:disabled) { background: transparent; text-decoration: underline; }
 button[aria-pressed="true"] { background: var(--c-point-tint); border-color: var(--c-point); color: var(--c-point); }
+button[aria-pressed="true"]:disabled { border-color: var(--c-point); }
 button:disabled, button.primary:disabled, button.danger:disabled, button.text:disabled { background: var(--c-line); border-color: transparent; color: var(--c-text-sub); cursor: not-allowed; text-decoration: none; }
 
 :focus-visible { outline: 2px solid var(--c-point); outline-offset: 2px; }
@@ -114,6 +115,9 @@ button:disabled, button.primary:disabled, button.danger:disabled, button.text:di
 button.hint { width: 24px; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--c-text-sub); display: inline-grid; place-items: center; overflow: visible; }
 button.hint:hover:not(:disabled) { background: none; color: var(--c-point); }
 .hint svg { width: 24px; height: 24px; }
+.hint-wrap { display: inline-flex; }
+.tooltip.hint-tip { pointer-events: auto; }
+.tooltip.hint-tip::before { content: ""; position: absolute; inset: -8px; } /* 버튼과 설명 사이 틈을 메워 포인터가 건너가도 닫히지 않는다 */
 .tooltip.hint-tip:not([hidden]) { display: block; position: fixed; left: 0; top: 0; transform: none; white-space: normal; width: max-content; max-width: min(280px, 80vw); }
 
 table { display: block; overflow-x: auto; max-width: 100%; border-collapse: collapse; font-size: 14px; line-height: 21px; }
@@ -170,6 +174,9 @@ code { font-size: 14px; background: var(--c-line); padding: 0 var(--space-xs); b
 .page { padding: var(--space-xl); display: grid; gap: var(--space-lg); }
 .page > * { min-width: 0; } /* 한 줄 버튼 줄(nowrap)이 좁은 화면에서 열을 밀어내지 않게 */
 .page-head { display: flex; gap: var(--space-md) var(--space-lg); align-items: end; flex-wrap: wrap; }
+
+/* 목록에서 고르는 버튼은 긴 이름·상태를 자르지 않는다 */
+button.pick { white-space: normal; text-align: left; }
 
 /* 구역은 상자가 아니라 위 선이다 */
 .panel { border-top: 1px solid var(--c-line); border-radius: 0; padding: var(--space-xl) 0 0; display: grid; gap: var(--space-md); background: none; }
@@ -292,6 +299,7 @@ code { font-size: 14px; background: var(--c-line); padding: 0 var(--space-xs); b
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md);
   min-height: 112px; padding: var(--space-lg); text-align: center; text-decoration: none; color: var(--c-text);
   background: var(--c-bg); border: 1px solid var(--c-line); border-radius: var(--radius);
+  white-space: normal; overflow: visible; /* 편집 모드에서는 <button>이므로 전역 nowrap을 풀어 A-45 줄바꿈을 지킨다 */
 }
 .launcher-tile:hover .launcher-label { color: var(--c-point-press); }
 .launcher-tile[aria-current="page"] { background: var(--c-point-tint); border-color: var(--c-point); }

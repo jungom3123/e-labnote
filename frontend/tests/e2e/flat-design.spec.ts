@@ -25,17 +25,21 @@ async function noShadows(page: Page, selector: string) {
 /** 제출된 보고서(노트 열람용)를 만든다. */
 async function submittedNote(page: Page) {
   await setRoles(page, E2E_MEMBER.login, { approver: true });
-  const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
-  const created = (await apiCall(page, "POST", "/notes", { work_date: "2026-07-02" })).json.data;
 
-  const saved = (await apiCall(page, "PATCH", `/notes/${created.note_id}/draft`, {
-    __ifMatch: created.etag, title: "플랫 시험", purpose: "복사 버튼", result_summary: "요약", no_experiments: true,
-  })).json.data;
+  try {
+    const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
+    const created = (await apiCall(page, "POST", "/notes", { work_date: "2026-07-02" })).json.data;
 
-  await submitVia(page, created.note_id, saved.draft_version, m.id);
-  await setRoles(page, E2E_MEMBER.login, { author: true }); // 다른 시험이 쓰는 구성원 역할을 되돌린다
+    const saved = (await apiCall(page, "PATCH", `/notes/${created.note_id}/draft`, {
+      __ifMatch: created.etag, title: "플랫 시험", purpose: "복사 버튼", result_summary: "요약", no_experiments: true,
+    })).json.data;
 
-  return String(created.note_id);
+    await submitVia(page, created.note_id, saved.draft_version, m.id);
+
+    return String(created.note_id);
+  } finally {
+    await setRoles(page, E2E_MEMBER.login, { author: true }); // 다른 시험이 쓰는 구성원 역할을 되돌린다
+  }
 }
 
 test("AT-150 화면이 플랫이다: 그림자 없음, 흰 바탕, 위 선만 있는 구역", async ({ page }) => {
@@ -161,6 +165,10 @@ test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에�
 
   await hint.hover();
   await expect(tip).toBeVisible();
+  await tip.hover(); // 설명 위로 옮겨도 열려 있다(WCAG 1.4.13)
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Escape"); // hover로 연 것도 Esc로 닫힌다
+  await expect(tip).toBeHidden();
 
   await page.setViewportSize({ width: 375, height: 800 });
   await page.mouse.move(0, 0);
@@ -170,4 +178,29 @@ test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에�
   const [r] = await boxes(tip);
   expect(r.left).toBeGreaterThanOrEqual(0);
   expect(r.right).toBeLessThanOrEqual(375);
+});
+
+/** 보이는 버튼 가운데 글자가 잘린(줄임표) 것의 이름. */
+async function clippedButtons(page: Page) {
+  return page.locator("button:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && e.textContent !== "내보내기 만들기").map((e) => e.textContent));
+}
+
+test("AT-152 휴대폰에서 검색 결과의 복사 버튼과 노트 열람 화면이 잘리지 않고 넘치지 않는다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const noteId = await submittedNote(page);
+
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/#/notes/${noteId}`);
+    await expect(page.getByRole("button", { name: "이미지 복사" })).toBeVisible();
+    expect(await clippedButtons(page), `노트 @ ${width}`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `노트 @ ${width}`).toBeLessThanOrEqual(1);
+  }
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/#/search");
+  await page.getByLabel("검색어").fill("플랫 시험");
+  await page.getByRole("button", { name: "검색" }).click();
+  await expect(page.getByRole("button", { name: "선택한 노트 링크 복사" })).toBeVisible();
+  expect(await clippedButtons(page)).toEqual([]);
 });

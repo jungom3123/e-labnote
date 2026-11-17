@@ -116,7 +116,7 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
           {found.length === 0 && <li>일치하는 배합이 없습니다.</li>}
         </ul>
       </div>
-      <button type="button" className="primary" disabled={sending || !text.trim()} onClick={go}>넣기</button>
+      <button type="button" disabled={sending || !text.trim()} onClick={go}>넣기</button>
       {unresolved.length > 0 && (
         <ul role="alert" aria-label="넣지 못한 번호" style={{ flexBasis: "100%", display: "flex", gap: 6, flexWrap: "wrap", listStyle: "none", padding: 0, margin: 0 }}>
           {unresolved.map((u, i) => (

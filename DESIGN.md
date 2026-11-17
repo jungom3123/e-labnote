@@ -65,7 +65,7 @@ shadows: none
 | 포인트 옅은 면 | `--c-point-tint` | 포인트 10% + 바탕 | 선택된 항목 면, 정보 띠·배지 |
 | 위험 옅은 면 | `--c-danger-tint` | 위험 10% + 바탕 | 오류 배너·위험 띠·위험 배지·위험 버튼 hover |
 | 포인트 누름색 | `--c-point-press` | 포인트 85% + 글자 | 주요 버튼 hover |
-| 가림색 | `--c-shade` | 글자 60% + 투명 | 창 뒤 배경 |
+| 가림색 | `--c-shade` | 글자 60% + 투명 | 모달 `<dialog>`의 `::backdrop`(아직 쓰는 화면 없음 — T40 내보내기 창부터) |
 
 선·면색은 **경계를 알려야 하는 곳**(입력칸·창·팝오버 테두리)에 쓰지 않는다. 거기는 `control`이다.
 
@@ -130,7 +130,7 @@ shadows: none
 | 보조 | `button`(기본) | 바탕색 면 + 1px `control` 테두리 + 글자색, hover 면은 `line` | 복사·비교·불러오기·취소 |
 | 글자 | `button.text` | 테두리·면 없음 + 포인트 글자, hover 밑줄 | 목록 줄 안의 작은 동작, 닫기 |
 | 위험 | `button.danger` | 바탕색 면 + 1px 위험 테두리 + 위험 글자, hover 면은 위험 옅은 면 | 폐기·철회·삭제·사용 중지·반려 |
-| 위험 확인 | `button.danger.primary` | 위험 채움 + 흰 글자 | 확인 단계의 마지막 파괴 버튼 하나 |
+| 위험 확인 | `button.danger.primary` | 위험 채움 + 흰 글자, hover는 불투명도 0.85 | 확인 단계의 마지막 파괴 버튼 하나 |
 | 비활성 | `:disabled` | `line` 면 + `text-sub` 글자, 테두리 없음, `cursor: not-allowed` | |
 | 켜짐 | `aria-pressed="true"` | 포인트 옅은 면 + 포인트 글자 + 1px 포인트 테두리 | 토글, 현재 화면·펼침 아이콘 버튼 |
 
@@ -158,7 +158,7 @@ shadows: none
 ### 구역·카드·창
 
 - 구역(`.panel`)·노트 카드(`.note-card`): 위 1px `line` 선 + 위 여백 24px. 면·둥글기·그림자 없음.
-- 창(`.dialog`)·팝오버: 바탕색 면, 1px `control` 테두리, 6px. 창 뒤는 `shade`.
+- 창(`.dialog`)·팝오버: 바탕색 면, 1px `control` 테두리, 6px. 화면 안 인라인 창(`.dialog`)에는 가림이 없고, 모달 `<dialog>`의 뒤는 `shade`다(T40부터).
 
 ### 배지·알림 띠·오류
 

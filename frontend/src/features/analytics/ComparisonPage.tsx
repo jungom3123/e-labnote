@@ -390,9 +390,9 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
           </div>
           <p>
             <label>
-              <input type="checkbox" checked={showSummary} onChange={(e) => { setShowSummary(e.target.checked); writeSummaryPref(e.target.checked); }} /> 요약 보기(개수·최소·최대·평균)
+              <input type="checkbox" aria-describedby="hint-summary" checked={showSummary} onChange={(e) => { setShowSummary(e.target.checked); writeSummaryPref(e.target.checked); }} /> 요약 보기(개수·최소·최대·평균)
             </label>
-            {showSummary && <Hint text="요약은 숫자로 읽힌 값만 셉니다. 빈칸·한계 표기(<, >)·글자는 넣지 않습니다. CSV에도 요약이 들어갑니다." />}
+            {showSummary && <Hint id="hint-summary" text="요약은 숫자로 읽힌 값만 셉니다. 빈칸·한계 표기(<, >)·글자는 넣지 않습니다. CSV에도 요약이 들어갑니다." />}
           </p>
           <p>
             <button type="button" disabled={manual.length >= MAX_MANUAL} onClick={() => setRows([...manual, { label: "", cells: {} }])}>행 추가(직접 입력)</button>

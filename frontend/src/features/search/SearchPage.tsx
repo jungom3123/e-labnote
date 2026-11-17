@@ -110,7 +110,8 @@ function LinkCopyBar({ items, picked, reviewOnly }: { items: Item[]; picked: Set
   const ids = [...new Set(items.filter((i) => i.note_id && picked.has(i.note_id)).map((i) => i.note_id!))];
 
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+    <div className="actions">
+      <div className="group">
       <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`노트 ${ids.length}개 링크를 복사했습니다.`))}>
         선택한 노트 링크 복사
       </button>
@@ -120,6 +121,7 @@ function LinkCopyBar({ items, picked, reviewOnly }: { items: Item[]; picked: Set
           {f === "TEXT" ? "텍스트 복사" : "이미지 복사"}
         </button>
       ))}
+      </div>
       {done && <span aria-live="polite">{done}</span>}
       {fail && <span role="alert">{fail}</span>}
     </div>

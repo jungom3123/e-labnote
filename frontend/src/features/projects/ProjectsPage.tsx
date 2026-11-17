@@ -70,7 +70,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
               <div role="group" aria-label={g.name} key={g.id ?? "none"}>
                 <strong>{g.name}</strong>
                 {items.map((p) => (
-                  <button key={p.id} aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}
+                  <button key={p.id} className="pick" aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}
                     style={{ display: "block", marginLeft: 12, fontWeight: p.id === selected ? "bold" : undefined }}>
                     {p.code} · {p.name} ({STATUS_LABEL[p.status]})
                   </button>

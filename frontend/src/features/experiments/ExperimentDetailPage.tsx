@@ -307,7 +307,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
               <ExperimentCombobox key={loadKey} label="이전 실험에서 불러오기" excludeId={exp.id}
                 onPick={(x) => { setSource(x); setConfirm(x ? "load" : (c) => (c === "load" ? null : c)); }} />
             </div>
-            {draft && <div className="group"><button type="button" className="primary" onClick={() => setConfirm("submit")}>제출</button><Hint text="제출하면 로그인한 모든 사람이 봅니다." /></div>}
+            {draft && <div className="group"><button type="button" className="primary" aria-describedby="hint-exp-submit" onClick={() => setConfirm("submit")}>제출</button><Hint id="hint-exp-submit" text="제출하면 로그인한 모든 사람이 봅니다." /></div>}
           </div>
         )}
       </div>
@@ -408,7 +408,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                   {writable && delRun === r.id && (
                     <div role="group" aria-label={`No.${r.run_no} 삭제 확인`} className="notice danger">
                       <p>이 행의 결과 {Object.keys(exp.result_table.cells[r.id] ?? {}).length}개가 함께 지워집니다.</p>
-                      <button type="button" className="primary" disabled={working} onClick={() => removeRun(r.id)}>삭제</button>{" "}
+                      <button type="button" className="danger primary" disabled={working} onClick={() => removeRun(r.id)}>삭제</button>{" "}
                       <button type="button" onClick={() => setDelRun(null)}>취소</button>
                     </div>
                   )}
