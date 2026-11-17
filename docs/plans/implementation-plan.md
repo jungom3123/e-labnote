@@ -608,12 +608,14 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** FR-016·FR-012·FR-027·NFR-006(A-117·A-118·A-111), AT-158~AT-161 · **선행:** T39 · **설계:** 명세 5장(D-45)
 - **경로(프론트):** `styles.css`, `features/exports/ExportPanel.tsx`(다시 씀), `features/history/NoteHistoryPage.tsx`, 새 `features/history/CommentThread.tsx`·`relativeTime.ts`·`relativeTime.test.ts`, `features/home/icons.tsx`
-- **인터페이스:** `ExportPanel({ scopeType, scopeId })`(그대로), `CommentThread({ noteId, userId, revisions })`, `relativeTime(iso, now): string`. 서버 끝점 변경 없음(`POST /exports`에 `include_attachments: true` 고정)
+- **인터페이스:** `ExportPanel({ scopeType, scopeId })`(그대로), `CommentThread({ noteId, userId, userName, revisions })`, `relativeTime(iso, now): string`. 서버 끝점 변경 없음(`POST /exports`에 `include_attachments: true` 고정)
 - **시험 파일:** e2e `exports.spec.ts`(다시 씀, AT-159·AT-160), `history.spec.ts`(AT-161), `home-launcher.spec.ts`(AT-158), vitest `relativeTime.test.ts`
-- [ ] 시험: 확대 전환·동작 줄이기; 내보내기 창(포커스·본문·자동 내려받기·스낵바·실패 배너·취소); 의견 순서·아바타·상대 시각·수정·철회·이력
-- [ ] 구현: `zoom-in` 키프레임, 내보내기 아이콘 버튼 + `<dialog>`, `CommentThread`
-- [ ] 검증: T38과 같음
-- [ ] 커밋: `feat: export dialog, comment thread and launcher zoom (T40)`
+- [x] 시험: 확대 전환·동작 줄이기; 내보내기 창(포커스·본문·자동 내려받기·스낵바·실패 배너·취소); 의견 순서·아바타·상대 시각·수정·철회·이력
+- [x] 구현: `zoom-in` 키프레임, 내보내기 아이콘 버튼 + `<dialog>`, `CommentThread`
+- [x] 검증: T38과 같음
+- [x] 커밋: `feat: export dialog, comment thread and launcher zoom (T40)`
+
+> **T40 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(`CommentThread`의 `userName` 속성, 내보내기 아이콘 버튼의 위치, 확인 반복의 취소 방식 등). 시험 결과(SQLite, 2026-11-17): 프론트 typecheck·lint 오류 0, vitest 48 passed(새 8), e2e 전체 99 중 98 passed·1 failed·0 skipped(`notifications.spec.ts` 설정 저장 안내가 전체 실행에서 한 번 실패, 단독 재실행 통과 — T39에서도 보인 간헐 실패), `git diff --stat backend/` 비어 있음.
 
 #### T41. 진행 순서 사이드바
 
