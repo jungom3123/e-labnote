@@ -1,15 +1,16 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { shade, spotlight, stepLabel, type Spot } from "./coach";
+import { radiusPx, spotlight, stepLabel, type Spot } from "./coach";
 
 const alive = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0;
 
 /**
- * 사용 방법: 화면 전체를 덮는 투명한 `<dialog>`의 배경 radial-gradient로 대상 둘레만 남기고 어둡게 한다(D-47).
+ * 사용 방법: 화면 전체를 덮는 투명한 `<dialog>` 안 SVG 마스크로 대상 모양(둥근 사각형)만 남기고 어둡게 한다(D-47).
  * 대상 요소는 건드리지 않는다. 칸 배율(zoom) 밖에서 그리도록 호출하는 쪽이 document.body 포털로 둔다.
  */
 export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () => void }) {
   const tipId = useId();
+  const maskId = `${tipId.replace(/:/g, "")}-mask`;
   const dlg = useRef<HTMLDialogElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
@@ -43,18 +44,20 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () =
 
       if (!alive(el)) return step(1);
 
-      const s = spotlight(el.getBoundingClientRect(), innerWidth, innerHeight);
-      const ref = { getBoundingClientRect: () => ({ x: s.x - s.r, y: s.y - s.r, left: s.x - s.r, top: s.y - s.r, right: s.x + s.r, bottom: s.y + s.r, width: 2 * s.r, height: 2 * s.r }) };
+      const r = el.getBoundingClientRect();
+      const scale = el.offsetWidth ? r.width / el.offsetWidth : 1; // 칸 배율(zoom)
+      const s = spotlight(r, radiusPx(getComputedStyle(el).borderTopLeftRadius, r.width, scale), innerWidth, innerHeight);
+      const ref = { getBoundingClientRect: () => ({ x: s.x, y: s.y, left: s.x, top: s.y, right: s.x + s.width, bottom: s.y + s.height, width: s.width, height: s.height }) };
 
       setSpot(s);
-      void computePosition(ref, tip.current!, { strategy: "fixed", placement: "bottom", middleware: [offset(8), flip(), shift({ padding: 8 })] })
+      void computePosition(ref, tip.current!, { strategy: "fixed", placement: "bottom", middleware: [offset(8), flip(), shift({ padding: 8, crossAxis: true })] })
         .then((p) => { tip.current!.style.left = `${p.x}px`; tip.current!.style.top = `${p.y}px`; tip.current!.style.visibility = "visible"; });
     };
 
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
-    const r = el.getBoundingClientRect();
+    const r0 = el.getBoundingClientRect();
 
-    if (r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth) el.scrollIntoView({ block: "center", inline: "nearest" }); // 이미 다 보이면 화면을 움직이지 않는다
+    if (r0.top < 0 || r0.left < 0 || r0.bottom > innerHeight || r0.right > innerWidth) el.scrollIntoView({ block: "center", inline: "nearest" }); // 이미 다 보이면 화면을 움직이지 않는다
 
     // SAFETY: 활성 요소가 있어도 버튼이 아닐 수 있으나 `disabled`는 버튼만 참이 되고 그 외에는 undefined라 같은 분기로 처리된다.
     const a = document.activeElement as HTMLButtonElement | null;
@@ -94,10 +97,18 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () =
       ref={dlg}
       className="coach"
       aria-label="사용 방법"
-      style={spot ? { background: shade(spot) } : undefined}
       onClose={onClose}
       aria-describedby={tipId}
     >
+      {spot && (
+        <svg className="coach-shade" aria-hidden="true">
+          <mask id={maskId}>
+            <rect width="100%" height="100%" fill="white" />
+            <rect className="coach-hole" x={spot.x} y={spot.y} width={spot.width} height={spot.height} rx={spot.rx} fill="black" />
+          </mask>
+          <rect width="100%" height="100%" style={{ fill: "var(--c-shade)" }} mask={`url(#${maskId})`} />
+        </svg>
+      )}
       <div ref={tip} id={tipId} className="coach-tip" aria-live="polite">{list[i]?.dataset.coach}</div>
       <div className="coach-controls">
         <button type="button" className="text" onClick={() => dlg.current?.close()}>닫기</button>

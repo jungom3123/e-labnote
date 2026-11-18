@@ -105,7 +105,7 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
           <div className="actions">
             <label>대상 버전
               <select value={target} onChange={(e) => setTarget(e.target.value)}>
-                <option value="">노트 전체</option>
+                <option value="">보고서 전체</option>
                 {revisions.map((r) => <option key={r.id} value={r.id}>v{r.revision_no}</option>)}
               </select>
             </label>

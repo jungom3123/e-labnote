@@ -23,9 +23,9 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   // 검토 전용(A-46): 쓰기·자료·관리 화면은 흐리게 막혀 있고 누르면 안내만 한다
   const grid = phone.getByRole("navigation", { name: "모든 화면" });
   await expect(grid.getByRole("link")).toHaveCount(12);
-  await expect(grid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+  await expect(grid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 
-  for (const name of ["보고서", "프로젝트", "사용자·권한"]) await expect(grid.getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");
+  for (const name of ["내 보고서", "프로젝트", "사용자·권한"]) await expect(grid.getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");
   await grid.getByRole("link", { name: "프로젝트" }).click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
   await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.")).toBeVisible();
   await expect(phone).toHaveURL(/\/(#\/)?$/);

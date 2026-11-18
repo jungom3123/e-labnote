@@ -141,7 +141,7 @@ def version_for_new_note(actor: ActorContext, version_id) -> dict:
     v = _get(TemplateVersion, version_id, "template_version_id")
     authorize(actor, "catalog.read", SYSTEM)
     if not v.template.active:
-        raise StateConflictError("사용 중지된 템플릿은 새 노트에 선택할 수 없습니다.")
+        raise StateConflictError("사용 중지된 템플릿은 새 보고서에 선택할 수 없습니다.")
     return {"id": str(v.id), "template_id": str(v.template_id), "version_no": v.version_no,
             "schema_version": v.schema_version,
             "field_schema": copy.deepcopy(v.field_schema), "initial_body": copy.deepcopy(v.initial_body)}

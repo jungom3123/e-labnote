@@ -452,7 +452,7 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
     note = get_or_404(Note, note_id, "note_id")
     authorize(actor, "notes.transfer", _project_ref(note))
     if note.lifecycle_state != "ACTIVE" or note.workflow_state not in ("DRAFT", "RETURNED"):
-        raise StateConflictError("작성 중이거나 반려된 노트만 인계할 수 있습니다.")
+        raise StateConflictError("작성 중이거나 반려된 보고서만 인계할 수 있습니다.")
     to_user = User.objects.filter(id=to_user_id, is_active=True).first()
     if to_user is None:
         raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있습니다."})

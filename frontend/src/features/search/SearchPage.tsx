@@ -62,7 +62,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
 
   return (
     <main className="page">
-      <h1 data-coach="노트를 찾는 화면입니다.">노트 찾기</h1>
+      <h1 data-coach="보고서를 찾는 화면입니다.">보고서 찾기</h1>
       <form onSubmit={run} data-section="검색 조건" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <label data-coach="찾을 말을 쓰고 Enter를 누르세요.">검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
         <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>
@@ -113,12 +113,12 @@ function LinkCopyBar({ items, picked, reviewOnly }: { items: Item[]; picked: Set
   return (
     <div className="actions">
       <div className="group">
-      <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`노트 ${ids.length}개 링크를 복사했습니다.`))}>
-        선택한 노트 링크 복사
+      <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`보고서 ${ids.length}개 링크를 복사했습니다.`))}>
+        선택한 보고서 링크 복사
       </button>
       {!reviewOnly && (["TEXT", "IMAGE"] as const).map((f) => (
         <button key={f} disabled={!ids.length || ids.length > 20} title={ids.length > 20 ? "한 번에 20개까지 복사할 수 있습니다." : undefined}
-          onClick={() => { setDone(""); setFail(""); copyNotes(ids, f).then((r) => setDone(`노트 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(showError(e))); }}>
+          onClick={() => { setDone(""); setFail(""); copyNotes(ids, f).then((r) => setDone(`보고서 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(showError(e))); }}>
           {f === "TEXT" ? "텍스트 복사" : "이미지 복사"}
         </button>
       ))}

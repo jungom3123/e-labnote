@@ -4,6 +4,7 @@ import { createNote, listReports, ReportRow, resumeReturned } from "../daily-not
 import { useSubmitKey } from "../measurements/api";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { LauncherIcon } from "../home/icons";
 
 const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
 
@@ -68,11 +69,13 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const filtered = q.trim() || authorId || dateFrom || dateTo || mine;
 
   return (
-    <main className="page">
-      <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0 }} data-coach="보고서 목록입니다.">보고서</h1>
-        {canWrite && <LoadingButton className="primary" data-coach="새 보고서를 시작합니다." onClick={add}>새 보고서</LoadingButton>}
-      </div>
+    <main className="page reports">
+      <h1 style={{ margin: 0 }} data-coach="보고서 목록입니다.">내 보고서</h1>
+      {canWrite && (
+        <div className="fab-dock">
+          <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작합니다." onClick={add}><LauncherIcon id="plus" /></LoadingButton>
+        </div>
+      )}
       <div data-section="찾기" style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
         <label data-coach="제목·번호·본문으로 찾습니다.">검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
         <label>

@@ -218,6 +218,16 @@ code { font-size: 14px; background: var(--c-line); padding: 0 var(--space-xs); b
 /* PC에서도 화면 너비를 다 쓴다(좌우 여백은 24px만) */
 .page { padding: var(--space-xl); display: grid; gap: var(--space-lg); }
 .page > * { min-width: 0; } /* 한 줄 버튼 줄(nowrap)이 좁은 화면에서 열을 밀어내지 않게 */
+/* 내 보고서의 새 보고서 버튼: .shell이 container라 fixed가 뷰포트에 붙지 않는다. 쪽을 화면 높이만큼 채우고 맨 끝 줄을 sticky로 붙인다 */
+.page.reports { display: flex; flex-direction: column; min-height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1)); }
+.workspace.split .page.reports { min-height: calc((100dvh - var(--header-h, 0px) - 2px) / var(--pane-zoom, 1)); }
+@container (max-width: 767px) { .page.reports { min-height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1) - 45px); } } /* 진행 순서 줄 44px + 선 1px */
+@container (max-width: 767px) { .workspace.split .page.reports { min-height: calc((100dvh - var(--header-h, 0px) - 2px) / var(--pane-zoom, 1) - 45px); } } /* 분할 칸은 위 2px 선도 뺀다 */
+.fab-dock { order: 1; position: sticky; bottom: var(--space-xl); align-self: flex-end; margin-top: auto; padding-top: var(--space-lg); } /* DOM은 제목 바로 뒤(키보드 첫 도착), 눈에는 맨 끝(order) */
+button.fab { width: 56px; height: 56px; min-width: 56px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; overflow: visible; }
+button.fab .launcher-icon { width: 28px; height: 28px; }
+button.fab[aria-busy="true"] .launcher-icon { visibility: hidden; }
+button.fab[aria-busy="true"]::before { left: calc(50% - 10px); top: calc(50% - 10px); width: 20px; height: 20px; border-color: var(--c-bg); border-right-color: transparent; }
 .page-head { display: flex; gap: var(--space-md) var(--space-lg); align-items: end; flex-wrap: wrap; }
 
 /* 목록에서 고르는 버튼은 긴 이름·상태를 자르지 않는다 */
@@ -301,6 +311,7 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   .all-screens { left: 0; right: 0; width: auto; }
   .app-header .user { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .page { padding: var(--space-lg); }
+  .fab-dock { margin-right: calc(var(--space-xl) - var(--space-lg)); } /* 쪽 안쪽 여백 16px → 버튼은 가장자리에서 24px */
   .row > label, .row > select, .row > input { min-width: 0; }
 }
 
@@ -513,12 +524,13 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .splitter-buttons button { min-height: 24px; width: 24px; min-width: 24px; padding: 0; line-height: 1; }
 body[data-dragging] { user-select: none; cursor: grabbing; }
 
-/* ---- 사용 방법 코치마크(T42, D-47): 화면 전체를 덮는 투명한 창. 어둡게 하는 배경은 CoachMarks가 radial-gradient로 넣는다. 전환 없음 ---- */
+/* ---- 사용 방법 코치마크(T42, D-47): 화면 전체를 덮는 투명한 창. 어둡게 하는 배경은 CoachMarks가 SVG 마스크(구멍 뚫린 사각형)로 그린다. 전환 없음 ---- */
 .coach-start { display: flex; align-items: center; gap: var(--space-md); margin: auto var(--space-md) var(--space-md); flex: none; }
 .coach-start svg { width: 24px; height: 24px; flex: none; }
 .step-sidebar[data-folded] .coach-start { margin: auto auto var(--space-md); padding: 0; width: 40px; justify-content: center; }
 .step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 dialog.coach { inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: transparent; color: var(--c-text); overflow: visible; }
+dialog.coach .coach-shade { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 dialog.coach::backdrop { background: transparent; }
 .coach-tip { visibility: hidden; position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: var(--space-12) var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
 .coach-controls { position: fixed; right: 24px; bottom: 24px; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-md) var(--space-12); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }

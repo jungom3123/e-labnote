@@ -98,8 +98,8 @@ export function ImportDialog(props: {
             <label style={{ display: "block" }}><input type="checkbox" checked={remark} onChange={(e) => setRemark(e.target.checked)} /> 비고 포함</label>
           </fieldset>
           <p>
-            노트에 행 {rows.size}개 × 열 {cols.size + (remark ? 1 : 0)}개 표를 넣습니다. 고른 값만 이 노트에 공개되고 배합표 전체는 붙지 않습니다.
-            {props.draft.project_id && projectId !== props.draft.project_id && " 다른 프로젝트의 값이 이 노트의 프로젝트에 공개됩니다."}
+            보고서에 행 {rows.size}개 × 열 {cols.size + (remark ? 1 : 0)}개 표를 넣습니다. 고른 값만 이 보고서에 공개되고 배합표 전체는 붙지 않습니다.
+            {props.draft.project_id && projectId !== props.draft.project_id && " 다른 프로젝트의 값이 이 보고서의 프로젝트에 공개됩니다."}
           </p>
         </div>
       )}

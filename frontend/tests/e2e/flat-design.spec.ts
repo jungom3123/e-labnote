@@ -110,7 +110,7 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   const copy = page.locator(".group", { has: page.getByRole("button", { name: "텍스트 복사" }) });
   await expect(copy.locator("button:not(.hint)")).toHaveCount(4);
 
-  for (const name of ["이 버전 링크 복사", "현재 노트 링크 복사", "텍스트 복사", "이미지 복사"]) {
+  for (const name of ["이 버전 링크 복사", "현재 보고서 링크 복사", "텍스트 복사", "이미지 복사"]) {
     expect(await style(copy.getByRole("button", { name }), ["background-color", "border-top-width"])).toEqual([WHITE, "1px"]);
   }
 
@@ -132,7 +132,7 @@ test("AT-152 휴대폰에서 복사 버튼이 한 줄이고 화면 안에 있다
   await page.goto(`/#/notes/${noteId}`);
   const group = page.locator(".group", { has: page.getByRole("button", { name: "텍스트 복사" }) });
 
-  for (const name of ["이 버전 링크 복사", "현재 노트 링크 복사", "텍스트 복사", "이미지 복사"]) {
+  for (const name of ["이 버전 링크 복사", "현재 보고서 링크 복사", "텍스트 복사", "이미지 복사"]) {
     const b = group.getByRole("button", { name });
     await expect(b).toBeVisible();
     const [r] = await boxes(b);
@@ -201,6 +201,6 @@ test("AT-152 휴대폰에서 검색 결과의 복사 버튼과 노트 열람 화
   await page.goto("/#/search");
   await page.getByLabel("검색어").fill("플랫 시험");
   await page.getByRole("button", { name: "검색", exact: true }).click();
-  await expect(page.getByRole("button", { name: "선택한 노트 링크 복사" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "선택한 보고서 링크 복사" })).toBeVisible();
   expect(await clippedButtons(page)).toEqual([]);
 });

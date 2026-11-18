@@ -68,7 +68,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   return (
     <main className="page">
       <div className="page-head">
-        <h1 data-coach="이 노트의 개정본 기록입니다.">{snap?.display_number ?? ""} 기록</h1>
+        <h1 data-coach="이 보고서의 개정본 기록입니다.">{snap?.display_number ?? ""} 기록</h1>
         {revisions.length > 0 && !reviewOnly && <div className="actions"><div className="group"><ExportPanel scopeType="NOTE" scopeId={noteId} /></div></div>}
       </div>
       {error && <p role="alert">{error}</p>}
@@ -90,7 +90,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
           <div className="actions">
             <div className="group">
               <button aria-describedby="hint-link-perm" onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}/revisions/${selected.id}`)}>이 버전 링크 복사</button>
-              <button aria-describedby="hint-link-perm" onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 노트 링크 복사</button>
+              <button aria-describedby="hint-link-perm" onClick={() => navigator.clipboard?.writeText(`${location.origin}/#/notes/${noteId}`)}>현재 보고서 링크 복사</button>
               {!reviewOnly && (
                 <>
                   <button onClick={() => runCopy(() => copyNotes([noteId], "TEXT", selected.id), "텍스트를 복사했습니다.")}>텍스트 복사</button>
@@ -179,8 +179,8 @@ function CopyPanel({ noteId }: { noteId: string }) {
   }
 
   return (
-    <details className="panel" data-section="새 노트 만들기">
-      <summary>이 노트를 바탕으로 새 노트 만들기</summary>
+    <details className="panel" data-section="새 보고서 만들기">
+      <summary>이 보고서를 바탕으로 새 보고서 만들기</summary>
       <fieldset aria-describedby="hint-copy-items">
         <legend>가져올 항목 <Hint id="hint-copy-items" text="결과·서명·검토 상태는 가져오지 않습니다." /></legend>
         {COPY_ITEMS.map(([id, label]) => (
@@ -194,7 +194,7 @@ function CopyPanel({ noteId }: { noteId: string }) {
           </label>
         ))}
       </fieldset>
-      <label>새 노트 업무일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></label>
+      <label>새 보고서 업무일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></label>
       <div className="actions">
         <div className="group">
           <button aria-describedby="hint-copy-new" onClick={() => copy("NEW_EXPERIMENT")}>새 실험으로 복제</button>

@@ -48,7 +48,7 @@ def add_comment(actor: ActorContext, note_id, data: CommentInput, meta: CommandM
     if data.target_revision_id:
         target = NoteRevision.objects.filter(id=data.target_revision_id, note=note).first()
         if target is None or not can_view_revision(actor, target):
-            raise ValidationFailedError(fields={"target_revision_id": "이 노트의 열람 가능한 버전을 선택하세요."})
+            raise ValidationFailedError(fields={"target_revision_id": "이 보고서의 열람 가능한 버전을 선택하세요."})
 
     def apply():
         c = Comment.objects.create(note=note, target_revision=target, author_id=actor.user_id)

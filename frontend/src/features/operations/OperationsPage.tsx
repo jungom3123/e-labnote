@@ -163,7 +163,7 @@ function CardMetrics({ c, samples }: { c: Card; samples: number[] }) {
             </div>
           );
         })}
-        {v && <p>노트 <strong>{v.notes}</strong> · 원본 파일 <strong>{v.asset_versions}개</strong> · <strong>{gb(v.asset_bytes)} GB</strong></p>}
+        {v && <p>보고서 <strong>{v.notes}</strong> · 원본 파일 <strong>{v.asset_versions}개</strong> · <strong>{gb(v.asset_bytes)} GB</strong></p>}
       </>
     );
   }

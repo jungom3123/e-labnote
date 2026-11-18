@@ -22,8 +22,8 @@ test("확정 노트를 새 실험으로 복제하면 새 노트 번호가 생기
   await decideVia(member, created.draft.display_number, "APPROVE");
 
   await writer.goto(`/#/notes/${created.note_id}`);
-  await writer.getByText("이 노트를 바탕으로 새 노트 만들기").click();
-  await writer.getByLabel("새 노트 업무일").fill("2026-07-03");
+  await writer.getByText("이 보고서를 바탕으로 새 보고서 만들기").click();
+  await writer.getByLabel("새 보고서 업무일").fill("2026-07-03");
   await writer.getByRole("button", { name: "새 실험으로 복제" }).click();
   const done = writer.locator("main").getByRole("status");
   await expect(done).toContainText("초안을 만들었습니다");

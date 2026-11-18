@@ -49,7 +49,7 @@ export function NotificationSettings({ prefs, onSaved, primary }: { prefs: Prefs
       <label>
         보기 방식
         <select value={draft.grouping} onChange={(e) => /* SAFETY: 선택지는 Prefs["grouping"] 값(NOTE·TIME)뿐이다. */ set({ grouping: e.target.value as Prefs["grouping"] })}>
-          <option value="NOTE">노트별 묶음</option><option value="TIME">시간순</option>
+          <option value="NOTE">보고서별 묶음</option><option value="TIME">시간순</option>
         </select>
       </label>
       <label style={{ display: "block" }}>

@@ -17,7 +17,7 @@ test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제
   const b = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-01" })).json.data;
   await apiCall(page, "PATCH", `/notes/${b.note_id}/draft`, { __ifMatch: b.etag, title: "본문에 언급", result_summary: `${code} 실험 참고` });
 
-  await openScreen(page, "노트 찾기");
+  await openScreen(page, "보고서 찾기");
   await page.getByLabel("검색어").fill(code);
   await page.getByRole("button", { name: "검색", exact: true }).click();
   const results = page.getByRole("region", { name: "검색 결과" });
@@ -27,7 +27,7 @@ test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제
 
   const other = await (await browser.newContext()).newPage();
   await loginAs(other, E2E_MEMBER);
-  await openScreen(other, "노트 찾기");
+  await openScreen(other, "보고서 찾기");
   await other.getByLabel("검색어").fill(code);
   await other.getByRole("button", { name: "검색", exact: true }).click();
   await expect(other.getByRole("region", { name: "검색 결과" }).getByRole("status")).toHaveText("총 0건"); // 두 노트 모두 초안이다(A-29). 제출·승인된 기록은 로그인 사용자 모두 검색한다(AT-086);

@@ -11,12 +11,31 @@ async function go(page: Page, hash: string) {
   await expect.poll(() => hashOf(page)).toBe(hash);
 }
 
-/** 창 배경의 radial-gradient에서 구멍의 중심·반지름을 읽는다. */
-const hole = (c: Locator) => c.evaluate((el) => {
-  const m = /circle at ([\d.]+)px ([\d.]+)px, (?:transparent|rgba\(0, 0, 0, 0\)) ([\d.]+)px/.exec(getComputedStyle(el).backgroundImage)!;
+/** 구멍(SVG 마스크의 `.coach-hole` 사각형)의 위치·크기·모서리 반지름. */
+const hole = (c: Locator) => c.locator(".coach-hole").evaluate((el) => {
+  const n = (k: string) => +el.getAttribute(k)!;
 
-  return { x: +m[1], y: +m[2], r: +m[3] };
+  return { x: n("x"), y: n("y"), w: n("width"), h: n("height"), rx: n("rx") };
 });
+
+/** 설명 글이 `tip`인 단계까지 →로 간다. */
+async function stepTo(page: Page, tip: string) {
+  const text = coach(page).locator(".coach-tip");
+
+  for (let i = 0; i < 30 && (await text.innerText()) !== tip; i++) await page.keyboard.press("ArrowRight");
+
+  await expect(text).toHaveText(tip);
+}
+
+/** 구멍 = 대상 상자를 사방 8px 키우고 화면(vw x vh) 안으로 자른 것(±1.5px). */
+const expectGrown = (h: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; width: number; height: number }, vw = 1280, vh = 720) => {
+  const [x, y] = [Math.max(0, b.x - 8), Math.max(0, b.y - 8)];
+
+  expect(Math.abs(h.x - x)).toBeLessThan(1.5);
+  expect(Math.abs(h.y - y)).toBeLessThan(1.5);
+  expect(Math.abs(h.w - (Math.min(vw, b.x + b.width + 8) - x))).toBeLessThan(1.5);
+  expect(Math.abs(h.h - (Math.min(vh, b.y + b.height + 8) - y))).toBeLessThan(1.5);
+};
 
 /** 끝(`마침`)까지 `다음`으로 가며 단계 수를 돌려준다. */
 async function walk(page: Page) {
@@ -36,7 +55,7 @@ async function walk(page: Page) {
 }
 
 // AT-166
-test("사용 방법: 원형 강조·이전/다음·키보드·포커스 복귀", async ({ page }) => {
+test("사용 방법: 대상 모양 강조·이전/다음·키보드·포커스 복귀", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await loginAs(page, E2E_USER);
   await newReport(page);
@@ -63,13 +82,11 @@ test("사용 방법: 원형 강조·이전/다음·키보드·포커스 복귀",
   expect(next.y + next.height).toBeGreaterThan(vp.height - 40);
   expect(next.x + next.width).toBeLessThanOrEqual(vp.width);
 
-  // 원: 대상 가운데가 구멍 안, 대상 요소는 건드리지 않음
+  // 구멍: 대상 상자를 사방 8px 키운 둥근 사각형(글자 대상은 반지름 0 + 8), 대상 요소는 건드리지 않음
   const box = (await first.boundingBox())!;
   const h1 = await hole(c);
 
-  expect(Math.abs(h1.x - (box.x + box.width / 2))).toBeLessThan(2);
-  expect(Math.abs(h1.y - (box.y + box.height / 2))).toBeLessThan(2);
-  expect(h1.r).toBeGreaterThanOrEqual(Math.min(Math.hypot(box.width, box.height) / 2, Math.min(vp.width, vp.height) * 0.4) - 0.5); // 최대 40vmin
+  expectGrown(h1, box, vp.width, vp.height);
   expect(await first.evaluate((el) => `${el.className}|${el.getAttribute("style")}`)).toBe(before);
 
   // 다음(버튼·→)·이전(←)
@@ -136,6 +153,34 @@ test("사용 방법: 원형 강조·이전/다음·키보드·포커스 복귀",
   await page.keyboard.press("Escape");
 });
 
+// AT-166: 모양은 대상을 따른다 — 네모 버튼은 둥근 사각형(대상 반지름 + 8), 둥근 대상은 원
+test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await newReport(page);
+
+  const save = page.locator('[data-coach="지금까지 쓴 내용을 저장합니다."]');
+  const c = coach(page);
+
+  await page.getByRole("button", { name: "사용 방법" }).click();
+  await stepTo(page, "지금까지 쓴 내용을 저장합니다.");
+  const radius = await save.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
+  const hb = await hole(c);
+
+  expect(radius).toBeGreaterThan(0);
+  expectGrown(hb, (await save.boundingBox())!);
+  expect(Math.abs(hb.rx - (radius + 8))).toBeLessThan(1);
+  await page.keyboard.press("Escape");
+
+  await go(page, "#/daily");
+  await page.getByRole("button", { name: "사용 방법" }).click();
+  await stepTo(page, "새 보고서를 시작합니다.");
+  const fab = (await page.locator("button.fab[data-coach]").boundingBox())!;
+  const hf = await hole(c);
+
+  expectGrown(hf, fab);
+  expect(Math.abs(hf.rx - Math.min(hf.w, hf.h) / 2)).toBeLessThan(0.5); // 원
+});
+
 // AT-167
 test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·휴대폰·동작 줄이기에서도 같다", async ({ page }) => {
   test.setTimeout(180_000);
@@ -176,7 +221,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   expect(await walk(page)).toBe(visible);
   await expect(right.getByRole("button", { name: "사용 방법" })).toBeFocused();
 
-  // 칸 배율(zoom)이 있어도 원이 대상에 맞는다
+  // 칸 배율(zoom)이 있어도 구멍이 대상에 맞는다
   for (let k = 0; k < 2; k++) await page.getByRole("group", { name: "오른쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
 
   await right.getByRole("button", { name: "사용 방법" }).click();
@@ -185,8 +230,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   const zb = (await zoomed.boundingBox())!;
   const zh = await hole(coach(page));
 
-  expect(Math.abs(zh.x - (zb.x + zb.width / 2))).toBeLessThan(2);
-  expect(Math.abs(zh.y - (zb.y + zb.height / 2))).toBeLessThan(2);
+  expectGrown(zh, zb, 1280, 720);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "좌우 분할" }).click();
 
@@ -246,4 +290,46 @@ test("사용 방법: 375px 띠에서 현재 단계가 사용 방법 버튼에 �
 
     return a.x + a.width <= b.x + 1 && a.x >= n.x - 1;
   }).toBe(true);
+});
+
+test("사용 방법: 화면 크기만 한 큰 대상에서도 설명 글이 화면 안에 있고 어둡게 칠해진다", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/daily");
+  await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
+  await page.locator("main.page").evaluate((el) => el.setAttribute("data-coach", "큰 대상입니다."));
+  await page.getByRole("button", { name: "사용 방법" }).click();
+
+  const c = coach(page);
+
+  await expect(c).toBeVisible();
+  await stepTo(page, "큰 대상입니다.");
+
+  const tip = c.locator(".coach-tip");
+
+  await expect(tip).toBeVisible();
+
+  const t = (await tip.boundingBox())!;
+
+  expect(t.x).toBeGreaterThanOrEqual(0);
+  expect(t.y).toBeGreaterThanOrEqual(0);
+  expect(t.x + t.width).toBeLessThanOrEqual(1280);
+  expect(t.y + t.height).toBeLessThanOrEqual(420);
+
+  // 어둡게 칠하는 사각형의 fill이 실제로 --c-shade로 적용돼 있다
+  const [fill, shade] = await c.locator(".coach-shade > rect").last().evaluate((el) => {
+    const probe = document.createElement("div");
+
+    probe.style.color = "var(--c-shade)";
+    document.body.append(probe);
+
+    const shade = getComputedStyle(probe).color;
+
+    probe.remove();
+
+    return [getComputedStyle(el).fill, shade];
+  });
+
+  expect(fill).toBe(shade);
+  expect(fill).not.toBe("none");
 });

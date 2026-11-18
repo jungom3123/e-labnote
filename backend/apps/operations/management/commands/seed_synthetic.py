@@ -7,7 +7,7 @@ SYNTHETIC_PASSWORD = "synthetic-Drill-pass-2026"  # 시험 환경 전용 합성 
 
 
 class Command(BaseCommand):
-    help = "합성 사용자·프로젝트·제출/승인 노트·원본 첨부·비활성 사용자를 만든다(복구 시험용)"
+    help = "합성 사용자·프로젝트·제출/승인 보고서·원본 첨부·비활성 사용자를 만든다(복구 시험용)"
 
     def handle(self, *args, **kwargs):
         from apps.accounts.models import User

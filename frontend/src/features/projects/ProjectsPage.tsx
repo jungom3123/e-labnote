@@ -204,8 +204,8 @@ function Handover({ projectId }: { projectId: string | null }) {
   return (
     <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
       <h3>{projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}</h3>
-      <p><Hint text="작성 중인 노트를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다." /></p>
-      {view.notes.length === 0 && <p>작성 중인 노트가 없습니다.</p>}
+      <p><Hint text="작성 중인 보고서를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다." /></p>
+      {view.notes.length === 0 && <p>작성 중인 보고서가 없습니다.</p>}
       {view.notes.map((n) => (
         <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} style={{ display: "grid", gap: 4, marginBottom: 8 }}>
           <span>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</span>

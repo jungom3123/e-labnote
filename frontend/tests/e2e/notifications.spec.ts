@@ -31,7 +31,7 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
   await expect(member.getByText("알림 설정을 저장했습니다.")).toBeVisible();
   await expect(member.getByRole("region", { name: "시간순 알림" })).toContainText(`${c.draft.display_number} · 검토 요청`);
 
-  await openScreen(member, "노트 찾기"); // 다른 화면으로 가면 배지를 다시 읽는다
+  await openScreen(member, "보고서 찾기"); // 다른 화면으로 가면 배지를 다시 읽는다
   await expect(member.getByRole("link", { name: "알림", exact: true })).toBeVisible();
   await expect(member.getByLabel(/안 읽은 알림/)).toHaveCount(0);
 

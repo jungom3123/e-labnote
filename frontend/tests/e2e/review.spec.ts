@@ -48,7 +48,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await expect(group).toContainText("승인 · v1");
   await group.getByRole("button", { name: "이 묶음 읽음" }).click();
   await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
-  await openScreen(writerPage, "보고서");
+  await openScreen(writerPage, "내 보고서");
   await writerPage.getByRole("link", { name: `${no} 정정` }).click();
   await finalCard.getByLabel("정정 사유").fill("단위 표기 정정");
   await finalCard.getByRole("button", { name: "정정 시작" }).click();

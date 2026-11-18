@@ -178,7 +178,7 @@ def diff(request, nid):
         raise DomainError(fields={"from": "비교할 두 버전을 선택하세요."})
     result = compare_revisions(actor_of(request), left, right)
     if result["note_id"] != str(nid):
-        raise DomainError(fields={"from": "이 노트의 버전이 아닙니다."})
+        raise DomainError(fields={"from": "이 보고서의 버전이 아닙니다."})
     return ok(result)
 
 

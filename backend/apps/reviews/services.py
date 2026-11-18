@@ -86,7 +86,7 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
             moved = Note.objects.filter(id=note.id, workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id).update(
                 workflow_state="RETURNED")
         if moved != 1:
-            raise StateConflictError("노트 상태가 바뀌었습니다.")
+            raise StateConflictError("보고서 상태가 바뀌었습니다.")
         notify(note.responsible_user_id, f"REVIEW_{new_status}", rev.id)
         index_revision(rev)
         action = "review.approved" if data.decision == "APPROVE" else "review.returned"
