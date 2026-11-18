@@ -1,6 +1,6 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { radiusPx, spotlight, stepLabel, type Spot } from "./coach";
+import { coachLastOrder, controlsCorner, radiusPx, spotlight, stepLabel, type Spot } from "./coach";
 
 const alive = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0;
 
@@ -14,7 +14,8 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () =
   const dlg = useRef<HTMLDialogElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const [list] = useState(() => [...root.querySelectorAll<HTMLElement>("[data-coach]")].filter(alive));
+  const controls = useRef<HTMLDivElement>(null);
+  const [list] = useState(() => coachLastOrder([...root.querySelectorAll<HTMLElement>("[data-coach]")].filter(alive), (e) => e.hasAttribute("data-coach-last")));
   const [i, setI] = useState(0);
   const [spot, setSpot] = useState<Spot | null>(null);
 
@@ -51,7 +52,16 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () =
 
       setSpot(s);
       void computePosition(ref, tip.current!, { strategy: "fixed", placement: "bottom", middleware: [offset(8), flip(), shift({ padding: 8, crossAxis: true })] })
-        .then((p) => { tip.current!.style.left = `${p.x}px`; tip.current!.style.top = `${p.y}px`; tip.current!.style.visibility = "visible"; });
+        .then((p) => {
+          const t = tip.current!;
+          const c = controls.current!.getBoundingClientRect();
+
+          t.style.left = `${p.x}px`;
+          t.style.top = `${p.y}px`;
+          t.style.visibility = "visible";
+          // 구멍·설명 글을 가리면 조작 상자를 다른 모서리로 옮긴다(크기는 모서리와 무관)
+          controls.current!.dataset.corner = controlsCorner([s, { x: p.x, y: p.y, width: t.offsetWidth, height: t.offsetHeight }], c, innerWidth, innerHeight);
+        });
     };
 
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
@@ -110,7 +120,7 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () =
         </svg>
       )}
       <div ref={tip} id={tipId} className="coach-tip" aria-live="polite">{list[i]?.dataset.coach}</div>
-      <div className="coach-controls">
+      <div ref={controls} className="coach-controls" data-corner="br">
         <button type="button" className="text" onClick={() => dlg.current?.close()}>닫기</button>
         <span className="coach-count" aria-live="polite">{stepLabel(i, list.length)}</span>
         <button type="button" disabled={i === 0} onClick={() => step(-1)}>이전</button>

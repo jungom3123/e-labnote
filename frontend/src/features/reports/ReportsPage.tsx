@@ -73,7 +73,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       <h1 style={{ margin: 0 }} data-coach="보고서 목록입니다.">내 보고서</h1>
       {canWrite && (
         <div className="fab-dock">
-          <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작합니다." onClick={add}><LauncherIcon id="plus" /></LoadingButton>
+          <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작합니다." data-coach-last onClick={add}><LauncherIcon id="plus" /></LoadingButton>
         </div>
       )}
       <div data-section="찾기" style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>

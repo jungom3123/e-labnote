@@ -534,6 +534,8 @@ dialog.coach .coach-shade { position: fixed; inset: 0; width: 100%; height: 100%
 dialog.coach::backdrop { background: transparent; }
 .coach-tip { visibility: hidden; position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: var(--space-12) var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
 .coach-controls { position: fixed; right: 24px; bottom: 24px; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-md) var(--space-12); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
+.coach-controls[data-corner$="l"] { right: auto; left: 24px; }
+.coach-controls[data-corner^="t"] { bottom: auto; top: 24px; }
 .coach-count { font-size: 14px; font-weight: 600; color: var(--c-text-sub); min-width: 3.5em; text-align: center; }
 h1[data-coach] { width: fit-content; max-width: 100%; }
 @container (max-width: 767px) {

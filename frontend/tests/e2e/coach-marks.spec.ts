@@ -181,6 +181,47 @@ test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => 
   expect(Math.abs(hf.rx - Math.min(hf.w, hf.h) / 2)).toBeLessThan(0.5); // 원
 });
 
+// A-122: 조작 상자는 구멍·설명 글을 가리지 않는 모서리로 옮기고, 새 보고서 단추 단계는 그 화면의 마지막이다
+for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+  test(`사용 방법: 내 보고서 새 보고서 단추 단계는 마지막이고 조작이 가리지 않는다 (${vp.width}x${vp.height})`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await loginAs(page, E2E_USER);
+    await page.goto("/#/daily");
+    await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "사용 방법" }).click();
+
+    const c = coach(page);
+    const controls = c.locator(".coach-controls");
+    const inside = (b: { x: number; y: number; width: number; height: number }) => {
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
+    };
+
+    // 보통 단계: 오른쪽 아래
+    const first = (await controls.boundingBox())!;
+
+    expect(first.x + first.width).toBeGreaterThan(vp.width - 40);
+    expect(first.y + first.height).toBeGreaterThan(vp.height - 40);
+
+    await stepTo(page, "새 보고서를 시작합니다.");
+    await expect(c.getByRole("button", { name: "마침" })).toBeVisible(); // 마지막 단계
+
+    await expect.poll(async () => {
+      const [h, b] = [await hole(c), (await controls.boundingBox())!];
+
+      return b.x + b.width <= h.x || h.x + h.w <= b.x || b.y + b.height <= h.y || h.y + h.h <= b.y;
+    }).toBe(true);
+    inside((await controls.boundingBox())!);
+
+    const search = c.locator(".coach-tip");
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(search).toHaveText("제목·번호·본문으로 찾습니다.");
+  });
+}
+
 // AT-167
 test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·휴대폰·동작 줄이기에서도 같다", async ({ page }) => {
   test.setTimeout(180_000);

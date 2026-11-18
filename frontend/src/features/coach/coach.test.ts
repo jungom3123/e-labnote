@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { radiusPx, spotlight, stepLabel } from "./coach";
+import { coachLastOrder, controlsCorner, radiusPx, spotlight, stepLabel } from "./coach";
 
 const box = { left: 100, top: 50, width: 60, height: 80 };
 
@@ -33,6 +33,24 @@ describe("radiusPx", () => {
   it("타원형은 첫 값, 없으면 0", () => {
     expect(radiusPx("6px 2px", 100, 1)).toBe(6);
     expect(radiusPx("", 100, 1)).toBe(0);
+  });
+});
+
+describe("controlsCorner", () => {
+  const vw = 1000, vh = 800, c = { width: 300, height: 50 };
+  const at = (x: number, y: number, width = 40, height = 40) => ({ x, y, width, height });
+
+  it("겹치지 않으면 오른쪽 아래", () => expect(controlsCorner([at(100, 100)], c, vw, vh)).toBe("br"));
+  it("구멍이 오른쪽 아래면 왼쪽 아래", () => expect(controlsCorner([at(920, 720)], c, vw, vh)).toBe("bl"));
+  it("아래 두 모서리가 다 겹치면 오른쪽 위", () => expect(controlsCorner([at(0, 700, 1000, 100)], c, vw, vh)).toBe("tr"));
+  it("설명 글과도 겹치지 않게 고른다", () => expect(controlsCorner([at(100, 100), at(600, 700, 200, 60)], c, vw, vh)).toBe("bl"));
+  it("어디서나 겹치면 오른쪽 아래", () => expect(controlsCorner([at(0, 0, 1000, 800)], c, vw, vh)).toBe("br"));
+});
+
+describe("coachLastOrder", () => {
+  it("끝 표시 항목만 뒤로, 나머지 순서는 그대로", () => {
+    expect(coachLastOrder(["a", "F", "b", "c"], (s) => s === "F")).toEqual(["a", "b", "c", "F"]);
+    expect(coachLastOrder(["a", "b"], () => false)).toEqual(["a", "b"]);
   });
 });
 
