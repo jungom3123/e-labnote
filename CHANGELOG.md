@@ -1,6 +1,10 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-11-18 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-11-19 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-11-19
+
+- 문서: README를 지금 상태(T01~T43 구현, 출시 승인 전)에 맞춰 다시 썼다 — 화면 목록, 기술 구성, 로컬 실행·시험 방법, 폴더, 문서 읽는 순서.
 
 ## 2026-11-18
 
