@@ -58,8 +58,8 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
 
   return (
     <section aria-label="의견" className="panel" data-section="의견">
-      <h2 style={{ margin: 0 }}>의견 <Hint text="확정 본문과 별도로 남습니다." /></h2>
-      {items?.length === 0 && !failed && <p style={{ margin: 0 }}>아직 의견이 없습니다.</p>}
+      <h2>의견 <Hint text="확정 본문과 별도로 남습니다." /></h2>
+      {items?.length === 0 && !failed && <p>아직 의견이 없습니다.</p>}
       <ol className="comments" aria-label="의견 목록" ref={list}>
         {(items ?? []).map((c) => (
           <li key={c.id}>
@@ -72,7 +72,7 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
                 {c.edited && !c.withdrawn && <span>수정됨</span>}
               </div>
               {editing === c.id ? (
-                <div className="comment-edit" style={{ display: "grid", gap: 8 }}>
+                <div className="comment-edit stack">
                   <textarea aria-label="의견 수정" rows={2} value={editText} onChange={(e) => setEditText(e.target.value)} />
                   <div className="comment-actions">
                     <LoadingButton className="small primary" onClick={() => run(() => api.post(`/comments/${c.id}/revisions`, { text: editText, expected_comment_version: c.version }, newRequestKey())).then((ok) => { if (ok) setEditing(null); })}>
@@ -82,13 +82,13 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
                   </div>
                 </div>
               ) : (
-                <p className="comment-text" style={c.withdrawn ? { color: "var(--c-text-sub)" } : undefined}>{c.withdrawn ? "철회된 의견" : c.text}</p>
+                <p className={c.withdrawn ? "comment-text withdrawn" : "comment-text"}>{c.withdrawn ? "철회된 의견" : c.text}</p>
               )}
               <div className="comment-actions">
                 {c.author_id === userId && !c.withdrawn && <button className="small text" onClick={() => { setEditing(c.id); setEditText(c.text ?? ""); }}>수정</button>}
                 <button className="small text" onClick={() => api.get<{ version: number; text: string }[]>(`/comments/${c.id}/revisions`).then((rows) => setHistoryOf({ id: c.id, rows }), showError)}>이력</button>
                 {c.author_id === userId && !c.withdrawn && (
-                  <button className="small text danger" style={{ marginLeft: 12 }} onClick={() => run(() => api.post(`/comments/${c.id}/withdraw`, {}, newRequestKey()))}>철회</button>
+                  <button className="small text danger" onClick={() => run(() => api.post(`/comments/${c.id}/withdraw`, {}, newRequestKey()))}>철회</button>
                 )}
               </div>
               {historyOf?.id === c.id && (

@@ -81,7 +81,7 @@ export function ImportDialog(props: {
         <button type="button" onClick={() => setRows(new Set(shown.map((r) => r.version_id!)))}>보이는 행 모두 선택</button>
         <div>
           {shown.map((r) => (
-            <label key={r.version_id} style={{ display: "block" }}>
+            <label key={r.version_id} className="wide">
               <input type="checkbox" checked={rows.has(r.version_id!)} onChange={(e) => setRows(toggle(rows, r.version_id!, e.target.checked))} /> {r.code} (v{r.version_no})
             </label>
           ))}
@@ -91,12 +91,14 @@ export function ImportDialog(props: {
     { name: "항목(열)", ready: cols.size > 0, body: (
       <fieldset>
         <legend>항목(열) · {cols.size}개 선택</legend>
-        {(table?.columns ?? []).map((c) => (
-          <label key={c.id} style={{ display: "inline-block", marginRight: 12 }}>
-            <input type="checkbox" checked={cols.has(c.id)} onChange={(e) => setCols(toggle(cols, c.id, e.target.checked))} /> {c.name}
-          </label>
-        ))}
-        <label style={{ display: "block" }}><input type="checkbox" checked={remark} onChange={(e) => setRemark(e.target.checked)} /> 비고 포함</label>
+        <div className="actions">
+          {(table?.columns ?? []).map((c) => (
+            <label key={c.id} className="check-label">
+              <input type="checkbox" checked={cols.has(c.id)} onChange={(e) => setCols(toggle(cols, c.id, e.target.checked))} /> {c.name}
+            </label>
+          ))}
+        </div>
+        <label className="wide"><input type="checkbox" checked={remark} onChange={(e) => setRemark(e.target.checked)} /> 비고 포함</label>
       </fieldset>
     ) },
     { name: "확인", ready: rows.size > 0 && cols.size > 0, body: (

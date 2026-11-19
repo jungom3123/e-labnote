@@ -108,11 +108,11 @@ export function ExcerptDialog(props: {
         <legend>{expNo(exp)} · 본문에 넣을 부분 (고르지 않으면 목록에만 넣습니다)</legend>
         {optionsOf(exp).map((o) => (
           <div key={o.part}>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
+            <label className="check-label">
               <input type="checkbox" checked={parts.has(o.part)} disabled={o.empty} onChange={() => setParts(toggle(parts, o.part))} />
               {o.label}{o.empty && " (내용 없음)"}
             </label>
-            {o.preview && <small className="caption" style={{ display: "block" }}>{o.preview}{o.preview.length >= PREVIEW && "…"}</small>}
+            {o.preview && <small className="caption">{o.preview}{o.preview.length >= PREVIEW && "…"}</small>}
           </div>
         ))}
       </fieldset>
@@ -122,7 +122,7 @@ export function ExcerptDialog(props: {
         <legend>행 고르기</legend>
         <button type="button" onClick={() => setRuns(new Set(exp.runs.map((r) => r.id)))}>전체 선택</button>
         {exp.runs.map((r) => (
-          <label key={r.id} style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 44 }}>
+          <label key={r.id} className="check-label wide">
             <input type="checkbox" checked={runs.has(r.id)} onChange={() => setRuns(toggle(runs, r.id))} /> {runLabel(exp, r)}
           </label>
         ))}

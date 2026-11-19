@@ -27,17 +27,17 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
   const [settings, setSettings] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState("");
-  const trigger = useRef<HTMLButtonElement>(null);
   const head = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
   const [tour, setTour] = useState(false); // 홈에는 사이드바가 없어 사용 방법을 머리줄에 둔다
   const wasEditing = useRef(false);
   useHeaderHeight(head);
-  const close = useCallback(() => { setSettings(false); trigger.current?.focus(); }, []);
+  const focusSettings = useCallback(() => head.current?.querySelector<HTMLElement>('[aria-label="화면 설정"]')?.focus(), []);
+  const close = useCallback(() => { setSettings(false); focusSettings(); }, [focusSettings]);
 
   // 편집 모드를 마치면 포커스를 [화면 설정]으로 돌린다(편집 중에는 잠겨 있어 다시 그린 뒤에 옮긴다)
   useEffect(() => {
-    if (wasEditing.current && !editing) trigger.current?.focus();
+    if (wasEditing.current && !editing) focusSettings();
 
     wasEditing.current = editing;
   }, [editing]);
@@ -51,7 +51,7 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
           <ConnectionSignal />
           <IconButton label="사용 방법" icon={<LauncherIcon id="help" />} popup="dialog" onClick={() => setTour(true)} />
           <button onClick={onLogout}>로그아웃</button>
-          {!reviewOnly && <button type="button" ref={trigger} disabled={layout.loading || editing} onClick={() => setSettings(true)}>화면 설정</button>}
+          {!reviewOnly && <IconButton label="화면 설정" icon={<LauncherIcon id="settings" />} popup="dialog" disabled={layout.loading || editing} onClick={() => setSettings(true)} />}
         </span>
       </header>
       {layout.failed && <p className="notice info">화면 설정을 불러오지 못해 기본 배치로 보여 줍니다.</p>}

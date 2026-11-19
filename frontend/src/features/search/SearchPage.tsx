@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import { copyLinks, copyNotes, noteUrl } from "../clipboard/copy";
 import { listProjects, Project } from "../projects/api";
 import { showError } from "../feedback/feedback";
+import { PageHead } from "../nav/PageHead";
 
 type Item = {
   kind: "NOTE" | "DRAFT" | "ASSET";
@@ -62,8 +63,10 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
 
   return (
     <main className="page">
-      <h1 data-coach="보고서를 찾는 화면입니다.">보고서 찾기</h1>
-      <form onSubmit={run} data-section="검색 조건" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+      <PageHead title="보고서 찾기" coach="보고서를 찾는 화면입니다." />
+      <section className="panel" data-section="검색 조건">
+      <h2>검색 조건</h2>
+      <form onSubmit={run} className="field-row">
         <label data-coach="찾을 말을 쓰고 Enter를 누르세요.">검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
         <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>
         <label>프로젝트
@@ -72,12 +75,14 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
-        <label><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> 과거 버전 포함</label>
+        <label className="check-label"><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> 과거 버전 포함</label>
         <button type="submit" className="primary">검색</button>
       </form>
+      </section>
       {error && <p role="alert">{error}</p>}
       {result && (
-        <section aria-label="검색 결과" data-section="검색 결과">
+        <section aria-label="검색 결과" className="panel" data-section="검색 결과">
+          <h2>검색 결과</h2>
           <p role="status">총 {result.total}건</p>
           <LinkCopyBar items={result.items} picked={picked} reviewOnly={reviewOnly} />
           <ol>

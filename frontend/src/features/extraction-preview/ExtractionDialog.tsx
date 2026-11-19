@@ -66,12 +66,12 @@ export function ExtractionDialog(props: {
       </a>
       {data && data.status !== "SUCCEEDED" && <p role="status">{STATUS.get(data.status) ?? data.status}</p>}
       {data?.status === "SUCCEEDED" && (
-        <fieldset style={{ maxHeight: 260, overflowY: "auto" }}>
+        <fieldset className="listbox">
           <legend>추출 결과 · {data.segments.length}개 중 {chosen.size}개 선택</legend>
           {data.segments.map((s) => (
-            <label key={s.id} style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
+            <label key={s.id} className="check-label">
               <input type="checkbox" checked={chosen.has(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} />
-              <small style={{ minWidth: 72 }}>{s.locator}</small>
+              <small>{s.locator}</small>
               <span>{s.text}</span>
             </label>
           ))}
@@ -81,7 +81,7 @@ export function ExtractionDialog(props: {
         <label><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> 고른 부분을 원문과 비교해 확인했습니다</label>
       )}
       {error && <p role="alert">{error}</p>}
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="actions">
         <LoadingButton className="primary" disabled={!confirmed || !chosen.size} onClick={insert}>본문에 넣기</LoadingButton>
         <button onClick={props.onCancel}>닫기</button>
       </div>

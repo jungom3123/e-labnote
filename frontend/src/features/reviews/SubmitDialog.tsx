@@ -50,7 +50,7 @@ export function SubmitDialog({ draft, onDone, onCancel, onExperimentsError }: { 
           {reviewers.map((r) => <option key={r.id} value={r.id}>{r.display_name} ({r.login_name})</option>)}
         </select>
       </label>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="actions">
         <LoadingButton className="primary" onClick={submit} disabled={!reviewerId}>제출</LoadingButton>
         <button onClick={onCancel} disabled={busy}>취소</button>
       </div>

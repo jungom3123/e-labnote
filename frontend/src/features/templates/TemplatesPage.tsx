@@ -4,6 +4,7 @@ import type { LegacyBody } from "../body/doc";
 import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { PageHead } from "../nav/PageHead";
 
 type Template = { id: string; name: string; active: boolean; is_default: boolean; latest_version_no: number | null };
 
@@ -45,7 +46,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
 
   return (
     <main className="page">
-      <h1 data-coach="보고서 틀과 측정 항목을 만들고 고칩니다.">템플릿</h1>
+      <PageHead title="템플릿" coach="보고서 틀과 측정 항목을 만들고 고칩니다." />
       <section aria-label="보고서 템플릿" className="panel" data-step="보고서 템플릿">
         <h2>보고서 템플릿</h2>
         <p>새 보고서에 미리 채울 본문과 입력 칸입니다. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로입니다.</p>
@@ -104,10 +105,10 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => Prom
     <section aria-label="새 버전 편집" className="panel quiet" data-step="새 버전 편집">
       <label>
         기본 본문
-        <textarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={4} style={{ display: "block", width: "100%" }} />
+        <textarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={4} className="wide" />
       </label>
       {fields.map((f, i) => (
-        <div key={i}>
+        <div key={i} className="field-row">
           <label>항목 {i + 1} 이름 <input value={f.label} onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} /></label>
           <select aria-label={`항목 ${i + 1} 형식`} value={f.type}
             onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, /* SAFETY: 선택지는 TYPE_LABEL의 FieldRow["type"] 키로만 만든다. */ type: e.target.value as FieldRow["type"] } : x)))}>
@@ -115,10 +116,10 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => Prom
           </select>
         </div>
       ))}
-      <div>
+      <div className="actions">
+        <button onClick={onCancel}>취소</button>
         <button onClick={() => setFields([...fields, { label: "", type: "text" }])}>입력 항목 추가</button>
         <LoadingButton className="primary" onClick={save}>버전 저장</LoadingButton>
-        <button onClick={onCancel}>취소</button>
       </div>
     </section>
   );

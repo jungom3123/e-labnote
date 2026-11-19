@@ -5,6 +5,7 @@ import { useSubmitKey } from "../measurements/api";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { LauncherIcon } from "../home/icons";
+import { PageHead } from "../nav/PageHead";
 
 const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
 
@@ -79,13 +80,15 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
 
   return (
     <main className="page reports">
-      <h1 style={{ margin: 0 }} data-coach="보고서 목록입니다.">내 보고서</h1>
+      <PageHead title="내 보고서" coach="보고서 목록입니다." />
       {canWrite && (
         <div className="fab-dock">
           <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작합니다." data-coach-last onClick={add}><LauncherIcon id="plus" /></LoadingButton>
         </div>
       )}
-      <div data-section="찾기" style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
+      <section className="panel" data-section="찾기">
+        <h2>찾기</h2>
+        <div className="field-row">
         <label data-coach="제목·번호·본문으로 찾습니다.">검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
         <label>
           작성자
@@ -96,14 +99,17 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </label>
         <label>만든 날 시작 <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label>
         <label>만든 날 끝 <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
+        <label className="check-label">
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> 내 것만
         </label>
-      </div>
+        </div>
+      </section>
       {error && <p role="alert">{error}</p>}
-      {rows && rows.length === 0 && !error && !failed && <p data-section="보고서 목록">{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
+      <section className="panel" data-section="보고서 목록">
+        <h2>보고서 목록</h2>
+      {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
       {rows && rows.length > 0 && (
-        <table aria-label="보고서 목록" data-section="보고서 목록">
+        <table aria-label="보고서 목록">
           <thead>
             <tr><th>번호</th><th>이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th><th>작업</th></tr>
           </thead>
@@ -125,6 +131,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
           </tbody>
         </table>
       )}
+      </section>
     </main>
   );
 }

@@ -45,7 +45,7 @@ test("내 보고서의 새 보고서 버튼은 목록이 짧아도 화면 오른
   await page.keyboard.press("Tab");
   await expect(fab).toBeFocused();
   expect(await fab.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
-  expect(await fab.evaluate((el) => el.previousElementSibling === null && el.parentElement!.previousElementSibling?.tagName === "H1")).toBe(true);
+  expect(await fab.evaluate((el) => el.previousElementSibling === null && el.parentElement!.previousElementSibling?.tagName === "HEADER")).toBe(true);
 
   await fab.click();
   await page.waitForURL(/#\/reports\//);

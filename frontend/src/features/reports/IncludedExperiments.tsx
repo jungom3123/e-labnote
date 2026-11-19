@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Draft, ExcerptPart, IncludedExperiment } from "../daily-notes/api";
 import { IconButton } from "../nav/IconButton";
 import { expNo } from "../experiments/ExperimentCombobox";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
 
 const SHORT: Record<ExcerptPart, string> = { purpose: "목적", method: "방법", formulations: "배합", results: "결과", conclusion: "결론", attachments: "첨부" };
 
@@ -28,7 +29,7 @@ export function IncludedExperiments(props: {
   onAdd: () => void;
   onRemove: (experimentId: string) => void;
 }) {
-  const [confirming, setConfirming] = useState("");
+  const [confirming, setConfirming] = useState<{ id: string; label: string } | null>(null);
   const list = props.draft.experiments;
 
   const status = list.length > 0 ? `실험 ${list.length}개` : props.noExperiments ? "실험 없음" : "실험을 아직 고르지 않았습니다";
@@ -42,11 +43,11 @@ export function IncludedExperiments(props: {
         {list.length === 0 && <span>{status}</span>}
         {list.map((x) => (
           <span key={x.id}>{expNo(x)} {x.title}{" "}
-            <button type="button" className="text small" aria-label={`${expNo(x)} 빼기`} onClick={() => setConfirming(x.id)} disabled={props.disabled}>빼기</button>
+            <button type="button" className="text small" aria-label={`${expNo(x)} 빼기`} onClick={() => setConfirming({ id: x.id, label: expNo(x) })} disabled={props.disabled}>빼기</button>
           </span>
         ))}
         {list.length === 0 && (
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
+          <label className="check-label">
             <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없습니다
           </label>
         )}
@@ -54,18 +55,15 @@ export function IncludedExperiments(props: {
       </div>
       {list.map((x) => (
         <div key={x.id}>
-          {x.excerpts.map((e) => <small key={e.at} className="caption" style={{ display: "block" }}>발췌 {record(e)}</small>)}
-          {confirming === x.id && (
-            <p role="group" aria-label="빼기 확인" style={{ margin: 0 }}>
-              목록에서만 빠집니다. 본문에 넣은 내용과 첨부는 남습니다.{" "}
-              <button type="button" onClick={() => { setConfirming(""); props.onRemove(x.id); }}>빼기 확인</button>{" "}
-              <button type="button" onClick={() => setConfirming("")}>취소</button>
-            </p>
-          )}
+          {x.excerpts.map((e) => <small key={e.at} className="caption">발췌 {record(e)}</small>)}
         </div>
       ))}
       {props.draft.legacy_formulation && <small className="caption">이전 대표 배합: {props.draft.legacy_formulation.code} v{props.draft.legacy_formulation.version_no}</small>}
-      {props.error && <p role="alert" style={{ margin: 0 }}>{props.error}</p>}
+      {props.error && <p role="alert">{props.error}</p>}
+      {confirming && (
+        <ConfirmDialog title={`${confirming.label} 실험을 목록에서 뺄까요?`} detail="목록에서만 빠집니다. 본문에 넣은 내용과 첨부는 남습니다." confirmLabel="빼기"
+          onConfirm={() => props.onRemove(confirming.id)} onClose={() => setConfirming(null)} />
+      )}
     </section>
   );
 }

@@ -23,7 +23,20 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
   await openScreen(member, "알림");
 
   await expect(member.getByRole("listitem").first()).toBeVisible(); // 목록을 읽은 뒤에 저장한다(저장 뒤 재조회와 겹치지 않게)
-  await member.locator("summary", { hasText: "알림 설정" }).click();
+  const gear = member.getByRole("button", { name: "설정", exact: true });
+  const dialog = member.getByRole("dialog", { name: "알림 설정" });
+
+  // 취소하면 바꾼 값이 남지 않고, 닫히면 설정 버튼으로 포커스가 돌아온다
+  await gear.click();
+  const before = await dialog.getByLabel("보기 방식").inputValue();
+
+  await dialog.getByLabel("보기 방식").selectOption(before === "TIME" ? "NOTE" : "TIME");
+  await dialog.getByRole("button", { name: "취소" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(gear).toBeFocused();
+  await gear.click();
+  await expect(dialog.getByLabel("보기 방식")).toHaveValue(before);
+
   await expect(member.getByRole("checkbox", { name: "검토 요청 알림(끌 수 없음)" })).toBeDisabled();
   await member.getByLabel("보기 방식").selectOption("TIME");
   await member.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" }).uncheck();
@@ -49,7 +62,7 @@ test("알림이 0건이고 시간순이어도 화면이 그려진다", async ({ 
   try {
     await member.route(/\/api\/v1\/notifications(\?.*)?$/, (r) => r.request().method() === "GET" ? r.fulfill({ json: { data: [] } }) : r.continue());
     await openScreen(member, "알림");
-    await expect(member.locator("summary", { hasText: "알림 설정" })).toBeVisible(); // 설정(시간순)을 읽은 뒤에 그려진 상태를 본다
+    await expect(member.getByRole("button", { name: "설정", exact: true })).toBeVisible(); // 설정(시간순)을 읽은 뒤에 그려진 상태를 본다
     await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
     await expect(member.getByText("알림이 없습니다.")).toBeVisible();
   } finally {

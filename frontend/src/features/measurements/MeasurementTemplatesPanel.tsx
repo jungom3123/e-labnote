@@ -6,6 +6,8 @@ import {
 import type { JsonBody } from "../../api/client";
 import { ItemPicker } from "./ItemPicker";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { IconButton } from "../nav/IconButton";
+import { LauncherIcon } from "../home/icons";
 
 type Run = (fn: () => Promise<void>) => Promise<void>;
 
@@ -79,8 +81,10 @@ function ItemEditor({ item, run, onDone }: { item: Item; run: Run; onDone: () =>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       {item.kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
       <label><input type="checkbox" checked={!active} onChange={(e) => setActive(!e.target.checked)} /> 사용 중지</label>
-      <LoadingButton className="primary" onClick={save}>저장</LoadingButton>
-      <button onClick={onDone}>취소</button>
+      <div className="actions">
+        <button onClick={onDone}>취소</button>
+        <LoadingButton className="primary" onClick={save}>저장</LoadingButton>
+      </div>
     </section>
   );
 }
@@ -217,19 +221,21 @@ function VersionEditor({ id, run, busy, onDone }: { id: string; run: Run; onDone
         {rows.map((r, i) => (
           <li key={r.id}>
             {r.name}{!r.active && " · 사용 중지"}{" "}
-            <button disabled={i === 0} onClick={() => move(i, -1)}>위로</button>
-            <button disabled={i === rows.length - 1} onClick={() => move(i, 1)}>아래로</button>
+            <IconButton label="위로" icon={<LauncherIcon id="up" />} disabled={i === 0} onClick={() => move(i, -1)} />
+            <IconButton label="아래로" icon={<LauncherIcon id="down" />} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
             <button onClick={() => setRows(rows.filter((x) => x.id !== r.id))}>제거</button>
           </li>
         ))}
       </ol>
       {retired.length > 0 && <p role="status">사용 중지된 항목은 제거해야 저장할 수 있습니다: {retired.map((r) => r.name).join(", ")}</p>}
       <ItemPicker taken={ids} onPick={(i) => setRows([...rows, i])} onCreated={() => run(async () => undefined)} />
-      <LoadingButton className="primary" disabled={busy || retired.length > 0}
-        onClick={() => run(async () => { await addVersion(id, ids, submit.keyFor(ids.join(","))); submit.done(); onDone(); })}>
-        버전 저장
-      </LoadingButton>
-      <button onClick={onDone}>취소</button>
+      <div className="actions">
+        <button onClick={onDone}>취소</button>
+        <LoadingButton className="primary" disabled={busy || retired.length > 0}
+          onClick={() => run(async () => { await addVersion(id, ids, submit.keyFor(ids.join(","))); submit.done(); onDone(); })}>
+          버전 저장
+        </LoadingButton>
+      </div>
     </section>
   );
 }

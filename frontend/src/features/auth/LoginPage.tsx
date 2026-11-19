@@ -3,8 +3,6 @@ import { api, ApiError } from "../../api/client";
 import { login, Me } from "./session";
 import { LoadingButton } from "../feedback/LoadingButton";
 
-const box = { display: "grid", gap: 8, maxWidth: 320, margin: "15vh auto", padding: "0 16px" } as const;
-
 export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState("");
@@ -54,11 +52,11 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
 
   if (resetting) {
     return (
-      <form onSubmit={requestReset} style={box}>
+      <form onSubmit={requestReset} className="auth-box">
         <h1>암호 재설정 요청</h1>
         <label>
           로그인명
-          <input name="login_name" autoComplete="username" required style={{ display: "block", width: "100%" }} />
+          <input name="login_name" autoComplete="username" required className="wide" />
         </label>
         {sent && <p role="status">요청을 보냈습니다. 관리자가 재설정 링크를 전달할 때까지 기다리세요.</p>}
         {error && <p role="alert">{error}</p>}
@@ -69,15 +67,15 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
   }
 
   return (
-    <form onSubmit={submit} style={box}>
+    <form onSubmit={submit} className="auth-box">
       <h1>케미존 전자연구노트</h1>
       <label>
         로그인명
-        <input name="login_name" autoComplete="username" required style={{ display: "block", width: "100%" }} />
+        <input name="login_name" autoComplete="username" required className="wide" />
       </label>
       <label>
         암호
-        <input name="password" type="password" autoComplete="current-password" required style={{ display: "block", width: "100%" }} />
+        <input name="password" type="password" autoComplete="current-password" required className="wide" />
       </label>
       <label><input type="checkbox" name="review_only" /> 검토 전용으로 로그인(모바일·공용 기기)</label>
       {error && <p role="alert">{error}</p>}

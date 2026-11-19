@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LauncherId } from "./registry";
 
 // 24x24 선 그림. 색은 currentColor, 장식이므로 스크린리더에서 숨긴다.
-const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus", ReactNode> = {
+const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import", ReactNode> = {
   daily: <><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" /><path d="M13 3l4 4v1" /><path d="M12 21l1-4 6-6 3 3-6 6z" /></>,
   search: <><circle cx="11" cy="11" r="6" /><path d="M16 16l4 4" /></>,
   templates: <><rect x="8" y="3" width="12" height="15" rx="2" /><rect x="4" y="7" width="12" height="14" rx="2" strokeDasharray="2 2" /></>,
@@ -23,10 +23,16 @@ const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "che
   split: <><rect x="3" y="5" width="8" height="14" rx="1.5" /><rect x="13" y="5" width="8" height="14" rx="1.5" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><path d="M12 17h.01" /></>,
   home: <><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-5h4v5" /></>,
+  settings: <><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" opacity=".35" /><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></>,
+  refresh: <><path d="M5 12a7 7 0 0 1 12-4.9L19 9" /><path d="M19 4v5h-5" /><path d="M19 12a7 7 0 0 1-12 4.9L5 15" /><path d="M5 20v-5h5" /></>,
+  up: <><path d="M12 5v14" /><path d="M6 11l6-6 6 6" /></>,
+  down: <><path d="M12 5v14" /><path d="M6 13l6 6 6-6" /></>,
+  copy: <><rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" stroke="none" opacity=".35" /><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></>,
+  import: <><path d="M12 4v10" /><path d="M7.5 10L12 14.5 16.5 10" /><rect x="4" y="17" width="16" height="3" rx="1" fill="currentColor" stroke="none" opacity=".35" /><path d="M4 17h16v3H4z" /></>,
   grid: <><rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" /><rect x="4" y="14" width="6" height="6" rx="1.5" /><rect x="14" y="14" width="6" height="6" rx="1.5" /></>,
 };
 
-export function LauncherIcon({ id }: { id: LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" }) {
+export function LauncherIcon({ id }: { id: LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import" }) {
   return (
     <svg className="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {DRAWINGS[id]}

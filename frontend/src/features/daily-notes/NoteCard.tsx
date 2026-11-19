@@ -10,6 +10,8 @@ import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
 import { discardNote, Draft, REPORTS_CHANGED, DraftChanges, DraftResponse, getDraft, removeExperiment, resumeReturned, saveDraft, startAmendment } from "./api";
 import { Hint } from "../nav/Hint";
+import { PageHead } from "../nav/PageHead";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { useTab } from "../workspace/Workspace";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
 import { SaveQueue, SaveStatus } from "./saveQueue";
@@ -64,7 +66,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
   const [expError, setExpError] = useState("");
   const [excerpting, setExcerpting] = useState(false);
   const cursor = useRef<number | null>(null); // 본문 커서가 있는 최상위 블록 다음 번호(발췌를 넣을 자리)
-  const deleteBox = useRef<HTMLDialogElement>(null);
+  const [deleting, setDeleting] = useState(false);
   const [recovery, setRecovery] = useState<Form | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -146,7 +148,6 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       tab?.close();
       location.hash = "#/daily";
     } catch (e) {
-      deleteBox.current?.close(); // 모달이 열려 있으면 뒤 화면의 오류 안내가 가려진다
       setError(showError(e));
     }
   }
@@ -213,17 +214,18 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         if (status === "dirty" && !(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) void queue.current?.flush();
       }}
     >
-      <header>
-        <strong className="number">{draft.display_number}</strong>
-        <span className="project">{draft.name} (초안){draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
-        <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
-        <div className="actions">
-          <a href="#/daily" className="button">목록으로</a>
-          <button className="danger" onClick={() => deleteBox.current?.showModal()}>삭제</button>
-          <LoadingButton data-coach="지금까지 쓴 내용을 저장합니다." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"} className="tonal">임시 저장</LoadingButton>
-          <LoadingButton data-coach="다 썼으면 검토자에게 제출합니다." onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
-        </div>
-      </header>
+      <PageHead title={draft.display_number} meta={
+        <>
+          <span className="name">{draft.name} (초안){draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
+          <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
+        </>
+      }>
+        <a href="#/daily" className="button">목록으로</a>
+        <button className="danger" onClick={() => setDeleting(true)}>삭제</button>
+        <LoadingButton data-coach="지금까지 쓴 내용을 저장합니다." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"} className="tonal">임시 저장</LoadingButton>
+        <LoadingButton data-coach="다 썼으면 검토자에게 제출합니다." onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
+      </PageHead>
+      <div className="panel form-groups">
       {draft.latest_finalized_revision_no && (
         <p className="notice info">정정 작성 중 · 기존 v{draft.latest_finalized_revision_no} 확정</p>
       )}
@@ -239,10 +241,10 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
           <button aria-describedby="hint-note-reload" onClick={reloadFromServer}>서버 최신본 열기</button> <Hint id="hint-note-reload" text="내 입력은 복구 안내로 보관됩니다." />
         </div>
       )}
-      <label data-step="제목" data-coach="보고서 제목을 씁니다.">제목 <input data-required value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
+      <label data-step="제목" data-coach="보고서 제목을 씁니다.">제목 <input data-required value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} className="wide" /></label>
       <IncludedExperiments draft={draft} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
         onNoExperiments={(noExperiments) => edit({ noExperiments })} onAdd={() => setExcerpting(true)} onRemove={removeIncluded} />
-      <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약합니다.">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
+      <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약합니다.">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} className="wide" /></label>
       <div data-step="본문">
         <span className="field-label">본문</span>
         <RichBody value={form.body} cursorRef={cursor} onImportTable={() => setImporting(true)} importDisabled={status === "saving" || status === "conflict"} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
@@ -275,22 +277,16 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <SubmitDialog draft={draft} onExperimentsError={setExpError} onCancel={() => setSubmitting(false)}
           onDone={() => { setSubmitting(false); celebrate("[보고서 제출]을 완료했어요 !"); void reloadDraft(); }} />
       )}
-      {/* A-128: 작성 중 보고서 삭제는 사유 없이 이 확인 창으로만 묻는다(서버는 기록을 지우지 않고 VOID로 둔다) */}
-      <dialog ref={deleteBox} className="modal" aria-labelledby={`delete-${draft.note_id}`}>
-        <p className="modal-body" id={`delete-${draft.note_id}`}>작성중인 보고서를 삭제할까요?</p>
-        <div className="modal-foot">
-          <button type="button" style={{ marginRight: "auto" }} onClick={() => deleteBox.current?.close()}>취소</button>
-          <LoadingButton className="danger primary" onClick={confirmDiscard}>삭제</LoadingButton>
-        </div>
-      </dialog>
       {error && <p role="alert">{error}</p>}
+      </div>
+      {deleting && <ConfirmDialog title="작성중인 보고서를 삭제할까요?" confirmLabel="삭제" onConfirm={confirmDiscard} onClose={() => setDeleting(false)} />}
     </article>
   );
 }
 
 /** 제출·반려·확정 상태의 카드. 제출본은 직접 수정하지 않고, 반려 후 다시 작성·정정으로 새 작업 초안을 연다. */
 function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) => void }) {
-  const [reason, setReason] = useState("");
+  const [amending, setAmending] = useState(false);
   const [error, setError] = useState("");
   const n = draft.latest_submitted_revision_no;
 
@@ -311,28 +307,25 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
 
   return (
     <article aria-label={`보고서 ${draft.display_number}`} className="note-card locked" data-section="보고서">
-      <header>
-        <strong className="number">{draft.display_number}</strong>
-        <span className="project">{draft.name}{draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
-        <span role="status" className={`badge ${draft.workflow_state === "FINALIZED" ? "ok" : draft.workflow_state === "RETURNED" ? "warn" : "info"}`}>{label}</span>
-      </header>
-      <p style={{ margin: 0 }}><strong>{draft.title}</strong> — {draft.result_summary}</p>
-      {draft.workflow_state === "RETURNED" && <LoadingButton className="primary" onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</LoadingButton>}
-      {draft.workflow_state === "FINALIZED" && draft.latest_finalized_revision_id && (
-        <div className="field-row">
-          <label>정정 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <LoadingButton className="primary" disabled={!reason.trim()} onClick={() => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))}>
-            정정 시작
-          </LoadingButton>
-        </div>
-      )}
-      <div style={{ display: "flex", gap: 8 }}>
-        <a href={`#/notes/${draft.note_id}`}>기록 보기</a>
-        <a href="#/daily">목록으로</a>
+      <PageHead title={draft.display_number} meta={
+        <>
+          <span className="name">{draft.name}{draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
+          <span role="status" className={`badge ${draft.workflow_state === "FINALIZED" ? "ok" : draft.workflow_state === "RETURNED" ? "warn" : "info"}`}>{label}</span>
+        </>
+      }>
+        <a href="#/daily" className="button">목록으로</a>
+        <a href={`#/notes/${draft.note_id}`} className="button">기록 보기</a>
+        {draft.workflow_state === "RETURNED" && <LoadingButton className="primary" onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</LoadingButton>}
+        {draft.workflow_state === "FINALIZED" && draft.latest_finalized_revision_id && <button className="primary" onClick={() => setAmending(true)}>정정</button>}
+      </PageHead>
+      <div className="panel">
+        <p><strong>{draft.title}</strong> — {draft.result_summary}</p>
+        {error && <p role="alert">{error}</p>}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {amending && (
+        <ConfirmDialog title="확정된 보고서를 정정할까요?" detail="새 개정본으로 고칩니다." tone="primary" confirmLabel="정정 시작" reason={{ label: "정정 사유" }}
+          onConfirm={(reason) => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))} onClose={() => setAmending(false)} />
+      )}
     </article>
   );
 }
-
-const wide = { display: "block", width: "100%" } as const;

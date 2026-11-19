@@ -248,7 +248,10 @@ button.fab { width: 56px; height: 56px; min-width: 56px; padding: 0; border-radi
 button.fab .launcher-icon { width: 28px; height: 28px; }
 button.fab[aria-busy="true"] .launcher-icon { visibility: hidden; }
 button.fab[aria-busy="true"]::before { left: calc(50% - 10px); top: calc(50% - 10px); width: 20px; height: 20px; border-color: var(--c-bg); border-right-color: transparent; }
-.page-head { display: flex; gap: var(--space-md) var(--space-lg); align-items: end; flex-wrap: wrap; }
+/* 화면 머리(A-130): 모든 화면 같은 높이·정렬. 선은 머리가 아니라 첫 구역(.panel)이 긋는다 */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); min-height: 44px; }
+.page-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.page-head .name { color: var(--c-text-sub); font-size: var(--font-label); line-height: var(--line-label); }
 
 /* 목록에서 고르는 버튼은 긴 이름·상태를 자르지 않는다 */
 button.pick { white-space: normal; text-align: left; }
@@ -275,17 +278,13 @@ button.pick { white-space: normal; text-align: left; }
 .error, [role="alert"] { color: var(--c-danger); font-size: var(--font-body); line-height: var(--line-body); font-weight: 600; }
 
 /* 노트 카드: 위 선으로 구분 */
-.note-card { border-top: 1px solid var(--c-line); padding: var(--space-xl) 0 0; display: grid; gap: var(--space-xxl); }
-.note-card header { display: flex; gap: var(--space-md); align-items: center; flex-wrap: wrap; padding-bottom: var(--space-lg); border-bottom: 1px solid var(--c-line); }
+/* 보고서 카드: 위 선·위 여백 없음. 머리와 첫 구역 사이는 다른 화면과 같은 16px */
+.note-card { display: grid; gap: var(--space-lg); }
+.panel.form-groups { gap: var(--space-xxl); }
 /* 포함한 실험: 불러오기 → 고른 실험(또는 안내) → 없음 체크를 한 줄에 */
 .included { display: grid; gap: var(--space-md); }
 .included-field { display: grid; gap: var(--space-xs); }
 .included-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
-.note-card header .number { font-weight: 700; font-size: var(--font-body); }
-.note-card header .project { color: var(--c-text-sub); font-size: var(--font-label); }
-.note-card header .badge { margin-left: auto; }
-.note-card header:has(.actions) .badge { margin-left: 0; }
-.note-card header .actions { margin-left: auto; }
 
 .dialog { border: 1px solid var(--c-control); border-radius: var(--radius); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--c-bg); }
 
@@ -300,7 +299,8 @@ dialog.modal.wizard[open] { display: flex; flex-direction: column; }
 .wizard-cancel { margin-right: auto; }
 .heading-body { font-size: var(--font-body); line-height: var(--line-body); }
 dialog.modal::backdrop { background: var(--c-shade); }
-.modal-body { padding: var(--space-xl); }
+.modal-body { padding: var(--space-xl); display: grid; gap: var(--space-md); }
+dialog.modal.confirm .modal-foot > :first-child { margin-right: auto; }
 .modal-foot { display: flex; justify-content: flex-end; gap: var(--space-12); padding: var(--space-md) var(--space-xl); border-top: 1px solid var(--c-line); }
 
 /* 의견 스레드(A-111) */
@@ -407,7 +407,6 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   label:not(.tool-select) > input:not([type="checkbox"]), label:not(.tool-select) > select, label > textarea { width: 100%; }
   label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: var(--space-md); min-height: 44px; }
   input[type="checkbox"] { width: 24px; height: 24px; }
-  summary { padding: 10px 0; }
 }
 
 /* 홈 런처 타일(home-launcher-spec 3.2) */
@@ -584,3 +583,30 @@ h1[data-coach] { width: fit-content; max-width: 100%; }
   .coach-label, .step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 html:has(dialog.coach[open]) [data-coach] { scroll-margin: 0; } /* 사용 방법 중에는 붙박이 머리줄 여백 없이 대상을 정확히 가운데로 */
+
+/* T44 공통 클래스(A-130): 인라인 스타일을 대신한다 */
+.check-label { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; }
+.chip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.combo { position: relative; }
+.combo-list { list-style: none; margin: 0; padding: 0; position: absolute; z-index: 10; left: 0; right: 0; background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
+.combo-list.inline { position: static; border: 0; } /* 원료 검색: 칸 아래에 펼쳐지는 목록 */
+:is(.combo-list, .listbox) [role="option"] { cursor: pointer; }
+:is(.combo-list, .listbox) [role="option"][aria-disabled="true"] { cursor: default; }
+:is(.combo-list, .listbox) [role="option"][aria-selected="true"] { background: var(--c-point-tint); }
+.listbox { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow: auto; }
+.listbox [aria-selected="true"] { font-weight: 600; }
+.listbox [data-active] { outline: 1px dotted currentColor; }
+.scroll-x { overflow-x: auto; }
+.wrap-any { overflow-wrap: anywhere; }
+.field-row > .grow { flex: 1; min-width: 0; }
+.auth-box { display: grid; gap: var(--space-md); max-width: 320px; margin: 15vh auto; padding: 0 var(--space-lg); }
+.pick-list { display: grid; justify-items: start; gap: var(--space-xs); padding-left: var(--space-12); }
+button.pick[aria-pressed="true"], .unread { font-weight: 600; }
+.drag-handle { cursor: grab; touch-action: none; user-select: none; }
+.comment-text.withdrawn { color: var(--c-text-sub); }
+.comment-actions .danger { margin-left: var(--space-12); }
+.note-body :is(h3, h4, h5) { margin: var(--space-md) 0 var(--space-xs); }
+select { max-width: 100%; }
+optgroup { color: var(--c-text-sub); }
+option { color: var(--c-text); }
+.page.reports { gap: var(--space-lg); }

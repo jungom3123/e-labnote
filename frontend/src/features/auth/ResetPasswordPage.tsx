@@ -9,8 +9,6 @@ function readLink() {
   return { uid: q.get("uid") ?? "", token: q.get("token") ?? "" };
 }
 
-const wrap = { display: "grid", gap: 8, maxWidth: 320, margin: "15vh auto", padding: "0 16px" } as const;
-
 export function ResetPasswordPage() {
   const [link] = useState(readLink);
   const [error, setError] = useState("");
@@ -39,11 +37,11 @@ export function ResetPasswordPage() {
     }
   }
 
-  if (!link.uid || !link.token) return <main style={wrap}><h1>새 암호 설정</h1><p role="alert">링크가 올바르지 않습니다.</p></main>;
+  if (!link.uid || !link.token) return <main className="auth-box"><h1>새 암호 설정</h1><p role="alert">링크가 올바르지 않습니다.</p></main>;
 
   if (done) {
     return (
-      <main style={wrap}>
+      <main className="auth-box">
         <h1>새 암호 설정</h1>
         <p role="status">암호를 설정했습니다. 새 암호로 로그인하세요.</p>
         <a href="/" onClick={(e) => { e.preventDefault(); location.reload(); }}>로그인</a>
@@ -52,15 +50,15 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <form onSubmit={submit} style={wrap}>
+    <form onSubmit={submit} className="auth-box">
       <h1>새 암호 설정</h1>
       <label>
         새 암호
-        <input name="new_password" type="password" autoComplete="new-password" required style={{ display: "block", width: "100%" }} />
+        <input name="new_password" type="password" autoComplete="new-password" required className="wide" />
       </label>
       <label>
         새 암호 확인
-        <input name="confirm" type="password" autoComplete="new-password" required style={{ display: "block", width: "100%" }} />
+        <input name="confirm" type="password" autoComplete="new-password" required className="wide" />
       </label>
       {error && <p role="alert">{error}</p>}
       <LoadingButton type="submit" className="primary" busy={busy}>암호 설정</LoadingButton>

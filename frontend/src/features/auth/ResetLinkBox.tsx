@@ -24,9 +24,9 @@ export function ResetLinkBox({ link }: { link: ResetLink }) {
   }
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input aria-label="재설정 링크" readOnly value={url} onFocus={(e) => e.currentTarget.select()} style={{ flex: 1, minWidth: 0 }} />
+    <div className="stack">
+      <div className="field-row">
+        <input className="grow" aria-label="재설정 링크" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
         <button type="button" onClick={copy}>복사</button>
       </div>
       <small className="caption">이 링크는 지금 한 번만 표시됩니다. 본인에게 직접 전달하세요. 24시간 뒤 또는 한 번 쓰면 무효가 됩니다.</small>

@@ -36,8 +36,10 @@ test("보고서 머리 아래에 구분선이 있고 포함한 실험 구역은 
   const card = await newReport(page);
   const included = card.getByRole("region", { name: "포함한 실험" });
 
-  expect(await card.locator("header").evaluate((h) => getComputedStyle(h).borderBottomWidth)).toBe("1px");
-  expect(await card.evaluate((c) => getComputedStyle(c).rowGap)).toBe("32px");
+  const groups = card.locator(".panel.form-groups");
+
+  expect(await groups.evaluate((p) => getComputedStyle(p).borderTopWidth)).toBe("1px");
+  expect(await groups.evaluate((p) => getComputedStyle(p).rowGap)).toBe("32px");
   await expect(included.getByText("포함한 실험", { exact: true })).toHaveCount(0);
   expect(await included.evaluate((s) => getComputedStyle(s).borderLeftWidth)).toBe("0px");
   await expect(included.locator(".field-label")).toHaveText("실험"); // 제목·결과 요약과 같은 라벨 위계
@@ -207,7 +209,7 @@ test("본문의 표를 도구 모음 아이콘과 손잡이 끌기로 위아래�
 test("작성 중인 보고서는 삭제 확인 창으로 사유 없이 삭제한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const card = await newReport(page);
-  const number = (await card.locator(".number").innerText()).trim();
+  const number = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
 
   await card.locator("header").getByRole("button", { name: "삭제" }).click();
   const dialog = page.getByRole("dialog", { name: "작성중인 보고서를 삭제할까요?" });

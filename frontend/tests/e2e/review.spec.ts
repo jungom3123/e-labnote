@@ -11,7 +11,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
 
   // 작성
   const card = await newReport(writerPage);
-  const no = (await card.locator(".number").innerText()).trim();
+  const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
   await card.getByLabel("제목", { exact: true }).fill("점도 측정 결과");
   await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없습니다" }).check();
   await card.getByLabel("결과 요약").fill("1200 cP");
@@ -50,8 +50,11 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
   await openScreen(writerPage, "내 보고서");
   await writerPage.getByRole("link", { name: `${no} 정정` }).click();
-  await finalCard.getByLabel("정정 사유").fill("단위 표기 정정");
-  await finalCard.getByRole("button", { name: "정정 시작" }).click();
+  await finalCard.getByRole("button", { name: "정정", exact: true }).click();
+  const amend = writerPage.getByRole("dialog", { name: "확정된 보고서를 정정할까요?" });
+
+  await amend.getByLabel("정정 사유").fill("단위 표기 정정");
+  await amend.getByRole("button", { name: "정정 시작" }).click();
   await expect(finalCard).toContainText("정정 작성 중 · 기존 v1 확정");
   await expect(finalCard.getByLabel("제목", { exact: true })).toHaveValue("점도 측정 결과");
 });
