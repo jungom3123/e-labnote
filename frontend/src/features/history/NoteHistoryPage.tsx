@@ -68,11 +68,11 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   return (
     <main className="page">
       <div className="page-head">
-        <h1>{snap?.display_number ?? ""} 기록</h1>
+        <h1 data-coach="이 노트의 개정본 기록입니다.">{snap?.display_number ?? ""} 기록</h1>
         {revisions.length > 0 && !reviewOnly && <div className="actions"><div className="group"><ExportPanel scopeType="NOTE" scopeId={noteId} /></div></div>}
       </div>
       {error && <p role="alert">{error}</p>}
-      <ul aria-label="개정본 목록" data-section="개정본 목록">
+      <ul aria-label="개정본 목록" data-section="개정본 목록" data-coach="개정본을 누르면 그 내용을 봅니다.">
         {revisions.map((r) => (
           <li key={r.id}>
             <button onClick={async () => { try { setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`)); } catch (e) { setError(showError(e)); } }} aria-pressed={selected?.id === r.id}>

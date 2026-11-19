@@ -224,10 +224,10 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <div className="actions">
           <div className="group"><button className="danger" onClick={() => setDiscarding(true)}>폐기</button></div>
           <div className="group">
-            <LoadingButton onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"}>저장</LoadingButton>
+            <LoadingButton data-coach="지금까지 쓴 내용을 저장합니다." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"}>저장</LoadingButton>
             <a href="#/daily">목록으로</a>
           </div>
-          <LoadingButton onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
+          <LoadingButton data-coach="다 썼으면 검토자에게 제출합니다." onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
         </div>
       </header>
       {draft.latest_finalized_revision_no && (
@@ -245,7 +245,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
           <button aria-describedby="hint-note-reload" onClick={reloadFromServer}>서버 최신본 열기</button> <Hint id="hint-note-reload" text="내 입력은 복구 안내로 보관됩니다." />
         </div>
       )}
-      <label data-step="제목">제목 <input data-required value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
+      <label data-step="제목" data-coach="보고서 제목을 씁니다.">제목 <input data-required value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
       <div data-step="결과 상태" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <label>
           결과 상태
@@ -256,7 +256,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       </div>
       <IncludedExperiments draft={draft} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
         onNoExperiments={(noExperiments) => edit({ noExperiments })} onAdd={() => setExcerpting(true)} onRemove={removeIncluded} />
-      <label data-step="결과 요약">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
+      <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약합니다.">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
       <div data-step="본문">
         <span className="field-label">본문</span>
         <RichBody value={form.body} cursorRef={cursor} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />

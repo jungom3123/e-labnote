@@ -1,0 +1,249 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { E2E_USER } from "./e2e-user";
+import { apiCall, createProject, loginAs, newReport } from "./helpers";
+
+const hashOf = (page: Page) => page.evaluate(() => location.hash);
+const coach = (page: Page) => page.getByRole("dialog", { name: "사용 방법" });
+const progress = (c: Locator) => c.locator(".coach-count");
+
+async function go(page: Page, hash: string) {
+  await page.evaluate((h) => { location.hash = h; }, hash);
+  await expect.poll(() => hashOf(page)).toBe(hash);
+}
+
+/** 창 배경의 radial-gradient에서 구멍의 중심·반지름을 읽는다. */
+const hole = (c: Locator) => c.evaluate((el) => {
+  const m = /circle at ([\d.]+)px ([\d.]+)px, (?:transparent|rgba\(0, 0, 0, 0\)) ([\d.]+)px/.exec(getComputedStyle(el).backgroundImage)!;
+
+  return { x: +m[1], y: +m[2], r: +m[3] };
+});
+
+/** 끝(`마침`)까지 `다음`으로 가며 단계 수를 돌려준다. */
+async function walk(page: Page) {
+  const c = coach(page);
+  let n = 1;
+
+  while (!(await c.getByRole("button", { name: "마침" }).count())) {
+    await c.getByRole("button", { name: "다음" }).click();
+    n++;
+    await expect(progress(c)).toContainText(`${n} /`);
+  }
+
+  await c.getByRole("button", { name: "마침" }).click();
+  await expect(c).toHaveCount(0);
+
+  return n;
+}
+
+// AT-166
+test("사용 방법: 원형 강조·이전/다음·키보드·포커스 복귀", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await loginAs(page, E2E_USER);
+  await newReport(page);
+
+  const start = page.getByRole("button", { name: "사용 방법" });
+  const c = coach(page);
+  const first = page.locator("[data-coach]").first();
+  const last = page.locator("[data-coach]:visible").last();
+
+  await expect(last).not.toBeInViewport(); // 시작 전에는 화면 밖
+  const before = await first.evaluate((el) => `${el.className}|${el.getAttribute("style")}`);
+
+  await start.click();
+  await expect(c).toBeVisible();
+  await expect(c.getByRole("button", { name: "다음" })).toBeFocused();
+  await expect(progress(c)).toHaveText(/^1 \/ \d+$/);
+  await expect(c.getByRole("button", { name: "이전" })).toBeDisabled();
+
+  // 조작은 화면 오른쪽 아래
+  const vp = page.viewportSize()!;
+  const next = (await c.getByRole("button", { name: "다음" }).boundingBox())!;
+
+  expect(next.x + next.width).toBeGreaterThan(vp.width - 40);
+  expect(next.y + next.height).toBeGreaterThan(vp.height - 40);
+  expect(next.x + next.width).toBeLessThanOrEqual(vp.width);
+
+  // 원: 대상 가운데가 구멍 안, 대상 요소는 건드리지 않음
+  const box = (await first.boundingBox())!;
+  const h1 = await hole(c);
+
+  expect(Math.abs(h1.x - (box.x + box.width / 2))).toBeLessThan(2);
+  expect(Math.abs(h1.y - (box.y + box.height / 2))).toBeLessThan(2);
+  expect(h1.r).toBeGreaterThanOrEqual(Math.min(Math.hypot(box.width, box.height) / 2, Math.min(vp.width, vp.height) * 0.4) - 0.5); // 최대 40vmin
+  expect(await first.evaluate((el) => `${el.className}|${el.getAttribute("style")}`)).toBe(before);
+
+  // 다음(버튼·→)·이전(←)
+  const text = c.locator(".coach-tip");
+  const t1 = await text.innerText();
+  const n = +(await progress(c).innerText()).split(" / ")[1];
+
+  expect(n).toBeGreaterThanOrEqual(2);
+  await c.getByRole("button", { name: "다음" }).click();
+  await expect(progress(c)).toHaveText(`2 / ${n}`);
+  expect(await text.innerText()).not.toBe(t1);
+  await page.keyboard.press("ArrowRight");
+  await expect(progress(c)).toHaveText(`3 / ${n}`);
+  await page.keyboard.press("ArrowLeft");
+  await expect(progress(c)).toHaveText(`2 / ${n}`);
+
+  // 이전을 눌러 비활성이 돼도 키보드가 계속 동작하고 설명 글이 창 설명으로 연결된다
+  await page.keyboard.press("ArrowLeft");
+  await expect(progress(c)).toHaveText(`1 / ${n}`);
+  await expect(c.getByRole("button", { name: "다음" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(progress(c)).toHaveText(`2 / ${n}`);
+  await c.getByRole("button", { name: "이전" }).click(); // 눌러서 비활성이 되는 경우
+  await expect(progress(c)).toHaveText(`1 / ${n}`);
+  await expect(c.getByRole("button", { name: "다음" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(progress(c)).toHaveText(`2 / ${n}`);
+  await expect(c).toHaveAccessibleDescription(await text.innerText());
+
+  // 끝까지: 화면 밖 대상은 가운데로 스크롤되고 마지막 버튼은 마침
+  for (let i = 2; i < n; i++) await page.keyboard.press("ArrowRight");
+
+  await expect(progress(c)).toHaveText(`${n} / ${n}`);
+  await expect(c.getByRole("button", { name: "마침" })).toBeVisible();
+  await expect(c.getByRole("button", { name: "다음" })).toHaveCount(0);
+
+  await expect.poll(async () => {
+    const lb = (await last.boundingBox())!;
+
+    return Math.abs(lb.y + lb.height / 2 - vp.height / 2);
+  }).toBeLessThan(6); // 화면 밖이던 대상이 가운데로 온다
+
+  await c.getByRole("button", { name: "마침" }).click();
+  await expect(c).toHaveCount(0);
+  await expect(start).toBeFocused();
+
+  // Esc·닫기
+  await start.click();
+  await page.keyboard.press("Escape");
+  await expect(c).toHaveCount(0);
+  await expect(start).toBeFocused();
+  await start.click();
+  await c.getByRole("button", { name: "닫기" }).click();
+  await expect(c).toHaveCount(0);
+  await expect(start).toBeFocused();
+
+  // 어두운 부분을 눌러도 닫히지 않고 뒤 화면 버튼은 눌리지 않는다
+  await start.click();
+  const out = (await page.getByRole("button", { name: "로그아웃" }).boundingBox())!;
+
+  await page.mouse.click(out.x + out.width / 2, out.y + out.height / 2);
+  await expect(c).toBeVisible();
+  await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+// AT-167
+test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·휴대폰·동작 줄이기에서도 같다", async ({ page }) => {
+  test.setTimeout(180_000);
+  await loginAs(page, E2E_USER);
+  const pid = (await createProject(page, { code: "CM-1", name: "코치 시험" })).json.data.id;
+  const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "코치 실험" })).json.data;
+
+  await newReport(page);
+  const noteId = page.url().split("/reports/")[1];
+
+  const hashes = ["#/", "#/daily", "#/search", "#/reviews", "#/notifications", "#/projects", "#/formulations", "#/analytics", "#/catalog", "#/templates", "#/permissions", "#/audit", "#/operations",
+    `#/reports/${noteId}`, `#/experiments/${exp.id}`, `#/notes/${noteId}`];
+
+  // 홈: 머리줄의 사용 방법, 닫으면 그 버튼으로 포커스가 돌아온다
+  await go(page, "#/");
+  await page.locator(".app-header").getByRole("button", { name: "사용 방법" }).click();
+  await expect(coach(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".app-header").getByRole("button", { name: "사용 방법" })).toBeFocused();
+
+  for (const hash of hashes) {
+    await go(page, hash);
+    await page.getByRole("button", { name: "사용 방법" }).click();
+    await expect(coach(page), hash).toBeVisible();
+    expect(await walk(page), hash).toBeGreaterThanOrEqual(1);
+  }
+
+  // 분할: 누른 칸의 대상만 돈다
+  await go(page, "#/projects");
+  await go(page, "#/operations");
+  await page.getByRole("button", { name: "좌우 분할" }).click();
+  await expect(page.getByRole("tabpanel")).toHaveCount(2);
+  const right = page.getByRole("tabpanel").nth(1);
+  const visible = await right.locator("[data-coach]").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).length);
+
+  await right.getByRole("button", { name: "사용 방법" }).click();
+  await expect(progress(coach(page))).toHaveText(new RegExp(`^1 / ${visible}$`));
+  expect(await walk(page)).toBe(visible);
+  await expect(right.getByRole("button", { name: "사용 방법" })).toBeFocused();
+
+  // 칸 배율(zoom)이 있어도 원이 대상에 맞는다
+  for (let k = 0; k < 2; k++) await page.getByRole("group", { name: "오른쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
+
+  await right.getByRole("button", { name: "사용 방법" }).click();
+  await page.keyboard.press("ArrowRight");
+  const zoomed = right.locator("[data-coach]:visible").nth(1);
+  const zb = (await zoomed.boundingBox())!;
+  const zh = await hole(coach(page));
+
+  expect(Math.abs(zh.x - (zb.x + zb.width / 2))).toBeLessThan(2);
+  expect(Math.abs(zh.y - (zb.y + zb.height / 2))).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "좌우 분할" }).click();
+
+  // 휴대폰(띠): 버튼이 있고 조작이 화면 안
+  await page.setViewportSize({ width: 375, height: 700 });
+  await go(page, "#/projects");
+  const phone = page.getByRole("button", { name: "사용 방법" });
+
+  await expect(phone).toBeInViewport();
+  await phone.click();
+  const nb = (await coach(page).getByRole("button", { name: "다음" }).boundingBox())!;
+
+  expect(nb.x).toBeGreaterThanOrEqual(0);
+  expect(nb.x + nb.width).toBeLessThanOrEqual(375);
+  expect(nb.y + nb.height).toBeLessThanOrEqual(700);
+  await walk(page);
+
+  // 동작 줄이기에서도 같다
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await phone.click();
+  await expect(coach(page)).toBeVisible();
+  await walk(page);
+});
+
+// 검토 반영: 도중에 사라진 대상은 건너뛰고, 화면이 바뀌면 닫히며, 좁은 띠에서 현재 단계가 사용 방법 버튼에 가려지지 않는다
+test("사용 방법: 사라진 대상은 건너뛰고 화면이 바뀌면 닫힌다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await newReport(page);
+  const c = coach(page);
+
+  await page.getByRole("button", { name: "사용 방법" }).click();
+  const n = +(await progress(c).innerText()).split(" / ")[1];
+
+  expect(n).toBeGreaterThanOrEqual(3);
+  await page.locator("[data-coach]").nth(1).evaluate((el: HTMLElement) => { el.style.display = "none"; });
+  await c.getByRole("button", { name: "다음" }).click();
+  await expect(progress(c)).toHaveText(`3 / ${n}`);
+
+  await go(page, "#/projects");
+  await expect(c).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "사용 방법" })).toBeFocused();
+});
+
+test("사용 방법: 375px 띠에서 현재 단계가 사용 방법 버튼에 가려지지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await loginAs(page, E2E_USER);
+  const card = await newReport(page);
+  const bar = page.getByRole("navigation", { name: "진행 순서" });
+
+  await card.locator(".ProseMirror").focus(); // 맨 끝 단계(본문)
+  const cur = bar.locator('[aria-current="step"]');
+  const help = bar.getByRole("button", { name: "사용 방법" });
+
+  await expect(cur).toContainText("본문");
+  await expect.poll(async () => {
+    const [a, b, n] = [(await cur.boundingBox())!, (await help.boundingBox())!, (await bar.boundingBox())!];
+
+    return a.x + a.width <= b.x + 1 && a.x >= n.x - 1;
+  }).toBe(true);
+});

@@ -228,7 +228,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
 
   return (
     <main className="page">
-      <h1>측정 결과 비교</h1>
+      <h1 data-coach="배합별 측정 결과를 나란히 비교합니다.">측정 결과 비교</h1>
 
       <section aria-label="저장한 표" className="panel" data-step="저장한 표">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>

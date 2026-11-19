@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { CoachMarks } from "../coach/CoachMarks";
 import { LauncherIcon } from "../home/icons";
 import { currentIndex, isDone } from "./steps";
 
@@ -6,17 +8,11 @@ type Item = { el: HTMLElement; name: string };
 
 type Mode = "step" | "section";
 
-const KEY = "eln:sidebar-collapsed";
 const INPUTS = 'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable="true"]';
 
-// 접힘은 모든 화면·모든 칸이 같이 쓴다. 숨은 탭도 같은 값을 보게 모듈 저장소로 둔다
-let folded = (() => {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-})();
+// 접힘은 모든 화면·모든 칸이 같이 쓴다. 숨은 탭도 같은 값을 보게 모듈 저장소로 둔다.
+// 늘 접힌 채로 시작하고 저장하지 않는다: 사용자가 펴기를 눌러야 펼쳐진다
+let folded = true;
 
 const subs = new Set<() => void>();
 
@@ -26,17 +22,15 @@ const subscribe = (f: () => void) => {
   return () => { subs.delete(f); };
 };
 
-const toggle = () => {
-  folded = !folded;
-
-  try {
-    localStorage.setItem(KEY, folded ? "1" : "0");
-  } catch {
-    // 저장하지 못해도 이번 화면에서는 접힌다
-  }
-
+const setFolded = (v: boolean) => {
+  folded = v;
   subs.forEach((f) => f());
 };
+
+const toggle = () => setFolded(!folded);
+
+/** 좌우 분할을 하면 펴 둔 사이드바도 접는다. */
+export const foldSidebar = () => { if (!folded) setFolded(true); };
 
 const same = (a: Item[], b: Item[]) => a.length === b.length && a.every((x, i) => x.el === b[i].el && x.name === b[i].name);
 
@@ -52,6 +46,8 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
   const [spied, setSpied] = useState<number | null>(null);
   const pin = useRef<{ i: number; top: number } | null>(null); // 누른 구역: 화면 끝이라 선에 못 닿아도 화면이 더 움직이기 전까지 현재로 둔다
   const nav = useRef<HTMLElement>(null);
+  const help = useRef<HTMLButtonElement>(null);
+  const [tour, setTour] = useState<HTMLElement | null>(null); // 코치마크 범위 = 이 칸(.shell)
   const listId = useId();
   const fold = useSyncExternalStore(subscribe, () => folded);
   const current = currentIndex(focused, spied);
@@ -139,7 +135,9 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
       const [nr, cr] = [n.getBoundingClientRect(), cur.getBoundingClientRect()];
       const scale = nr.width / n.clientWidth; // 칸 배율(zoom)이 있으면 화면 px과 칸 안 px이 다르다
 
-      n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - nr.right)) / scale;
+      const hr = help.current ? help.current.getBoundingClientRect().width : 0; // 오른쪽 끝에 붙박이인 사용 방법 버튼이 가리지 않게
+
+      n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - (nr.right - hr))) / scale;
     };
 
     const ro = new ResizeObserver(fit);
@@ -175,7 +173,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
   const List = mode === "step" ? "ol" : "ul";
 
   return (
-    <nav ref={nav} className="step-sidebar" aria-label={mode === "step" ? "진행 순서" : "이 화면의 구역"} data-folded={fold ? "" : undefined}>
+    <nav ref={nav} className="step-sidebar" aria-label={mode === "step" ? "진행 순서" : "이 화면의 구역"} data-coach={mode === "step" ? "이 화면의 진행 순서입니다. 누르면 그 자리로 갑니다." : "이 화면의 구역 목차입니다. 누르면 그 자리로 갑니다."} data-folded={fold ? "" : undefined}>
       <button type="button" className="sidebar-toggle" aria-expanded={!fold} aria-controls={items.length ? listId : undefined} aria-label={fold ? "사이드바 펴기" : "사이드바 접기"} onClick={toggle}>
         <LauncherIcon id="sidebar" />
       </button>
@@ -198,7 +196,11 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
           })}
         </List>
       )}
-      {/* T42: `사용 방법` 버튼이 여기(맨 아래)에 들어간다 */}
+      <button ref={help} type="button" className="coach-start" aria-haspopup="dialog" onClick={() => setTour(nav.current!.closest<HTMLElement>(".shell"))}>
+        <LauncherIcon id="help" />
+        <span className="coach-label">사용 방법</span>
+      </button>
+      {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); (help.current?.isConnected ? help.current : document.querySelector<HTMLElement>(".coach-start"))?.focus(); }} />, document.body)}
     </nav>
   );
 }

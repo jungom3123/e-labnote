@@ -58,7 +58,7 @@ export function ReviewInbox() {
 
   return (
     <main className="page">
-      <h1>검토하기</h1>
+      <h1 data-coach="검토를 요청받은 보고서입니다.">검토하기</h1>
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       {items.length === 0 && <p>지정된 검토 요청이 없습니다.</p>}
       <ul data-step="검토 요청 목록">
@@ -82,7 +82,7 @@ export function ReviewInbox() {
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
           <div className="actions" data-step="결정" style={{ alignItems: "end" }}>
-            <LoadingButton className="primary" onClick={() => submit("APPROVE")} disabled={busy}>승인</LoadingButton>
+            <LoadingButton className="primary" data-coach="이 개정본을 승인합니다." onClick={() => submit("APPROVE")} disabled={busy}>승인</LoadingButton>
             <div className="group" style={{ alignItems: "end" }}>
               <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
               <LoadingButton className="danger" onClick={() => submit("RETURN")} disabled={busy || !reason.trim()}>반려</LoadingButton>

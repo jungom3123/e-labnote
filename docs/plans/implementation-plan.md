@@ -621,7 +621,7 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 - **요구사항:** NFR-006·FR-033(A-108), AT-162~AT-165 · **선행:** T40 · **설계:** 명세 6장(D-46)
 - **경로(프론트):** 새 폴더 `frontend/src/features/sidebar/`(`PageShell.tsx`·`StepSidebar.tsx`·`steps.ts`·`steps.test.ts`), `main.tsx`, `features/nav/TopBar.tsx`(`--header-h`), `styles.css`, 모든 화면 TSX(속성만 — 명세 6.5)
-- **인터페이스:** 화면 규약 `data-step="이름"`·`data-required`·`data-section="이름"`, `isDone(values)`, `currentIndex(focused, spied)`, `localStorage` `eln:sidebar-collapsed`
+- **인터페이스:** 화면 규약 `data-step="이름"`·`data-required`·`data-section="이름"`, `isDone(values)`, `currentIndex(focused, spied)`, 접힘 모듈 저장소(기본 접힘, `foldSidebar()`, A-119)
 - **시험 파일:** vitest `features/sidebar/steps.test.ts`(AT-162), 새 e2e `frontend/tests/e2e/step-sidebar.spec.ts`(AT-163~AT-165), `reflow.spec.ts`·`workspace-tabs.spec.ts`·`home-launcher.spec.ts` 회귀
 - [x] 시험: 단계 판정; 포커스 따라가기·순서 무관 체크·누르면 이동·접기 유지; 구역 목차·스크롤 강조·모든 화면; 분할·휴대폰에서 띠
 - [x] 구현: `PageShell`·`StepSidebar`, 머리줄 높이 변수, 화면별 속성
@@ -636,10 +636,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **경로(프론트):** 새 `frontend/src/features/coach/CoachMarks.tsx`, `features/sidebar/StepSidebar.tsx`(버튼), `styles.css`, 모든 화면 TSX(`data-coach` 속성만)
 - **인터페이스:** 화면 규약 `data-coach="설명"`, `CoachMarks({ root, onClose })`
 - **시험 파일:** 새 e2e `frontend/tests/e2e/coach-marks.spec.ts`(AT-166·AT-167)
-- [ ] 시험: 시작·원형 강조·이전/다음·Esc·닫기·포커스 복귀; 모든 화면에 버튼·끝까지 진행; 분할 칸 범위; 휴대폰
-- [ ] 구현: `CoachMarks`, `사용 방법` 버튼, 화면별 설명 글
-- [ ] 검증: T38과 같음
-- [ ] 커밋: `feat: coach marks behind a help button on every screen (T42, A-114)`
+- [x] 시험: 시작·원형 강조·이전/다음·Esc·닫기·포커스 복귀; 모든 화면에 버튼·끝까지 진행; 분할 칸 범위; 휴대폰
+- [x] 구현: `CoachMarks`, `사용 방법` 버튼, 화면별 설명 글
+- [x] 검증: T38과 같음
+- [x] 커밋: `feat: coach marks behind a help button on every screen (T42, A-114)`
+
+> **T42 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(`CoachMarks`를 `document.body` 포털로 그림, 숨은 탭·칸 밖 이탈 시 닫기, 아이콘 버튼 `.coach-label`, 원 크기 한도, 화면당 `data-coach` 2~4개, 확인하지 못한 것)에 있다. 시험: vitest 60개(`coach.test.ts` 4개 포함), 전체 e2e 113개 통과.
 ```
 
 ## 8. 개발 순서와 병렬화 경계

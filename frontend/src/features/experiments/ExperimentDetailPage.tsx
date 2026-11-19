@@ -301,7 +301,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   return (
     <main className="page">
       <div className="page-head">
-        <h1>[{exp.code}]</h1>
+        <h1 data-coach="이 실험의 번호입니다.">[{exp.code}]</h1>
         {writable && (
           <div className="actions">
             {draft && <div className="group"><button type="button" className="danger" onClick={() => setConfirm("discard")}>초안 폐기</button></div>}
@@ -309,11 +309,11 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
               <ExperimentCombobox key={loadKey} label="이전 실험에서 불러오기" excludeId={exp.id}
                 onPick={(x) => { setSource(x); setConfirm(x ? "load" : (c) => (c === "load" ? null : c)); }} />
             </div>
-            {draft && <div className="group"><button type="button" className="primary" aria-describedby="hint-exp-submit" onClick={() => setConfirm("submit")}>제출</button><Hint id="hint-exp-submit" text="제출하면 로그인한 모든 사람이 봅니다." /></div>}
+            {draft && <div className="group"><button type="button" className="primary" data-coach="다 썼으면 제출합니다." aria-describedby="hint-exp-submit" onClick={() => setConfirm("submit")}>제출</button><Hint id="hint-exp-submit" text="제출하면 로그인한 모든 사람이 봅니다." /></div>}
           </div>
         )}
       </div>
-      <label data-step="제목">제목
+      <label data-step="제목" data-coach="실험 제목을 씁니다.">제목
         <input readOnly={!writable} value={fields.title} maxLength={300} onChange={(e) => setFields({ ...fields, title: e.target.value })} onBlur={() => saveField("title")} />
       </label>
       <p>{exp.project_code} · 실험일 {exp.work_date ?? "—"} · 작성자 {exp.owner.display_name}</p>
