@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
+import { showError } from "../feedback/feedback";
 
 type ExportJob = {
   id: string;
@@ -37,7 +38,7 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
 
       setJob(await api.get<ExportJob>(`/exports/${id}`));
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields ?? {})].join(" ") : String(e));
+      setError(showError(e));
     }
   }
 

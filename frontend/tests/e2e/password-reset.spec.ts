@@ -22,7 +22,7 @@ test("Manager가 발급한 링크로 새 암호를 정하고, 같은 링크는 �
   try {
     const user = await (await browser.newContext()).newPage();
     await setPassword(user, url, NEW_PASSWORD);
-    await expect(user.getByRole("status")).toHaveText("암호를 설정했습니다. 새 암호로 로그인하세요.");
+    await expect(user.getByRole("status").filter({ hasText: "암호를 설정했습니다" })).toHaveText("암호를 설정했습니다. 새 암호로 로그인하세요.");
     expect(user.url()).not.toContain("token=");
 
     await user.getByRole("link", { name: "로그인" }).click();

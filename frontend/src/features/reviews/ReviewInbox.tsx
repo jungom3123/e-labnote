@@ -1,6 +1,8 @@
 import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
+import { banner, celebrate, showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 import { decide, experimentsLine, getReview, InboxItem, listInbox, ReviewDetail } from "./api";
 
 const RESULT_STATUS = new Map(Object.entries({ IN_PROGRESS: "진행 중", WAITING: "결과 대기", DONE: "완료", STOPPED: "중단", "": "선택 안 함" }));
@@ -14,7 +16,7 @@ export function ReviewInbox() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false); // 암호 확인이 없어 연타되면 두 번째 요청이 409로 보이지 않게
 
-  const reload = () => listInbox().then(setItems, (e) => setError(e.message));
+  const reload = () => listInbox().then(setItems, (e) => setError(showError(e)));
   useEffect(() => {
     reload();
   }, []);
@@ -22,7 +24,12 @@ export function ReviewInbox() {
   async function open(id: string) {
     setError("");
     setResult("");
-    setDetail(await getReview(id));
+
+    try {
+      setDetail(await getReview(id));
+    } catch (e) {
+      setError(showError(e));
+    }
   }
 
   async function submit(decision: "APPROVE" | "RETURN") {
@@ -35,12 +42,13 @@ export function ReviewInbox() {
         expected_review_version: detail.row_version, target_revision_id: detail.revision.id, decision, reason,
       });
       setResult(decision === "APPROVE" ? "승인했습니다." : "반려했습니다.");
+      celebrate(decision === "APPROVE" ? "[검토 승인]을 완료했어요 !" : "[검토 반려]를 완료했어요 !");
       setDetail(null);
       setReason("");
       await reload();
     } catch (e) {
-      if (!(e instanceof ApiError)) setError(String(e));
-      else setError(e.status === 409 ? "검토 대상이 바뀌었거나 이미 처리됐습니다. 목록에서 다시 열어 확인하세요." : [e.message, ...Object.values(e.fields)].join(" "));
+      if (e instanceof ApiError && e.status === 409) banner("검토 대상이 바뀌었거나 이미 처리됐습니다. 목록에서 다시 열어 확인하세요.");
+      else setError(showError(e));
     } finally {
       setBusy(false);
     }
@@ -74,10 +82,10 @@ export function ReviewInbox() {
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
           <div className="actions" style={{ alignItems: "end" }}>
-            <button className="primary" onClick={() => submit("APPROVE")} disabled={busy}>승인</button>
+            <LoadingButton className="primary" onClick={() => submit("APPROVE")} disabled={busy}>승인</LoadingButton>
             <div className="group" style={{ alignItems: "end" }}>
               <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-              <button className="danger" onClick={() => submit("RETURN")} disabled={busy || !reason.trim()}>반려</button>
+              <LoadingButton className="danger" onClick={() => submit("RETURN")} disabled={busy || !reason.trim()}>반려</LoadingButton>
             </div>
           </div>
           {error && <p role="alert">{error}</p>}

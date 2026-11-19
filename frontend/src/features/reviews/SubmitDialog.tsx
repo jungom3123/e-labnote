@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ApiError } from "../../api/client";
 import { Draft } from "../daily-notes/api";
 import { listReviewers, Reviewer, submitNote } from "./api";
+import { isFieldError, showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 /** 제출 확인: 대상 노트번호·버전·의사표시 문구를 보여주고, 지정 검토자에게 제출한다. */
 export function SubmitDialog({ draft, onDone, onCancel, onExperimentsError }: { draft: Draft; onDone: () => void; onCancel: () => void; onExperimentsError: (text: string) => void }) {
@@ -11,7 +12,7 @@ export function SubmitDialog({ draft, onDone, onCancel, onExperimentsError }: { 
   const [error, setError] = useState("");
 
   useEffect(() => {
-    listReviewers(draft.project_id).then(setReviewers, (e) => setError(e.message));
+    listReviewers(draft.project_id).then(setReviewers, (e) => setError(showError(e)));
   }, [draft.project_id]);
 
   async function submit() {
@@ -25,7 +26,8 @@ export function SubmitDialog({ draft, onDone, onCancel, onExperimentsError }: { 
       });
       onDone();
     } catch (e) {
-      if (!(e instanceof ApiError)) return setError(String(e));
+      if (!isFieldError(e)) return setError(showError(e));
+
       const { experiments, ...rest } = e.fields;
 
       // 포함한 실험 오류는 그 영역 옆에 보인다(규칙 4). 그것만 틀렸으면 창을 닫아 바로 고치게 한다
@@ -49,7 +51,7 @@ export function SubmitDialog({ draft, onDone, onCancel, onExperimentsError }: { 
         </select>
       </label>
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="primary" onClick={submit} disabled={busy || !reviewerId}>제출</button>
+        <LoadingButton className="primary" onClick={submit} disabled={!reviewerId}>제출</LoadingButton>
         <button onClick={onCancel} disabled={busy}>취소</button>
       </div>
       {error && <p role="alert">{error}</p>}

@@ -43,6 +43,11 @@ const onNarrow = (cb: () => void) => {
 
 export type WorkspaceApi = ReturnType<typeof useWorkspace>;
 
+// 오류 배너의 새로고침이 확인 창을 띄울지 정한다. 탭 새로 고침이 쓰는 추적(dirtyOf·inputSeen)을 그대로 읽는다
+let unsaved = () => false;
+
+export const hasUnsavedInput = () => unsaved();
+
 /** 탭 상태 + 탭마다 문서 밖에 두는 화면 보관소. Signed에서 한 번 만들어 TabBar와 Workspace가 같이 쓴다. */
 export function useWorkspace(userId: string, hash: string, titleOf: (hash: string) => string, flash: (msg: string) => void) {
   const storeKey = STORE + userId;
@@ -60,6 +65,9 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
   const inputSeen = useRef(new Set<string>());
   const dirtyOf = useRef(new Map<string, boolean>()); // 화면이 setDirty로 알린 값
   const apis = useRef(new Map<string, TabApi>());
+
+  unsaved = () => [...everShown.current].some((k) => (dirtyOf.current.has(k) ? dirtyOf.current.get(k) : inputSeen.current.has(k)));
+
   const show = tabKey(hash) !== null;
   const split = isSplit(ws) && !narrow;
   const view: [string | null, string | null] = split ? ws.shown : [ws.shown[ws.focus], null];

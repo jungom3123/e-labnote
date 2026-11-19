@@ -1,6 +1,7 @@
 import { ChangeEvent, DragEvent, useEffect, useState } from "react";
-import { ApiError, newRequestKey } from "../../api/client";
+import { newRequestKey } from "../../api/client";
 import { addAttachment, Attachment, Experiment, getExperiment, removeAttachment, uploadAttachment } from "./api";
+import { showError } from "../feedback/feedback";
 
 const SCAN = new Map(Object.entries({ PENDING: "검사 대기", CLEAN: "검사 통과", QUARANTINED: "격리됨", FAILED: "검사 실패" }));
 
@@ -30,7 +31,7 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
       const vid = await uploadAttachment(exp.id, file, newRequestKey());
       onChange((await addAttachment(exp.id, vid, newRequestKey())).attachments);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "업로드에 실패했습니다.");
+      setError(showError(err));
     } finally {
       setBusy(false);
     }
@@ -42,7 +43,7 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
     try {
       onChange((await removeAttachment(exp.id, id, newRequestKey())).attachments);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "지우지 못했습니다.");
+      setError(showError(err));
     } finally {
       setBusy(false);
     }

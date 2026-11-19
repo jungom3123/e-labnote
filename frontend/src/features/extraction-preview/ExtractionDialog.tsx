@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import type { Draft, DraftResponse } from "../daily-notes/api";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Segment = { id: string; locator: string; text: string; cells?: string[] };
 
@@ -30,7 +32,7 @@ export function ExtractionDialog(props: {
 
   useEffect(() => {
     api.get<Extraction>(`/notes/${props.draft.note_id}/extractions/${attachment.asset_version_id}`)
-      .then(setData, (e) => setError(e instanceof ApiError ? e.message : String(e)));
+      .then(setData, (e) => setError(showError(e)));
   }, [attachment.asset_version_id]);
 
   async function insert() {
@@ -45,7 +47,7 @@ export function ExtractionDialog(props: {
         expected_draft_version: latest.draft_version,
       }, key));
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+      setError(showError(e));
     }
   }
 
@@ -80,7 +82,7 @@ export function ExtractionDialog(props: {
       )}
       {error && <p role="alert">{error}</p>}
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="primary" disabled={!confirmed || !chosen.size} onClick={insert}>본문에 넣기</button>
+        <LoadingButton className="primary" disabled={!confirmed || !chosen.size} onClick={insert}>본문에 넣기</LoadingButton>
         <button onClick={props.onCancel}>닫기</button>
       </div>
     </div>

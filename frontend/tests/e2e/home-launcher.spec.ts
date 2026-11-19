@@ -720,7 +720,8 @@ test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순�
   await page.unroute("**/api/v1/me/home-layout");
   await page.route("**/api/v1/me/home-layout", (r) => r.request().method() === "PUT" ? r.abort() : r.continue());
   await edit.getByRole("button", { name: "완료" }).click();
-  await expect(edit.getByRole("alert")).toHaveText("저장하지 못했습니다. 다시 시도하세요.");
+  await expect(page.getByRole("alert")).toContainText("서버에 연결하지 못했습니다."); // 네트워크 실패는 배너(T39)
+  await expect(edit.getByRole("button", { name: "완료" })).toBeFocused(); // 입력칸 오류가 없어도 포커스는 [완료]로
   await expect(edit).toBeVisible();
 });
 

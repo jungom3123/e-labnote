@@ -1,6 +1,7 @@
 import { ChangeEvent, useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import { useTab } from "../workspace/Workspace";
+import { showError } from "../feedback/feedback";
 
 type AssetRow = {
   id: string;
@@ -25,7 +26,7 @@ export function AssetsPanel() {
 
   const reload = () => api.get<AssetRow[]>("/assets").then(
     setAssets,
-    (err) => { setAssets([]); setError(err instanceof ApiError ? err.message : "목록을 불러오지 못했습니다."); },
+    (err) => { setAssets([]); setError(showError(err)); },
   );
 
   useEffect(() => { reload(); }, []);
@@ -55,7 +56,7 @@ export function AssetsPanel() {
       await api.post(`/assets/uploads/${id}/complete`, {}, newRequestKey());
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "업로드에 실패했습니다.");
+      setError(showError(err));
     } finally {
       setBusy(false);
     }

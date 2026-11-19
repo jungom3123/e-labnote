@@ -1,12 +1,14 @@
 import { BodyView } from "../body/BodyView";
 import { useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import { copyNotes } from "../clipboard/copy";
 import { ExportPanel } from "../exports/ExportPanel";
 import { todaySeoul } from "../daily-notes/api";
 import { experimentsLine, Revision } from "../reviews/api";
 import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
+import { showError, banner } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Diff = {
   fields: { field: string; before: unknown; after: unknown }[];
@@ -37,7 +39,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
   async function runCopy(fn: () => Promise<{ copied: number }>, done: string) {
     setCopied(""); setError("");
 
-    try { await fn(); setCopied(done); } catch (e) { setError(e instanceof ApiError ? e.message : String(e)); }
+    try { await fn(); setCopied(done); } catch (e) { setError(showError(e)); }
   }
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
       const target = revisionId ?? revs[revs.length - 1]?.id;
 
       if (target) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${target}`));
-    }, () => setError("이 기록을 볼 수 없습니다."));
+    }, () => banner("이 기록을 볼 수 없습니다.")).catch((e) => showError(e));
   }, [noteId, revisionId]);
 
   async function compare() {
@@ -56,7 +58,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
     try {
       setDiff(await api.get<Diff>(`/notes/${noteId}/diff?from=${from}&to=${to}`));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -72,7 +74,7 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
       <ul aria-label="개정본 목록">
         {revisions.map((r) => (
           <li key={r.id}>
-            <button onClick={async () => setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`))} aria-pressed={selected?.id === r.id}>
+            <button onClick={async () => { try { setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`)); } catch (e) { setError(showError(e)); } }} aria-pressed={selected?.id === r.id}>
               v{r.revision_no} · {REVIEW.get(r.review_status ?? "") ?? "-"}
             </button>{" "}
             {r.name && `${r.name} · `}
@@ -174,8 +176,12 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
     try {
       await fn();
       await reload();
+
+      return true;
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields ?? {})].join(" ") : String(e));
+      setError(showError(e));
+
+      return false;
     }
   }
 
@@ -197,9 +203,9 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
             {editing === c.id && (
               <div>
                 <label>의견 수정 <input value={editText} onChange={(e) => setEditText(e.target.value)} /></label>
-                <button onClick={() => run(() => api.post(`/comments/${c.id}/revisions`, { text: editText, expected_comment_version: c.version }, newRequestKey())).then(() => setEditing(null))}>
+                <LoadingButton onClick={() => run(() => api.post(`/comments/${c.id}/revisions`, { text: editText, expected_comment_version: c.version }, newRequestKey())).then((ok) => { if (ok) setEditing(null); })}>
                   수정 저장
-                </button>
+                </LoadingButton>
               </div>
             )}
             {historyOf?.id === c.id && (
@@ -215,9 +221,9 @@ function Comments({ noteId, userId, revisions }: { noteId: string; userId: strin
           {revisions.map((r) => <option key={r.id} value={r.id}>v{r.revision_no}</option>)}
         </select>
       </label>
-      <button className="primary" disabled={!text.trim()} onClick={() => run(() => api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey())).then(() => setText(""))}>
+      <LoadingButton className="primary" disabled={!text.trim()} onClick={() => run(() => api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey())).then((ok) => { if (ok) setText(""); })}>
         의견 남기기
-      </button>
+      </LoadingButton>
       {error && <p role="alert">{error}</p>}
     </section>
   );
@@ -241,7 +247,7 @@ function CopyPanel({ noteId }: { noteId: string }) {
       setKey(newRequestKey());
       setDone(`${res.draft.display_number} 초안을 만들었습니다(보고서 화면에서 이어서 쓰세요).`);
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+      setError(showError(e));
     }
   }
 

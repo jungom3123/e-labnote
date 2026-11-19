@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 export type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
 
@@ -19,7 +21,7 @@ export function NotificationSettings({ prefs, onSaved, primary }: { prefs: Prefs
       onSaved(await api.put<Prefs>("/notifications/preferences", draft, newRequestKey()));
       setDone("알림 설정을 저장했습니다.");
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+      setError(showError(e));
     }
   }
 
@@ -54,7 +56,7 @@ export function NotificationSettings({ prefs, onSaved, primary }: { prefs: Prefs
         <input type="checkbox" checked={draft.show_unread_badge} onChange={(e) => set({ show_unread_badge: e.target.checked })} /> 메뉴에 안 읽은 알림 수 표시
       </label>
       <small className="caption">숨긴 알림도 기록은 지우지 않습니다. 이메일·메신저로는 보내지 않습니다.</small>
-      <button className={primary ? "primary" : undefined} onClick={save}>설정 저장</button>
+      <LoadingButton className={primary ? "primary" : undefined} onClick={save}>설정 저장</LoadingButton>
       {done && <p role="status">{done}</p>}
       {error && <p role="alert">{error}</p>}
     </>

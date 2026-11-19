@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
-import { api, ApiError } from "../../api/client";
+import { api } from "../../api/client";
 import { copyLinks, copyNotes, noteUrl } from "../clipboard/copy";
 import { listProjects, Project } from "../projects/api";
+import { showError } from "../feedback/feedback";
 
 type Item = {
   kind: "NOTE" | "DRAFT" | "ASSET";
@@ -55,7 +56,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
     try {
       setResult(await api.get<Result>(`/search?${params}`));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err));
+      setError(showError(err));
     }
   }
 
@@ -117,7 +118,7 @@ function LinkCopyBar({ items, picked, reviewOnly }: { items: Item[]; picked: Set
       </button>
       {!reviewOnly && (["TEXT", "IMAGE"] as const).map((f) => (
         <button key={f} disabled={!ids.length || ids.length > 20} title={ids.length > 20 ? "한 번에 20개까지 복사할 수 있습니다." : undefined}
-          onClick={() => { setDone(""); setFail(""); copyNotes(ids, f).then((r) => setDone(`노트 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(e instanceof ApiError ? e.message : String(e))); }}>
+          onClick={() => { setDone(""); setFail(""); copyNotes(ids, f).then((r) => setDone(`노트 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(showError(e))); }}>
           {f === "TEXT" ? "텍스트 복사" : "이미지 복사"}
         </button>
       ))}

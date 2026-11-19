@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { ApiError, newRequestKey } from "../../api/client";
+import { newRequestKey } from "../../api/client";
 import type { Draft, DraftResponse } from "../daily-notes/api";
 import { Project } from "../projects/api";
 import { getTable, insertIntoNote, Table } from "./api";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 // 배합표에서 행·열을 골라 노트 본문 끝에 고정 표로 넣는다(원본 전체를 붙이지 않음).
 export function ImportDialog(props: {
@@ -28,7 +30,7 @@ export function ImportDialog(props: {
 
     let live = true; // 프로젝트를 바꾸면 이전 프로젝트의 늦은 응답은 버린다
 
-    getTable(projectId).then((t) => live && setTable(t), (e) => live && setError(e instanceof ApiError ? e.message : String(e)));
+    getTable(projectId).then((t) => live && setTable(t), (e) => live && setError(showError(e)));
 
     return () => { live = false; };
   }, [projectId]);
@@ -59,7 +61,7 @@ export function ImportDialog(props: {
 
       props.onInserted(res);
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+      setError(showError(e));
     }
   }
 
@@ -103,7 +105,7 @@ export function ImportDialog(props: {
       )}
       {error && <p role="alert">{error}</p>}
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="primary" disabled={!rows.size || !cols.size} onClick={insert}>불러오기</button>
+        <LoadingButton className="primary" disabled={!rows.size || !cols.size} onClick={insert}>불러오기</LoadingButton>
         <button onClick={props.onCancel}>취소</button>
       </div>
     </div>

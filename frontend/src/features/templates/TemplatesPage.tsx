@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import type { LegacyBody } from "../body/doc";
 import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Template = { id: string; name: string; active: boolean; is_default: boolean; latest_version_no: number | null };
 
@@ -27,12 +29,18 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
 
     try {
       await fn();
-      await reload();
     } catch (e) {
-      setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
-    } finally {
+      setError(showError(e));
       setBusy(false);
+
+      return false;
     }
+
+    // 저장은 끝났다. 목록을 다시 못 읽어도 입력은 비워 같은 요청을 새 키로 또 보내지 않게 한다
+    await reload().catch((e) => setError(showError(e)));
+    setBusy(false);
+
+    return true;
   }
 
   return (
@@ -66,9 +74,9 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
       </ul>
       <div>
         <label>새 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <button className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then(() => setName(""))}>
+        <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
           템플릿 만들기
-        </button>
+        </LoadingButton>
       </div>
       {error && <p role="alert">{error}</p>}
       <MeasurementTemplatesPanel canWrite={canWrite} />
@@ -78,12 +86,12 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
 
 type VersionDraft = { initial_body: LegacyBody; field_schema: { key: string; label: string; type: FieldRow["type"] }[] };
 
-function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => void; onCancel: () => void }) {
+function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => Promise<boolean>; onCancel: () => void }) {
   const [bodyText, setBodyText] = useState("");
   const [fields, setFields] = useState<FieldRow[]>([]);
 
-  function save() {
-    onSave({
+  async function save() {
+    await onSave({
       initial_body: { blocks: bodyText.split("\n").map((line) => ({ type: "paragraph", text: line })) },
       field_schema: fields.filter((f) => f.label.trim()).map((f, i) => ({ key: `field_${i + 1}`, label: f.label.trim(), type: f.type })),
     });
@@ -106,7 +114,7 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => void
       ))}
       <div>
         <button onClick={() => setFields([...fields, { label: "", type: "text" }])}>입력 항목 추가</button>
-        <button className="primary" onClick={save}>버전 저장</button>
+        <LoadingButton className="primary" onClick={save}>버전 저장</LoadingButton>
         <button onClick={onCancel}>취소</button>
       </div>
     </section>

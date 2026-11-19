@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { asKind, createItem, itemKey, errorText, itemLabel, searchItems, splitOptions, useSubmitKey, type Item } from "./api";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 /** 항목 검색(200 ms 디바운스) + 없으면 바로 새 항목 만들기. */
 export function ItemPicker({ taken, onPick, onCreated, canCreate = true }: { taken: string[]; onPick: (i: Item) => void; onCreated: () => void; canCreate?: boolean }) {
@@ -86,7 +87,7 @@ export function ItemPicker({ taken, onPick, onCreated, canCreate = true }: { tak
             </select>
           </label>
           {kind === "GRADE" && <label>새 항목 등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
-          <button type="button" className="primary" disabled={busy} onClick={make}>항목 만들고 추가</button>
+          <LoadingButton type="button" className="primary" busy={busy} onClick={make}>항목 만들고 추가</LoadingButton>
         </div>
       )}
       {error && <p role="alert">{error}</p>}

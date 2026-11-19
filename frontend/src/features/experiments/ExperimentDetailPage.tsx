@@ -13,6 +13,8 @@ import { ColumnsBody, ResultTable, SaveResult } from "./ResultTable";
 import { DROP_EVENT, type DropDetail } from "../workspace/formulationDrag";
 import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
+import { showError, isFieldError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 type Field = "title" | "purpose" | "method" | "conclusion";
 
@@ -22,7 +24,7 @@ type Confirm = "submit" | "discard" | "load" | null;
 
 const pick4 = (e: Experiment): Fields => ({ title: e.title, purpose: e.purpose, method: e.method, conclusion: e.conclusion });
 const filled = (e: Experiment, slotId: string) => e.runs.filter((r) => r.formulations[slotId]).length;
-const msgOf = (err: Error) => (err instanceof ApiError ? Object.values(err.fields ?? {}).join(" ") || err.message : "요청을 처리하지 못했습니다.");
+const msgOf = showError;
 
 /** 실험 상세(SC-15). 쓰기 버튼은 만든 사람(Author)에게만 보이며 서버가 다시 검사한다. */
 export function ExperimentDetailPage({ experimentId, userId, canWrite }: { experimentId: string; userId: string; canWrite: boolean }) {
@@ -207,7 +209,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
         return "";
       } catch (x) {
-        if (x instanceof ApiError && x.status === 422) return msgOf(x);
+        if (isFieldError(x)) return msgOf(x);
 
         throw x;
       }
@@ -324,7 +326,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       {confirm === "submit" && (
         <div role="group" aria-label="제출 확인" className="notice warn">
           <p>제출하면 로그인한 모든 사람이 봅니다. 되돌릴 수 없습니다. 제출 뒤에도 계속 고칠 수 있습니다.</p>
-          <button type="button" className="primary" disabled={working} onClick={doSubmit}>제출</button>{" "}
+          <LoadingButton type="button" className="primary" busy={working} onClick={doSubmit}>제출</LoadingButton>{" "}
           <button type="button" onClick={() => setConfirm(null)}>취소</button>
         </div>
       )}
@@ -332,14 +334,14 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         <div role="group" aria-label="폐기 확인" className="notice danger">
           <p>초안을 폐기하면 목록에서 사라집니다. 폐기 사유를 적어 주세요.</p>
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>{" "}
-          <button type="button" className="danger primary" disabled={working || !reason.trim()} onClick={doDiscard}>폐기</button>{" "}
+          <LoadingButton type="button" className="danger primary" busy={working} disabled={!reason.trim()} onClick={doDiscard}>폐기</LoadingButton>{" "}
           <button type="button" onClick={() => setConfirm(null)}>취소</button>
         </div>
       )}
       {confirm === "load" && source && (
         <div role="group" aria-label="불러오기 확인" className="notice warn">
           <p>목적·방법이 덮어써집니다. 배합은 다시 골라야 합니다.</p>
-          <button type="button" className="primary" disabled={working} onClick={doLoad}>불러오기</button>{" "}
+          <LoadingButton type="button" className="primary" busy={working} onClick={doLoad}>불러오기</LoadingButton>{" "}
           <button type="button" onClick={() => setConfirm(null)}>취소</button>
         </div>
       )}
@@ -408,7 +410,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                   {writable && delRun === r.id && (
                     <div role="group" aria-label={`No.${r.run_no} 삭제 확인`} className="notice danger">
                       <p>이 행의 결과 {Object.keys(exp.result_table.cells[r.id] ?? {}).length}개가 함께 지워집니다.</p>
-                      <button type="button" className="danger primary" disabled={working} onClick={() => removeRun(r.id)}>삭제</button>{" "}
+                      <LoadingButton type="button" className="danger primary" busy={working} onClick={() => removeRun(r.id)}>삭제</LoadingButton>{" "}
                       <button type="button" onClick={() => setDelRun(null)}>취소</button>
                     </div>
                   )}

@@ -21,5 +21,5 @@ test("원본을 올리면 검사·추출 후 내려받을 수 있고 위장 파�
   await expect(panel.getByRole("listitem").filter({ hasText: "위장.pdf" }).getByRole("link")).toHaveCount(0);
 
   await input.setInputFiles({ name: "run.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") });
-  await expect(panel.getByRole("alert")).toContainText("허용되지 않는 파일 형식");
+  await expect(page.getByRole("alert")).toContainText("허용되지 않는 파일 형식"); // 입력칸에 묶인 오류가 아니라 배너(T39)
 });

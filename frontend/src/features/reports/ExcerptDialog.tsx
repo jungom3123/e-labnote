@@ -4,6 +4,8 @@ import { Draft, ExcerptPart, excerpt } from "../daily-notes/api";
 import { Experiment, ExperimentSummary, getExperiment } from "../experiments/api";
 import { ExperimentCombobox, expNo } from "../experiments/ExperimentCombobox";
 import { useSubmitKey } from "../measurements/api";
+import { showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 const submittedOnly = (x: ExperimentSummary) => x.status === "SUBMITTED"; // A-85: 초안 실험은 넣을 수 없다(서버도 422)
 
@@ -61,7 +63,7 @@ export function ExcerptDialog(props: {
       setExp(full);
       setRuns(new Set(full.runs.map((r) => r.id)));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -91,7 +93,7 @@ export function ExcerptDialog(props: {
       props.onDone(res.draft);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setConflict(true);
-      else setError(e instanceof ApiError ? [e.message, ...Object.values(e.fields)].join(" ") : String(e));
+      else setError(showError(e));
     } finally {
       setBusy(false);
     }
@@ -143,7 +145,7 @@ export function ExcerptDialog(props: {
         </>
       )}
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="primary" onClick={insert} disabled={busy || !exp || (needsRuns && runs.size === 0)}>{parts.size === 0 ? "목록에만 넣기" : "본문에 넣기"}</button>
+        <LoadingButton className="primary" onClick={insert} busy={busy} disabled={!exp || (needsRuns && runs.size === 0)}>{parts.size === 0 ? "목록에만 넣기" : "본문에 넣기"}</LoadingButton>
         <button onClick={props.onCancel} disabled={busy}>취소</button>
       </div>
       {conflict && <p role="alert">다른 창에서 먼저 고쳤습니다. <button onClick={props.onReload}>다시 불러오기</button></p>}

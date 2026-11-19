@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError } from "../../api/client";
+import { api } from "../../api/client";
 import { DocNode, toDoc } from "../body/doc";
 import { RichBody } from "../body/RichBody";
 import { ExcerptDialog } from "../reports/ExcerptDialog";
@@ -13,6 +13,8 @@ import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
 import { SaveQueue, SaveStatus } from "./saveQueue";
+import { celebrate, showError } from "../feedback/feedback";
+import { LoadingButton } from "../feedback/LoadingButton";
 
 export type Form = {
   title: string;
@@ -149,7 +151,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       tab?.close();
       location.hash = "#/daily";
     } catch (e) {
-      setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -183,7 +185,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       await removeExperiment(draftRef.current.note_id, experimentId);
       await reloadDraft();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -222,10 +224,10 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <div className="actions">
           <div className="group"><button className="danger" onClick={() => setDiscarding(true)}>폐기</button></div>
           <div className="group">
-            <button onClick={() => queue.current?.flush()} disabled={status === "saving" || status === "conflict"}>저장</button>
+            <LoadingButton onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"}>저장</LoadingButton>
             <a href="#/daily">목록으로</a>
           </div>
-          <button onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</button>
+          <LoadingButton onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
         </div>
       </header>
       {draft.latest_finalized_revision_no && (
@@ -286,12 +288,12 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       )}
       {submitting && (
         <SubmitDialog draft={draft} onExperimentsError={setExpError} onCancel={() => setSubmitting(false)}
-          onDone={() => { setSubmitting(false); void reloadDraft(); }} />
+          onDone={() => { setSubmitting(false); celebrate("[보고서 제출]을 완료했어요 !"); void reloadDraft(); }} />
       )}
       {discarding && (
         <div>
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button className="danger primary" disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</button>
+          <LoadingButton className="danger primary" disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</LoadingButton>
           <button onClick={() => setDiscarding(false)}>취소</button>
         </div>
       )}
@@ -317,7 +319,7 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
     try {
       onReopen((await fn()).draft);
     } catch (e) {
-      setError(e instanceof ApiError ? Object.values(e.fields ?? {}).join(" ") || e.message : String(e));
+      setError(showError(e));
     }
   }
 
@@ -329,13 +331,13 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
         <span role="status" className={`badge ${draft.workflow_state === "FINALIZED" ? "ok" : draft.workflow_state === "RETURNED" ? "warn" : "info"}`}>{label}</span>
       </header>
       <p style={{ margin: 0 }}><strong>{draft.title}</strong> — {draft.result_summary}</p>
-      {draft.workflow_state === "RETURNED" && <button className="primary" onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</button>}
+      {draft.workflow_state === "RETURNED" && <LoadingButton className="primary" onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</LoadingButton>}
       {draft.workflow_state === "FINALIZED" && draft.latest_finalized_revision_id && (
         <div>
           <label>정정 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button className="primary" disabled={!reason.trim()} onClick={() => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))}>
+          <LoadingButton className="primary" disabled={!reason.trim()} onClick={() => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))}>
             정정 시작
-          </button>
+          </LoadingButton>
         </div>
       )}
       <div style={{ display: "flex", gap: 8 }}>
