@@ -15,7 +15,7 @@ import { TemplatesPage } from "./features/templates/TemplatesPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { ReportEditPage } from "./features/reports/ReportEditPage";
 import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
-import { NotificationsPage } from "./features/notifications/NotificationsPage";
+import { NOTIFICATIONS_CHANGED, NotificationsPage } from "./features/notifications/NotificationsPage";
 import { ReviewInbox } from "./features/reviews/ReviewInbox";
 import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
@@ -112,8 +112,13 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
   useEffect(() => { loadCaps(); }, [hash]);
   useEffect(() => {
-    // 화면을 옮길 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
-    api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
+    // 화면을 옮길 때마다, 알림 화면에서 읽음 처리를 할 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
+    const load = () => api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
+
+    load();
+    window.addEventListener(NOTIFICATIONS_CHANGED, load);
+
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, load);
   }, [hash]);
 
   const reviewOnly = me.mode === "REVIEW_ONLY";

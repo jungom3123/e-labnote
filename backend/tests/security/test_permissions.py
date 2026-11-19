@@ -421,3 +421,15 @@ def test_bootstrap_admin_is_manager_and_author(make_user):
 
     r = _roles(make_user("first-admin", admin=True).id)
     assert (r.manager, r.author, r.approver) == (True, True, False)
+
+
+def test_create_user_error_messages_use_login_id_and_nickname(api, make_user):
+    """AT-180: 서버 오류 문구는 화면 용어(로그인 아이디·닉네임)를 쓴다. 필드 키와 상태 코드는 그대로."""
+    make_user("admin", admin=True)
+    a = api()
+    a.login("admin")
+    blank = a.post("/api/v1/users", {"login_name": " ", "display_name": "닉"}, key="u1")
+    assert blank.status_code == 422 and blank.json()["error"]["fields"] == {"login_name": "로그인 아이디와 닉네임을 입력하세요."}
+    assert a.post("/api/v1/users", {"login_name": "newbie", "display_name": "새내기"}, key="u2").status_code == 201
+    dup = a.post("/api/v1/users", {"login_name": "newbie", "display_name": "또"}, key="u3")
+    assert dup.status_code == 422 and dup.json()["error"]["fields"] == {"login_name": "이미 사용 중인 로그인 아이디입니다."}

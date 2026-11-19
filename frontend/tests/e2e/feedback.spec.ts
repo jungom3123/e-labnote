@@ -77,7 +77,7 @@ test("의견 저장 500은 배너로, 새로고침은 탭을 유지하고 저장
 
 test("입력 오류(422 + fields)는 배너가 아니라 폼 옆에 쓰고 입력값을 지키며, 틀린 암호도 폼 옆이다", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("로그인명").fill(E2E_USER.login);
+  await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
   await page.getByLabel("암호").fill("wrong-password-1");
   await page.getByRole("button", { name: "로그인" }).click();
   await expect(page.getByRole("alert")).toHaveText("로그인 정보를 확인하세요.");

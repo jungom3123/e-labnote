@@ -23,6 +23,8 @@
   --space-lg: 16px;
   --space-xl: 24px;
   --space-xxl: 32px;
+  --gap-section: var(--space-lg); /* 구역 사이(그 뒤에 구역의 위 선 1px + 위 여백 24px) */
+  --gap-group: var(--space-xxl); /* 구역 안 묶음 사이 */
 
   --radius: 6px;
 
@@ -217,7 +219,6 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 .step-mark svg { width: 16px; height: 16px; }
 .step-item[aria-current] .step-mark { background: var(--c-point); border-color: var(--c-point); color: var(--c-bg); }
 .step-mark.done { background: var(--c-point); border-color: var(--c-point); color: var(--c-bg); }
-.step-mark:empty { width: 10px; height: 10px; margin: 7px; } /* 구역 목차: 번호 없는 점 */
 .step-sidebar[data-folded] .step-item { padding: var(--space-xs) 0; justify-content: center; }
 .step-sidebar[data-folded] .step-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [data-step], [data-section] { scroll-margin-top: calc(var(--header-h, 0px) / var(--pane-zoom, 1) + var(--space-lg)); }
@@ -236,7 +237,7 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 }
 
 /* PC에서도 화면 너비를 다 쓴다(좌우 여백은 24px만) */
-.page { padding: var(--space-xl); display: grid; gap: var(--space-lg); }
+.page { padding: var(--space-xl); display: grid; gap: var(--gap-section); }
 .page > * { min-width: 0; } /* 한 줄 버튼 줄(nowrap)이 좁은 화면에서 열을 밀어내지 않게 */
 /* 내 보고서의 새 보고서 버튼: .shell이 container라 fixed가 뷰포트에 붙지 않는다. 쪽을 화면 높이만큼 채우고 맨 끝 줄을 sticky로 붙인다 */
 .page.reports { display: flex; flex-direction: column; min-height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1)); }
@@ -265,6 +266,8 @@ button.pick { white-space: normal; text-align: left; }
 .row { display: flex; gap: var(--space-md); align-items: end; flex-wrap: wrap; }
 .stack { display: grid; gap: var(--space-md); }
 .field { display: grid; gap: var(--space-xs); }
+/* 라벨 옆 물음표: 줄 높이는 다른 라벨(21px)과 같게 두고 24px 버튼은 넘치게 둔다 */
+.label-row { display: inline-flex; align-items: center; gap: var(--space-xs); height: var(--line-label); }
 .wide { display: block; width: 100%; }
 
 /* 알림 띠: 글자는 글자색, 의미는 옅은 면과 왼쪽 경계 + 글자로 */
@@ -282,8 +285,12 @@ button.pick { white-space: normal; text-align: left; }
 
 /* 노트 카드: 위 선으로 구분 */
 /* 보고서 카드: 위 선·위 여백 없음. 머리와 첫 구역 사이는 다른 화면과 같은 16px */
-.note-card { display: grid; gap: var(--space-lg); }
-.panel.form-groups { gap: var(--space-xxl); }
+.note-card { display: grid; gap: var(--gap-section); }
+.panel.form-groups { gap: var(--gap-group); }
+/* 구역 여럿을 감싸는 묶음(알림 목록): .page와 같은 간격 */
+.sections { display: grid; gap: var(--gap-section); }
+/* 구역 안 묶음(h3 소제목, .panel.quiet, h3로 시작하는 덩어리)은 앞 내용과 32px. 구역 제목(h2) 바로 다음은 8px 그대로 */
+:is(.panel:not(.form-groups), .stack) > :is(h3, .panel.quiet, :has(> h3:first-child)):not(:first-child, h2 + *) { margin-top: calc(var(--gap-group) - var(--space-md)); }
 /* 포함한 실험: 불러오기 → 고른 실험(또는 안내) → 없음 체크를 한 줄에 */
 .included { display: grid; gap: var(--space-md); }
 .included-field { display: grid; gap: var(--space-xs); }
@@ -409,6 +416,9 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   label:not(.tool-select) > input:not([type="checkbox"], [type="radio"]), label:not(.tool-select) > select, label > textarea { width: 100%; }
   label:has(> input:is([type="checkbox"], [type="radio"])) { display: flex; align-items: center; gap: var(--space-md); min-height: 44px; }
   input:is([type="checkbox"], [type="radio"]) { width: 24px; height: 24px; }
+  .label-row { height: auto; }
+  .field { margin-bottom: var(--space-md); min-width: 0; }
+  .field > :is(input, select) { width: 100%; }
 }
 
 /* 홈 런처 타일(home-launcher-spec 3.2) */
@@ -611,4 +621,13 @@ button.pick[aria-pressed="true"], .unread { font-weight: 600; }
 select { max-width: 100%; }
 optgroup { color: var(--c-text-sub); }
 option { color: var(--c-text); }
-.page.reports { gap: var(--space-lg); }
+.page.reports { gap: var(--gap-section); }
+
+/* 구역 머리 줄(T45-d): 왼쪽 제목, 구역 전체에 적용되는 버튼은 오른쪽 끝 */
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); min-height: 40px; }
+.panel-head > button { margin-left: auto; }
+/* 읽고 지우는 목록: 글머리 대신 체크박스, 읽은 항목은 취소선 */
+.check-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.check-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); margin: 0; min-height: 44px; }
+.check-list .check-label { color: var(--c-text); font-size: var(--font-body); line-height: var(--line-body); }
+.check-list .read .check-text { text-decoration: line-through; color: var(--c-text-sub); }

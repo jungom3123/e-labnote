@@ -38,7 +38,13 @@ test("백업 기한 알림이 운영 권한자에게 보인다", async ({ page }
   await openScreen(page, "알림");
   const group = page.getByRole("region", { name: "시스템 알림" });
   await expect(group).toContainText("백업할 때가 됐습니다");
-  await expect(group.getByRole("link", { name: "서버·백업 관리하기로" })).toBeVisible();
+  const link = group.getByRole("link", { name: "서버·백업 관리하기로 이동" });
+
+  await expect(link).toBeVisible();
+  await link.hover();
+  await expect(link.getByRole("tooltip")).toBeVisible(); // 마우스를 올리면 툴팁이 실제로 보인다
+  await expect(link.getByRole("tooltip")).toHaveText("서버·백업 관리하기로 이동"); // 툴팁 글자 = 이름
+  await expect(group.getByText("안내", { exact: true })).toHaveCount(0); // 백업 알림(INFO)에 정보 없는 배지를 그리지 않는다(A-134)
 });
 
 test("백업 저장 위치를 고르고 백업을 누르면 서버가 끝까지 수행하고 결과가 표시된다", async ({ page }) => {

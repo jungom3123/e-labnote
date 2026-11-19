@@ -1,7 +1,7 @@
 import { Hint } from "../nav/Hint";
 import { PageHead } from "../nav/PageHead";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { showError } from "../feedback/feedback";
@@ -14,7 +14,7 @@ type UserRow = {
 
 type RolesView = { policy_version: string; users: UserRow[] };
 
-const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙습니다(예: HGD-261111-1).";
+const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙습니다(예: HGD-261111-1). 바꿔도 이미 만든 보고서 번호는 그대로입니다.";
 
 const errorText = showError;
 
@@ -195,12 +195,9 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
     <section aria-label="계정 추가" className="panel" data-step="계정 추가">
       <h2>계정 추가</h2>
       <form onSubmit={submit} className="field-row">
-        <label>로그인명 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
-        <label>표시명 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
-        <label>
-          이니셜 <input aria-label="이니셜" autoComplete="off" maxLength={5} value={initials} onChange={(e) => setInitials(e.target.value.toUpperCase())} />
-          <small className="caption">{INITIALS_HELP}</small>
-        </label>
+        <label>로그인 아이디 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
+        <label>닉네임 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
+        <InitialsInput label="이니셜" value={initials} onChange={setInitials} />
         <LoadingButton className="primary" type="submit" busy={busy} disabled={!login.trim() || !display.trim()}>계정 추가</LoadingButton>
       </form>
       {link && (
@@ -235,11 +232,22 @@ function InitialsField({ user, initials, reason, onSaved }: { user: UserRow; ini
 
   return (
     <div className="field-row">
-      <span>{initials || "이니셜 없음"}</span>
-      <label>이니셜 <input aria-label={`${name} 이니셜`} maxLength={5} value={value} onChange={(e) => setValue(e.target.value.toUpperCase())} /></label>
+      <InitialsInput label={`${name} 이니셜`} value={value} onChange={setValue} />
       <button type="button" aria-label={`${name} 이니셜 저장`} onClick={save} disabled={!reason.trim() || !value.trim() || value.trim() === initials}>이니셜 저장</button>
-      <small className="caption">{INITIALS_HELP} 바꿔도 이미 만든 보고서 번호는 그대로입니다.</small>
       {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** 이니셜 입력칸: 설명은 칸 밑이 아니라 라벨 옆 물음표 툴팁에 둔다(A-131). Hint가 버튼이라 라벨과 칸을 나눠 쓴다. */
+function InitialsInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  const hintId = `${id}-help`;
+
+  return (
+    <div className="field">
+      <span className="label-row"><label htmlFor={id}>이니셜</label><Hint id={hintId} text={INITIALS_HELP} /></span>
+      <input id={id} aria-label={label} aria-describedby={hintId} autoComplete="off" maxLength={5} value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} />
     </div>
   );
 }

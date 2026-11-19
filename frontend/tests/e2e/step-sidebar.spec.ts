@@ -86,7 +86,7 @@ test("필수 입력이 없는 실험 화면에는 완료 체크가 생기지 않
 test("서버·백업 화면의 구역 목차가 누르기·스크롤을 따라가고 모든 화면에 사이드바가 있다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto("/");
-  await expect(page.getByLabel("로그인명")).toBeVisible();
+  await expect(page.getByLabel("로그인 아이디")).toBeVisible();
   await expect(nav(page)).toHaveCount(0);
 
   await loginAs(page, E2E_USER);
@@ -277,7 +277,7 @@ test("좌우 분할을 하면 펴 둔 사이드바가 접힌다", async ({ page 
   // 같은 탭에서 로그아웃 → 다시 로그인해도 접힌 채로 시작한다(페이지를 새로 읽지 않는 경로)
   await page.getByRole("button", { name: "사이드바 펴기" }).click();
   await page.getByRole("button", { name: "로그아웃" }).click();
-  await page.getByLabel("로그인명").fill(E2E_USER.login);
+  await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
   await page.getByLabel("암호").fill(E2E_USER.password);
   await page.getByRole("button", { name: "로그인" }).click();
   await go(page, "#/operations");
@@ -324,4 +324,28 @@ test("목차 항목을 누르면 구역·단계 자체에 포커스가 간다", 
   await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "SB3 · 포커스 시험" });
   await nav(page).getByRole("button", { name: "기존 시트 붙여넣기" }).click();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("TEXTAREA");
+});
+
+// A-133(T45-c): 표시는 두 방식 모두 24px 원 안의 숫자다(점 없음)
+test("구역 목차도 진행 순서처럼 번호 원이다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  const sizes = async (nav: Locator) => nav.locator(".step-mark").first().evaluate((e) => {
+    const r = e.getBoundingClientRect();
+
+    return [r.width, r.height, getComputedStyle(e).borderRadius];
+  });
+
+  await page.goto("/#/operations");
+  const section = page.getByRole("navigation", { name: "이 화면의 구역" });
+
+  await expect(section.locator(".step-mark")).toHaveText(["1", "2", "3"]);
+  const a = await sizes(section);
+
+  await newReport(page);
+  const step = page.getByRole("navigation", { name: "진행 순서" });
+
+  await expect(step.locator(".step-mark")).toHaveText(["1", "2", "3", "4"]);
+  expect(await sizes(step)).toEqual(a);
+  expect(a).toEqual([24, 24, "50%"]);
 });

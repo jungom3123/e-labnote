@@ -87,7 +87,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
             if (g.id === null && items.length === 0) return null;
 
             return (
-              <div role="group" aria-label={g.name} key={g.id ?? "none"}>
+              <div role="group" aria-label={g.name} key={g.id ?? "none"} className="stack">
                 <h3>{g.name}</h3>
                 <div className="pick-list">
                   {items.map((p) => (
@@ -216,7 +216,7 @@ function Handover({ projectId }: { projectId: string | null }) {
   if (!view) return null;
 
   return (
-    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} className={projectId ? undefined : "panel"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
+    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} className={projectId ? "stack" : "panel"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
       {projectId ? <h3>담당 인계</h3> : <h2>프로젝트 없는 보고서 담당 인계</h2>}
       <p><Hint text="작성 중인 보고서를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다." /></p>
       {view.notes.length === 0 && <p>작성 중인 보고서가 없습니다.</p>}

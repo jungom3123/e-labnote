@@ -88,12 +88,12 @@ def create_user(actor: ActorContext, login_name: str, display_name: str, meta: C
     _require_user_admin(actor)
     login_name, display_name = login_name.strip(), display_name.strip()
     if not login_name or not display_name:
-        raise ValidationFailedError(fields={"login_name": "로그인명과 표시명을 입력하세요."})
+        raise ValidationFailedError(fields={"login_name": "로그인 아이디와 닉네임을 입력하세요."})
     initials = initials.strip()
 
     def apply():
         if User.objects.filter(login_name__iexact=login_name).exists():
-            raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인명입니다."})
+            raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인 아이디입니다."})
         value = _clean_initials(initials) if initials else ""
         try:
             with transaction.atomic():

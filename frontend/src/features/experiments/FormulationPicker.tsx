@@ -41,7 +41,7 @@ export function FormulationPicker({ tables, picked, setPicked }: { tables: Table
   }
 
   return (
-    <div>
+    <div className="stack">
       <h3>배합 고르기</h3>
       <label>배합표 선택
         <select value={tid ?? ""} onChange={(e) => setTableId(e.target.value)}>

@@ -54,8 +54,8 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
   await openScreen(page, "사용자·권한");
   const add = page.getByRole("region", { name: "계정 추가" });
 
-  await add.getByLabel("로그인명").fill("e2e-added");
-  await add.getByLabel("표시명").fill("추가된사용자");
+  await add.getByLabel("로그인 아이디").fill("e2e-added");
+  await add.getByLabel("닉네임").fill("추가된사용자");
   await add.getByRole("button", { name: "계정 추가" }).click();
   await expect(add.getByLabel("재설정 링크")).toHaveValue(/reset-password\?uid=/);
   const card = page.getByRole("region", { name: "추가된사용자 역할" });
@@ -82,14 +82,14 @@ test("Manager가 계정 추가에 이니셜을 넣고 사용자 칸에서 고치
   await openScreen(page, "사용자·권한");
   const add = page.getByRole("region", { name: "계정 추가" });
 
-  await add.getByLabel("로그인명").fill("e2e-initials");
-  await add.getByLabel("표시명").fill("이니셜사용자");
+  await add.getByLabel("로그인 아이디").fill("e2e-initials");
+  await add.getByLabel("닉네임").fill("이니셜사용자");
   await add.getByLabel("이니셜", { exact: true }).fill("zq");
   await expect(add.getByLabel("이니셜", { exact: true })).toHaveValue("ZQ"); // 입력을 대문자로 보인다
   await add.getByRole("button", { name: "계정 추가" }).click();
   const card = page.getByRole("region", { name: "이니셜사용자 역할" });
 
-  await expect(card).toContainText("ZQ");
+  await expect(card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true })).toHaveValue("ZQ");
   await card.getByLabel("이니셜사용자 변경 사유").fill("이니셜 정정");
   await card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true }).fill("Q");
   await card.getByRole("button", { name: "이니셜사용자 이니셜 저장" }).click();
@@ -97,5 +97,37 @@ test("Manager가 계정 추가에 이니셜을 넣고 사용자 칸에서 고치
   await card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true }).fill("zr");
   await card.getByRole("button", { name: "이니셜사용자 이니셜 저장" }).click();
   await expect(card.getByRole("alert")).toHaveCount(0);
-  await expect(card.locator("span").filter({ hasText: /^ZR$/ })).toBeVisible();
+  await expect(card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true })).toHaveValue("ZR");
+  await expect(card.getByText("ZR", { exact: true })).toHaveCount(0); // 확정 이니셜을 입력칸 밖에 다시 보여 주지 않는다(A-131)
+});
+
+// A-131(T45-a): 이니셜 설명은 라벨 옆 물음표 툴팁에만 있고, 입력칸 줄의 아래 선이 맞는다.
+test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아래 선이 맞으며 역할 입력이 같은 줄이다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await openScreen(page, "사용자·권한");
+  const add = page.getByRole("region", { name: "계정 추가" });
+  const card = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
+  const help = /영문 2~5자/;
+
+  for (const area of [add, card]) {
+    await expect(area.getByRole("button", { name: "설명" })).toBeVisible();
+    await expect(area.getByText(help)).toBeHidden();
+  }
+
+  await add.getByRole("button", { name: "설명" }).focus();
+  await expect(add.getByRole("tooltip")).toContainText("영문 2~5자");
+  await card.getByRole("button", { name: "설명" }).focus();
+  await expect(card.getByRole("tooltip")).toContainText("이미 만든 보고서 번호는 그대로");
+
+  await expect(card).not.toContainText("이니셜 없음");
+
+  const bottoms = await add.locator("form").evaluate((f) => [...f.querySelectorAll("input, button[type=submit]")].map((e) => e.getBoundingClientRect().bottom));
+
+  expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(1);
+
+  const centers = await card.locator("input[type=checkbox], input[type=radio]").evaluateAll((l) => l.map((e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2));
+
+  expect(centers).toHaveLength(3);
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(2);
+  expect(await card.evaluate((e) => getComputedStyle(e).borderLeftWidth)).toBe("0px");
 });

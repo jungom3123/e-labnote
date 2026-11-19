@@ -310,7 +310,7 @@ test("탭 상태는 sessionStorage에만 주소·이름·보기 설정으로 남
   expect(await stored()).toEqual(keys);
 
   await page.getByRole("button", { name: "로그아웃" }).click();
-  await expect(page.getByLabel("로그인명")).toBeVisible();
+  await expect(page.getByLabel("로그인 아이디")).toBeVisible();
   expect(await stored()).toEqual([]);
 
   await page.goto("/");
