@@ -71,8 +71,8 @@ def test_no_format_issues_project_serial_without_storing_it(world):
     """AT-099: 형식을 고르지 않은 프로젝트는 `약어-일련번호`(3자리)로 발급하고 형식은 저장하지 않는다."""
     from apps.projects.models import Project
 
-    assert [issue(world), issue(world)] == ["P-1-001", "P-1-002"]
-    assert issue(world, serial=20) == "P-1-020" and issue(world) == "P-1-021"
+    assert [issue(world), issue(world)] == ["P1-001", "P1-002"]
+    assert issue(world, serial=20) == "P1-020" and issue(world) == "P1-021"
     assert Project.objects.get(id=world.project).formulation_format is None
 
 
@@ -132,9 +132,9 @@ def test_format3_cannot_be_chosen_but_existing_format3_continues_as_serial(world
     with pytest.raises(ValidationFailedError):
         setup_format(world, "PROJECT_EXP")
     Project.objects.filter(id=world.project).update(formulation_format="PROJECT_EXP")
-    register_legacy_code(world.project, "P-1-T260401-11")
-    register_legacy_code(world.project, "P-1-T260402-01")
-    assert [issue(world), issue(world)] == ["P-1-012", "P-1-013"]
+    register_legacy_code(world.project, "P1-T260401-11")
+    register_legacy_code(world.project, "P1-T260402-01")
+    assert [issue(world), issue(world)] == ["P1-012", "P1-013"]
     assert get_table(actor_for(world.writer), world.project)["format"] == "PROJECT_SERIAL"
     assert get_project(actor_for(world.admin), world.project)["formulation_format_stored"] == "PROJECT_EXP"
 

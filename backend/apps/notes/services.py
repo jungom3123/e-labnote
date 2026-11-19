@@ -400,9 +400,8 @@ class DraftVersionConflict(DomainError):
 # ---- 폐기·인계 ----
 
 def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
-    """초안 폐기 표시(VOID). 기록은 지우지 않는다. 한 번도 제출하지 않은 본인 초안은 수정 권한으로, 그 밖은 notes.archive로."""
-    if not (meta.reason or "").strip():
-        raise ValidationFailedError(fields={"reason": "폐기 사유를 입력하세요."})
+    """초안 폐기 표시(VOID, 화면 이름 '삭제'). 기록은 지우지 않는다. 사유는 받지 않아도 된다(A-128: 확인 창으로만 묻는다).
+    한 번도 제출하지 않은 본인 초안은 수정 권한으로, 그 밖은 notes.archive로."""
     note = _readable_draft(actor, note_id)
     own_unsubmitted = note.latest_submitted_revision_id is None and _can(actor, "notes.edit", note, (note.responsible_user_id,))
     if not own_unsubmitted:

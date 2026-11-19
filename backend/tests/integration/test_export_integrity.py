@@ -72,7 +72,7 @@ def test_project_export_with_history(world):
     raw = b"".join(services.download_export(actor_for(world.reader), job.job_id).streaming_content)
     manifest = json.loads(zipfile.ZipFile(io.BytesIO(raw)).read("manifest.json"))
     pairs = sorted((r["display_number"], r["revision_no"]) for r in manifest["revisions"])
-    assert pairs == [("P-1-0001", 1), ("P-1-0001", 2), ("P-1-0002", 1)]
+    assert pairs == [("P1-0001", 1), ("P1-0001", 2), ("P1-0002", 1)]
 
 
 def test_snapshot_keeps_reference_values_after_catalog_changes(world):

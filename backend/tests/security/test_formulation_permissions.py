@@ -73,7 +73,7 @@ def test_any_author_can_create_and_copy_tables_and_owns_the_copy(world, rows):
     mine = t().create_table(o, world.project, {"name": "내 표", "code": "O"}, meta())
     assert mine["owner"]["id"] == str(rows.other.id)
     copied = t().copy_table(o, rows.tid, {"name": "복사", "code": "K"}, meta())["table_id"]  # 원본 소유자가 아니어도 복사
-    assert [r["code"] for r in t().get_table(o, copied)["rows"]] == ["P-1-K-001", "P-1-K-002"]
+    assert [r["code"] for r in t().get_table(o, copied)["rows"]] == ["P1-K-001", "P1-K-002"]
     row = t().get_table(o, copied)["rows"][0]
     assert save(row["formulation_id"], rows.other, rows.col, expected=1)["version_no"] == 2
     with pytest.raises(PermissionDeniedError):

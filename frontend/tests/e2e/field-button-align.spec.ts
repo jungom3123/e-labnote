@@ -16,6 +16,6 @@ test("프로젝트·템플릿 화면에서 입력칸 옆 버튼이 입력칸과 
   await expectSameBottom(page.getByLabel("새 폴더 이름"), page.getByRole("button", { name: "폴더 추가" }));
 
   await openScreen(page, "템플릿");
-  await expectSameBottom(page.getByLabel("새 템플릿 이름"), page.getByRole("button", { name: "템플릿 만들기", exact: true }));
+  await expectSameBottom(page.getByLabel("새 보고서 템플릿 이름"), page.getByRole("button", { name: "보고서 템플릿 만들기" }));
   await expectSameBottom(page.getByLabel("새 측정 템플릿 이름"), page.getByRole("button", { name: "측정 템플릿 만들기" }));
 });

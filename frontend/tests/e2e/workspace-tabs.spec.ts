@@ -25,7 +25,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   const dialogs: string[] = [];
 
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "TAB-1", name: "탭 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "TAB1", name: "탭 시험" })).json.data.id;
 
   await makeTable(page, pid);
 
@@ -37,7 +37,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   await expect(tab(page, "배합표")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("main")).toHaveCount(1);
 
-  await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "TAB-1 · 탭 시험" });
+  await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "TAB1 · 탭 시험" });
   await page.getByLabel("원료가 아닌 열 이름").fill("점도"); // 새 행 칸은 떠나면 저장되므로 저장되지 않는 칸을 쓴다
 
   await openScreen(page, "프로젝트");
@@ -57,10 +57,10 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
 
   // 자동 다시 읽기 없음, 새로 고침은 그 탭만
   await tab(page, "프로젝트").click();
-  await createProject(page, { code: "TAB-2", name: "새 프로젝트" });
+  await createProject(page, { code: "TAB2", name: "새 프로젝트" });
   await tab(page, "배합표").click();
   await tab(page, "프로젝트").click();
-  await expect(page.getByText("TAB-2", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("TAB2", { exact: false })).toHaveCount(0);
   await tab(page, "배합표").click();
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
   await page.getByRole("button", { name: "프로젝트 새로 고침" }).click(); // 숨은 탭
@@ -68,7 +68,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   expect(dialogs).toHaveLength(0);
   expect(await hashOf(page)).toBe("#/formulations"); // 숨은 탭을 새로 고쳐도 옮겨 가지 않는다
   await tab(page, "프로젝트").click();
-  await expect(page.getByText("TAB-2").first()).toBeVisible();
+  await expect(page.getByText("TAB2").first()).toBeVisible();
 
   // 저장하지 않은 입력이 있으면 확인: 취소하면 그대로, 확인하면 처음 상태
   await tab(page, "배합표").click();
@@ -181,7 +181,7 @@ test("탭을 고르자마자 닫아도 다시 열리지 않는다", async ({ pag
 // AT-134: 분할·경계선·배율·휴대폰
 test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 화면에서는 한 칸이다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "TAB-3", name: "분할 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "TAB3", name: "분할 시험" })).json.data.id;
 
   await makeTable(page, pid);
   await go(page, "#/formulations");

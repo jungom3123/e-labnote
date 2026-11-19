@@ -8,7 +8,7 @@ export type WizardStep = { name: string; ready: boolean; body: ReactNode }; // r
  * 단계 목록은 렌더마다 바뀌어도 된다(건너뛰는 단계는 목록에서 뺀다).
  */
 export function Wizard(props: {
-  title: string;
+  title: string; // 창의 접근 가능한 이름(화면에는 현재 단계 이름이 제목으로 보인다)
   steps: WizardStep[];
   finishLabel: string;
   onFinish: () => void | Promise<void>;
@@ -41,8 +41,7 @@ export function Wizard(props: {
       onMouseDown={(e) => { downOnBackdrop.current = e.target === dialog.current; }}
       onClick={(e) => { if (downOnBackdrop.current && e.target === dialog.current && !props.busy) dialog.current?.close(); }}>
       <div className="wizard-head">
-        <h2>{props.title}</h2>
-        <small className="caption">{Math.min(i, last) + 1} / {props.steps.length} · {step.name}</small>
+        <h2>{step.name}</h2>
       </div>
       <div className="modal-body" ref={body} tabIndex={-1}>{step.body}</div>
       {props.footNote}

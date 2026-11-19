@@ -1,3 +1,4 @@
+import re
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -68,9 +69,11 @@ def get_project(actor: ActorContext, pid: UUID) -> dict:
 
 def create_project(actor: ActorContext, data: ProjectInput, meta: CommandMeta) -> UUID:
     authorize(actor, "projects.create", SYSTEM)
-    code, name = (data.code or "").strip(), (data.name or "").strip()
+    code, name = (data.code or "").strip().upper(), (data.name or "").strip()
     if not code or not name or len(code) > 50 or len(name) > 200:
         raise ValidationFailedError(fields={"code": "프로젝트 코드와 이름을 입력하세요."})
+    if not re.fullmatch(r"[A-Z0-9]+", code):  # A-127: 새 코드만 검사한다(기존 코드는 그대로 둔다)
+        raise ValidationFailedError(fields={"code": "프로젝트 코드는 영문 대문자와 숫자만 쓸 수 있습니다."})
     fmt = validate_format(data.formulation_format) if data.formulation_format else None
 
     def apply():

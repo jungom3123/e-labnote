@@ -54,7 +54,7 @@ test("AT-150 화면이 플랫이다: 그림자 없음, 흰 바탕, 위 선만 �
   await noShadows(page, ".dialog");
   await page.locator(".dialog").getByRole("button", { name: "취소" }).click();
 
-  const pid = (await createProject(page, { code: "FLT-1", name: "플랫" })).json.data.id;
+  const pid = (await createProject(page, { code: "FLT1", name: "플랫" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-07-05", title: "플랫 실험" })).json.data;
   await page.goto(`/#/experiments/${exp.id}`);
   const panel = page.locator(".panel").first();
@@ -86,9 +86,9 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   await expect(submit).toHaveClass(/primary/);
   await expect(card.locator("footer")).toHaveCount(0);
 
-  // 머리 순서(A-123): 목록으로 → 폐기 → 임시 저장 → 제출, 사이는 모두 24px
+  // 머리 순서(A-123·A-128): 목록으로 → 삭제 → 임시 저장 → 제출, 사이는 모두 24px
   const items = actions.locator(":scope > a, :scope > button");
-  await expect(items).toHaveText(["목록으로", "폐기", "임시 저장", "제출"]);
+  await expect(items).toHaveText(["목록으로", "삭제", "임시 저장", "제출"]);
 
   const [list, discard, save, p] = await boxes(items);
 
@@ -99,7 +99,7 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   expect(await style(actions.getByRole("link", { name: "목록으로" }), ["background-color", "color", "border-top-width"])).toEqual(["rgba(0, 0, 0, 0)", TEXT, "1px"]);
   const [tonalBg, tonalText] = await style(actions.getByRole("button", { name: "임시 저장" }), ["background-color", "color"]);
   expect([tonalBg === WHITE, tonalText]).toEqual([false, POINT]);
-  expect(await style(actions.getByRole("button", { name: "폐기" }), ["background-color", "color", "border-top-color"])).toEqual([WHITE, DANGER, DANGER]);
+  expect(await style(actions.getByRole("button", { name: "삭제" }), ["background-color", "color", "border-top-color"])).toEqual([WHITE, DANGER, DANGER]);
 
   // 노트 열람: 복사 4개는 한 묶음의 테두리 버튼
   const noteId = await submittedNote(page);
@@ -112,7 +112,7 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   }
 
   // 실험: 주요 버튼 이름 `제출`, 폐기 확인의 마지막 버튼은 위험 채움
-  const pid = (await createProject(page, { code: "FLT-2", name: "플랫2" })).json.data.id;
+  const pid = (await createProject(page, { code: "FLT2", name: "플랫2" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-07-06", title: "위계" })).json.data;
   await page.goto(`/#/experiments/${exp.id}`);
   await expect(page.locator(".page-head .actions .primary")).toHaveText("제출");

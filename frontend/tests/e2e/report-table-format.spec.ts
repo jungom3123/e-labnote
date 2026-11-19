@@ -6,7 +6,7 @@ const rowVersion = async (page: Page, id: string): Promise<number> => (await api
 
 /** 제출한 실험 하나(차시 2 × 측정 열 2 = 값 4개: 10.7·11.2·20.1·21.3)를 API로 만든다. */
 async function experimentWithResults(page: Page) {
-  const code = `XTF-${Date.now() % 10_000_000}`;
+  const code = `XTF${Date.now() % 10_000_000}`;
   const pid = (await createProject(page, { code, name: "표 서식 시험" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "표 서식 실험" })).json.data;
 

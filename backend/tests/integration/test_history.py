@@ -29,8 +29,8 @@ def world(make_user, settings, tmp_path):
     settings.ASSET_ROOT = tmp_path / "assets"
     settings.ASSET_SCAN_COMMAND = None
     admin = make_user("admin", admin=True)
-    project = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
-    other_project = create_project(actor_for(admin), ProjectInput("P-2", "분석"), meta())
+    project = create_project(actor_for(admin), ProjectInput("P1", "합성"), meta())
+    other_project = create_project(actor_for(admin), ProjectInput("P2", "분석"), meta())
     grant_author(admin, project)
     grant_author(admin, other_project)
     writer, reviewer, reader = make_user("writer"), make_user("reviewer", approver=True), make_user("reader", approver=True)

@@ -6,7 +6,7 @@ export const expNo = (x: Pick<ExperimentSummary, "project_code" | "code">) => (x
 export const expLabel = (x: ExperimentSummary) => `${expNo(x)}${x.title ? ` · ${x.title}` : ""}`;
 
 /** 실험 검색 콤보박스(MaterialCombobox와 같은 WAI-ARIA list autocomplete). 고르면 onPick(실험), 글자를 고치면 onPick(null). */
-export function ExperimentCombobox({ label, disabled, excludeId, accept, onPick }: { label: string; disabled?: boolean; excludeId?: string; accept?: (x: ExperimentSummary) => boolean; onPick: (x: ExperimentSummary | null) => void }) {
+export function ExperimentCombobox({ label, hideLabel, disabled, excludeId, accept, onPick }: { label: string; hideLabel?: boolean; disabled?: boolean; excludeId?: string; accept?: (x: ExperimentSummary) => boolean; onPick: (x: ExperimentSummary | null) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
   const [found, setFound] = useState<ExperimentSummary[]>([]);
@@ -48,7 +48,7 @@ export function ExperimentCombobox({ label, disabled, excludeId, accept, onPick 
   return (
     <div style={{ position: "relative" }}>
       <label>
-        {label}
+        {hideLabel ? <span className="sr-only">{label}</span> : label}
         <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`} disabled={disabled}
           aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={q}
           onChange={(ev) => { setQ(ev.target.value); onPick(null); }} onKeyDown={onKeyDown} onBlur={() => setOpen(false)} />

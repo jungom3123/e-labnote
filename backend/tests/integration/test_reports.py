@@ -209,7 +209,7 @@ def test_legacy_snapshot_schema1_is_readable(world):
     v = save(world.writer, v, {"title": "옛 노트", "result_summary": "ok", "no_experiments": True})
     rev = submit(world, v)
     r = NoteRevision.objects.get(id=rev.id)
-    legacy = {**r.snapshot_json, "schema": 1, "project": {"id": str(world.project), "code": "P-1", "name": "합성"},
+    legacy = {**r.snapshot_json, "schema": 1, "project": {"id": str(world.project), "code": "P1", "name": "합성"},
               "primary_experiment_state": "LINKED", "primary_experiment": {"id": "x", "code": "E-9", "title": "옛 실험"},
               "primary_formulation_state": "NONE", "formulation_none_reason": "ONE_OFF"}
     legacy.pop("experiments", None)
@@ -346,14 +346,14 @@ def test_add_excerpt_across_projects_and_visibility(world, make_user):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    other = create_project(actor_for(world.admin), ProjectInput("Q-2", "다른"), meta())
+    other = create_project(actor_for(world.admin), ProjectInput("Q2", "다른"), meta())
     e1, e2 = exp(world.writer, world.project), exp(world.writer, other)
     mine = exp(world.writer, world.project, submit=False)
     v = create(world.writer)
     v = fresh(world.writer, excerpt(world.writer, v, e1, ["purpose"]))
     v = fresh(world.writer, excerpt(world.writer, v, e2, []))
     d = draft(world.writer, v)
-    assert {x["project_code"] for x in d["experiments"]} == {"P-1", "Q-2"} and d["experiments_state"] == "INCLUDED"
+    assert {x["project_code"] for x in d["experiments"]} == {"P1", "Q2"} and d["experiments_state"] == "INCLUDED"
     with pytest.raises(ValidationFailedError) as e:
         excerpt(world.writer, v, mine, ["purpose"])
     assert e.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있습니다."}
@@ -519,7 +519,7 @@ def test_submit_with_experiment_snapshot_schema2_and_amend_name(world):
     r = NoteRevision.objects.get(id=rev.id)
     s = r.snapshot_json
     assert s["schema"] == 2 and s["project"] is None and s["name"] == "코팅 점도 정리_V1" and s["no_experiments"] is False
-    assert s["experiments"][0]["code"] == exp_code(eid) and s["experiments"][0]["project"]["code"] == "P-1"
+    assert s["experiments"][0]["code"] == exp_code(eid) and s["experiments"][0]["project"]["code"] == "P1"
     assert s["experiments"][0]["excerpts"][0]["parts"] == ["purpose"]
     assert "primary_experiment" not in s and "primary_formulation_state" not in s
     from apps.catalog.models import Experiment

@@ -90,6 +90,10 @@ const ICONS = {
   "표 삭제": svg(<><rect x="2.5" y="2.5" width="13" height="13" opacity=".35" />{outline("M2.5 2.5h13v13h-13zM2.5 9h13M9 2.5v13M16 16l5 5M21 16l-5 5")}</>),
   "셀 병합": svg(<><rect x="3" y="5" width="18" height="14" opacity=".35" />{outline("M3 5h18v14H3zM5.5 12h5M8 9.5l2.5 2.5L8 14.5M18.5 12h-5M16 9.5L13.5 12l2.5 2.5")}</>),
   "병합 풀기": svg(<><rect x="3" y="5" width="18" height="14" opacity=".35" />{outline("M3 5h18v14H3zM12 5v14M10 12H5.5M7.5 9.5L5 12l2.5 2.5M14 12h4.5M16.5 9.5L19 12l-2.5 2.5")}</>),
+  "배합표 불러오기": svg(<><rect x="3" y="10" width="18" height="11" opacity=".35" />{outline("M3 10h18v11H3zM3 15.5h18M9 10v11M12 2.5v8M8.5 7L12 10.5 15.5 7")}</>),
+  "표 위로 옮기기": svg(<><rect x="3" y="11" width="18" height="10" opacity=".35" />{outline("M3 11h18v10H3zM3 16h18M9 11v10M12 9V3M8.5 6.5L12 3l3.5 3.5")}</>),
+  "표 아래로 옮기기": svg(<><rect x="3" y="3" width="18" height="10" opacity=".35" />{outline("M3 3h18v10H3zM3 8h18M9 3v10M12 15v6M8.5 17.5L12 21l3.5-3.5")}</>),
+  "표 옮기기": svg(<><rect x="2" y="2" width="20" height="20" rx="3" opacity=".2" />{[8, 16].flatMap((x) => [6.5, 12, 17.5].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.9" />))}</>),
   "서식 지우기": svg(<><path d="M3.4 15.8 9 10.2l5 5L9.2 20H5.6z" opacity=".35" />{outline("M14.6 3.4a1.5 1.5 0 0 1 2.1 0l3.9 3.9a1.5 1.5 0 0 1 0 2.1L10 20H5.6l-2.2-2.2a1.5 1.5 0 0 1 0-2.1zM13 20h8")}</>),
 };
 
@@ -115,6 +119,8 @@ export function RichBody(props: {
   onComposing?: (composing: boolean) => void;
   editable?: boolean;
   cursorRef?: MutableRefObject<number | null>; // 커서가 있는 최상위 블록의 다음 번호(발췌를 넣을 자리). 커서를 둔 적이 없으면 그대로
+  onImportTable?: () => void; // 있으면 도구 모음 맨 앞에 `배합표 불러오기` 아이콘을 둔다(보고서 카드만)
+  importDisabled?: boolean;
 }) {
   const emitted = useRef(JSON.stringify(props.value)); // 편집기가 마지막으로 내보낸 값
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -122,6 +128,9 @@ export function RichBody(props: {
   const [pending, setPending] = useState<{ name: CellFormatName; value: string } | null>(null);
   const pendRef = useRef(pending);
   const keyRef = useRef(false); // 직전 변경이 키 입력에서 왔는지
+  const [hoverTable, setHoverTable] = useState<number | null>(null); // 마우스를 올린 표의 최상위 번호
+  const [drag, setDrag] = useState<{ from: number; gap: number | null; y: number } | null>(null); // 표 끌기: 놓을 틈 번호와 안내선 높이
+  const wrapRef = useRef<HTMLDivElement>(null);
 
   const editor = useEditor({
     extensions: EXTENSIONS,
@@ -273,6 +282,13 @@ export function RichBody(props: {
 
   // 표 안에서는 Tab이 칸 이동에 쓰여 도구 모음에 닿을 수 없다: Alt+F10 = 도구 모음, 도구 모음에서 Esc = 편집기
   const wrapKeys = (e: KeyboardEvent) => {
+    if (drag && e.key === "Escape") {
+      e.preventDefault();
+      setDrag(null); // 표 끌기 취소
+
+      return;
+    }
+
     if (e.altKey && e.key === "F10") {
       e.preventDefault();
       toolbarRef.current?.querySelector<HTMLElement>("button:not(:disabled), select")?.focus();
@@ -280,6 +296,98 @@ export function RichBody(props: {
       e.preventDefault();
       editor.commands.focus();
     }
+  };
+
+  // 최상위 표 하나를 틈 번호 gap(0..블록 수) 앞으로 옮긴다. 한 번의 편집이라 Ctrl+Z 한 번에 돌아간다.
+  const moveTable = (from: number, gap: number) => {
+    const { doc } = editor.state;
+    const node = doc.child(from);
+
+    if (node.type.name !== "table" || gap === from || gap === from + 1) return;
+
+    let fromPos = 0;
+    let gapPos = 0;
+
+    doc.forEach((_child, offset, i) => {
+      if (i === from) fromPos = offset;
+
+      if (i === gap) gapPos = offset;
+    });
+
+    if (gap === doc.childCount) gapPos = doc.content.size;
+
+    const tr = editor.state.tr.delete(fromPos, fromPos + node.nodeSize);
+    const at = gap > from ? gapPos - node.nodeSize : gapPos;
+
+    tr.insert(at, node).setSelection(Selection.near(tr.doc.resolve(at + 1)));
+    editor.view.dispatch(tr);
+  };
+
+  // 커서가 있는 표의 최상위 번호(목록 안 표처럼 최상위가 아니면 null)
+  const { $from } = editor.state.selection;
+  const tableDepth = inTable ? [...Array($from.depth + 1).keys()].find((d) => $from.node(d).type.name === "table") : undefined;
+  const tableIdx = tableDepth === 1 ? $from.index(0) : null;
+  const gripIdx = drag ? drag.from : hoverTable ?? tableIdx;
+  const editable = props.editable ?? true;
+  const gripDom = editable && gripIdx !== null && editor.state.doc.maybeChild(gripIdx)?.type.name === "table" ? blockDom(gripIdx) : null;
+
+  function blockDom(i: number) {
+    let pos = 0;
+
+    editor.state.doc.forEach((_c, offset, idx) => { if (idx === i) pos = offset; });
+    const dom = editor.view.nodeDOM(pos);
+
+    return dom instanceof HTMLElement ? dom : null;
+  }
+
+  // 화면 좌표 → 감싼 상자 안 위치. 칸 배율(CSS zoom)이 걸리면 화면 픽셀을 배율로 나눠야 absolute 위치가 맞는다
+  const rel = (r: DOMRect) => {
+    const el = wrapRef.current;
+    const w = el?.getBoundingClientRect();
+    const scale = el && w && el.offsetWidth ? w.width / el.offsetWidth : 1;
+
+    return { top: (r.top - (w?.top ?? 0)) / scale, left: (r.left - (w?.left ?? 0)) / scale };
+  };
+
+  // 손잡이를 끌면 가장 가까운 블록 사이 틈에 안내선을 보이고, 놓을 때 옮긴다(마우스·터치 공통).
+  const gapAt = (clientY: number) => {
+    const count = editor.state.doc.childCount;
+
+    for (let i = 0; i < count; i++) {
+      const r = blockDom(i)?.getBoundingClientRect();
+
+      if (r && clientY < r.top + r.height / 2) return { gap: i, y: r.top };
+    }
+
+    const last = blockDom(count - 1)?.getBoundingClientRect();
+
+    return { gap: count, y: last?.bottom ?? 0 };
+  };
+
+  const dragProps = (from: number) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ from, gap: null, y: 0 });
+    },
+    onPointerMove: (e: React.PointerEvent) => { if (drag) setDrag({ from, ...gapAt(e.clientY) }); },
+    onPointerUp: () => {
+      if (drag?.gap != null) moveTable(from, drag.gap);
+
+      setDrag(null);
+    },
+    onPointerCancel: () => setDrag(null),
+    onLostPointerCapture: () => setDrag(null), // 끄는 중 손잡이가 사라지거나 고정이 풀리면 끌기를 끝낸다(pointerup 뒤에도 오지만 이미 처리됨)
+  });
+
+  // 표 위에 올리면 그 표의 번호를 기억한다(표 밖 편집기 영역이면 지운다)
+  const hover = (e: React.MouseEvent) => {
+    if (drag || !(e.target instanceof HTMLElement) || e.target.closest(".table-grip")) return;
+
+    const table = e.target.closest("table");
+    const idx = table ? editor.state.doc.resolve(editor.view.posAtDOM(table, 0)).index(0) : null;
+
+    setHoverTable(idx);
   };
 
   const tools: [ToolName, () => void, boolean?][] = [
@@ -299,12 +407,18 @@ export function RichBody(props: {
     ["표 삭제", run(() => editor.chain().focus().deleteTable().run())],
   ];
 
+  const gripRect = gripDom ? rel(gripDom.getBoundingClientRect()) : null;
+  const wrapWidth = wrapRef.current?.clientWidth ?? 0;
+
   return (
-    <div className="rich-body-wrap" onKeyDown={wrapKeys}>
-      {(props.editable ?? true) && (
+    <div className="rich-body-wrap" onKeyDown={wrapKeys} ref={wrapRef} onMouseMove={hover} onMouseLeave={() => setHoverTable(null)}>
+      {editable && (
         <div role="toolbar" aria-label="본문 서식" aria-keyshortcuts="Alt+F10" className="rich-toolbar" ref={toolbarRef}>
+          {props.onImportTable && <Tool label="배합표 불러오기" onMouseDown={keepFocus} onClick={props.onImportTable} disabled={props.importDisabled} />}
           {tools.map(([label, onClick, pressed]) => <Tool key={label} label={label} onMouseDown={keepFocus} onClick={onClick} pressed={pressed} />)}
           {inTable && tableTools.map(([label, onClick]) => <Tool key={label} label={label} onMouseDown={keepFocus} onClick={onClick} />)}
+          {inTable && <Tool label="표 위로 옮기기" onMouseDown={keepFocus} onClick={() => tableIdx !== null && moveTable(tableIdx, tableIdx - 1)} disabled={tableIdx === null || tableIdx === 0} />}
+          {inTable && <Tool label="표 아래로 옮기기" onMouseDown={keepFocus} onClick={() => tableIdx !== null && moveTable(tableIdx, tableIdx + 2)} disabled={tableIdx === null || tableIdx >= editor.state.doc.childCount - 1} />}
           {inTable && (
             <>
               <Tool label="셀 병합" onMouseDown={keepFocus} onClick={mergeKeepingTopLeft} disabled={!mergeCells(editor.state)} />
@@ -333,6 +447,13 @@ export function RichBody(props: {
         </div>
       )}
       <EditorContent editor={editor} />
+      {gripRect && gripIdx !== null && (
+        <button type="button" tabIndex={-1} aria-label="표 옮기기" className="table-grip" style={{ top: gripRect.top, left: gripRect.left - 24 }} {...dragProps(gripIdx)}>
+          {ICONS["표 옮기기"]}
+          <span role="tooltip" className="tooltip">표 옮기기</span>
+        </button>
+      )}
+      {drag?.gap != null && <div className="table-drop-line" style={{ top: rel(new DOMRect(0, drag.y, 0, 0)).top, width: wrapWidth }} />}
     </div>
   );
 }

@@ -81,14 +81,14 @@ def P(fx, user=None, **kw):
 
 def test_rows_per_run_order_columns_and_cells(fx):
     f = fx.f
-    a, _ = exp(fx, "2026-04-02", ["P-1-U-001"], [(0, fx.visc, "1200")])
-    b, brun = exp(fx, "2026-04-01", ["P-1-U-001", "P-1-U-001"], [(0, fx.visc, "<5"), (1, fx.visc, "10.7"), (0, fx.look, "우수"), (1, fx.gard, "Z6"), (1, fx.visc2, "N/D")])
+    a, _ = exp(fx, "2026-04-02", ["P1-U-001"], [(0, fx.visc, "1200")])
+    b, brun = exp(fx, "2026-04-01", ["P1-U-001", "P1-U-001"], [(0, fx.visc, "<5"), (1, fx.visc, "10.7"), (0, fx.look, "우수"), (1, fx.gard, "Z6"), (1, fx.visc2, "N/D")])
     p = P(fx, formulations=[f["U1"]], items=[fx.visc, fx.look])
-    assert [r["label"] for r in p["rows"]] == ["P-1-T260401#1", "P-1-T260401#2", "P-1-T260402#1"]
+    assert [r["label"] for r in p["rows"]] == ["P1-T260401#1", "P1-T260401#2", "P1-T260402#1"]
     assert p["rows"][0]["cells"] == {fx.visc: {"value": "<5", "status": "BELOW_LIMIT"}, fx.look: {"value": "우수", "status": "MEASURED"}}
     assert p["rows"][1]["cells"] == {fx.visc: {"value": "10.7", "status": "MEASURED"}}  # 요청 안 한 Gardner는 cells에 없다
     assert p["rows"][2]["cells"] == {fx.visc: {"value": "1200", "status": "MEASURED"}} and "work_date" in p["rows"][0]
-    assert p["rows"][0]["formulations"] == [{"slot_name": "", "formulation_id": f["U1"], "code": "P-1-U-001", "version_no": 1}]
+    assert p["rows"][0]["formulations"] == [{"slot_name": "", "formulation_id": f["U1"], "code": "P1-U-001", "version_no": 1}]
     assert p["formulations"][0]["row_count"] == 3 and p["rows"][0]["group_formulation_id"] == f["U1"] and p["truncated"] is False
     assert {c["item_id"] for c in p["available_items"]} == {fx.visc, fx.look, fx.gard, fx.visc2}  # 값이 있는 항목 전부
     assert [(c["name"], c["unit"]) for c in p["columns"]] == [("점도", "cP"), ("외관", "")]
@@ -110,20 +110,20 @@ def test_templated_and_extra_items_share_a_column_and_two_slots_and_two_formulat
     f, w = fx.f, actor_for(fx.world.writer)
     tpl = services.create_template(w, {"name": "t"}, meta())
     v1 = services.create_template_version(w, tpl, {"item_ids": [fx.visc]}, meta()).id
-    eid, rid = exp(fx, "2026-04-01", ["P-1-U-001"], slots=("상도", "하도"), submit=False)
+    eid, rid = exp(fx, "2026-04-01", ["P1-U-001"], slots=("상도", "하도"), submit=False)
     res().put_columns(w, eid, {"template_version_id": str(v1), "extra_item_ids": []}, view(fx.world.writer, eid)["row_version"], meta())
     res().save_cells(w, eid, {"cells": [{"run_id": rid[0], "item_id": fx.visc, "value": "5"}]}, view(fx.world.writer, eid)["row_version"], meta())
-    ex().link_formulations(w, eid, {"slot_id": view(fx.world.writer, eid)["slots"][1]["id"], "text": "P-1-L-001", "table_id": fx.low}, view(fx.world.writer, eid)["row_version"], meta())
+    ex().link_formulations(w, eid, {"slot_id": view(fx.world.writer, eid)["slots"][1]["id"], "text": "P1-L-001", "table_id": fx.low}, view(fx.world.writer, eid)["row_version"], meta())
     ex().submit_experiment(w, eid, view(fx.world.writer, eid)["row_version"], meta())
-    exp(fx, "2026-04-03", ["P-1-U-001"], [(0, fx.visc, "7")])  # 추가 항목으로 같은 열
+    exp(fx, "2026-04-03", ["P1-U-001"], [(0, fx.visc, "7")])  # 추가 항목으로 같은 열
     p = P(fx, formulations=[f["L1"], f["U1"]], items=[fx.visc])
     assert [r["cells"][fx.visc]["value"] for r in p["rows"]] == ["5", "7"]
     two = p["rows"][0]["formulations"]
-    assert [(s["slot_name"], s["code"]) for s in two] == [("상도", "P-1-U-001"), ("하도", "P-1-L-001")]
+    assert [(s["slot_name"], s["code"]) for s in two] == [("상도", "P1-U-001"), ("하도", "P1-L-001")]
     assert p["rows"][0]["group_formulation_id"] == f["L1"] and p["rows"][1]["group_formulation_id"] == f["U1"]  # 두 배합에 걸린 차시는 한 번, 앞선 묶음
     assert [x["row_count"] for x in p["formulations"]] == [1, 1]
     # 칸이 빈 차시: null 값들
-    e3, _ = exp(fx, "2026-04-04", ["P-1-U-002"], slots=("상도", "하도"))
+    e3, _ = exp(fx, "2026-04-04", ["P1-U-002"], slots=("상도", "하도"))
     row = P(fx, formulations=[f["U2"]])["rows"][0]
     assert row["formulations"][1] == {"slot_name": "하도", "formulation_id": None, "code": None, "version_no": None}
 
@@ -132,7 +132,7 @@ def test_old_samples_are_ignored_empty_formulation_and_run_edits(fx):
     from apps.catalog import services as cat
 
     f, w = fx.f, actor_for(fx.world.writer)
-    eid, rid = exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "1")])
+    eid, rid = exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "1")])
     s = cat.register_sample(w, {"experiment_id": str(eid), "execution_id": rid[0], "code": "OLD"}, meta())
     from apps.catalog.models import MeasurementResult, Sample
 
@@ -141,16 +141,16 @@ def test_old_samples_are_ignored_empty_formulation_and_run_edits(fx):
     assert p["rows"][0]["cells"].keys() == {fx.visc} and [x["row_count"] for x in p["formulations"]] == [1, 0]
     assert fx.visc2 not in {c["item_id"] for c in p["available_items"]}
     # A-80: 차시 배합 교체 -> 새 배합 묶음, 값 유지
-    ex().link_formulations(w, eid, {"slot_id": "s1", "run_id": rid[0], "text": "P-1-U-003"}, view(fx.world.writer, eid)["row_version"], meta())
+    ex().link_formulations(w, eid, {"slot_id": "s1", "run_id": rid[0], "text": "P1-U-003"}, view(fx.world.writer, eid)["row_version"], meta())
     p = P(fx, formulations=[f["U1"], f["U3"]], items=[fx.visc])
     assert [x["row_count"] for x in p["formulations"]] == [0, 1] and p["rows"][0]["cells"][fx.visc]["value"] == "1"
     # 약어 없는 옛 번호
     from apps.catalog.models import Experiment
 
     Experiment.objects.filter(id=eid).update(code="T260401")
-    assert P(fx, formulations=[f["U3"]])["rows"][0]["label"] == "P-1 · T260401#1"
+    assert P(fx, formulations=[f["U3"]])["rows"][0]["label"] == "P1 · T260401#1"
     # 차시를 지우면 행이 사라진다
-    e2, r2 = exp(fx, "2026-04-09", ["P-1-U-002"], [(0, fx.visc, "3")], submit=False)
+    e2, r2 = exp(fx, "2026-04-09", ["P1-U-002"], [(0, fx.visc, "3")], submit=False)
     assert len(P(fx, formulations=[f["U2"]])["rows"]) == 1
     ex().delete_run(w, e2, r2[0], view(fx.world.writer, e2)["row_version"], meta())
     assert P(fx, formulations=[f["U2"]])["rows"] == []
@@ -160,9 +160,9 @@ def test_excluded_runs_and_limits_and_validation(fx):
     from apps.core.errors import ValidationFailedError
 
     f = fx.f
-    eid, rid = exp(fx, "2026-04-01", ["P-1-U-001", "P-1-U-001"], [(0, fx.visc, "1"), (1, fx.visc2, "2")])
+    eid, rid = exp(fx, "2026-04-01", ["P1-U-001", "P1-U-001"], [(0, fx.visc, "1"), (1, fx.visc2, "2")])
     p = P(fx, formulations=[f["U1"]], items=[fx.visc], excluded=[rid[1], "00000000-0000-4000-8000-000000000001"])
-    assert [r["run_id"] for r in p["rows"]] == [rid[0]] and p["excluded"] == [{"run_id": rid[1], "label": "P-1-T260401#2"}]
+    assert [r["run_id"] for r in p["rows"]] == [rid[0]] and p["excluded"] == [{"run_id": rid[1], "label": "P1-T260401#2"}]
     assert fx.visc2 not in {c["item_id"] for c in p["available_items"]}  # 뺀 행의 값은 available_items에서도 빠짐
     p = P(fx, formulations=[f["U1"]], excluded=rid)
     assert p["rows"] == [] and p["formulations"][0]["row_count"] == 0 and p["summary"] == {}
@@ -189,7 +189,7 @@ def test_excluded_runs_and_limits_and_validation(fx):
 
 def test_rows_are_truncated_at_500(fx, monkeypatch):
     monkeypatch.setattr(cmp(), "MAX_ROWS", 2)
-    exp(fx, "2026-04-01", ["P-1-U-001"] * 3)
+    exp(fx, "2026-04-01", ["P1-U-001"] * 3)
     p = P(fx, formulations=[fx.f["U1"]])
     assert len(p["rows"]) == 2 and p["truncated"] is True
 
@@ -208,12 +208,12 @@ def test_summary_pure_function():
 
 def test_summary_counts_only_measured_numbers(fx):
     f = fx.f
-    exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "１０"), (0, fx.look, "우수")])
-    exp(fx, "2026-04-02", ["P-1-U-001"], [(0, fx.visc, "10")])  # 값이 같아도 다른 차시는 따로 센다
-    exp(fx, "2026-04-03", ["P-1-U-001"], [(0, fx.visc, "<5")])
-    exp(fx, "2026-04-04", ["P-1-U-001"], [(0, fx.visc, "N/D")])
-    exp(fx, "2026-04-05", ["P-1-U-001"], [(0, fx.visc, ">100")])
-    exp(fx, "2026-04-06", ["P-1-U-001"], [(0, fx.visc2, "-")])
+    exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "１０"), (0, fx.look, "우수")])
+    exp(fx, "2026-04-02", ["P1-U-001"], [(0, fx.visc, "10")])  # 값이 같아도 다른 차시는 따로 센다
+    exp(fx, "2026-04-03", ["P1-U-001"], [(0, fx.visc, "<5")])
+    exp(fx, "2026-04-04", ["P1-U-001"], [(0, fx.visc, "N/D")])
+    exp(fx, "2026-04-05", ["P1-U-001"], [(0, fx.visc, ">100")])
+    exp(fx, "2026-04-06", ["P1-U-001"], [(0, fx.visc2, "-")])
     p = P(fx, formulations=[f["U1"]], items=[fx.visc, fx.visc2, fx.look, fx.gard])
     assert p["summary"] == {fx.visc: {"count": 2, "min": "10", "max": "10", "mean": "10"}}  # 등급·글자·값 없는 숫자 열은 키 없음
     # 직접 입력 행의 숫자는 들어가고 글자는 안 들어간다
@@ -271,7 +271,7 @@ def test_saved_comparison_crud_live_view_and_audit(fx):
     from apps.audit.models import AuditEvent
 
     f = fx.f
-    eid, rid = exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "1")])
+    eid, rid = exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "1")])
     a = logged_in("writer")
     body = {"name": "하도 변경", **D([f["U1"]], [fx.visc], [rid[0], "00000000-0000-4000-8000-000000000009"], [{"label": "B", "cells": {fx.visc: "9"}}, {"label": "A", "cells": {}}])}
     r = a.post("/api/v1/comparisons", body, key="k1")
@@ -289,7 +289,7 @@ def test_saved_comparison_crud_live_view_and_audit(fx):
     # 뺀 행은 다시 열어도 빠져 있고, 저장 뒤 새 값·새 행이 보인다(A-92)
     got = a.get(f"/api/v1/comparisons/{c['id']}").json()["data"]
     assert cmp().pivot(actor_for(fx.world.writer), cmp().clean({k: got[k] for k in D()}))["rows"] == []
-    exp(fx, "2026-04-02", ["P-1-U-001"], [(0, fx.visc, "5")])
+    exp(fx, "2026-04-02", ["P1-U-001"], [(0, fx.visc, "5")])
     assert [r_["cells"][fx.visc]["value"] for r_ in cmp().pivot(actor_for(fx.world.writer), cmp().clean({k: got[k] for k in D()}))["rows"]] == ["5"]
     # 고치기
     put = lambda b, key: a.put(f"/api/v1/comparisons/{c['id']}", b, key=key)  # noqa: E731
@@ -346,8 +346,8 @@ def test_csv_layout_summary_and_audit(fx):
     from apps.audit.models import AuditEvent
 
     f = fx.f
-    exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "-0.5"), (0, fx.look, "=HYPERLINK(1)")])
-    exp(fx, "2026-04-02", ["P-1-U-001"], [(0, fx.visc, '1,2"x\ny')], user=fx.world.writer, submit=False)
+    exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "-0.5"), (0, fx.look, "=HYPERLINK(1)")])
+    exp(fx, "2026-04-02", ["P1-U-001"], [(0, fx.visc, '1,2"x\ny')], user=fx.world.writer, submit=False)
     a = logged_in("writer")
     body = D([f["U1"]], [fx.visc, fx.look], [], [{"label": "=SUM(A1)", "cells": {fx.visc: "3"}}])
     r = a.post("/api/v1/comparisons/pivot.csv", body)
@@ -356,8 +356,8 @@ def test_csv_layout_summary_and_audit(fx):
     assert raw.startswith(b"\xef\xbb\xbf")
     rows = list(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
     assert rows[0] == ["배합", "행", "실험일", "점도 (cP)", "외관 (단위 없음)"]
-    assert rows[1] == ["P-1-U-001 v1", "P-1-T260401#1", "2026-04-01", "-0.5", "'=HYPERLINK(1)"]
-    assert rows[2][1] == "P-1-T260402#1 (초안)" and rows[2][3] == '1,2"x\ny'  # 인용된 값이 한 칸으로 돌아온다
+    assert rows[1] == ["P1-U-001 v1", "P1-T260401#1", "2026-04-01", "-0.5", "'=HYPERLINK(1)"]
+    assert rows[2][1] == "P1-T260402#1 (초안)" and rows[2][3] == '1,2"x\ny'  # 인용된 값이 한 칸으로 돌아온다
     assert rows[3] == ["직접 입력", "'=SUM(A1)", "", "3", ""]
     piv = a.post("/api/v1/comparisons/pivot", body).json()["data"]["summary"][fx.visc]
     assert rows[4:] == [["", "개수", "", piv["count"].__str__(), ""], ["", "최소", "", piv["min"], ""], ["", "최대", "", piv["max"], ""], ["", "평균", "", piv["mean"], ""]]
@@ -367,7 +367,7 @@ def test_csv_layout_summary_and_audit(fx):
     off = list(csv.reader(io.StringIO(a.post("/api/v1/comparisons/pivot.csv?summary=0", body).content.decode("utf-8-sig"))))
     assert off == rows[:4]  # 요약 끄기: 요약 네 줄만 빠진다
     # 내 초안은 내 CSV에 있다(남의 초안은 보안 시험)
-    exp(fx, "2026-04-03", ["P-1-U-001"], [(0, fx.visc, "77")], user=fx.world.writer, submit=False)
+    exp(fx, "2026-04-03", ["P1-U-001"], [(0, fx.visc, "77")], user=fx.world.writer, submit=False)
     assert b"77" in a.post("/api/v1/comparisons/pivot.csv", body).content
 
 
@@ -392,15 +392,15 @@ def test_put_idempotency_missing_version_and_unknown_ids(fx, make_user):
 
 
 def test_excluded_only_lists_runs_still_in_requested_formulations(fx):
-    exp_id, rid = exp(fx, "2026-04-01", ["P-1-U-001"], [])
+    exp_id, rid = exp(fx, "2026-04-01", ["P1-U-001"], [])
     assert P(fx, formulations=[fx.f["U1"]], excluded=rid)["excluded"] != []
     assert P(fx, formulations=[fx.f["U2"]], excluded=rid)["excluded"] == []
 
 
 def test_row_count_is_counted_before_truncation(fx, monkeypatch):
     monkeypatch.setattr(cmp(), "MAX_ROWS", 2)
-    exp(fx, "2026-04-01", ["P-1-U-001"] * 3)
-    exp(fx, "2026-04-02", ["P-1-U-002"])
+    exp(fx, "2026-04-01", ["P1-U-001"] * 3)
+    exp(fx, "2026-04-02", ["P1-U-002"])
     p = P(fx, formulations=[fx.f["U1"], fx.f["U2"]])
     assert p["truncated"] is True and len(p["rows"]) == 2 and [x["row_count"] for x in p["formulations"]] == [3, 1]
 

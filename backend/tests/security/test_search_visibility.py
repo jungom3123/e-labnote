@@ -28,8 +28,8 @@ def world(make_user, settings, tmp_path):
     settings.ASSET_ROOT = tmp_path / "assets"
     settings.ASSET_SCAN_COMMAND = None
     admin = make_user("admin", admin=True)
-    a = create_project(actor_for(admin), ProjectInput("P-A", "합성"), meta())
-    b = create_project(actor_for(admin), ProjectInput("P-B", "비공개 과제"), meta())
+    a = create_project(actor_for(admin), ProjectInput("PA", "합성"), meta())
+    b = create_project(actor_for(admin), ProjectInput("PB", "비공개 과제"), meta())
     grant_author(admin, a)
     writer, reviewer, reader = make_user("writer"), make_user("reviewer"), make_user("reader")
     for p in (a, b):
@@ -68,7 +68,7 @@ def test_exact_code_match_ranks_first_and_codes_are_not_merged(world):
 def test_display_number_and_filters(world):
     v1 = finalized(world, world.a, title="첫 기록")
     finalized(world, world.a, title="둘째 기록")
-    assert ids(search(world.reader, "P-A-0001")) == [str(v1.note_id)]
+    assert ids(search(world.reader, "PA-0001")) == [str(v1.note_id)]
     assert len(search(world.reader, "", project_id=world.a).items) == 2
     assert len(search(world.reader, "", state="FINALIZED", work_date_from="2026-10-18", work_date_to="2026-10-18").items) == 2
     assert search(world.reader, "", author_id=world.reviewer.id).items == []
@@ -145,8 +145,8 @@ def test_search_api(api, world):
     r.login("reader")
     res = r.get("/api/v1/search?q=API").json()["data"]
     assert res["total"] == 1 and res["items"][0]["title"] == "API 검색"
-    sug = r.get("/api/v1/search/suggest?q=P-A").json()["data"]
-    assert any(s["label"].startswith("P-A-0001") for s in sug)
+    sug = r.get("/api/v1/search/suggest?q=PA").json()["data"]
+    assert any(s["label"].startswith("PA-0001") for s in sug)
 
 
 def test_attachment_captions_are_searchable_but_filenames_are_not(world):

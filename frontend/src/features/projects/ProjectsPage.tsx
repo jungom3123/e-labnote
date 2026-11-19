@@ -10,12 +10,17 @@ const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
   ARCHIVED: [{ to: "ACTIVE", label: "복원" }],
 };
 
+// 프로젝트 코드는 영문 대문자·숫자만(소문자는 입력 때 대문자로 바꾼다, A-127)
+const CODE_BAD = /[^A-Z0-9]/;
+
 export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const codeBad = CODE_BAD.test(code);
 
   async function reload() {
     const [p, f] = await Promise.all([listProjects(), listFolders()]);
@@ -62,7 +67,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
 
     run(() =>
       api.post("/projects", { code: text("code"), name: text("name"), folder_id: text("folder_id") || null, formulation_format: text("formulation_format") || null }, newRequestKey()),
-    ).then((ok) => { if (ok) form.reset(); });
+    ).then((ok) => { if (ok) { form.reset(); setCode(""); } });
   }
 
   const project = projects.find((p) => p.id === selected);
@@ -99,8 +104,13 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
             </form>
             <hr />
             <form onSubmit={addProject} data-step="새 프로젝트" style={{ display: "grid", gap: 8 }}>
-              <label>프로젝트 코드 <input data-required name="code" required maxLength={50} /></label>
               <label>프로젝트 이름 <input data-required name="name" required maxLength={200} /></label>
+              <label>
+                프로젝트 코드
+                <input data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  aria-invalid={codeBad || undefined} aria-describedby={codeBad ? "project-code-error" : undefined} />
+              </label>
+              {codeBad && <p id="project-code-error" className="field-error">영문 대문자와 숫자만 쓸 수 있습니다.</p>}
               <label>
                 생성 위치
                 <select name="folder_id" defaultValue="">
@@ -109,7 +119,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
                 </select>
               </label>
               <FormatSelect name="formulation_format" defaultValue="" />
-              <LoadingButton type="submit" className="primary" busy={busy}>프로젝트 생성</LoadingButton>
+              <LoadingButton type="submit" className="primary" busy={busy} disabled={codeBad}>프로젝트 생성</LoadingButton>
             </form>
         </>
       </div>
@@ -230,7 +240,8 @@ function FormatSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
     <label>
       배합번호 형식
       <select {...props} style={{ display: "block", maxWidth: "100%" }}>
-        <option value="">기본: 약어-일련번호</option>
+        {/* '기본'은 펼친 목록의 묶음 이름으로만 보이고, 고른 뒤 칸에는 형식 이름만 보인다 */}
+        <optgroup label="기본" style={{ color: "var(--c-text-sub)" }}><option value="" style={{ color: "var(--c-text)" }}>약어-일련번호</option></optgroup>
         {/* SAFETY: FORMAT_LABEL은 Record<FormulationFormat, string>이라 키가 모두 FormulationFormat이다. */ (Object.keys(FORMAT_LABEL) as FormulationFormat[]).filter((f) => f !== "PROJECT_EXP").map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
       </select>
     </label>

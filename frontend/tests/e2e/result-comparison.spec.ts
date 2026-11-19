@@ -57,16 +57,16 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   await loginAs(page, E2E_USER);
   await setRoles(page, E2E_MEMBER.login, { approver: false });
 
-  const pid = (await createProject(page, { code: "CMP-1", name: "비교 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "CMP1", name: "비교 시험" })).json.data.id;
   await makeTable(page, pid, 3);
 
   const cp = await makeItem(page, { name: "CMP점도", unit: "cP", kind: "NUMBER", grade_options: [] });
 
   await makeItem(page, { name: "CMP점도", unit: "mPa·s", kind: "NUMBER", grade_options: [] });
 
-  const e1 = await makeExp(page, pid, "2026-04-01", "CMP-1-U-001", cp, ["1200"], true);
-  const e2 = await makeExp(page, pid, "2026-04-02", "CMP-1-U-001~002", cp, ["1350", "<5"], true, "CMP-1-U-001");
-  const draft = await makeExp(page, pid, "2026-04-03", "CMP-1-U-002", cp, ["777"], false);
+  const e1 = await makeExp(page, pid, "2026-04-01", "CMP1-U-001", cp, ["1200"], true);
+  const e2 = await makeExp(page, pid, "2026-04-02", "CMP1-U-001~002", cp, ["1350", "<5"], true, "CMP1-U-001");
+  const draft = await makeExp(page, pid, "2026-04-03", "CMP1-U-002", cp, ["777"], false);
 
   await page.goto("/#/analytics");
   await expect(page.getByRole("heading", { name: "측정 결과 비교" })).toBeVisible();
@@ -76,15 +76,15 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   // 키보드로 배합 넣기
   await page.getByLabel("프로젝트").selectOption(pid);
   await page.getByRole("combobox", { name: "배합번호" }).fill("001");
-  await expect(page.getByRole("option", { name: /CMP-1-U-001/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /CMP1-U-001/ })).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
 
   const table = page.getByRole("table", { name: "비교 표" });
   const rowOf = (label: string) => table.getByRole("row", { name: new RegExp(label) });
 
-  await expect(page.getByRole("list", { name: "넣은 배합" })).toContainText("CMP-1-U-001");
-  await expect(rowOf(`${e1.code}#1`)).toContainText("CMP-1-U-001 v1");
+  await expect(page.getByRole("list", { name: "넣은 배합" })).toContainText("CMP1-U-001");
+  await expect(rowOf(`${e1.code}#1`)).toContainText("CMP1-U-001 v1");
   await expect(rowOf(`${e2.code}#1`)).toBeVisible();
   await expect(rowOf(`${e2.code}#2`)).toBeVisible();
 
@@ -140,12 +140,12 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   // 결과가 없는 배합, 내 초안
   await page.getByRole("combobox", { name: "배합번호" }).fill("003");
-  await expect(page.getByRole("option", { name: /CMP-1-U-003/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /CMP1-U-003/ })).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(table).toContainText("CMP-1-U-003 · 보이는 실험 행이 없습니다.");
+  await expect(table).toContainText("CMP1-U-003 · 보이는 실험 행이 없습니다.");
   await page.getByRole("combobox", { name: "배합번호" }).fill("002");
-  await expect(page.getByRole("option", { name: /CMP-1-U-002/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /CMP1-U-002/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(rowOf(`${draft.code}#1`)).toContainText("(초안)");
 
@@ -219,7 +219,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   const view = other.getByRole("table", { name: "비교 표" });
 
-  await expect(view).toContainText("CMP-1-U-002 · 보이는 실험 행이 없습니다.");
+  await expect(view).toContainText("CMP1-U-002 · 보이는 실험 행이 없습니다.");
   await expect(view).not.toContainText("(초안)");
   await expect(other.getByLabel("직접 입력 행 1 이름")).toHaveValue("경쟁사 A");
   await expect(other.getByRole("button", { name: "저장", exact: true })).toHaveCount(0);

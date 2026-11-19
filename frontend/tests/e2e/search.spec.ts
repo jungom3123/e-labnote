@@ -4,7 +4,7 @@ import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 
 test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제출본만 보고 남의 초안은 보지 못한다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
-  const projectId = (await createProject(page, { code: "SRCH-1", name: "검색" })).json.data.id;
+  const projectId = (await createProject(page, { code: "SRCH1", name: "검색" })).json.data.id;
   const created = (await apiCall(page, "POST", "/experiments", { project_id: projectId, work_date: "2026-06-01", title: "검색 실험" })).json.data;
   const exp = created.id;
   const code: string = created.code; // 번호는 서버가 붙인다(A-63)

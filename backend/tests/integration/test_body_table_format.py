@@ -123,7 +123,7 @@ def test_formatted_excerpt_does_not_touch_experiment_data(fx):  # noqa: F811
     from tests.conftest import TEST_PASSWORD, Api
 
     w = fx.world
-    eid, rid = cmp_exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "10.7"), (1, fx.visc, "5")], runs=2)
+    eid, rid = cmp_exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "10.7"), (1, fx.visc, "5")], runs=2)
     before_exp, before_rows = _state(w, eid)
     d = cmp().clean(D([fx.f["U1"]], [fx.visc]))
     before_pivot = P(fx, formulations=[fx.f["U1"]], items=[fx.visc])

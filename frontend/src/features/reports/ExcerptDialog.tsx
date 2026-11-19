@@ -97,10 +97,9 @@ export function ExcerptDialog(props: {
   const parts_ = exp ? optionsOf(exp).filter((o) => parts.has(o.part)) : [];
 
   const steps: WizardStep[] = [
-    { name: "실험 고르기", ready: !!exp, body: (
+    { name: "실험 검색", ready: !!exp, body: (
       <>
-        <small className="caption">제출한 실험만 넣을 수 있습니다.</small>
-        <ExperimentCombobox label="실험 검색" accept={submittedOnly} onPick={pick} />
+        <ExperimentCombobox label="실험 검색" hideLabel accept={submittedOnly} onPick={pick} />
         {exp && <p>{expNo(exp)} · {exp.title}</p>}
       </>
     ) },

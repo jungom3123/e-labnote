@@ -46,15 +46,15 @@ def test_codes_are_issued_per_day_and_project(world):
 
     w = world.writer
     codes = [view(w, make(w, world, work_date=d))["code"] for d in ("2026-04-01", "2026-04-01", "2026-04-01", "2026-04-02")]
-    assert codes == ["P-1-T260401", "P-1-T260401-2", "P-1-T260401-3", "P-1-T260402"]  # A-78
-    other = create_project(actor_for(world.admin), ProjectInput("P-2", "다른"), meta())
+    assert codes == ["P1-T260401", "P1-T260401-2", "P1-T260401-3", "P1-T260402"]  # A-78
+    other = create_project(actor_for(world.admin), ProjectInput("P2", "다른"), meta())
 
     def make_other(day):
         return view(w, ex().register_experiment(actor_for(w), {"project_id": str(other), "work_date": day}, meta()))["code"]
 
-    assert make_other("2026-04-01") == "P-2-T260401"  # 프로젝트마다 따로
+    assert make_other("2026-04-01") == "P2-T260401"  # 프로젝트마다 따로
     Experiment.objects.create(project_id=other, code="T260501", status="SUBMITTED", created_by_id=w.id)  # 옛 행이 같은 꼴
-    assert make_other("2026-05-01") == "P-2-T260501-2"  # 약어 없는 옛 번호도 센다
+    assert make_other("2026-05-01") == "P2-T260501-2"  # 약어 없는 옛 번호도 센다
     assert view(w, make(w, world))["work_date"] == today_seoul().isoformat()
 
 

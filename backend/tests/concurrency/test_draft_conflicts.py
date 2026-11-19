@@ -20,7 +20,7 @@ def make_note(admin):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    p = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    p = create_project(actor_for(admin), ProjectInput("P1", "합성"), meta())
     grant_author(admin, p)
     return notes().create_note(actor_for(admin), DraftCreateInput(), meta())
 
@@ -138,7 +138,7 @@ def test_parallel_note_creation_numbers_never_collide(make_user):
 
     admin = make_user("admin", admin=True)
     a = actor_for(admin)
-    p = create_project(a, ProjectInput("P-9", "번호"), meta())
+    p = create_project(a, ProjectInput("P9", "번호"), meta())
     grant_author(admin, p)
     results = _parallel(8, lambda i: notes().create_note(a, DraftCreateInput(), meta()))
     assert all(r[0] == "ok" for r in results), results
@@ -157,9 +157,9 @@ def test_parallel_experiment_numbers_do_not_collide(make_user):
     from apps.projects.models import Project
 
     make_note(admin)
-    p = Project.objects.get(code="P-1").id
+    p = Project.objects.get(code="P1").id
     a = actor_for(admin)
     results = _parallel(6, lambda i: experiments.register_experiment(a, {"project_id": str(p), "work_date": "2026-04-01"}, meta()))
     assert all(r[0] == "ok" for r in results), results
     codes = sorted(Experiment.objects.filter(project_id=p).values_list("code", flat=True))
-    assert codes == ["P-1-T260401", "P-1-T260401-2", "P-1-T260401-3", "P-1-T260401-4", "P-1-T260401-5", "P-1-T260401-6"]
+    assert codes == ["P1-T260401", "P1-T260401-2", "P1-T260401-3", "P1-T260401-4", "P1-T260401-5", "P1-T260401-6"]

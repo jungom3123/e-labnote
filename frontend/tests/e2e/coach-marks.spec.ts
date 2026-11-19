@@ -226,7 +226,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
 test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·휴대폰·동작 줄이기에서도 같다", async ({ page }) => {
   test.setTimeout(180_000);
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "CM-1", name: "코치 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "CM1", name: "코치 시험" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "코치 실험" })).json.data;
 
   await newReport(page);

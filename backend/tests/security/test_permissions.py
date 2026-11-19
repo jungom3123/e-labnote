@@ -221,7 +221,7 @@ def test_anyone_creates_project_gets_no_role_others_cannot_edit(api, make_user):
     k, l, a = api(), api(), api()
     for c, n in ((k, "kim"), (l, "lee"), (a, "admin")):
         c.login(n)
-    created = k.post("/api/v1/projects", {"code": "KIM-1", "name": "김 프로젝트"}, key="p1")
+    created = k.post("/api/v1/projects", {"code": "KIM1", "name": "김 프로젝트"}, key="p1")
     assert created.status_code == 201
     pid = created.json()["data"]["id"]
     assert k.get("/api/v1/me/capabilities").json()["data"]["roles"] == {"manager": False, "approver": False, "author": True}

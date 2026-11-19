@@ -28,13 +28,11 @@ export function MeasurementTemplatesPanel({ canWrite = true }: { canWrite?: bool
   };
 
   return (
-    <section aria-label="측정 템플릿" className="panel">
-      <h2>측정 템플릿</h2>
-      <p>측정 템플릿은 항목 목록을 묶은 것이며 고치면 새 버전이 됩니다. 항목은 연구실 공통입니다.</p>
+    <>
       <ItemList items={items} canWrite={canWrite} run={run} />
       <TemplateList templates={templates} canWrite={canWrite} run={run} busy={busy} />
       {error && <p role="alert">{error}</p>}
-    </section>
+    </>
   );
 }
 
@@ -42,8 +40,9 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
-    <div data-step="측정 항목">
-      <h3>측정 항목</h3>
+    <section aria-label="측정 항목" className="panel" data-step="측정 항목">
+      <h2>측정 항목</h2>
+      <p>실험 결과 표의 열 하나입니다(이름·단위·종류). 연구실 공통으로 씁니다.</p>
       <ul aria-label="측정 항목 목록">
         {items.map((i) => (
           <li key={i.id}>
@@ -55,7 +54,7 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
         ))}
       </ul>
       {canWrite && <ItemCreate run={run} />}
-    </div>
+    </section>
   );
 }
 
@@ -127,9 +126,9 @@ function ItemCreate({ run }: { run: Run }) {
       {kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
       {dup && <p role="status">같은 이름과 단위의 항목이 이미 있습니다: {dup.name} ({dup.unit || "단위 없음"})</p>}
       {!dup && near.length > 0 && <p role="status">비슷한 항목: {near.map(itemLabel).join(", ")}</p>}
-      <LoadingButton className="primary" disabled={!key || !!dup}
+      <LoadingButton disabled={!key || !!dup}
         onClick={() => run(async () => { await createItem(body, submit.keyFor(JSON.stringify(body))); submit.done(); setName(""); setUnit(""); setOpts(""); })}>
-        측정 항목 만들기
+        측정 항목 추가
       </LoadingButton>
     </div>
   );
@@ -154,8 +153,9 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
   const toggle = async (id: string) => setOpen(open?.id === id ? null : await getTemplate(id));
 
   return (
-    <div data-step="측정 템플릿">
-      <h3>측정 템플릿 목록</h3>
+    <section aria-label="측정 템플릿" className="panel" data-step="측정 템플릿">
+      <h2>측정 템플릿</h2>
+      <p>측정 항목을 순서대로 묶은 세트입니다. 실험 결과 표의 열 구성이 되고, 고치면 새 버전이 됩니다.</p>
       <ul aria-label="측정 템플릿 목록">
         {templates.map((t) => (
           <li key={t.id}>
@@ -178,12 +178,12 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
       {canWrite && (
         <div className="field-row">
           <label>새 측정 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <LoadingButton className="primary" busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
+          <LoadingButton busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
             측정 템플릿 만들기
           </LoadingButton>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

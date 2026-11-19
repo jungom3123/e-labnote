@@ -66,14 +66,11 @@ export function ImportDialog(props: {
   }
 
   const steps: WizardStep[] = [
-    { name: "프로젝트", ready: saved.length > 0, body: (
+    { name: "배합표 찾기", ready: saved.length > 0, body: (
       <>
-        <label>
-          배합표 프로젝트
-          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            {props.projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-          </select>
-        </label>
+        <select aria-label="배합표 프로젝트" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          {props.projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+        </select>
         {table && saved.length === 0 && <p>이 프로젝트 배합표에 저장된 배합이 없습니다.</p>}
       </>
     ) },

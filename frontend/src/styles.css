@@ -80,6 +80,10 @@ textarea { line-height: var(--line-body); }
 input::placeholder, textarea::placeholder { color: var(--c-text-sub); }
 input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; accent-color: var(--c-point); vertical-align: middle; background: none; }
 input:disabled, select:disabled, textarea:disabled { background: var(--c-line); color: var(--c-text-sub); }
+/* 잘못된 입력: 위험색 테두리 + 칸 아래 위험색 안내(색만으로 알리지 않는다, A-127) */
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--c-danger); }
+:is(input, select, textarea)[aria-invalid="true"]:focus-visible { outline-color: var(--c-danger); }
+.field-error { margin: 0; font-size: var(--font-label); line-height: var(--line-label); color: var(--c-danger); }
 
 /* 버튼 위계(DESIGN.md): 기본=보조(테두리), .primary=주요(포인트 채움), .text=글자, .danger=위험, .danger.primary=위험 확인.
    글자는 꺾이지 않는다: 좁으면 버튼이 아니라 줄이 꺾이고(.actions), 넘치면 줄임표로 자른다 */
@@ -275,6 +279,7 @@ button.pick { white-space: normal; text-align: left; }
 .note-card header { display: flex; gap: var(--space-md); align-items: center; flex-wrap: wrap; padding-bottom: var(--space-lg); border-bottom: 1px solid var(--c-line); }
 /* 포함한 실험: 불러오기 → 고른 실험(또는 안내) → 없음 체크를 한 줄에 */
 .included { display: grid; gap: var(--space-md); }
+.included-field { display: grid; gap: var(--space-xs); }
 .included-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
 .note-card header .number { font-weight: 700; font-size: var(--font-body); }
 .note-card header .project { color: var(--c-text-sub); font-size: var(--font-label); }
@@ -351,6 +356,12 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 .rich-toolbar .tool svg { width: 24px; height: 24px; }
 /* 비활성(셀 병합·병합 풀기)도 무엇인지 알 수 있게 툴팁을 띄운다 */
 .rich-toolbar .tool:hover > .tooltip:not(.quiet), .rich-toolbar .tool:focus-visible > .tooltip:not(.quiet) { display: block; }
+.rich-body-wrap { position: relative; }
+/* 표 옮기기 손잡이(표 왼쪽 위에 붙는다)와 놓을 자리 안내선 */
+.table-grip { position: absolute; z-index: 5; width: 24px; min-height: 24px; height: 24px; padding: 0; display: grid; place-items: center; cursor: grab; touch-action: none; border: 1px solid var(--c-control); border-radius: var(--radius); background: var(--c-bg); color: var(--c-text); overflow: visible; }
+.table-grip svg { width: 20px; height: 20px; }
+.table-grip:hover > .tooltip { display: block; }
+.table-drop-line { position: absolute; z-index: 5; height: 0; border-top: 3px solid var(--c-point); pointer-events: none; }
 .rich-body { min-height: 96px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--c-control); border-radius: var(--radius); background: var(--c-bg); }
 /* 쓰는 중인 본문은 처음부터 넉넉한 높이, 내용이 늘면 화면을 스크롤(읽기 전용은 내용만큼) */
 .rich-body[contenteditable="true"] { min-height: 360px; }

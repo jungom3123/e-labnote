@@ -8,7 +8,7 @@ import { ExtractionDialog } from "../extraction-preview/ExtractionDialog";
 import { ImportDialog } from "../formulation-table/ImportDialog";
 import { Project } from "../projects/api";
 import { SubmitDialog } from "../reviews/SubmitDialog";
-import { discardNote, Draft, DraftChanges, DraftResponse, getDraft, removeExperiment, resumeReturned, saveDraft, startAmendment } from "./api";
+import { discardNote, Draft, REPORTS_CHANGED, DraftChanges, DraftResponse, getDraft, removeExperiment, resumeReturned, saveDraft, startAmendment } from "./api";
 import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
@@ -64,8 +64,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
   const [expError, setExpError] = useState("");
   const [excerpting, setExcerpting] = useState(false);
   const cursor = useRef<number | null>(null); // 본문 커서가 있는 최상위 블록 다음 번호(발췌를 넣을 자리)
-  const [discarding, setDiscarding] = useState(false);
-  const [reason, setReason] = useState("");
+  const deleteBox = useRef<HTMLDialogElement>(null);
   const [recovery, setRecovery] = useState<Form | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -141,11 +140,13 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
 
   async function confirmDiscard() {
     try {
-      await discardNote(draft.note_id, reason);
+      await discardNote(draft.note_id);
+      window.dispatchEvent(new Event(REPORTS_CHANGED));
       clearRecovery(userId, draft.note_id);
       tab?.close();
       location.hash = "#/daily";
     } catch (e) {
+      deleteBox.current?.close(); // 모달이 열려 있으면 뒤 화면의 오류 안내가 가려진다
       setError(showError(e));
     }
   }
@@ -218,7 +219,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
         <div className="actions">
           <a href="#/daily" className="button">목록으로</a>
-          <button className="danger" onClick={() => setDiscarding(true)}>폐기</button>
+          <button className="danger" onClick={() => deleteBox.current?.showModal()}>삭제</button>
           <LoadingButton data-coach="지금까지 쓴 내용을 저장합니다." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"} className="tonal">임시 저장</LoadingButton>
           <LoadingButton data-coach="다 썼으면 검토자에게 제출합니다." onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
         </div>
@@ -244,8 +245,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약합니다.">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>
       <div data-step="본문">
         <span className="field-label">본문</span>
-        <RichBody value={form.body} cursorRef={cursor} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
-        <button type="button" onClick={() => setImporting(true)} disabled={status === "saving" || status === "conflict"}>배합표 불러오기</button>
+        <RichBody value={form.body} cursorRef={cursor} onImportTable={() => setImporting(true)} importDisabled={status === "saving" || status === "conflict"} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
       </div>
       {(draft.attachments ?? []).length > 0 && (
         <section aria-label="첨부" data-step="첨부">
@@ -275,13 +275,14 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <SubmitDialog draft={draft} onExperimentsError={setExpError} onCancel={() => setSubmitting(false)}
           onDone={() => { setSubmitting(false); celebrate("[보고서 제출]을 완료했어요 !"); void reloadDraft(); }} />
       )}
-      {discarding && (
-        <div className="field-row">
-          <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <LoadingButton className="danger primary" disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</LoadingButton>
-          <button onClick={() => setDiscarding(false)}>취소</button>
+      {/* A-128: 작성 중 보고서 삭제는 사유 없이 이 확인 창으로만 묻는다(서버는 기록을 지우지 않고 VOID로 둔다) */}
+      <dialog ref={deleteBox} className="modal" aria-labelledby={`delete-${draft.note_id}`}>
+        <p className="modal-body" id={`delete-${draft.note_id}`}>작성중인 보고서를 삭제할까요?</p>
+        <div className="modal-foot">
+          <button type="button" style={{ marginRight: "auto" }} onClick={() => deleteBox.current?.close()}>취소</button>
+          <LoadingButton className="danger primary" onClick={confirmDiscard}>삭제</LoadingButton>
         </div>
-      )}
+      </dialog>
       {error && <p role="alert">{error}</p>}
     </article>
   );

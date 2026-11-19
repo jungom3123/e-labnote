@@ -204,7 +204,7 @@ def test_api_discard_and_submit_shapes(api, world):
     assert a.post("/api/v1/experiments", {"project_id": str(world.project)}, key="x").status_code == 403  # 비로그인
     a.login("writer")
     res = a.post("/api/v1/experiments", {"project_id": str(world.project), "work_date": "2026-04-01"}, key="c1")
-    assert res.status_code == 201 and res.json()["data"]["code"] == "P-1-T260401"
+    assert res.status_code == 201 and res.json()["data"]["code"] == "P1-T260401"
     eid = res.json()["data"]["id"]
     assert a.post(f"/api/v1/experiments/{eid}/discard", {}, key="d0").status_code == 422
     res = a.post(f"/api/v1/experiments/{eid}/discard", {"reason": "잘못 만듦"}, key="d1")

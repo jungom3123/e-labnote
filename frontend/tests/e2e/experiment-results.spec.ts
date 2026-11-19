@@ -26,7 +26,7 @@ const status = (page: Page) => page.getByRole("status", { name: "저장 상태" 
 // T31 / AT-115: 템플릿 고르기 → 열 추가(새 TEXT 항목) → 셀 입력(원문 유지·한계·집계 제외) → 열 빼기 거부 → 차시 삭제 확인 → 제출 뒤 읽기 전용
 test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 열과 차시를 지운다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "XRT-1", name: "결과 표 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "XRT1", name: "결과 표 시험" })).json.data.id;
   await makeTable(page, pid, "상도", "U", 2);
 
   const visc = await makeItem(page, { name: "RT점도", unit: "cP", kind: "NUMBER", grade_options: [] });
@@ -37,7 +37,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "결과 입력" })).json.data;
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
-  await page.getByRole("combobox", { name: "배합번호 입력" }).fill("XRT-1-U-001~002");
+  await page.getByRole("combobox", { name: "배합번호 입력" }).fill("XRT1-U-001~002");
   await page.getByRole("button", { name: "넣기" }).click();
   await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ }).first()).toBeVisible();
 

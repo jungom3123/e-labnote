@@ -87,18 +87,18 @@ test("입력 오류(422 + fields)는 배너가 아니라 폼 옆에 쓰고 입�
   await openScreen(page, "프로젝트");
 
   const make = async () => {
-    await page.getByLabel("프로젝트 코드").fill("FB-DUP");
+    await page.getByLabel("프로젝트 코드").fill("FBDUP");
     await page.getByLabel("프로젝트 이름").fill("중복 시험");
     await page.getByRole("button", { name: "프로젝트 생성" }).click();
   };
 
   await make();
-  await expect(page.getByRole("button", { name: /FB-DUP/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /FBDUP/ })).toBeVisible();
 
   await make();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
-  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("FB-DUP");
+  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("FBDUP");
 });
 
 test("완료 버튼은 응답이 올 때까지 로딩 버튼이고 요청은 한 번만 간다", async ({ browser }) => {

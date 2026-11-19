@@ -52,33 +52,33 @@ def test_parse_entries_grammar():
 
 def test_range_and_unresolved_and_fill_order(fx):
     eid, s1, s2 = two_slot_experiment(fx)
-    code = lambda n: f"P-1-U-{n:03d}"  # noqa: E731
-    r = link(fx, eid, s1, 1, text=f"{code(1)}~{code(5)}, P-1-U-009, nope")
+    code = lambda n: f"P1-U-{n:03d}"  # noqa: E731
+    r = link(fx, eid, s1, 1, text=f"{code(1)}~{code(5)}, P1-U-009, nope")
     assert [u["reason"] for u in r["unresolved"]] == ["NOT_FOUND", "NOT_FOUND"]
     e = r["experiment"]
     assert [x["run_no"] for x in e["runs"]] == [1, 2, 3, 4, 5] and e["row_version"] == 2
     assert [x["formulations"][s1]["code"] for x in e["runs"]] == [code(i) for i in range(1, 6)]
     assert len(e["warnings"]) == 5 and e["runs"][0]["label"] == f"{code(1)} / —"
     # 하도 칸: 같은 배합 중복 허용, 기존 차시를 채운 뒤 새 차시
-    r = link(fx, eid, s2, 2, text="P-1-L-001, p-1-l-001; P-1-L-002", table_id=fx.low)
-    assert [x["formulations"][s2]["code"] for x in r["experiment"]["runs"][:3]] == ["P-1-L-001", "P-1-L-001", "P-1-L-002"]
+    r = link(fx, eid, s2, 2, text="P1-L-001, p1-l-001; P1-L-002", table_id=fx.low)
+    assert [x["formulations"][s2]["code"] for x in r["experiment"]["runs"][:3]] == ["P1-L-001", "P1-L-001", "P1-L-002"]
     # 숫자 범위는 기준 표 필요
     assert link(fx, eid, s2, 3, text="1-2")["unresolved"][0]["reason"] == "NEED_TABLE"
     r = link(fx, eid, s2, 3, text="1~2", table_id=fx.low)
-    assert [x["formulations"][s2]["code"] for x in r["experiment"]["runs"][3:5]] == ["P-1-L-001", "P-1-L-002"]
+    assert [x["formulations"][s2]["code"] for x in r["experiment"]["runs"][3:5]] == ["P1-L-001", "P1-L-002"]
     assert audit(eid, "experiment.formulation_linked")
 
 
 def test_bad_range_missing_member_and_nothing_resolved_changes_nothing(fx):
     eid, s1, _ = two_slot_experiment(fx)
-    r = link(fx, eid, s1, 1, text="P-1-U-003~P-1-U-001, 1~99", table_id=fx.up)
+    r = link(fx, eid, s1, 1, text="P1-U-003~P1-U-001, 1~99", table_id=fx.up)
     assert [u["reason"] for u in r["unresolved"]] == ["BAD_RANGE", "BAD_RANGE"] and r["experiment"]["row_version"] == 1
     assert audit(eid, "experiment.formulation_linked") == []
     m = new_table(fx.world, "빈틈", "x", "M")
     for n in (1, 3):  # 002가 비어 있다
         add_version(fx.world, issue(fx.world, m["id"], serial=n)["formulation_id"])
-    r = link(fx, eid, s1, 1, text="P-1-M-001~P-1-M-003")
-    assert [(u["text"], u["reason"]) for u in r["unresolved"]] == [("P-1-M-002", "NOT_FOUND")] and len(r["experiment"]["runs"]) == 2
+    r = link(fx, eid, s1, 1, text="P1-M-001~P1-M-003")
+    assert [(u["text"], u["reason"]) for u in r["unresolved"]] == [("P1-M-002", "NOT_FOUND")] and len(r["experiment"]["runs"]) == 2
 
 
 def test_no_version_other_project_and_limits(fx):
@@ -90,21 +90,21 @@ def test_no_version_other_project_and_limits(fx):
     bare = issue(fx.world, fx.up)  # 번호만(버전 없음)
     r = link(fx, eid, s1, 1, text=bare["code"])
     assert r["unresolved"][0]["reason"] == "NO_VERSION" and r["experiment"]["runs"] == []
-    other = create_project(actor_for(fx.world.admin), ProjectInput("P-9", "다른"), meta())
+    other = create_project(actor_for(fx.world.admin), ProjectInput("P9", "다른"), meta())
     from apps.imports import table
     from apps.catalog import services as cat
 
     t = table.create_table(actor_for(fx.world.writer), other, {"name": "T", "role": "x", "code": "Z"}, meta())
     foreign = table.issue_formulation(actor_for(fx.world.writer), t["id"], {}, meta())
     cat.create_formulation_version(actor_for(fx.world.writer), foreign["formulation_id"], {"registration_status": "REFERENCE_ONLY"}, meta())
-    assert link(fx, eid, s1, 1, text="P-9-Z-001")["unresolved"][0]["reason"] == "NOT_FOUND"
+    assert link(fx, eid, s1, 1, text="P9-Z-001")["unresolved"][0]["reason"] == "NOT_FOUND"
     assert link(fx, eid, s1, 1, formulation_ids=[foreign["formulation_id"]])["unresolved"][0]["reason"] == "NOT_FOUND"
-    for bad in ({"text": "a", "formulation_ids": [str(fx.rows["U"][0]["formulation_id"])]}, {"text": ""}, {"text": ", ".join(["P-1-U-001"] * 101)},
+    for bad in ({"text": "a", "formulation_ids": [str(fx.rows["U"][0]["formulation_id"])]}, {"text": ""}, {"text": ", ".join(["P1-U-001"] * 101)},
                 {"run_id": None, "clear": True}):
         with pytest.raises(ValidationFailedError):
             link(fx, eid, s1, 1, **bad)
     with pytest.raises(ValidationFailedError):
-        ex().link_formulations(actor_for(fx.world.writer), eid, {"slot_id": "nope", "text": "P-1-U-001"}, 1, meta())
+        ex().link_formulations(actor_for(fx.world.writer), eid, {"slot_id": "nope", "text": "P1-U-001"}, 1, meta())
 
 
 def test_version_is_pinned_and_run_scoped_replace_and_clear(fx):
@@ -121,7 +121,7 @@ def test_version_is_pinned_and_run_scoped_replace_and_clear(fx):
     e = link(fx, eid, s1, 2, formulation_ids=[f1], run_id=run_id)["experiment"]  # 다시 놓으면 최신으로
     assert e["runs"][0]["formulations"][s1]["version_no"] == 2
     with pytest.raises(ValidationFailedError):  # 차시 한 칸에는 하나만
-        link(fx, eid, s1, 3, text="P-1-U-001, P-1-U-002", run_id=run_id)
+        link(fx, eid, s1, 3, text="P1-U-001, P1-U-002", run_id=run_id)
     assert view(fx.world.writer, eid)["row_version"] == 3
     e = link(fx, eid, s1, 3, run_id=run_id, clear=True)["experiment"]
     assert e["runs"][0]["formulations"][s1] is None and audit(eid, "experiment.formulation_unlinked")
@@ -140,7 +140,7 @@ def test_runs_with_values_can_swap_formulation_and_be_deleted_but_old_samples_lo
 
     w, a = fx.world.writer, actor_for(fx.world.writer)
     eid, s1, s2 = two_slot_experiment(fx)
-    link(fx, eid, s1, 1, text="P-1-U-001~P-1-U-003")
+    link(fx, eid, s1, 1, text="P1-U-001~P1-U-003")
     r1, r2, r3 = (x["id"] for x in view(w, eid)["runs"])
     visc = ms.create_item(a, {"name": "점도", "unit": "cP", "kind": "NUMBER"}, meta())
     gard = ms.create_item(a, {"name": "Gardner", "unit": "", "kind": "TEXT"}, meta())
@@ -148,7 +148,7 @@ def test_runs_with_values_can_swap_formulation_and_be_deleted_but_old_samples_lo
     results.save_cells(a, eid, {"cells": [{"run_id": r1, "item_id": str(visc), "value": "5"}, {"run_id": r1, "item_id": str(gard), "value": "Z6"}]}, 3, meta())
     f_u2 = fx.rows["U"][1]["formulation_id"]
     e = link(fx, eid, s1, 4, formulation_ids=[f_u2], run_id=r1)["experiment"]  # 교체 200
-    assert e["runs"][0]["formulations"][s1]["code"] == "P-1-U-002" and set(e["result_table"]["cells"][r1]) == {str(visc), str(gard)}
+    assert e["runs"][0]["formulations"][s1]["code"] == "P1-U-002" and set(e["result_table"]["cells"][r1]) == {str(visc), str(gard)}
     assert audit(eid, "experiment.formulation_linked")[-1].after_ref.endswith("(결과 유지)")
     e = link(fx, eid, s1, 5, run_id=r1, clear=True)["experiment"]  # 비우기 200
     assert e["runs"][0]["formulations"][s1] is None and len(e["result_table"]["cells"][r1]) == 2
@@ -157,7 +157,7 @@ def test_runs_with_values_can_swap_formulation_and_be_deleted_but_old_samples_lo
     assert not Sample.objects.filter(code="R1").exists() and not MeasurementResult.objects.exists()
     assert not ExecutionFormulation.objects.filter(execution_id=r1).exists()
     assert audit(eid, "experiment.run_deleted")[-1].before_ref.endswith("(결과 2개)")
-    e = link(fx, eid, s1, 7, text="P-1-U-004")["experiment"]
+    e = link(fx, eid, s1, 7, text="P1-U-004")["experiment"]
     assert [x["run_no"] for x in e["runs"]] == [2, 3, 1 + 3]  # 지운 1은 다시 쓰지 않는다
     # 옛 시료(S-1)가 붙은 차시: 배합 교체 200, 삭제 409
     cat.register_sample(a, {"experiment_id": str(eid), "execution_id": r2, "code": "S-1"}, meta())
@@ -173,7 +173,7 @@ def test_runs_with_values_can_swap_formulation_and_be_deleted_but_old_samples_lo
     # 같은 요청키 재전송은 차시를 늘리지 않는다
     m = meta("link-once")
     for _ in range(2):
-        ex().link_formulations(a, eid, {"slot_id": s1, "text": "P-1-U-005"}, 11, m)
+        ex().link_formulations(a, eid, {"slot_id": s1, "text": "P1-U-005"}, 11, m)
     assert len(view(w, eid)["runs"]) == 3
 
 
@@ -185,16 +185,16 @@ def test_old_execution_endpoint_puts_formulation_in_first_slot(fx):
     fv = cat.list_formulation_versions(a, fx.rows["U"][0]["formulation_id"])[0]["id"]
     ex_id = cat.record_execution(a, {"experiment_id": str(eid), "executed_date": "2026-04-02", "formulation_version_id": fv}, meta())
     e = view(w, eid)
-    assert [(r["id"], r["run_no"]) for r in e["runs"]] == [(str(ex_id), 1)] and e["runs"][0]["formulations"][s1]["code"] == "P-1-U-001"
+    assert [(r["id"], r["run_no"]) for r in e["runs"]] == [(str(ex_id), 1)] and e["runs"][0]["formulations"][s1]["code"] == "P1-U-001"
 
 
 def test_formulation_autocomplete(fx):
     a = actor_for(fx.world.writer)
-    rows = ex().list_project_formulations(a, fx.world.project, "p-1-u")
-    assert [r["code"] for r in rows] == [f"P-1-U-00{i}" for i in range(1, 6)] and rows[0]["table_code"] == "U"
+    rows = ex().list_project_formulations(a, fx.world.project, "p1-u")
+    assert [r["code"] for r in rows] == [f"P1-U-00{i}" for i in range(1, 6)] and rows[0]["table_code"] == "U"
     assert rows[0]["latest_version_no"] == 1 and rows[0]["table_role"] == "상도"
-    assert [r["code"] for r in ex().list_project_formulations(a, fx.world.project, "", fx.low)] == [f"P-1-L-00{i}" for i in range(1, 4)]
-    assert len(ex().list_project_formulations(a, fx.world.project, "P-1")) == 8
+    assert [r["code"] for r in ex().list_project_formulations(a, fx.world.project, "", fx.low)] == [f"P1-L-00{i}" for i in range(1, 4)]
+    assert len(ex().list_project_formulations(a, fx.world.project, "P1")) == 8
     bare = issue(fx.world, fx.up)
     got = [r for r in ex().list_project_formulations(a, fx.world.project, bare["code"])]
     assert got[0]["latest_version_id"] is None
@@ -227,11 +227,11 @@ def test_run_scoped_link_reports_the_real_resolution_error(fx):
     from apps.core.errors import ValidationFailedError
 
     eid, s1, _ = two_slot_experiment(fx)
-    link(fx, eid, s1, 1, text="P-1-U-001")
+    link(fx, eid, s1, 1, text="P1-U-001")
     run_id = view_runs(fx, eid)[0]["id"]
     with pytest.raises(ValidationFailedError) as err:
-        link(fx, eid, s1, 2, text="P-1-U-099", run_id=run_id)
-    assert "P-1-U-099" in err.value.fields["entries"] and "없는 배합번호" in err.value.fields["entries"]
+        link(fx, eid, s1, 2, text="P1-U-099", run_id=run_id)
+    assert "P1-U-099" in err.value.fields["entries"] and "없는 배합번호" in err.value.fields["entries"]
 
 
 def view_runs(fx, eid):

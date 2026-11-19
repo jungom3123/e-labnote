@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
-import { createNote, listReports, ReportRow, resumeReturned } from "../daily-notes/api";
+import { createNote, listReports, ReportRow, REPORTS_CHANGED, resumeReturned } from "../daily-notes/api";
 import { useSubmitKey } from "../measurements/api";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
@@ -24,6 +24,15 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const [error, setError] = useState("");
   const [failed, setFailed] = useState(false); // 목록을 못 읽었으면 "보고서가 없습니다"를 보이지 않는다
   const create = useSubmitKey();
+  const [changed, setChanged] = useState(0); // 다른 화면에서 보고서를 지우면 다시 읽는다
+
+  useEffect(() => {
+    const bump = () => setChanged((n) => n + 1);
+
+    window.addEventListener(REPORTS_CHANGED, bump);
+
+    return () => window.removeEventListener(REPORTS_CHANGED, bump);
+  }, []);
 
   useEffect(() => {
     let live = true; // 늦게 온 옛 응답이 새 조건의 결과를 덮지 않게
@@ -40,7 +49,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
-  }, [mine, q, authorId, dateFrom, dateTo]);
+  }, [mine, q, authorId, dateFrom, dateTo, changed]);
 
   async function add() {
     setError("");

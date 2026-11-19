@@ -45,40 +45,43 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
 
   return (
     <main className="page">
-      <h1 data-coach="보고서 틀을 만들고 고칩니다.">템플릿 만들기</h1>
-      <p>템플릿을 고치면 새 버전이 만들어지며, 이미 작성한 보고서는 바뀌지 않습니다. 사용된 템플릿은 삭제하지 않고 사용 중지합니다.</p>
-      <ul aria-label="템플릿 목록" data-step="템플릿 목록">
-        {templates.map((t) => (
-          <li key={t.id}>
-            <strong>{t.name}</strong> · {t.latest_version_no ? `버전 ${t.latest_version_no}` : "버전 없음"}
-            {t.is_default && " · 기본"}
-            {!t.active && " · 사용 중지"}
-            {t.active && (
-              <>
-                {" "}<button onClick={() => setEditing(t.id)} disabled={busy}>새 버전</button>
-                {isManager && !t.is_default && t.latest_version_no && (
-                  <button onClick={() => run(() => api.post(`/templates/${t.id}/default`, {}, newRequestKey()))}>기본으로 지정</button>
-                )}
-                <button className="danger" onClick={() => run(() => api.post(`/templates/${t.id}/retire`, { reason: "사용 중지" }, newRequestKey()))}>사용 중지</button>
-              </>
-            )}
-            {editing === t.id && (
-              <VersionEditor onCancel={() => setEditing(null)}
-                onSave={(data) => run(async () => {
-                  await api.post(`/templates/${t.id}/versions`, data, newRequestKey());
-                  setEditing(null);
-                })} />
-            )}
-          </li>
-        ))}
-      </ul>
-      <div data-step="새 템플릿" className="field-row">
-        <label>새 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
-          템플릿 만들기
-        </LoadingButton>
-      </div>
-      {error && <p role="alert">{error}</p>}
+      <h1 data-coach="보고서 틀과 측정 항목을 만들고 고칩니다.">템플릿</h1>
+      <section aria-label="보고서 템플릿" className="panel" data-step="보고서 템플릿">
+        <h2>보고서 템플릿</h2>
+        <p>새 보고서에 미리 채울 본문과 입력 칸입니다. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로입니다.</p>
+        <ul aria-label="보고서 템플릿 목록">
+          {templates.map((t) => (
+            <li key={t.id}>
+              <strong>{t.name}</strong> · {t.latest_version_no ? `버전 ${t.latest_version_no}` : "버전 없음"}
+              {t.is_default && " · 기본"}
+              {!t.active && " · 사용 중지"}
+              {t.active && (
+                <>
+                  {" "}<button onClick={() => setEditing(t.id)} disabled={busy}>새 버전</button>
+                  {isManager && !t.is_default && t.latest_version_no && (
+                    <button onClick={() => run(() => api.post(`/templates/${t.id}/default`, {}, newRequestKey()))}>기본으로 지정</button>
+                  )}
+                  <button className="danger" onClick={() => run(() => api.post(`/templates/${t.id}/retire`, { reason: "사용 중지" }, newRequestKey()))}>사용 중지</button>
+                </>
+              )}
+              {editing === t.id && (
+                <VersionEditor onCancel={() => setEditing(null)}
+                  onSave={(data) => run(async () => {
+                    await api.post(`/templates/${t.id}/versions`, data, newRequestKey());
+                    setEditing(null);
+                  })} />
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="field-row">
+          <label>새 보고서 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
+            보고서 템플릿 만들기
+          </LoadingButton>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </section>
       <MeasurementTemplatesPanel canWrite={canWrite} />
     </main>
   );

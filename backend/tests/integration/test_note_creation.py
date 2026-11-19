@@ -34,7 +34,7 @@ def project(admin):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    p = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    p = create_project(actor_for(admin), ProjectInput("P1", "합성"), meta())
     grant_author(admin, p)
     return p
 
@@ -44,7 +44,7 @@ def project2(admin):
     from apps.projects.contracts import ProjectInput
     from apps.projects.services import create_project
 
-    p = create_project(actor_for(admin), ProjectInput("P-2", "분석"), meta())
+    p = create_project(actor_for(admin), ProjectInput("P2", "분석"), meta())
     grant_author(admin, p)
     return p
 
@@ -108,7 +108,7 @@ def test_same_experiment_in_many_reports_from_any_project(admin, project, projec
     for _ in range(2):
         v = create(admin)
         add_excerpt(a, v.note_id, {"expected_draft_version": 0, "experiment_id": str(exp), "parts": []}, meta())
-        assert notes().get_draft(a, v.note_id)["experiments"][0]["code"] == "P-1-T260401"
+        assert notes().get_draft(a, v.note_id)["experiments"][0]["code"] == "P1-T260401"
     v = create(admin)
     add_excerpt(a, v.note_id, {"expected_draft_version": 0, "experiment_id": str(other), "parts": []}, meta())  # 다른 프로젝트 실험도 된다(A-51)
 
@@ -172,18 +172,19 @@ def test_report_list_shows_own_drafts_only_and_excludes_void(admin, project, mak
     assert [c["title"] for c in notes().list_reports(actor_for(admin), {})] == ["보고 B"]
 
 
-def test_discard_requires_reason_and_keeps_record(admin, project):
+def test_discard_needs_no_reason_and_keeps_record(admin, project):
+    """A-128: 작성 중 보고서 삭제는 사유 없이 확인 창으로만 한다. 기록은 지우지 않고(VOID) 감사기록을 남긴다."""
     from apps.audit.models import AuditEvent
-    from apps.core.errors import ValidationFailedError
     from apps.notes.models import Note
 
     v = create(admin, project)
-    with pytest.raises(ValidationFailedError):
-        notes().discard_draft(actor_for(admin), v.note_id, meta(reason=" "))
-    notes().discard_draft(actor_for(admin), v.note_id, meta(reason="중복 작성"))
+    notes().discard_draft(actor_for(admin), v.note_id, meta(reason=""))
     n = Note.objects.get(id=v.note_id)
     assert n.lifecycle_state == "VOID"
-    assert AuditEvent.objects.filter(action="note.voided", resource_id=v.note_id, reason="중복 작성").exists()
+    assert AuditEvent.objects.filter(action="note.voided", resource_id=v.note_id).exists()
+    w = create(admin, project)
+    notes().discard_draft(actor_for(admin), w.note_id, meta(reason="중복 작성"))  # 사유를 보내면 그대로 남는다
+    assert AuditEvent.objects.filter(action="note.voided", resource_id=w.note_id, reason="중복 작성").exists()
 
 
 def test_other_users_draft_is_hidden_and_read_only(admin, project, make_user):

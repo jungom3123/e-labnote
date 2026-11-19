@@ -128,7 +128,7 @@ def test_migration_groups_metric_names_and_is_idempotent(make_user):
 
     admin = make_user("adm", admin=True)
     a = actor_for(admin)
-    p = create_project(a, ProjectInput("P-1", "합성"), meta())
+    p = create_project(a, ProjectInput("P1", "합성"), meta())
     e = new_experiment(admin, p)
     s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
     mig = importlib.import_module("apps.catalog.migrations.0004_measurement_item_fk")
@@ -195,7 +195,7 @@ def test_migration_truncates_overlong_legacy_key(make_user):
 
     adm2 = make_user("adm2", admin=True)
     a = actor_for(adm2)
-    p = create_project(a, ProjectInput("P-2", "합성"), meta())
+    p = create_project(a, ProjectInput("P2", "합성"), meta())
     e = new_experiment(adm2, p)
     s = c.register_sample(a, {"experiment_id": str(e), "code": "S-1"}, meta())
     from django.db import connection

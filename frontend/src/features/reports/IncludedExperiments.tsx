@@ -1,8 +1,17 @@
 import { useState } from "react";
 import type { Draft, ExcerptPart, IncludedExperiment } from "../daily-notes/api";
+import { IconButton } from "../nav/IconButton";
 import { expNo } from "../experiments/ExperimentCombobox";
 
 const SHORT: Record<ExcerptPart, string> = { purpose: "목적", method: "방법", formulations: "배합", results: "결과", conclusion: "결론", attachments: "첨부" };
+
+// 플라스크 + 더하기(듀오톤: 액체는 옅게, 윤곽은 진하게)
+const ADD_EXPERIMENT_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+    <path d="M5.2 15h9.6l1.7 3a2 2 0 0 1-1.8 3H5.3a2 2 0 0 1-1.8-3z" opacity=".35" />
+    <path d="M7 3h6M8 3v6l-4.5 9a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L12 9V3M19 2.5v5M16.5 5h5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 const seoul = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 
@@ -26,8 +35,10 @@ export function IncludedExperiments(props: {
 
   return (
     <section aria-label="포함한 실험" className="included" data-step="포함한 실험">
+      <div className="included-field">
+      <span className="field-label">실험</span>
       <div className="included-row">
-        <button type="button" onClick={props.onAdd} disabled={props.disabled}>실험 불러오기</button>
+        <IconButton label="실험 불러오기" icon={ADD_EXPERIMENT_ICON} onClick={props.onAdd} disabled={props.disabled} />
         {list.length === 0 && <span>{status}</span>}
         {list.map((x) => (
           <span key={x.id}>{expNo(x)} {x.title}{" "}
@@ -39,6 +50,7 @@ export function IncludedExperiments(props: {
             <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없습니다
           </label>
         )}
+      </div>
       </div>
       {list.map((x) => (
         <div key={x.id}>

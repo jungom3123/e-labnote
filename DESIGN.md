@@ -156,6 +156,7 @@ shadows: none
 - 라벨은 입력칸 위에 14px `text-sub`로 쌓는다.
 - 입력칸과 같은 줄에 버튼·다른 칸을 둘 때는 `.field-row`로 묶는다(A-125): flex·줄 꺾임, **아래쪽 선 정렬**(버튼이 입력칸 오른쪽 위 대각선에 뜨지 않게), 사이 8px, 안내 문단은 줄 전체.
 - 비활성·읽기 전용은 `line` 면 + `text-sub` 글자.
+- 잘못된 입력은 `aria-invalid="true"` → 위험색 테두리, 칸 아래 14px 위험색 안내(`.field-error`, `aria-describedby`로 연결). 색만으로 알리지 않는다(A-127).
 - 체크박스는 브라우저 기본 모양에 `accent-color: point`만 준다.
 
 ### 구역·카드·창

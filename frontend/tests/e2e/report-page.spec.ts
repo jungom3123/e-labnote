@@ -54,10 +54,10 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   test.setTimeout(45_000); // 완료 화면은 닫아도 단계가 많아 22초쯤 걸린다. 기본 30초는 느린 실행에서 빠듯하다
   await loginAs(page, E2E_USER);
   await setRoles(page, E2E_MEMBER.login, { approver: true });
-  const p1 = (await createProject(page, { code: "RPT-1", name: "보고서 시험 1" })).json.data.id;
-  const p2 = (await createProject(page, { code: "RPT-2", name: "보고서 시험 2" })).json.data.id;
-  const a = await submittedExperiment(page, p1, "RPT-1", "접착력 시험", "접착력 개선 목적", true);
-  const b = await submittedExperiment(page, p2, "RPT-2", "다른 프로젝트", "다른 프로젝트 실험", false);
+  const p1 = (await createProject(page, { code: "RPT1", name: "보고서 시험 1" })).json.data.id;
+  const p2 = (await createProject(page, { code: "RPT2", name: "보고서 시험 2" })).json.data.id;
+  const a = await submittedExperiment(page, p1, "RPT1", "접착력 시험", "접착력 개선 목적", true);
+  const b = await submittedExperiment(page, p2, "RPT2", "다른 프로젝트", "다른 프로젝트 실험", false);
   const draftExp = (await apiCall(page, "POST", "/experiments", { project_id: p1, work_date: "2026-06-02", title: "내 초안 실험" })).json.data;
 
   await openScreen(page, "내 보고서");
@@ -79,7 +79,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
   const search = dialog.getByRole("combobox", { name: "실험 검색" });
 
-  await expect(dialog.getByText("1 / 3 · 실험 고르기")).toBeVisible(); // 행 고르기는 배합·결과 표를 고를 때만 낀다
+  await expect(dialog.getByRole("heading", { name: "실험 검색" })).toBeVisible(); // 행 고르기는 배합·결과 표를 고를 때만 낀다
   await expect(dialog.getByRole("button", { name: "이전" })).toHaveCount(0);
   await search.fill(draftExp.code);
   await expect(dialog.getByRole("option", { name: new RegExp(draftExp.code) })).toHaveCount(0); // 초안 실험은 목록에 없다(A-85)
@@ -87,16 +87,16 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(dialog.getByRole("button", { name: "다음" })).toBeDisabled(); // 실험을 고르기 전
   await dialog.getByRole("option", { name: new RegExp(a.code) }).click();
   await dialog.getByRole("button", { name: "다음" }).click();
-  await expect(dialog.getByText("2 / 3 · 넣을 부분")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "넣을 부분" })).toBeVisible();
   await dialog.getByRole("checkbox", { name: "목적" }).check();
   await dialog.getByRole("checkbox", { name: "결과 표" }).check();
   await expect(dialog.getByRole("checkbox", { name: "고찰 및 결론" })).toBeDisabled(); // 내용 없음
-  await expect(dialog.getByText("2 / 4 · 넣을 부분")).toBeVisible(); // 결과 표를 고르면 행 고르기 단계가 낀다
+  await expect(dialog.getByRole("heading", { name: "넣을 부분" })).toBeVisible(); // 결과 표를 고르면 행 고르기 단계가 낀다
   await dialog.getByRole("button", { name: "다음" }).click();
-  await expect(dialog.getByText("3 / 4 · 행 고르기")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "행 고르기" })).toBeVisible();
   await dialog.getByRole("checkbox", { name: /^No\.2/ }).uncheck();
   await dialog.getByRole("button", { name: "다음" }).click();
-  await expect(dialog.getByText("4 / 4 · 확인")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "확인" })).toBeVisible();
   await expect(dialog).toContainText("목적");
   await dialog.getByRole("button", { name: "이전" }).click();
   await expect(dialog.getByRole("checkbox", { name: /^No\.2/ })).not.toBeChecked(); // 이전으로 돌아가도 고른 값이 남는다
@@ -128,7 +128,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await dialog.getByRole("option", { name: new RegExp(b.code) }).click();
   await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("button", { name: "다음" }).click(); // 아무 부분도 안 고르면 행 고르기를 건너뛴다
-  await expect(dialog.getByText("3 / 3 · 확인")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "확인" })).toBeVisible();
   await expect(dialog).toContainText("목록에만 넣습니다");
   await dialog.getByRole("button", { name: "목록에만 넣기" }).click();
   await expect(included).toContainText(b.code);
@@ -204,8 +204,8 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 // T32: 키보드만으로 발췌 창을 열고 체크해 넣고, Esc로 닫는다
 test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로 닫힌다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  const p = (await createProject(page, { code: "RPT-3", name: "키보드" })).json.data.id;
-  const x = await submittedExperiment(page, p, "RPT-3", "키보드 시험", "키보드 목적", false);
+  const p = (await createProject(page, { code: "RPT3", name: "키보드" })).json.data.id;
+  const x = await submittedExperiment(page, p, "RPT3", "키보드 시험", "키보드 목적", false);
   const card = await newReport(page);
   const open = card.getByRole("button", { name: "실험 불러오기" });
 
