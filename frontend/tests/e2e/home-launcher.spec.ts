@@ -29,8 +29,8 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await loginAs(phone, E2E_MEMBER);
   const phoneGrid = phone.getByRole("navigation", { name: "모든 화면" });
   await expect(phoneGrid.getByRole("link")).toHaveCount(12);
-  await expect(phoneGrid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
-  const write = phoneGrid.getByRole("link", { name: "보고서" });
+  await expect(phoneGrid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+  const write = phoneGrid.getByRole("link", { name: "내 보고서", exact: true });
   await expect(write).toHaveAttribute("aria-disabled", "true");
   await write.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
   await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.")).toBeVisible();
@@ -54,7 +54,7 @@ test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내�
 
   await expect(admin).toHaveAttribute("aria-disabled", "true");
   await expect(admin.locator(".launcher-lock")).toBeVisible();
-  await expect(grid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+  await expect(grid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 
   await admin.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
   await expect(toast).toBeVisible();
@@ -62,7 +62,7 @@ test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내�
   await expect(toast).toBeHidden({ timeout: 6000 });
 
   // 쓸 수 있는 아이콘은 그대로 연다
-  await grid.getByRole("link", { name: "노트 찾기" }).click();
+  await grid.getByRole("link", { name: "보고서 찾기" }).click();
   await expect(page).toHaveURL(/#\/search$/);
 
   // 팝오버도 같고, Enter로 눌러도 이동하지 않으며 팝오버는 열린 채다
@@ -89,7 +89,7 @@ test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다
   const denied = phone.getByText("접근 권한이 없는 화면입니다.");
 
   await expect(grid.getByRole("link", { name: "검토하기" })).toHaveAttribute("aria-disabled", "true");
-  await grid.getByRole("link", { name: "보고서" }).click({ force: true });
+  await grid.getByRole("link", { name: "내 보고서", exact: true }).click({ force: true });
   await expect(mode).toBeVisible();
   await phone.waitForTimeout(3000);
   await grid.getByRole("link", { name: "검토하기" }).click({ force: true });
@@ -125,7 +125,7 @@ test("권한을 못 읽으면 권한이 필요한 아이콘을 흐리게 보인�
 
   await expect(grid.getByRole("link")).toHaveCount(12);
   await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
-  await expect(grid.getByRole("link", { name: "노트 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
+  await expect(grid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 });
 
 // 권한은 로그인 때 한 번 읽으므로, 흐린 아이콘을 누르면 다시 읽어 그새 받은 권한(예: 프로젝트 생성)이면 연다
@@ -169,7 +169,7 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
   expect((await read).status()).toBe(204);
   await expect(member).toHaveURL(new RegExp(`#/notes/${c.note_id}/revisions/[0-9a-f-]+$`));
   // 화면이 실제로 바뀐 뒤 돌아가야 홈이 다시 마운트되어 알림을 다시 읽는다
-  await expect(member.locator(".app-header .screen-title")).toHaveText("노트 열람");
+  await expect(member.locator(".app-header .screen-title")).toHaveText("보고서 열람");
   await member.goBack();
   await expect(item).not.toHaveCSS("font-weight", "700");
 
@@ -185,7 +185,7 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
   await expect(panel.getByRole("alert")).toHaveCount(0);
   await expect(item).toBeVisible();
   // 런처는 알림 실패와 무관하게 보인다
-  await expect(member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "노트 찾기" })).toBeVisible();
+  await expect(member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "보고서 찾기" })).toBeVisible();
 });
 
 // AT-084: 모든 화면 팝오버 열기·닫기·포커스·현재 화면 표시.
@@ -200,7 +200,7 @@ test("모든 화면 팝오버는 Esc·바깥 클릭·이동으로 닫힌다", as
 
   await button.click();
   await expect(button).toHaveAttribute("aria-expanded", "true");
-  await expect(pop.getByRole("link", { name: "노트 찾기" })).toHaveAttribute("aria-current", "page");
+  await expect(pop.getByRole("link", { name: "보고서 찾기" })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Tab");
   await expect(pop.getByRole("link").first()).toBeFocused();
   await page.keyboard.press("Escape");
@@ -434,7 +434,7 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await expect(edit.locator("button.primary")).toHaveText(["완료"]);
 
     const from = (await edit.getByRole("button", { name: "측정 결과" }).boundingBox())!;
-    const to = (await edit.getByRole("button", { name: "보고서" }).boundingBox())!;
+    const to = (await edit.getByRole("button", { name: "내 보고서", exact: true }).boundingBox())!;
 
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
@@ -456,11 +456,11 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await page.mouse.move(first.x + first.width / 2, box.y - 20, { steps: 8 }); // 그리드 위(다른 칸을 지나지 않게)
     await page.mouse.up();
     await expect(tiles(edit).first()).toHaveText("측정 결과");
-    await edit.getByRole("button", { name: "노트 찾기" }).focus();
+    await edit.getByRole("button", { name: "보고서 찾기" }).focus();
     await page.keyboard.press("Space");
-    await expect(edit.getByRole("button", { name: "노트 찾기" })).toHaveAttribute("aria-pressed", "true");
+    await expect(edit.getByRole("button", { name: "보고서 찾기" })).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Space");
-    await expect(edit.getByRole("button", { name: "노트 찾기" })).toHaveAttribute("aria-pressed", "false");
+    await expect(edit.getByRole("button", { name: "보고서 찾기" })).toHaveAttribute("aria-pressed", "false");
 
     // 저장 안내 영역은 미리 있어야 읽힌다
     await expect(page.locator(".home-launcher > [role=status]")).toHaveCount(1);
@@ -476,7 +476,7 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
     await expect(grid.getByRole("link").first()).toHaveText("측정 결과");
-    await expect(grid.getByRole("link").nth(1)).toHaveText("보고서");
+    await expect(grid.getByRole("link").nth(1)).toHaveText("내 보고서");
 
     // 팝오버도 같은 순서
     await page.goto("/#/search");
@@ -499,16 +499,16 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     const pick = (label: string) => edit.getByRole("button", { name: label });
 
     // 편집 중 타일은 이동하지 않고 집기만 한다
-    await pick("노트 찾기").click();
+    await pick("보고서 찾기").click();
     await expect(page).toHaveURL(/\/(#\/)?$/);
-    await expect(pick("노트 찾기")).toHaveAttribute("aria-pressed", "true");
-    await pick("노트 찾기").click();
-    await expect(pick("노트 찾기")).toHaveAttribute("aria-pressed", "false");
+    await expect(pick("보고서 찾기")).toHaveAttribute("aria-pressed", "true");
+    await pick("보고서 찾기").click();
+    await expect(pick("보고서 찾기")).toHaveAttribute("aria-pressed", "false");
 
     // 눌러 옮기기
     await pick("변경 이력").click();
     await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "true");
-    await pick("노트 찾기").click();
+    await pick("보고서 찾기").click();
     await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
     await expect(edit.getByRole("status")).toHaveText("변경 이력을(를) 2번째로 옮겼습니다");
     await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "false");
@@ -544,7 +544,7 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     // Esc도(들고 있지 않을 때) 버리고 나간다
     edit = await enterEdit(page);
     await pick("변경 이력").click();
-    await pick("노트 찾기").click();
+    await pick("보고서 찾기").click();
     await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
     await page.keyboard.press("Escape");
     await expect(edit).toHaveCount(0);
@@ -553,7 +553,7 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     // [기본 순서로]는 초안만 기본 순서로 되돌린다
     edit = await enterEdit(page);
     await pick("변경 이력").click();
-    await pick("노트 찾기").click();
+    await pick("보고서 찾기").click();
     await edit.getByRole("button", { name: "기본 순서로" }).click();
     await expect(tiles(edit)).toHaveText(LABELS);
   } finally {
@@ -575,7 +575,7 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
 
     // 초안에 먼저 한 번 옮겨 둔다(Esc가 이 초안까지 버리면 안 된다)
     await pick("변경 이력").click();
-    await pick("노트 찾기").click();
+    await pick("보고서 찾기").click();
     await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
     const draft = await tiles(edit).allTextContents();
 
@@ -583,7 +583,7 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
       await page.waitForFunction(() => document.getAnimations().length === 0); // 비켜서는 움직임이 끝난 자리에서 잰다
 
       const from = (await pick("측정 결과").boundingBox())!;
-      const to = (await pick("보고서").boundingBox())!;
+      const to = (await pick("내 보고서").boundingBox())!;
 
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();
@@ -602,9 +602,9 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
     }
 
     // 취소 뒤에는 click이 따라오지 않아 끌기 표시가 남을 수 있다. 키보드 Space(click detail 0)는 그래도 집는다
-    await pick("노트 찾기").focus();
+    await pick("보고서 찾기").focus();
     await page.keyboard.press("Space");
-    await expect(pick("노트 찾기")).toHaveAttribute("aria-pressed", "true");
+    await expect(pick("보고서 찾기")).toHaveAttribute("aria-pressed", "true");
   } finally {
     await restoreDefaults(page);
   }
@@ -729,7 +729,7 @@ test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순�
   const edit = await enterEdit(page);
 
   await edit.getByRole("button", { name: "프로젝트" }).click();
-  await edit.getByRole("button", { name: "보고서" }).click();
+  await edit.getByRole("button", { name: "내 보고서", exact: true }).click();
   await edit.getByRole("button", { name: "완료" }).click();
   await expect(edit.getByRole("alert")).toHaveText("홈 배치가 올바르지 않습니다. 알 수 없는 화면 xyz");
   await expect(edit.getByRole("button", { name: "완료" })).toBeFocused();
@@ -786,11 +786,11 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
   const dimmed = async () => (await grid.getByRole("link").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-disabled") === "true").map((e) => e.textContent?.trim()))).sort();
 
   await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
-  expect(await dimmed()).toEqual(["검토하기", "보고서", "사용자·권한", "서버·백업"].sort());
+  expect(await dimmed()).toEqual(["검토하기", "내 보고서", "사용자·권한", "서버·백업"].sort());
 
   const cases: [Caps["roles"], string][] = [
     [{ ...none, approver: true }, "검토하기"],
-    [{ ...none, author: true }, "보고서"],
+    [{ ...none, author: true }, "내 보고서"],
   ];
 
   for (const [roles, open] of cases) {
@@ -800,7 +800,7 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
     await expect(grid.getByRole("link", { name: open })).not.toHaveAttribute("aria-disabled", /.*/);
     await expect(grid.getByRole("link", { name: "사용자·권한" })).toHaveAttribute("aria-disabled", "true");
 
-    if (roles.approver) await expect(grid.getByRole("link", { name: "보고서" })).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
+    if (roles.approver) await expect(grid.getByRole("link", { name: "내 보고서", exact: true })).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
   }
 
   await page.unroute("**/api/v1/me/capabilities");
@@ -808,5 +808,5 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
   await page.reload();
   await expect(grid.getByRole("link", { name: "사용자·권한" })).not.toHaveAttribute("aria-disabled", /.*/);
   await expect(grid.getByRole("link", { name: "서버·백업" })).not.toHaveAttribute("aria-disabled", /.*/);
-  await expect(grid.getByRole("link", { name: "보고서" })).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 보고서만 흐림
+  await expect(grid.getByRole("link", { name: "내 보고서", exact: true })).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 보고서만 흐림
 });

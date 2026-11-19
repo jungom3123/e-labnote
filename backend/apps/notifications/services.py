@@ -152,7 +152,7 @@ def set_preferences(actor: ActorContext, changes: dict, meta) -> dict:
     if "hide_read_after_days" in changes and changes["hide_read_after_days"] not in HIDE_DAYS:
         errors["hide_read_after_days"] = "숨기지 않음·7·30·90일 중에서 고르세요."
     if "grouping" in changes and changes["grouping"] not in GROUPINGS:
-        errors["grouping"] = "노트별(NOTE) 또는 시간순(TIME)"
+        errors["grouping"] = "보고서별(NOTE) 또는 시간순(TIME)"
     if errors:
         raise ValidationFailedError(fields=errors)
     p = _pref(actor.user_id)

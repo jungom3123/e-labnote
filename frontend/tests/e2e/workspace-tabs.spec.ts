@@ -107,7 +107,7 @@ test("탭은 8개까지이고 넘으면 보이지 않는 가장 오래된 탭을
   for (const h of hashes) await go(page, h);
 
   await expect(tablist(page).getByRole("tab")).toHaveCount(8);
-  await expect(page.getByRole("status").filter({ hasText: "탭이 8개를 넘어" })).toContainText("‘보고서’ 탭을 닫았습니다.");
+  await expect(page.getByRole("status").filter({ hasText: "탭이 8개를 넘어" })).toContainText("‘내 보고서’ 탭을 닫았습니다.");
   await expect(tab(page, "변경 이력")).toHaveAttribute("aria-selected", "true");
   await expect(tab(page, "보고서")).toHaveCount(0);
 });

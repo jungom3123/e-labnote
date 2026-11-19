@@ -79,7 +79,7 @@ export function PermissionsPage() {
   return (
     <main className="page">
       <h1 data-coach="계정과 역할을 설정합니다.">사용자·권한 설정하기</h1>
-      <p><Hint text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 노트 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다." /></p>
+      <p><Hint text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 보고서 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다." /></p>
       <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
       {view?.users.map((u) => (
         <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}

@@ -46,7 +46,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
   return (
     <main className="page">
       <h1 data-coach="보고서 틀을 만들고 고칩니다.">템플릿 만들기</h1>
-      <p>템플릿을 고치면 새 버전이 만들어지며, 이미 작성한 노트는 바뀌지 않습니다. 사용된 템플릿은 삭제하지 않고 사용 중지합니다.</p>
+      <p>템플릿을 고치면 새 버전이 만들어지며, 이미 작성한 보고서는 바뀌지 않습니다. 사용된 템플릿은 삭제하지 않고 사용 중지합니다.</p>
       <ul aria-label="템플릿 목록" data-step="템플릿 목록">
         {templates.map((t) => (
           <li key={t.id}>

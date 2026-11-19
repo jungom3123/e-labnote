@@ -28,7 +28,7 @@ def _attached_version(actor, note, version_id) -> AssetVersion:
 
     v = readable_version(actor, version_id)
     if not DraftAttachment.objects.filter(note=note, asset_version=v).exists():
-        raise ValidationFailedError(fields={"asset_version_id": "이 노트에 첨부한 원본만 고를 수 있습니다."})
+        raise ValidationFailedError(fields={"asset_version_id": "이 보고서에 첨부한 원본만 고를 수 있습니다."})
     return v
 
 

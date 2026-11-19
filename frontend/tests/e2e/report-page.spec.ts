@@ -60,8 +60,8 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   const b = await submittedExperiment(page, p2, "RPT-2", "다른 프로젝트", "다른 프로젝트 실험", false);
   const draftExp = (await apiCall(page, "POST", "/experiments", { project_id: p1, work_date: "2026-06-02", title: "내 초안 실험" })).json.data;
 
-  await openScreen(page, "보고서");
-  await expect(page.getByRole("heading", { name: "보고서", level: 1 })).toBeVisible();
+  await openScreen(page, "내 보고서");
+  await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
   await expect(page.getByLabel("프로젝트")).toHaveCount(0); // 목록에 프로젝트 필터는 없다(A-86)
   const card = await newReport(page);
   const no = (await card.locator(".number").innerText()).trim();
@@ -136,7 +136,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(card).toContainText("제출됨 · v1 검토 대기");
 
   // 목록: 이름 제목_V1, 검토 중. 본문 글자·작성자로 찾는다
-  await openScreen(page, "보고서");
+  await openScreen(page, "내 보고서");
   await page.getByRole("button", { name: "보고서 새로 고침" }).click(); // 탭은 상태를 유지하므로 목록을 다시 읽는다(A-98)
   const row = page.getByRole("row", { name: new RegExp(no) });
 
@@ -178,7 +178,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   expect(second).not.toBe(no);
   expect(second.split("-").slice(0, 2)).toEqual(no.split("-").slice(0, 2));
   await member.goto("/#/daily");
-  await expect(member.getByRole("heading", { name: "보고서", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
   await expect(member.getByRole("row", { name: new RegExp(no) })).toBeVisible(); // 제출된 보고서는 모두 본다
   await expect(member.getByRole("row", { name: new RegExp(second) })).toHaveCount(0); // 남의 초안은 없다
 });
