@@ -293,17 +293,27 @@ for (const s of SCREENS) {
     const small = await page.evaluate(() => {
       const main = document.querySelector("main.page")!;
 
-      const short = [...main.querySelectorAll<HTMLElement>("button, a.button, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])")].flatMap((e) => {
+      const short = [...main.querySelectorAll<HTMLElement>("button, a.button, td > a, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])")].flatMap((e) => {
         const r = e.getBoundingClientRect();
 
         return r.width > 0 && r.height > 0 && r.height < 43.5 && !e.closest(".rich-body") && !e.matches("button.hint")
           ? [`${e.tagName.toLowerCase()} ${e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 20)} h=${r.height}`] : [];
       });
 
-      return { short, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      // 머리줄은 제목 길이와 상관없이 두 줄: 이름·로그아웃·연결 신호는 늘 알림 아이콘 아래 줄
+      const head = document.querySelector(".app-header")!;
+      const bell = head.querySelector<HTMLElement>('[href="#/notifications"]')!.getBoundingClientRect();
+      const second = [head.querySelector(".user"), [...head.querySelectorAll("button")].find((b) => b.textContent === "로그아웃"), head.querySelector(".signal")]
+        .flatMap((e) => (e && e.getBoundingClientRect().top < bell.bottom ? [e.textContent?.trim() ?? ""] : []));
+      // 자료 표 칸은 한 줄(글자가 한 자씩 꺾이지 않게 표가 가로로 넘긴다)
+      const wrapping = [...main.querySelectorAll("th, td")].filter((c) => !c.closest(".rich-body, .note-body") && getComputedStyle(c).whiteSpace !== "nowrap").length;
+
+      return { short, second, wrapping, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
 
     expect(small.short, "44px 미만 누르는 영역").toEqual([]);
     expect(small.over, "가로 넘침").toBeLessThanOrEqual(1);
+    expect(small.second, "머리줄 둘째 줄(이름·로그아웃·연결 신호)").toEqual([]);
+    expect(small.wrapping, "줄바꿈되는 표 칸").toBe(0);
   });
 }

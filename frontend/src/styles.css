@@ -351,6 +351,12 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   .app-header { padding: var(--space-md) var(--space-lg); }
   .all-screens { left: 0; right: 0; width: auto; }
   .app-header .user { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 머리줄은 화면 제목 길이와 상관없이 늘 두 줄: 이동·제목·알림 / 이름·로그아웃·연결 신호 */
+  .app-header::after { content: ""; flex-basis: 100%; order: 1; }
+  .app-header > :is(.user, button:not(.icon-button), .signal) { order: 2; }
+  .app-header > :is(.notice, .tab-row) { order: 3; }
+  .app-header .user { margin-left: 0; max-width: none; flex: 1 1 0; min-width: 0; }
+  .recent > a { display: inline-flex; align-items: center; min-height: 44px; } /* 최근 알림 `모두 보기` */
   .page { padding: var(--space-lg); }
   .fab-dock { margin-right: calc(var(--space-xl) - var(--space-lg)); } /* 쪽 안쪽 여백 16px → 버튼은 가장자리에서 24px */
   .row > label, .row > select, .row > input { min-width: 0; }
@@ -419,6 +425,17 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   .label-row { height: auto; }
   .field { margin-bottom: var(--space-md); min-width: 0; }
   .field > :is(input, select) { width: 100%; }
+  /* 한 줄 양식의 칸도 줄 너비를 채운다(버튼은 글자 길이만큼, 남는 너비는 칸이 가져간다) */
+  .field-row > :is(label, .field):not(.check-label) { flex: 1 1 12rem; }
+  /* 자료 표는 칸을 줄바꿈하지 않고 표가 가로로 넘긴다(글자가 한 자씩 꺾이지 않게). 본문 표는 사용자 내용이라 그대로 */
+  main :is(th, td) { white-space: nowrap; }
+  :is(.rich-body, .note-body) :is(th, td) { white-space: normal; }
+  main td > a { display: inline-flex; align-items: center; min-height: 44px; } /* 표 안 링크도 누르는 영역 44px */
+  /* 의견의 이력·고치기·철회 글자 버튼도 누르는 영역 44px */
+  .comment-actions button.text, .comment-edit button.text { min-height: 44px; min-width: 44px; }
+  /* 화면 머리 버튼: 한 줄에 들어가도록 좌우 여백과 사이를 줄인다 */
+  .page-head .actions { gap: var(--space-md); }
+  .page-head .actions :is(button, a.button) { padding-left: var(--space-md); padding-right: var(--space-md); }
 }
 
 /* 홈 런처 타일(home-launcher-spec 3.2) */
