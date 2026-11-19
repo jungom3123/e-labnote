@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { StrictMode, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
@@ -28,6 +28,7 @@ import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "
 import { screenTitle, TopBar } from "./features/nav/TopBar";
 import { TabBar } from "./features/workspace/TabBar";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
+import { PageShell } from "./features/sidebar/PageShell";
 import { dismiss, snackbar } from "./features/feedback/feedback";
 import { Feedback, Snackbar } from "./features/feedback/FeedbackHost";
 
@@ -48,6 +49,9 @@ function useHash() {
 
   return hash;
 }
+
+/** 화면이 있으면 왼쪽 사이드바와 함께 그린다(로그인 전 화면에는 두지 않는다). */
+const screenShell = (screen: ReactNode) => screen && <PageShell>{screen}</PageShell>;
 
 function App() {
   return <><Feedback /><Gate /></>;
@@ -188,7 +192,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
         </p>
       )}
       {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} />}
-      <Workspace w={ws} render={screenFor} />
+      <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />
       <Snackbar />
     </>
   );

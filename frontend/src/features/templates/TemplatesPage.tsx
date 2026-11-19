@@ -47,7 +47,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
     <main className="page">
       <h1>템플릿 만들기</h1>
       <p>템플릿을 고치면 새 버전이 만들어지며, 이미 작성한 노트는 바뀌지 않습니다. 사용된 템플릿은 삭제하지 않고 사용 중지합니다.</p>
-      <ul aria-label="템플릿 목록">
+      <ul aria-label="템플릿 목록" data-step="템플릿 목록">
         {templates.map((t) => (
           <li key={t.id}>
             <strong>{t.name}</strong> · {t.latest_version_no ? `버전 ${t.latest_version_no}` : "버전 없음"}
@@ -72,8 +72,8 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
           </li>
         ))}
       </ul>
-      <div>
-        <label>새 템플릿 이름 <input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div data-step="새 템플릿">
+        <label>새 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
         <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
           템플릿 만들기
         </LoadingButton>
@@ -98,7 +98,7 @@ function VersionEditor({ onSave, onCancel }: { onSave: (d: VersionDraft) => Prom
   }
 
   return (
-    <section aria-label="새 버전 편집" className="panel quiet">
+    <section aria-label="새 버전 편집" className="panel quiet" data-step="새 버전 편집">
       <label>
         기본 본문
         <textarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={4} style={{ display: "block", width: "100%" }} />

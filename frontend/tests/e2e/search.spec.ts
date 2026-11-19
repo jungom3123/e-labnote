@@ -19,7 +19,7 @@ test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제
 
   await openScreen(page, "노트 찾기");
   await page.getByLabel("검색어").fill(code);
-  await page.getByRole("button", { name: "검색" }).click();
+  await page.getByRole("button", { name: "검색", exact: true }).click();
   const results = page.getByRole("region", { name: "검색 결과" });
   await expect(results.getByRole("status")).toHaveText("총 2건");
   await expect(results.getByRole("listitem").first()).toContainText("번호로 연결한 기록");
@@ -29,6 +29,6 @@ test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제
   await loginAs(other, E2E_MEMBER);
   await openScreen(other, "노트 찾기");
   await other.getByLabel("검색어").fill(code);
-  await other.getByRole("button", { name: "검색" }).click();
+  await other.getByRole("button", { name: "검색", exact: true }).click();
   await expect(other.getByRole("region", { name: "검색 결과" }).getByRole("status")).toHaveText("총 0건"); // 두 노트 모두 초안이다(A-29). 제출·승인된 기록은 로그인 사용자 모두 검색한다(AT-086);
 });

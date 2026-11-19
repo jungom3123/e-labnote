@@ -72,7 +72,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         {revisions.length > 0 && !reviewOnly && <div className="actions"><div className="group"><ExportPanel scopeType="NOTE" scopeId={noteId} /></div></div>}
       </div>
       {error && <p role="alert">{error}</p>}
-      <ul aria-label="개정본 목록">
+      <ul aria-label="개정본 목록" data-section="개정본 목록">
         {revisions.map((r) => (
           <li key={r.id}>
             <button onClick={async () => { try { setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${r.id}`)); } catch (e) { setError(showError(e)); } }} aria-pressed={selected?.id === r.id}>
@@ -85,7 +85,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       </ul>
       {!reviewOnly && revisions.length > 0 && <CopyPanel noteId={noteId} />}
       {selected && snap && (
-        <section aria-label="선택한 개정본" className="panel">
+        <section aria-label="선택한 개정본" className="panel" data-section="선택한 개정본">
           <h2 style={{ margin: 0 }}>v{selected.revision_no} · {snap.title}{selected.name && ` (${selected.name})`}</h2>
           <div className="actions">
             <div className="group">
@@ -120,7 +120,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         </section>
       )}
       {revisions.length > 1 && (
-        <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
+        <div data-section="버전 비교" style={{ display: "flex", gap: 8, alignItems: "end" }}>
           <label>비교 기준
             <select value={from} onChange={(e) => setFrom(e.target.value)}>
               <option value="">선택</option>
@@ -179,7 +179,7 @@ function CopyPanel({ noteId }: { noteId: string }) {
   }
 
   return (
-    <details className="panel">
+    <details className="panel" data-section="새 노트 만들기">
       <summary>이 노트를 바탕으로 새 노트 만들기</summary>
       <fieldset aria-describedby="hint-copy-items">
         <legend>가져올 항목 <Hint id="hint-copy-items" text="결과·서명·검토 상태는 가져오지 않습니다." /></legend>

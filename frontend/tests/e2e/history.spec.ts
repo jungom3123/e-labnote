@@ -40,7 +40,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await expect(current).not.toContainText("내부 확인 서명");
   await writer.getByLabel("비교 기준").selectOption({ label: "v1" });
   await writer.getByLabel("비교 대상").selectOption({ label: "v2" });
-  await writer.getByRole("button", { name: "비교" }).click();
+  await writer.getByRole("button", { name: "비교", exact: true }).click();
   const diff = writer.getByRole("region", { name: "변경 비교" });
   await expect(diff).toContainText("결과 요약");
   await expect(diff).toContainText("1200 cP");

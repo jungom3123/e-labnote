@@ -230,7 +230,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
     <main className="page">
       <h1>측정 결과 비교</h1>
 
-      <section aria-label="저장한 표" className="panel">
+      <section aria-label="저장한 표" className="panel" data-step="저장한 표">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
           <label>저장한 표
             <select value={loaded?.id ?? ""} onChange={(e) => load(e.target.value)}>
@@ -240,7 +240,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
           </label>
           {canWrite && (
             <>
-              <label>표 이름 <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>
+              <label>표 이름 <input data-required value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>
               {own && <LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton>}
               {loaded && <button type="button" disabled={!name.trim() || unnamed} onClick={() => save(true)}>다른 이름으로 저장</button>}
               {loaded && own && <button type="button" onClick={() => setAsking(true)}>삭제</button>}
@@ -261,7 +261,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       </section>
       {alert && <p role="alert">{alert}</p>}
 
-      <section aria-label="비교할 배합" className="panel">
+      <section aria-label="비교할 배합" className="panel" data-step="배합">
         <h2>배합</h2>
         <FormulationAdder taken={formulationIds} onPick={addFormulation} />
         <ul aria-label="넣은 배합" style={{ listStyle: "none", padding: 0, display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -275,7 +275,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         </ul>
       </section>
 
-      <section aria-label="비교할 항목" className="panel">
+      <section aria-label="비교할 항목" className="panel" data-step="항목">
         <h2>항목</h2>
         <ItemPicker canCreate={false} taken={itemIds} onCreated={() => undefined} onPick={(i) => addItems([{ id: i.id, label: head(i) }])} />
         {available.length > 0 && (
@@ -308,7 +308,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       </section>
 
       {!live ? <p>배합번호를 넣으면 그 배합으로 한 실험 결과가 모입니다.</p> : (
-        <section aria-label="비교 표 영역">
+        <section aria-label="비교 표 영역" data-step="비교 표">
           <div style={{ overflowX: "auto" }}>
             <table aria-label="비교 표">
               <thead>
@@ -405,7 +405,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       )}
 
       {pivot && pivot.excluded.length > 0 && (
-        <section aria-label="뺀 행" className="panel">
+        <section aria-label="뺀 행" className="panel" data-step="뺀 행">
           <h2>뺀 행</h2>
           <ul style={{ listStyle: "none", padding: 0 }}>
             {pivot.excluded.map((x) => (

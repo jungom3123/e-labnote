@@ -26,14 +26,14 @@ export function AuditPage() {
   return (
     <main className="page">
       <h1>변경 이력 보기</h1>
-      <label>감사 범위
+      <label data-section="감사 범위">감사 범위
         <select value={scope} onChange={(e) => setScope(e.target.value)}>
           <option value="">시스템 전체</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
         </select>
       </label>
       {error && <p role="alert">{error}</p>}
-      <table aria-label="감사 이벤트">
+      <table aria-label="감사 이벤트" data-section="기록">
         <thead><tr><th>시각(KST)</th><th>행위자</th><th>동작</th><th>대상</th><th>사유</th></tr></thead>
         <tbody>
           {events.map((e) => (

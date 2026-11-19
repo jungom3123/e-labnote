@@ -51,7 +51,7 @@ export function RecentNotifications() {
   const markRead = (id: string) => { api.post(`/notifications/${id}/read`, {}, newRequestKey()).catch(() => {}); };
 
   return (
-    <section className="panel recent" aria-labelledby="recent-title">
+    <section className="panel recent" aria-labelledby="recent-title" data-section="최근 알림">
       <h2 id="recent-title">최근 알림</h2>
       {failed ? (
         <div className="stack">

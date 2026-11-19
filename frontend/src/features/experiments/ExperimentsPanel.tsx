@@ -54,7 +54,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   return (
     <section aria-label="실험" className="panel">
       <h2>실험</h2>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+      <div data-step="실험 찾기" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <label>프로젝트 필터
           <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
             <option value="">전체</option>
@@ -79,9 +79,9 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
         </tbody>
       </table>
       {canWrite && (
-        <form onSubmit={create} aria-label="새 실험" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <form onSubmit={create} aria-label="새 실험" data-step="새 실험" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
           <label>프로젝트
-            <select value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
+            <select data-required value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
               <option value="">선택</option>
               {projects.filter((p) => p.status === "ACTIVE").map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
             </select>

@@ -81,7 +81,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   return (
     <main className="page">
       <h1>배합표 정리하기</h1>
-      <label>
+      <label data-step="프로젝트·배합표 고르기">
         프로젝트
         <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           <option value="">선택</option>
@@ -172,13 +172,13 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, o
         </>
       )}
       {canAuthor && mode && (
-        <>
-          <label>{mode === "edit" ? "배합표 이름" : "새 배합표 이름"} <input value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+        <div data-step="새 배합표" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+          <label>{mode === "edit" ? "배합표 이름" : "새 배합표 이름"} <input data-required value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label>역할(선택) <input value={f.role} maxLength={50} placeholder="상도·하도" onChange={(e) => setF({ ...f, role: e.target.value })} /></label>
-          {mode !== "edit" && <label>표 약어 <input value={f.code} maxLength={10} placeholder="영문·숫자 10자 이내" onChange={(e) => setF({ ...f, code: e.target.value })} /></label>}
+          {mode !== "edit" && <label>표 약어 <input data-required value={f.code} maxLength={10} placeholder="영문·숫자 10자 이내" onChange={(e) => setF({ ...f, code: e.target.value })} /></label>}
           <LoadingButton className="primary" busy={working} disabled={!f.name.trim() || (mode !== "edit" && !f.code.trim())} onClick={go}>{mode === "edit" ? "저장" : "만들기"}</LoadingButton>
           <button disabled={working} onClick={() => setMode(null)}>취소</button>
-        </>
+        </div>
       )}
       {error && <p role="alert">{error}</p>}
     </div>
@@ -210,7 +210,7 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
   };
 
   return (
-    <section aria-label="배합 구성">
+    <section aria-label="배합 구성" data-step="배합 구성">
       {split && (
         <p><Hint text="번호 칸을 끌어 실험의 배합 칸에 놓으세요. 여러 행은 먼저 선택하세요. 키보드로는 실험 화면의 ‘배합 고르기’를 씁니다." />{" "}
           <span role="status">{selected.length > 0 && `선택 ${selected.length}개`}</span></p>
@@ -374,7 +374,7 @@ function PastePanel({ table, onDone }: { table: Table; onDone: (notice: string) 
   }
 
   return (
-    <details style={{ marginTop: 24 }}>
+    <details data-step="기존 시트 붙여넣기" style={{ marginTop: 24 }}>
       <summary>기존 시트 붙여넣기(이관)</summary>
       <small className="caption">엑셀·구글 시트에서 첫 행(열 이름)부터 표를 복사해 붙여넣으세요. 숫자 열의 `-`·빈 칸은 0, `16.449 (건조 30분)`의 괄호 안은 비고로 들어갑니다.</small>
       <label>붙여넣을 표 <textarea value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} style={{ width: "100%" }} /></label>

@@ -61,7 +61,7 @@ export function ReviewInbox() {
       <h1>검토하기</h1>
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       {items.length === 0 && <p>지정된 검토 요청이 없습니다.</p>}
-      <ul>
+      <ul data-step="검토 요청 목록">
         {items.map((i) => (
           <li key={i.id}>
             <button onClick={() => open(i.id)}>{i.display_number} {i.name ?? `v${i.revision_no}`} · {i.title}</button> ({i.project_code && `${i.project_code}, `}제출 {i.submitted_by})
@@ -69,7 +69,7 @@ export function ReviewInbox() {
         ))}
       </ul>
       {detail && snap && (
-        <section aria-label="검토 대상" className="panel">
+        <section aria-label="검토 대상" className="panel" data-step="검토 대상">
           <h2 style={{ margin: 0 }}>{snap.display_number} v{detail.revision.revision_no} · {snap.title}</h2>
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · 작성 {snap.author.display_name} · 제출 {snap.submitted_by.display_name}{snap.handed_over ? " (인계 후 제출)" : ""}</p>
           {snap.amendment_reason && <p style={{ margin: 0 }}>정정 사유: {snap.amendment_reason}</p>}
@@ -81,7 +81,7 @@ export function ReviewInbox() {
           )}
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <hr />
-          <div className="actions" style={{ alignItems: "end" }}>
+          <div className="actions" data-step="결정" style={{ alignItems: "end" }}>
             <LoadingButton className="primary" onClick={() => submit("APPROVE")} disabled={busy}>승인</LoadingButton>
             <div className="group" style={{ alignItems: "end" }}>
               <label>반려 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>

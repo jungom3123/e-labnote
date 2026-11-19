@@ -57,7 +57,7 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   const now = new Date();
 
   return (
-    <section aria-label="의견" className="panel">
+    <section aria-label="의견" className="panel" data-section="의견">
       <h2 style={{ margin: 0 }}>의견 <Hint text="확정 본문과 별도로 남습니다." /></h2>
       {items?.length === 0 && !failed && <p style={{ margin: 0 }}>아직 의견이 없습니다.</p>}
       <ol className="comments" aria-label="의견 목록" ref={list}>

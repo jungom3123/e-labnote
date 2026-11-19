@@ -623,10 +623,12 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **경로(프론트):** 새 폴더 `frontend/src/features/sidebar/`(`PageShell.tsx`·`StepSidebar.tsx`·`steps.ts`·`steps.test.ts`), `main.tsx`, `features/nav/TopBar.tsx`(`--header-h`), `styles.css`, 모든 화면 TSX(속성만 — 명세 6.5)
 - **인터페이스:** 화면 규약 `data-step="이름"`·`data-required`·`data-section="이름"`, `isDone(values)`, `currentIndex(focused, spied)`, `localStorage` `eln:sidebar-collapsed`
 - **시험 파일:** vitest `features/sidebar/steps.test.ts`(AT-162), 새 e2e `frontend/tests/e2e/step-sidebar.spec.ts`(AT-163~AT-165), `reflow.spec.ts`·`workspace-tabs.spec.ts`·`home-launcher.spec.ts` 회귀
-- [ ] 시험: 단계 판정; 포커스 따라가기·순서 무관 체크·누르면 이동·접기 유지; 구역 목차·스크롤 강조·모든 화면; 분할·휴대폰에서 띠
-- [ ] 구현: `PageShell`·`StepSidebar`, 머리줄 높이 변수, 화면별 속성
-- [ ] 검증: T38과 같음
-- [ ] 커밋: `feat: step sidebar with focus tracking and section contents (T41, A-108)`
+- [x] 시험: 단계 판정; 포커스 따라가기·순서 무관 체크·누르면 이동·접기 유지; 구역 목차·스크롤 강조·모든 화면; 분할·휴대폰에서 띠
+- [x] 구현: `PageShell`·`StepSidebar`, 머리줄 높이 변수, 화면별 속성
+- [x] 검증: T38과 같음
+- [x] 커밋: `feat: step sidebar with focus tracking and section contents (T41, A-108)`
+
+> **T41 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(보고서·실험의 `제출` 단계 없음, 홈의 `PageShell` 위치와 태블릿 홈의 알림 패널, 스크롤 추적 방식, 화면별 단계 이름) 참고. 시험 결과(SQLite, 2026-11-17): 프론트 typecheck·lint 오류 0, vitest 56 passed(새 8), e2e 전체 109 passed·0 failed·0 skipped(109 중), `git diff --stat backend/` 비어 있음.
 
 #### T42. 사용 방법 코치마크
 

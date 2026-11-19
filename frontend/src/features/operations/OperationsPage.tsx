@@ -304,7 +304,7 @@ export function OperationsPage() {
     <main className="page">
       <h1>서버·백업 관리하기</h1>
       <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version}{dash.maintenance && " · 점검 중"}</p>
-      <div className="status-grid">
+      <div className="status-grid" data-section="상태">
         {dash.cards.map((c) => (
           <section key={c.key} aria-label={c.title} className="status-card">
             <h2 style={{ fontSize: 16, lineHeight: "24px" }}>{c.title}</h2>
@@ -323,7 +323,7 @@ export function OperationsPage() {
         const job = backups.last_job;
 
         return (
-          <section aria-label="백업 실행" className="stack">
+          <section aria-label="백업 실행" className="stack" data-section="백업 실행">
             {backups.sets.length > 0 && (
               <>
                 <h3>최근 백업 소요 시간</h3>
@@ -369,7 +369,7 @@ export function OperationsPage() {
           </section>
         );
       })()}
-      <section aria-label="작업 목록">
+      <section aria-label="작업 목록" data-section="대기·실패 작업">
         <h2 style={{ fontSize: 16 }}>대기·실패 작업</h2>
         {jobs.length === 0 && <p>대기·실패 작업이 없습니다.</p>}
         <ul>
