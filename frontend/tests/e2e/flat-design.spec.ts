@@ -117,7 +117,7 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   await page.goto(`/#/experiments/${exp.id}`);
   await expect(page.locator(".page-head .actions .primary")).toHaveText("제출");
   await page.getByRole("button", { name: "초안 폐기" }).click();
-  const confirm = page.getByRole("group", { name: "폐기 확인" });
+  const confirm = page.getByRole("dialog", { name: "초안을 폐기할까요?" });
   await confirm.getByLabel("폐기 사유").fill("시험");
   expect(await style(confirm.getByRole("button", { name: "폐기" }), ["background-color", "color"])).toEqual([DANGER, WHITE]);
 });

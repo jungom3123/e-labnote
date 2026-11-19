@@ -107,7 +107,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   // 차시 삭제: 결과 개수 확인 문구 → 삭제
   await page.getByRole("button", { name: "No.2 삭제" }).click();
 
-  const confirm = page.getByRole("group", { name: "No.2 삭제 확인" });
+  const confirm = page.getByRole("dialog", { name: "No.2 행을 삭제할까요?" });
 
   await expect(confirm).toContainText("결과 2개가 함께 지워집니다.");
   await confirm.getByRole("button", { name: "삭제" }).click();
@@ -115,7 +115,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
 
   // 제출 뒤 다른 사용자: 글자로만 보이고 입력 없음
   await page.getByRole("button", { name: "제출", exact: true }).click();
-  await page.getByRole("group", { name: "제출 확인" }).getByRole("button", { name: "제출" }).click();
+  await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
   await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
 
   const other = await (await browser.newContext()).newPage();

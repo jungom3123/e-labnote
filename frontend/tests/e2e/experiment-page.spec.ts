@@ -102,7 +102,7 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
   await page.getByRole("button", { name: "제출", exact: true }).click();
-  await page.getByRole("group", { name: "제출 확인" }).getByRole("button", { name: "제출" }).click();
+  await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
   await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
 
   await other.reload();
@@ -140,8 +140,12 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   const draft = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-05-03", title: "잘못 만든 초안" })).json.data;
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, draft.id);
   await page.getByRole("button", { name: "초안 폐기" }).click();
-  const confirm = page.getByRole("group", { name: "폐기 확인" });
+  const confirm = page.getByRole("dialog", { name: "초안을 폐기할까요?" });
   await expect(confirm.getByRole("button", { name: "폐기" })).toBeDisabled();
+  await page.keyboard.press("Escape"); // 닫히면 연 버튼으로 포커스가 돌아온다
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "초안 폐기" })).toBeFocused();
+  await page.getByRole("button", { name: "초안 폐기" }).click();
   await confirm.getByLabel("폐기 사유").fill("잘못 만듦");
   await confirm.getByRole("button", { name: "폐기" }).click();
   await expect(page).toHaveURL(/#\/catalog$/);

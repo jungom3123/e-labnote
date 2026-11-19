@@ -50,19 +50,18 @@ export function MaterialCombobox({ taken, disabled, onPick }: { taken: string[];
   const showList = open && q.trim() !== "";
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="combo">
       <label>
         원료 검색
         <input role="combobox" aria-autocomplete="list" aria-expanded={showList} aria-controls={`${id}-list`} disabled={disabled}
           aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKeyDown} onBlur={() => setOpen(false)} />
       </label>
-      <ul role="listbox" id={`${id}-list`} aria-label="원료 제안" hidden={!showList} style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      <ul role="listbox" id={`${id}-list`} aria-label="원료 제안" hidden={!showList} className="combo-list inline">
         {found.map((m, i) => {
           const added = taken.includes(m.id);
 
           return (
             <li key={m.id} role="option" id={`${id}-${i}`} aria-selected={i === active} aria-disabled={added || undefined}
-              style={{ cursor: added ? "default" : "pointer", background: i === active ? "var(--c-point-tint)" : undefined }}
               onMouseDown={(e) => { e.preventDefault(); pick(m); }}>
               {m.name} · {m.code}{added && " (추가됨)"}{m.supplier_name && <small> {m.supplier_name}</small>}
             </li>
@@ -71,7 +70,7 @@ export function MaterialCombobox({ taken, disabled, onPick }: { taken: string[];
         {found.length === 0 && <li>일치하는 원료가 없습니다. 실험·원료 화면에서 등록하세요.</li>}
       </ul>
       {showList && (
-        <span role="status" aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+        <span role="status" aria-live="polite" className="sr-only">
           검색 결과 {found.length}건
         </span>
       )}

@@ -158,8 +158,8 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
       setSpied(i);
     }
 
-    // 구역은 구역 자체에, 단계는 첫 입력(닫힌 <details>면 summary)에. 포커스가 안 받아지면 단계 요소 자체에
-    const target = mode === "section" ? el : el.matches("details:not([open])") ? el.querySelector<HTMLElement>("summary") : el.matches(INPUTS) ? el : el.querySelector<HTMLElement>(INPUTS);
+    // 구역은 구역 자체에, 단계는 첫 입력에. 포커스가 안 받아지면 단계 요소 자체에
+    const target = mode === "section" ? el : el.matches(INPUTS) ? el : el.querySelector<HTMLElement>(INPUTS);
 
     target?.focus({ preventScroll: true });
 

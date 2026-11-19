@@ -62,17 +62,17 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
   await expect(card).toBeVisible();
   await expect(card.getByRole("radio", { name: "추가된사용자 Author" })).toBeChecked(); // 새 계정은 Author
 
-  page.once("dialog", (d) => d.accept());
-  await card.getByLabel("추가된사용자 비활성화 사유").fill("퇴사");
   await card.getByRole("button", { name: "추가된사용자 비활성화" }).click();
+  await page.getByRole("dialog", { name: /추가된사용자\(e2e-added\) 계정을 비활성화할까요/ }).getByLabel("비활성화 사유").fill("퇴사");
+  await page.getByRole("dialog", { name: /계정을 비활성화할까요/ }).getByRole("button", { name: "비활성화" }).click();
   await expect(page.getByRole("status").filter({ hasText: "비활성화했습니다." })).toBeVisible();
   await expect(card).toContainText("비활성");
   await expect(card.getByRole("radio", { name: "추가된사용자 Author" })).toBeDisabled();
 
   const self = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
-  page.once("dialog", (d) => d.accept());
-  await self.getByLabel(`${E2E_USER.display} 비활성화 사유`).fill("자기 비활성");
   await self.getByRole("button", { name: `${E2E_USER.display} 비활성화` }).click();
+  await page.getByRole("dialog", { name: /계정을 비활성화할까요/ }).getByLabel("비활성화 사유").fill("자기 비활성");
+  await page.getByRole("dialog", { name: /계정을 비활성화할까요/ }).getByRole("button", { name: "비활성화" }).click();
   await expect(page.getByRole("alert")).toContainText("본인");
 });
 

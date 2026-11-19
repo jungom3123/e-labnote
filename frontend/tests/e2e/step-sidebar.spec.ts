@@ -306,7 +306,7 @@ test("사이드바가 화면 높이를 채우고 사용 방법은 왼쪽 아래�
   }
 });
 
-// 구역은 구역 자체에, 닫힌 <details> 단계는 summary에 포커스가 간다
+// 구역은 구역 자체에, 단계는 첫 입력에 포커스가 간다
 test("목차 항목을 누르면 구역·단계 자체에 포커스가 간다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "SB3", name: "포커스 시험" })).json.data.id;
@@ -323,5 +323,5 @@ test("목차 항목을 누르면 구역·단계 자체에 포커스가 간다", 
   await page.goto("/#/formulations");
   await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "SB3 · 포커스 시험" });
   await nav(page).getByRole("button", { name: "기존 시트 붙여넣기" }).click();
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("SUMMARY");
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("TEXTAREA");
 });

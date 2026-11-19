@@ -26,7 +26,7 @@ test("배합표를 만들고 원료 열·빈 행·복사·표 전환으로 번�
   const switcher = page.getByLabel("배합표 선택");
   await expect(switcher.locator("option:checked")).toHaveText("U · 상도 · 상도");
 
-  await page.getByRole("group", { name: "단위" }).getByRole("button", { name: "g" }).click();
+  await page.getByRole("group", { name: "단위", exact: true }).getByRole("button", { name: "g" }).click();
   await page.getByRole("combobox", { name: "원료 검색" }).fill("아크");
   await expect(page.getByRole("listbox", { name: "원료 제안" })).toContainText("아크릴 수지 · AC-100");
   await page.keyboard.press("ArrowDown");

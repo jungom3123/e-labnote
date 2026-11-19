@@ -18,7 +18,6 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
 
   await openScreen(page, "배합표");
   await page.getByLabel("프로젝트").selectOption({ label: "TBL1 · 배합표" });
-  await page.getByText("기존 시트 붙여넣기(이관)").click();
   await page.getByLabel("붙여넣을 표").fill(PASTE);
   await page.getByRole("group", { name: "붙여넣기 단위" }).getByRole("button", { name: "g" }).click();
   await page.getByRole("button", { name: "미리보기" }).click();

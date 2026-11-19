@@ -54,14 +54,14 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   return (
     <section aria-label="실험" className="panel">
       <h2>실험</h2>
-      <div data-step="실험 찾기" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+      <div data-step="실험 찾기" className="field-row">
         <label>프로젝트 필터
           <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
             <option value="">전체</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
-        <label><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> 내 실험만</label>
+        <label className="check-label"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> 내 실험만</label>
         <label>실험 검색 <input value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       {listError && <p role="alert">{listError}</p>}
@@ -79,7 +79,9 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
         </tbody>
       </table>
       {canWrite && (
-        <form onSubmit={create} aria-label="새 실험" data-step="새 실험" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <>
+        <h3>새 실험</h3>
+        <form onSubmit={create} aria-label="새 실험" data-step="새 실험" className="field-row">
           <label>프로젝트
             <select data-required value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
               <option value="">선택</option>
@@ -92,6 +94,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
           <LoadingButton type="submit" className="primary" busy={busy} disabled={!projectId}>만들기</LoadingButton>
           {error && <span role="alert">{error}</span>}
         </form>
+        </>
       )}
     </section>
   );

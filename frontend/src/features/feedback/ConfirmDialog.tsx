@@ -18,16 +18,19 @@ export function ConfirmDialog(props: {
   const id = useId();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const working = useRef(false); // 닫힘 이벤트는 다시 그리기 전에 오므로 보내는 중인지는 ref로 본다
   const tone = props.tone ?? "danger";
 
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
 
   async function confirm() {
     setBusy(true);
+    working.current = true;
 
     try {
       await props.onConfirm(reason.trim());
     } finally {
+      working.current = false;
       dialog.current?.close(); // 닫아야 브라우저가 연 버튼으로 포커스를 돌린다
     }
   }
@@ -35,7 +38,8 @@ export function ConfirmDialog(props: {
   return (
     <dialog ref={dialog} className="modal confirm" aria-labelledby={id}
       onCancel={(e) => { if (busy) e.preventDefault(); }}
-      onClose={props.onClose}>
+      // 보내는 중에 브라우저가 Esc 반복으로 강제로 닫으면 다시 연다(Wizard와 같다)
+      onClose={() => { if (working.current) dialog.current?.showModal(); else props.onClose(); }}>
       <div className="modal-body">
         <p id={id}>{props.title}</p>
         {props.detail && <p className="caption">{props.detail}</p>}

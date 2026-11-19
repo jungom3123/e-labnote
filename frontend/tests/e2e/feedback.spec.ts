@@ -180,8 +180,9 @@ test("제출·승인·반려를 마치면 완료 화면이 약 3초 보이고, �
     await member.goto("/#/search");
     await member.goto("/#/reviews");
     await member.getByRole("button", { name: /V1/ }).first().click();
-    await member.getByLabel("반려 사유").fill("근거 보완");
     await member.getByRole("button", { name: "반려", exact: true }).click();
+    await member.getByRole("dialog", { name: "이 개정본을 반려할까요?" }).getByLabel("반려 사유").fill("근거 보완");
+    await member.getByRole("dialog", { name: "이 개정본을 반려할까요?" }).getByRole("button", { name: "반려", exact: true }).click();
     const returned = done(member, "[검토 반려]를 완료했어요 !");
     await expect(returned).toBeVisible();
     expect(await returned.evaluate((el) => [el, ...el.querySelectorAll("*")].every((n) => getComputedStyle(n).animationName === "none"))).toBe(true);

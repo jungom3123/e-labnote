@@ -191,7 +191,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   await page.getByRole("button", { name: "CMP점도 (cP) 빼기", exact: true }).click();
 
-  const drop = page.getByRole("group", { name: "CMP점도 (cP) 빼기 확인" });
+  const drop = page.getByRole("dialog", { name: "CMP점도 (cP) 항목을 뺄까요?" });
 
   await expect(drop).toContainText("직접 입력한 값 1개가 함께 지워집니다.");
   await drop.getByRole("button", { name: "빼기" }).click();
@@ -200,7 +200,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   await page.getByRole("button", { name: "삭제", exact: true }).click();
 
-  const del = page.getByRole("group", { name: "삭제 확인" });
+  const del = page.getByRole("dialog", { name: "저장한 표를 삭제할까요?" });
 
   await expect(del).toContainText("저장한 표와 직접 입력한 행이 지워집니다.");
   await del.getByRole("button", { name: "취소" }).click();

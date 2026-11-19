@@ -190,6 +190,7 @@
 | AT-172 | P1 | FR-002 | 프로젝트 코드 규칙 (A-127) | 폼 라벨 순서 이름 → 코드; `ab12` 입력 → `AB12`; `-가 ` 입력 → `aria-invalid`·위험색 테두리·`영문 대문자와 숫자만 쓸 수 있습니다.`·`프로젝트 생성` 비활성; 배합번호 형식 칸은 `약어-일련번호`, `기본`은 `optgroup` 이름. 서버: `abc12` → `ABC12`, `P-1`·`가나`·`A B`·`A_1` 거부 | e2e `projects.spec.ts`, pytest `test_projects.py::test_project_code_is_upper_letters_and_digits` |
 | AT-173 | P1 | FR-002 | 작성 중 보고서 삭제 (A-128) | 머리줄 `삭제` → `dialog` `작성중인 보고서를 삭제할까요?`, 입력칸 없음, 버튼은 `취소`(왼쪽, 흰 바탕)·`삭제`(오른쪽, 위험 채움); 취소로 닫힘, 삭제 → 목록으로 가고 그 번호가 없음. 서버: 사유 없이 VOID + `note.voided` 감사기록 | e2e `report-edit-ux.spec.ts`, pytest `test_note_creation.py::test_discard_needs_no_reason_and_keeps_record` |
 | AT-174 | P2 | NFR-006 | 보고서 편집 3차 (A-129) | 라벨 `실험`; `실험 불러오기`·`배합표 불러오기`(본문 도구 모음 첫 칸)가 글자 없는 아이콘 버튼이고 마우스를 올리면 같은 이름 툴팁; 실험 둘을 넣으면 각각 `빼기`; 불러오기 창 제목이 `실험 검색`·`배합표 찾기`이고 `1 /` 표시 없음; 표를 도구 아이콘과 손잡이 끌기로 위아래로 옮기고 저장 뒤 다시 열어도 순서 유지 | e2e `report-edit-ux.spec.ts`, `import-wizard.spec.ts`, `report-page.spec.ts` |
+| AT-175 | P2 | NFR-006 | 화면 공통 배치 (A-130) (T44) | 런처의 모든 화면 + 보고서 편집·실험·보고서 열람에서: `.page-head` 안 `h1` 하나(24px), 머리 위 선 없음, `<details>` 없음, 인라인 `font-size` 없음, 글자 없는 버튼은 이름과 같은 툴팁, 처음 보이는 주요 버튼은 하나 이하; 설정은 `설정` 톱니바퀴 → 모달; 파괴·사유 동작은 모달 확인 창에서 Esc로 닫히고 연 버튼으로 포커스가 돌아온다 | e2e `screen-consistency.spec.ts` 외 화면별 spec |
 
 **A-105(2026-11-13):** AT-092·AT-097·AT-100·AT-107·AT-111·AT-117의 `ops/restore/test_upgrade.sh`·2B(백업 복원 변환) 확인 부분은 시험과 변환이 지워져 해당 없다. 나머지 확인은 그대로다.
 

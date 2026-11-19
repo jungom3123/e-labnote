@@ -3,6 +3,7 @@ import { api, JsonBody, newRequestKey } from "../../api/client";
 import { AssetsPanel } from "../assets/AssetsPanel";
 import { ExperimentsPanel } from "../experiments/ExperimentsPanel";
 import { showError } from "../feedback/feedback";
+import { PageHead } from "../nav/PageHead";
 
 type Material = { id: string; code: string; name: string; supplier_name: string };
 
@@ -39,7 +40,7 @@ function AddForm({ label, fields, onSubmit }: { label: string; fields: [string, 
   }
 
   return (
-    <form onSubmit={submit} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "end" }}>
+    <form onSubmit={submit} className="field-row">
       {fields.map(([name, text]) => (
         <label key={name}>{text} <input name={name} required={!name.startsWith("opt_")} /></label>
       ))}
@@ -67,7 +68,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
 
   return (
     <main className="page">
-      <h1 data-coach="실험과 원료·로트를 등록합니다.">실험·원료 등록하기</h1>
+      <PageHead title="실험·원료 등록하기" coach="실험과 원료·로트를 등록합니다." />
       <p>원료·로트·배합·문서의 출처 관계만 관리합니다. 재고 수량·보관 위치는 다루지 않습니다.</p>
 
       <ExperimentsPanel canWrite={canWrite} />

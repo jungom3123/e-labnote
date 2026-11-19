@@ -7,6 +7,9 @@ import {
 } from "./api";
 import { MaterialCombobox } from "./MaterialCombobox";
 import { Hint } from "../nav/Hint";
+import { IconButton } from "../nav/IconButton";
+import { PageHead } from "../nav/PageHead";
+import { LauncherIcon } from "../home/icons";
 import { startFormulationDrag } from "../workspace/formulationDrag";
 import { useTab } from "../workspace/Workspace";
 import { showError } from "../feedback/feedback";
@@ -80,37 +83,45 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
 
   return (
     <main className="page">
-      <h1 data-coach="프로젝트별 배합표를 정리합니다.">배합표 정리하기</h1>
-      <label data-step="프로젝트·배합표 고르기">
-        프로젝트
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          <option value="">선택</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-        </select>
-      </label>
-      {projectId && (
-        <TableSwitcher tables={tables} current={table} canAuthor={canWrite} isOwner={writable} busy={busy} projectId={projectId}
-          onSwitch={(id) => { wanted.current = id; void load(); }}
-          onSubmit={async (mode, f, key) => {
-            if (mode === "create") wanted.current = (await createTable(projectId, f, key)).id;
-            else if (mode === "copy" && table?.table_id) wanted.current = (await copyTable(table.table_id, f, key)).table_id;
-            else if (table?.table_id) await updateTable(table.table_id, { name: f.name, role: f.role });
+      <PageHead title="배합표 정리하기" coach="프로젝트별 배합표를 정리합니다." />
+      <section className="panel" data-step="프로젝트·배합표 고르기">
+        <h2>프로젝트·배합표 고르기</h2>
+        <div className="field-row">
+          <label>
+            프로젝트
+            <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">선택</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+            </select>
+          </label>
+          {projectId && (
+            <TableSwitcher tables={tables} current={table} canAuthor={canWrite} isOwner={writable} busy={busy} projectId={projectId}
+              onSwitch={(id) => { wanted.current = id; void load(); }}
+              onSubmit={async (mode, f, key) => {
+                if (mode === "create") wanted.current = (await createTable(projectId, f, key)).id;
+                else if (mode === "copy" && table?.table_id) wanted.current = (await copyTable(table.table_id, f, key)).table_id;
+                else if (table?.table_id) await updateTable(table.table_id, { name: f.name, role: f.role });
 
-            await load();
-          }} />
-      )}
-      {projectId && tables.length === 0 && <p>배합표가 없습니다. 먼저 [배합표 추가]에서 표 약어를 정해 배합표를 만드세요.</p>}
+                await load();
+              }} />
+          )}
+        </div>
+        {projectId && tables.length === 0 && <p>배합표가 없습니다. 먼저 [배합표 추가]에서 표 약어를 정해 배합표를 만드세요.</p>}
+      </section>
       {table && tables.length > 0 && (
         <>
-          <div role="group" aria-label="단위" style={{ display: "flex", gap: 8, alignItems: "center", margin: "12px 0" }}>
-            <span>단위</span>
-            {["%", "g"].map((u) => (
-              <button key={u} aria-pressed={table.unit === u} className={table.unit === u ? "primary" : ""} disabled={!writable || busy}
-                onClick={() => run(() => setUnit(table, u))}>{u}</button>
-            ))}
-          </div>
-          {canWrite && !writable && table.owner && <p>이 배합표는 {table.owner.display_name}만 작성할 수 있습니다. 복사해서 쓰세요.</p>}
-          <TableGrid key={table.table_id ?? "default"} table={table} run={run} busy={busy} canWrite={writable} />
+          <section aria-label="배합 구성" className="panel" data-step="배합 구성">
+            <h2>배합 구성</h2>
+            <div role="group" aria-label="단위" className="field-row">
+              <span>단위</span>
+              {["%", "g"].map((u) => (
+                <button key={u} aria-pressed={table.unit === u} disabled={!writable || busy}
+                  onClick={() => run(() => setUnit(table, u))}>{u}</button>
+              ))}
+            </div>
+            {canWrite && !writable && table.owner && <p>이 배합표는 {table.owner.display_name}만 작성할 수 있습니다. 복사해서 쓰세요.</p>}
+            <TableGrid key={table.table_id ?? "default"} table={table} run={run} busy={busy} canWrite={writable} />
+          </section>
           {writable && <PastePanel table={table} onDone={(t) => run(async () => t, (m) => m)} />}
         </>
       )}
@@ -155,7 +166,7 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, o
   }
 
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", margin: "8px 0" }}>
+    <>
       {tables.length > 0 && (
         <label>
           배합표
@@ -172,7 +183,7 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, o
         </>
       )}
       {canAuthor && mode && (
-        <div data-step="새 배합표" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <div data-step="새 배합표" className="field-row">
           <label>{mode === "edit" ? "배합표 이름" : "새 배합표 이름"} <input data-required value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label>역할(선택) <input value={f.role} maxLength={50} placeholder="상도·하도" onChange={(e) => setF({ ...f, role: e.target.value })} /></label>
           {mode !== "edit" && <label>표 약어 <input data-required value={f.code} maxLength={10} placeholder="영문·숫자 10자 이내" onChange={(e) => setF({ ...f, code: e.target.value })} /></label>}
@@ -181,7 +192,7 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, projectId, o
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-    </div>
+    </>
   );
 }
 
@@ -210,7 +221,7 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
   };
 
   return (
-    <section aria-label="배합 구성" data-step="배합 구성">
+    <>
       {split && (
         <p><Hint text="번호 칸을 끌어 실험의 배합 칸에 놓으세요. 여러 행은 먼저 선택하세요. 키보드로는 실험 화면의 ‘배합 고르기’를 씁니다." />{" "}
           <span role="status">{selected.length > 0 && `선택 ${selected.length}개`}</span></p>
@@ -242,7 +253,7 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
         </tbody>
       </table>
       {canWrite && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 8 }}>
+        <div className="field-row">
           <label>일련번호 직접 입력(선택) <input inputMode="numeric" value={serial} onChange={(e) => setSerial(e.target.value)} style={{ width: 96 }} /></label>
           <button disabled={busy} onClick={() => run(async () => {
             await addRow(table, serial ? { serial: Number(serial) } : {}, submit.keyFor(`row:${serial}`));
@@ -264,7 +275,7 @@ function TableGrid({ table, run, busy, canWrite }: { table: Table; run: Run; bus
           })}>열 (+)</button>
         </div>
       )}
-    </section>
+    </>
   );
 }
 
@@ -278,7 +289,7 @@ function RowEditor({ row, columns, run, busy, canWrite, onCopy, drag }: { row: R
   return (
     <tr>
       {drag && <td><input type="checkbox" aria-label={`${row.code} 선택`} disabled={!row.version_id} checked={drag.checked} onChange={drag.toggle} /></td>}
-      <th scope="row" {...(drag && row.version_id ? { onPointerDown: drag.start, onDragStart: (e: React.DragEvent) => e.preventDefault(), style: { cursor: "grab", touchAction: "none", userSelect: "none" } } : {})}>{row.code}</th>
+      <th scope="row" {...(drag && row.version_id ? { onPointerDown: drag.start, onDragStart: (e: React.DragEvent) => e.preventDefault(), className: "drag-handle" } : {})}>{row.code}</th>
       {columns.map((c) => (
         <td key={c.id}>
           <input aria-label={`${row.code} ${c.name}`} value={cells[c.id] ?? ""} inputMode={c.kind === "NUMBER" ? "decimal" : undefined} readOnly={!canWrite}
@@ -293,7 +304,7 @@ function RowEditor({ row, columns, run, busy, canWrite, onCopy, drag }: { row: R
             <button disabled={!dirty || busy} onClick={() => run(() => saveRow(row.formulation_id, { cells, remark, expected_version_no: row.version_no }), () => `${row.code} 저장했습니다.`)}>
               저장
             </button>
-            <button aria-label={`${row.code} 복사`} disabled={busy || !row.version_id} onClick={onCopy}>복사</button>
+            <IconButton label={`${row.code} 복사`} icon={<LauncherIcon id="copy" />} disabled={busy || !row.version_id} onClick={onCopy} />
           </>
         )}
       </td>
@@ -374,18 +385,19 @@ function PastePanel({ table, onDone }: { table: Table; onDone: (notice: string) 
   }
 
   return (
-    <details data-step="기존 시트 붙여넣기" style={{ marginTop: 24 }}>
-      <summary>기존 시트 붙여넣기(이관)</summary>
+    <section className="panel" data-step="기존 시트 붙여넣기">
+      <h2>기존 시트 붙여넣기</h2>
       <small className="caption">엑셀·구글 시트에서 첫 행(열 이름)부터 표를 복사해 붙여넣으세요. 숫자 열의 `-`·빈 칸은 0, `16.449 (건조 30분)`의 괄호 안은 비고로 들어갑니다.</small>
-      <label>붙여넣을 표 <textarea value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} style={{ width: "100%" }} /></label>
-      <div style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
-        <div role="group" aria-label="붙여넣기 단위" style={{ display: "flex", gap: 4 }}>
-          {["%", "g"].map((u) => <button key={u} aria-pressed={unit === u} className={unit === u ? "primary" : ""} onClick={() => setUnitChoice(u)}>{u}</button>)}
+      <label>붙여넣을 표 <textarea className="wide" value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} /></label>
+      <div className="field-row">
+        <div role="group" aria-label="붙여넣기 단위" className="field-row">
+          {["%", "g"].map((u) => <button key={u} aria-pressed={unit === u} onClick={() => setUnitChoice(u)}>{u}</button>)}
         </div>
         <button disabled={!text.trim()} onClick={() => runPreview()}>미리보기</button>
       </div>
       {preview && (
-        <section aria-label="붙여넣기 미리보기">
+        <section aria-label="붙여넣기 미리보기" className="stack">
+          <h3>미리보기</h3>
           <label>
             배합번호 열
             <select value={preview.number_column} onChange={(e) => { const c = Number(e.target.value); setNumberColumn(c); void runPreview(c); }}>
@@ -418,6 +430,6 @@ function PastePanel({ table, onDone }: { table: Table; onDone: (notice: string) 
         </section>
       )}
       {error && <p role="alert">{error}</p>}
-    </details>
+    </section>
   );
 }

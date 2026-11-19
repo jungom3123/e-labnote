@@ -3,7 +3,6 @@ import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, createProject, loginAs, newReport, setRoles, submitVia } from "./helpers";
 
 // T44 / AT-175: 화면 공통 배치(A-130). 화면마다 머리·구역·아이콘 버튼·인라인 스타일이 같은 규칙을 따르는지 본다.
-// 묶음 A 화면은 켜 두고, 묶음 B 화면은 `test.fixme`(T44 묶음 B)로 둔다. B 구현자가 fixme를 풀고 준비 데이터를 채운다.
 
 type Screen = {
   name: string;
@@ -51,7 +50,7 @@ const SCREENS: Screen[] = [
     ready: async (page) => { await expect(page.getByRole("region", { name: "선택한 개정본" })).toBeVisible(); },
   },
   { name: "검토하기", batch: "B", go: url("#/reviews"), gap16: true },
-  { name: "실험·원료", batch: "B", go: url("#/catalog"), gap16: true },
+  { name: "실험·원료", batch: "B", go: url("#/catalog"), gap16: false }, // 머리 아래 한 줄 설명이 있다
   {
     name: "실험", batch: "B", gap16: false,
     go: async (page) => {
@@ -61,11 +60,24 @@ const SCREENS: Screen[] = [
       await page.goto(`/#/experiments/${exp.id}`);
     },
   },
-  { name: "배합표", batch: "B", go: url("#/formulations"), gap16: true }, // B 구현자: 프로젝트를 고른 상태로 준비
-  { name: "측정 결과", batch: "B", go: url("#/analytics") },
+  {
+    name: "배합표", batch: "B", gap16: true,
+    go: async (page) => {
+      const pid = (await createProject(page, { code: "SC2", name: "배치 배합" })).json.data.id;
+      const t = (await apiCall(page, "POST", `/projects/${pid}/formulation-tables`, { name: "상도", role: "상도", code: "U" })).json.data.id;
+      const col = (await apiCall(page, "POST", `/formulation-tables/${t}/columns`, { name: "수지", kind: "NUMBER" })).json.data.id;
+
+      await apiCall(page, "PUT", `/formulation-tables/${t}/unit`, { unit: "g" });
+      await apiCall(page, "POST", `/formulation-tables/${t}/rows`, { cells: { [col]: "10" }, remark: "" });
+      await page.goto("/#/formulations");
+      await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "SC2 · 배치 배합" });
+    },
+    ready: async (page) => { await expect(page.getByRole("table", { name: "배합표" })).toBeVisible(); },
+  },
+  { name: "측정 결과", batch: "B", go: url("#/analytics"), gap16: true },
   { name: "사용자·권한", batch: "B", go: url("#/permissions"), gap16: true },
   { name: "변경 이력", batch: "B", go: url("#/audit"), gap16: true },
-  { name: "서버·백업", batch: "B", go: url("#/operations") },
+  { name: "서버·백업", batch: "B", go: url("#/operations"), gap16: false }, // 머리 아래 전체 상태 한 줄
 ];
 
 type Metrics = {
@@ -125,9 +137,7 @@ async function measure(page: Page): Promise<Metrics> {
 let reference: { x: number; y: number; w: number; h: number } | null = null;
 
 for (const s of SCREENS) {
-  const define = s.batch === "A" ? test : test.fixme; // T44 묶음 B
-
-  define(`화면 공통 배치: ${s.name}`, async ({ page }) => {
+  test(`화면 공통 배치: ${s.name}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginAs(page, E2E_USER);
 

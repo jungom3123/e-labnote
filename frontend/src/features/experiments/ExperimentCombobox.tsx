@@ -46,16 +46,16 @@ export function ExperimentCombobox({ label, hideLabel, disabled, excludeId, acce
   const show = open && q.trim() !== "";
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="combo">
       <label>
         {hideLabel ? <span className="sr-only">{label}</span> : label}
         <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`} disabled={disabled}
           aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={q}
           onChange={(ev) => { setQ(ev.target.value); onPick(null); }} onKeyDown={onKeyDown} onBlur={() => setOpen(false)} />
       </label>
-      <ul role="listbox" id={`${id}-list`} aria-label={`${label} 제안`} hidden={!show} style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", zIndex: 10, left: 0, right: 0, background: "var(--c-bg)", border: "1px solid var(--c-control)" }}>
+      <ul role="listbox" id={`${id}-list`} aria-label={`${label} 제안`} hidden={!show} className="combo-list">
         {found.map((x, i) => (
-          <li key={x.id} role="option" id={`${id}-${i}`} aria-selected={i === active} style={{ cursor: "pointer", background: i === active ? "var(--c-point-tint)" : undefined }}
+          <li key={x.id} role="option" id={`${id}-${i}`} aria-selected={i === active}
             onMouseDown={(ev) => { ev.preventDefault(); pick(x); }}>
             {expLabel(x)}
           </li>
