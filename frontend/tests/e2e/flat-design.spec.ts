@@ -182,7 +182,7 @@ test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에�
 
 /** 보이는 버튼 가운데 글자가 잘린(줄임표) 것의 이름. */
 async function clippedButtons(page: Page) {
-  return page.locator("button:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && e.textContent !== "내보내기 만들기").map((e) => e.textContent));
+  return page.locator("button:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
 }
 
 test("AT-152 휴대폰에서 검색 결과의 복사 버튼과 노트 열람 화면이 잘리지 않고 넘치지 않는다", async ({ page }) => {

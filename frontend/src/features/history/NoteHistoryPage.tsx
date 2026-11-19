@@ -8,15 +8,13 @@ import { experimentsLine, Revision } from "../reviews/api";
 import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
 import { showError, banner } from "../feedback/feedback";
-import { LoadingButton } from "../feedback/LoadingButton";
+import { CommentThread } from "./CommentThread";
 
 type Diff = {
   fields: { field: string; before: unknown; after: unknown }[];
   body: { op: "added" | "removed"; text: string }[];
   attachments: { added: { filename: string; sha256: string }[]; removed: { filename: string; sha256: string }[] };
 };
-
-type CommentRow = { id: string; author_id: string; author_name: string; text: string | null; withdrawn: boolean; edited: boolean; version: number; target_revision_no: number | null };
 
 const FIELD = new Map(Object.entries({
   title: "제목", work_date: "업무일", purpose: "목적", result_status: "결과 상태", result_summary: "결과 요약", interpretation: "해석",
@@ -27,7 +25,7 @@ const REVIEW = new Map(Object.entries({ OPEN: "검토 대기", APPROVED: "승인
 const DECISION = new Map(Object.entries({ APPROVE: "승인", RETURN: "반려" }));
 
 /** 노트 열람·이력: 특정 개정본(불변 스냅샷), 검토 결정, 두 버전 비교, 후속 의견(본문과 분리). */
-export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false }: { noteId: string; userId: string; revisionId?: string; reviewOnly?: boolean }) {
+export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOnly = false }: { noteId: string; userId: string; userName: string; revisionId?: string; reviewOnly?: boolean }) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [selected, setSelected] = useState<Revision | null>(null);
   const [from, setFrom] = useState("");
@@ -69,7 +67,10 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
 
   return (
     <main className="page">
-      <h1>{snap?.display_number ?? ""} 기록</h1>
+      <div className="page-head">
+        <h1>{snap?.display_number ?? ""} 기록</h1>
+        {revisions.length > 0 && !reviewOnly && <div className="actions"><div className="group"><ExportPanel scopeType="NOTE" scopeId={noteId} /></div></div>}
+      </div>
       {error && <p role="alert">{error}</p>}
       <ul aria-label="개정본 목록">
         {revisions.map((r) => (
@@ -150,82 +151,8 @@ export function NoteHistoryPage({ noteId, userId, revisionId, reviewOnly = false
           {diff.attachments.removed.map((a) => <p key={a.sha256} style={{ margin: 0 }}>- 첨부 제거: {a.filename}</p>)}
         </section>
       )}
-      {revisions.length > 0 && !reviewOnly && <ExportPanel scopeType="NOTE" scopeId={noteId} />}
-      <Comments noteId={noteId} userId={userId} revisions={revisions} />
+      <CommentThread noteId={noteId} userId={userId} userName={userName} revisions={revisions} />
     </main>
-  );
-}
-
-function Comments({ noteId, userId, revisions }: { noteId: string; userId: string; revisions: Revision[] }) {
-  const [items, setItems] = useState<CommentRow[]>([]);
-  const [text, setText] = useState("");
-  const [target, setTarget] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editText, setEditText] = useState("");
-  const [historyOf, setHistoryOf] = useState<{ id: string; rows: { version: number; text: string }[] } | null>(null);
-  const [error, setError] = useState("");
-
-  const reload = () => api.get<CommentRow[]>(`/notes/${noteId}/comments`).then(setItems, () => setItems([]));
-  useEffect(() => {
-    reload();
-  }, [noteId]);
-
-  async function run<T>(fn: () => Promise<T>) {
-    setError("");
-
-    try {
-      await fn();
-      await reload();
-
-      return true;
-    } catch (e) {
-      setError(showError(e));
-
-      return false;
-    }
-  }
-
-  return (
-    <section aria-label="의견" style={{ display: "grid", gap: 6 }}>
-      <h2 style={{ margin: 0 }}>의견 (확정 본문과 별도)</h2>
-      <ul>
-        {items.map((c) => (
-          <li key={c.id}>
-            <strong>{c.author_name}</strong>{c.target_revision_no ? ` · v${c.target_revision_no}에 대해` : " · 노트 전체"}:{" "}
-            {c.withdrawn ? <em>철회된 의견</em> : <>{c.text}{c.edited && " (수정됨)"}</>}
-            {c.author_id === userId && !c.withdrawn && (
-              <>
-                {" "}<button className="small" onClick={() => { setEditing(c.id); setEditText(c.text ?? ""); }}>수정</button>
-                <button className="small danger" onClick={() => run(() => api.post(`/comments/${c.id}/withdraw`, {}, newRequestKey()))}>철회</button>
-              </>
-            )}
-            <button className="small text" onClick={async () => setHistoryOf({ id: c.id, rows: await api.get(`/comments/${c.id}/revisions`) })}>이력</button>
-            {editing === c.id && (
-              <div>
-                <label>의견 수정 <input value={editText} onChange={(e) => setEditText(e.target.value)} /></label>
-                <LoadingButton onClick={() => run(() => api.post(`/comments/${c.id}/revisions`, { text: editText, expected_comment_version: c.version }, newRequestKey())).then((ok) => { if (ok) setEditing(null); })}>
-                  수정 저장
-                </LoadingButton>
-              </div>
-            )}
-            {historyOf?.id === c.id && (
-              <ol aria-label="의견 이력">{historyOf.rows.map((h) => <li key={h.version}>{h.version}: {h.text}</li>)}</ol>
-            )}
-          </li>
-        ))}
-      </ul>
-      <label>새 의견 <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} style={{ display: "block", width: "100%" }} /></label>
-      <label>대상 버전
-        <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">노트 전체</option>
-          {revisions.map((r) => <option key={r.id} value={r.id}>v{r.revision_no}</option>)}
-        </select>
-      </label>
-      <LoadingButton className="primary" disabled={!text.trim()} onClick={() => run(() => api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey())).then((ok) => { if (ok) setText(""); })}>
-        의견 남기기
-      </LoadingButton>
-      {error && <p role="alert">{error}</p>}
-    </section>
   );
 }
 

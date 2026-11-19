@@ -149,7 +149,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     if (h.startsWith("#/notes/")) {
       const [noteId, , revisionId] = h.slice("#/notes/".length).split("/");
 
-      return <NoteHistoryPage key={h} noteId={noteId} revisionId={revisionId} userId={me.id} reviewOnly={reviewOnly} />;
+      return <NoteHistoryPage key={h} noteId={noteId} revisionId={revisionId} userId={me.id} userName={me.display_name} reviewOnly={reviewOnly} />;
     }
 
     if (reviewOnly) return null;

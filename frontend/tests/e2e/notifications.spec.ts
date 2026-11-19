@@ -22,6 +22,7 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
   await expect(member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: /^알림/ }).getByLabel(/안 읽은 알림 \d+건/)).toBeVisible();
   await openScreen(member, "알림");
 
+  await expect(member.getByRole("listitem").first()).toBeVisible(); // 목록을 읽은 뒤에 저장한다(저장 뒤 재조회와 겹치지 않게)
   await member.getByText("알림 설정", { exact: true }).click();
   await expect(member.getByRole("checkbox", { name: "검토 요청 알림(끌 수 없음)" })).toBeDisabled();
   await member.getByLabel("보기 방식").selectOption("TIME");
@@ -36,6 +37,24 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
 
   const muted = await apiCall(member, "PUT", "/notifications/preferences", { muted_kinds: ["REVIEW_REQUESTED"] });
   expect(muted.status).toBe(422);
+});
+
+test("알림이 0건이고 시간순이어도 화면이 그려진다", async ({ browser }) => {
+  const member = await (await browser.newContext()).newPage();
+  await loginAs(member, E2E_MEMBER);
+  const prefs = (await apiCall(member, "GET", "/notifications/preferences")).json.data;
+  const set = await apiCall(member, "PUT", "/notifications/preferences", { ...prefs, grouping: "TIME" });
+  expect(set.status).toBe(200);
+
+  try {
+    await member.route(/\/api\/v1\/notifications(\?.*)?$/, (r) => r.request().method() === "GET" ? r.fulfill({ json: { data: [] } }) : r.continue());
+    await openScreen(member, "알림");
+    await expect(member.getByText("알림 설정", { exact: true })).toBeVisible(); // 설정(시간순)을 읽은 뒤에 그려진 상태를 본다
+    await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
+    await expect(member.getByText("알림이 없습니다.")).toBeVisible();
+  } finally {
+    await apiCall(member, "PUT", "/notifications/preferences", { ...prefs, grouping: prefs.grouping });
+  }
 });
 
 test("암호 재설정 요청 알림에서 바로 링크를 발급한다", async ({ browser }) => {

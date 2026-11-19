@@ -227,6 +227,23 @@ test("모든 화면 팝오버는 Esc·바깥 클릭·이동으로 닫힌다", as
   await expect(pop).toHaveCount(0);
 });
 
+// AT-158: 확대 전환 150ms, 동작 줄이기에서는 없음
+test("모든 화면 팝오버는 확대 전환으로 열리고 동작 줄이기에서는 전환이 없다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/search");
+  const pop = page.locator("#all-screens");
+  const anim = () => pop.evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el).animationDuration, getComputedStyle(el).transform]);
+
+  await page.getByRole("button", { name: "모든 화면" }).click();
+  expect((await anim()).slice(0, 2)).toEqual(["zoom-in", "0.15s"]);
+  await expect.poll(async () => (await anim())[2]).toBe("none");
+  await page.keyboard.press("Escape");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "모든 화면" }).click();
+  expect((await anim())[0]).toBe("none");
+});
+
 test("팝오버는 주소가 바뀌면(뒤로 가기) 닫힌다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await page.goto("/#/search");
