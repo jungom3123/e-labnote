@@ -105,10 +105,10 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
               if (SEP.test(t) && t.includes("\n")) { e.preventDefault(); setText(text + t.trim().replace(/\r?\n/g, ", ")); }
             }} />
         </label>
-        <ul role="listbox" id={`${id}-list`} aria-label="배합 제안" hidden={!show} style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", zIndex: 10, left: 0, right: 0, background: "var(--color-canvas, #fff)", border: "1px solid var(--color-border, #ccc)" }}>
+        <ul role="listbox" id={`${id}-list`} aria-label="배합 제안" hidden={!show} style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", zIndex: 10, left: 0, right: 0, background: "var(--c-bg)", border: "1px solid var(--c-control)" }}>
           {found.map((h, i) => (
             <li key={h.formulation_id} role="option" id={`${id}-${i}`} aria-selected={i === active} aria-disabled={!h.latest_version_id || undefined}
-              style={{ cursor: h.latest_version_id ? "pointer" : "default", background: i === active ? "var(--selected, #e8eefc)" : undefined }}
+              style={{ cursor: h.latest_version_id ? "pointer" : "default", background: i === active ? "var(--c-point-tint)" : undefined }}
               onMouseDown={(e) => { e.preventDefault(); pick(h); }}>
               {h.code} · {h.table_name}{!h.latest_version_id && " (값 없음)"}
             </li>
@@ -116,11 +116,11 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
           {found.length === 0 && <li>일치하는 배합이 없습니다.</li>}
         </ul>
       </div>
-      <button type="button" className="primary" disabled={sending || !text.trim()} onClick={go}>넣기</button>
+      <button type="button" disabled={sending || !text.trim()} onClick={go}>넣기</button>
       {unresolved.length > 0 && (
         <ul role="alert" aria-label="넣지 못한 번호" style={{ flexBasis: "100%", display: "flex", gap: 6, flexWrap: "wrap", listStyle: "none", padding: 0, margin: 0 }}>
           {unresolved.map((u, i) => (
-            <li key={`${u.text}-${i}`} style={{ border: "1px solid var(--color-red800, #b00020)", borderRadius: 4, padding: "2px 8px" }}>{u.text} — {u.message}</li>
+            <li key={`${u.text}-${i}`} style={{ border: "1px solid var(--c-danger)", borderRadius: 4, padding: "2px 8px" }}>{u.text} — {u.message}</li>
           ))}
         </ul>
       )}

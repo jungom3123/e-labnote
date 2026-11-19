@@ -30,7 +30,7 @@ export function startFormulationDrag(e: ReactPointerEvent, items: DragItem[], pr
     // styles.css는 A 담당이라 강조(2px 점선)는 인라인으로 둔다
     if (over instanceof HTMLElement) over.style.outline = "";
 
-    if (el instanceof HTMLElement) el.style.outline = "2px dashed var(--color-primary-strong)";
+    if (el instanceof HTMLElement) el.style.outline = "2px dashed var(--c-point)";
 
     over?.removeAttribute("data-drop-over");
     el?.setAttribute("data-drop-over", "");
@@ -45,7 +45,7 @@ export function startFormulationDrag(e: ReactPointerEvent, items: DragItem[], pr
 
       ghost = document.createElement("div");
       ghost.className = "drag-ghost";
-      ghost.style.cssText = "position:fixed;z-index:100;pointer-events:none;padding:4px 8px;border-radius:4px;background:var(--color-primary-strong);color:#fff;font-size:13px";
+      ghost.style.cssText = "position:fixed;z-index:100;pointer-events:none;padding:4px 8px;border-radius:4px;background:var(--c-point);color:var(--c-bg);font-size:13px";
       ghost.setAttribute("aria-hidden", "true");
       ghost.textContent = items.length > 1 ? `${items[0].code} 외 ${items.length - 1}개` : items[0].code;
       document.body.append(ghost);

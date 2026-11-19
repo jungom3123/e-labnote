@@ -11,6 +11,7 @@ import { FormulationEntry, slotName } from "./FormulationEntry";
 import { FormulationPicker, Pick } from "./FormulationPicker";
 import { ColumnsBody, ResultTable, SaveResult } from "./ResultTable";
 import { DROP_EVENT, type DropDetail } from "../workspace/formulationDrag";
+import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
 
 type Field = "title" | "purpose" | "method" | "conclusion";
@@ -297,7 +298,19 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   return (
     <main className="page">
-      <h1>[{exp.code}]</h1>
+      <div className="page-head">
+        <h1>[{exp.code}]</h1>
+        {writable && (
+          <div className="actions">
+            {draft && <div className="group"><button type="button" className="danger" onClick={() => setConfirm("discard")}>초안 폐기</button></div>}
+            <div className="group">
+              <ExperimentCombobox key={loadKey} label="이전 실험에서 불러오기" excludeId={exp.id}
+                onPick={(x) => { setSource(x); setConfirm(x ? "load" : (c) => (c === "load" ? null : c)); }} />
+            </div>
+            {draft && <div className="group"><button type="button" className="primary" aria-describedby="hint-exp-submit" onClick={() => setConfirm("submit")}>제출</button><Hint id="hint-exp-submit" text="제출하면 로그인한 모든 사람이 봅니다." /></div>}
+          </div>
+        )}
+      </div>
       <label>제목
         <input readOnly={!writable} value={fields.title} maxLength={300} onChange={(e) => setFields({ ...fields, title: e.target.value })} onBlur={() => saveField("title")} />
       </label>
@@ -308,14 +321,6 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         <p role="alert">{err} {conflict && <button type="button" onClick={() => load(true)}>다시 불러오기</button>}</p>
       )}
 
-      {writable && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
-          {draft && <button type="button" className="primary" onClick={() => setConfirm("submit")}>제출(모두에게 공개)</button>}
-          {draft && <button type="button" onClick={() => setConfirm("discard")}>초안 폐기</button>}
-          <ExperimentCombobox key={loadKey} label="이전 실험에서 불러오기" excludeId={exp.id}
-            onPick={(x) => { setSource(x); setConfirm(x ? "load" : (c) => (c === "load" ? null : c)); }} />
-        </div>
-      )}
       {confirm === "submit" && (
         <div role="group" aria-label="제출 확인" className="notice warn">
           <p>제출하면 로그인한 모든 사람이 봅니다. 되돌릴 수 없습니다. 제출 뒤에도 계속 고칠 수 있습니다.</p>
@@ -327,7 +332,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         <div role="group" aria-label="폐기 확인" className="notice danger">
           <p>초안을 폐기하면 목록에서 사라집니다. 폐기 사유를 적어 주세요.</p>
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>{" "}
-          <button type="button" className="primary" disabled={working || !reason.trim()} onClick={doDiscard}>폐기</button>{" "}
+          <button type="button" className="danger primary" disabled={working || !reason.trim()} onClick={doDiscard}>폐기</button>{" "}
           <button type="button" onClick={() => setConfirm(null)}>취소</button>
         </div>
       )}
@@ -403,7 +408,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                   {writable && delRun === r.id && (
                     <div role="group" aria-label={`No.${r.run_no} 삭제 확인`} className="notice danger">
                       <p>이 행의 결과 {Object.keys(exp.result_table.cells[r.id] ?? {}).length}개가 함께 지워집니다.</p>
-                      <button type="button" className="primary" disabled={working} onClick={() => removeRun(r.id)}>삭제</button>{" "}
+                      <button type="button" className="danger primary" disabled={working} onClick={() => removeRun(r.id)}>삭제</button>{" "}
                       <button type="button" onClick={() => setDelRun(null)}>취소</button>
                     </div>
                   )}

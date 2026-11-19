@@ -4,6 +4,7 @@ import { searchFormulations, type FormulationHit } from "../experiments/api";
 import { ItemPicker } from "../measurements/ItemPicker";
 import { errorText, useSubmitKey } from "../measurements/api";
 import { listProjects, type Project } from "../projects/api";
+import { Hint } from "../nav/Hint";
 import { useTab } from "../workspace/Workspace";
 import {
   createComparison, deleteComparison, downloadCsv, getComparison, getPivot, listComparisons, updateComparison,
@@ -389,9 +390,9 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
           </div>
           <p>
             <label>
-              <input type="checkbox" checked={showSummary} onChange={(e) => { setShowSummary(e.target.checked); writeSummaryPref(e.target.checked); }} /> 요약 보기(개수·최소·최대·평균)
+              <input type="checkbox" aria-describedby="hint-summary" checked={showSummary} onChange={(e) => { setShowSummary(e.target.checked); writeSummaryPref(e.target.checked); }} /> 요약 보기(개수·최소·최대·평균)
             </label>
-            {showSummary && <small> 요약은 숫자로 읽힌 값만 셉니다. 빈칸·한계 표기(&lt;, &gt;)·글자는 넣지 않습니다. CSV에도 요약이 들어갑니다.</small>}
+            {showSummary && <Hint id="hint-summary" text="요약은 숫자로 읽힌 값만 셉니다. 빈칸·한계 표기(<, >)·글자는 넣지 않습니다. CSV에도 요약이 들어갑니다." />}
           </p>
           <p>
             <button type="button" disabled={manual.length >= MAX_MANUAL} onClick={() => setRows([...manual, { label: "", cells: {} }])}>행 추가(직접 입력)</button>
@@ -491,10 +492,10 @@ function FormulationAdder({ taken, onPick }: { taken: string[]; onPick: (id: str
             onChange={(e) => setQ(e.target.value)} onKeyDown={onKeyDown} onBlur={() => setOpen(false)} />
         </label>
         <ul role="listbox" id={`${id}-list`} aria-label="배합 제안" hidden={!show}
-          style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", zIndex: 10, left: 0, right: 0, background: "var(--color-canvas, #fff)", border: "1px solid var(--color-border, #ccc)" }}>
+          style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", zIndex: 10, left: 0, right: 0, background: "var(--c-bg)", border: "1px solid var(--c-control)" }}>
           {found.map((h, i) => (
             <li key={h.formulation_id} role="option" id={`${id}-${i}`} aria-selected={i === active} aria-disabled={!pickable(h) || undefined}
-              style={{ cursor: pickable(h) ? "pointer" : "default", background: i === active ? "var(--selected, #e8eefc)" : undefined }}
+              style={{ cursor: pickable(h) ? "pointer" : "default", background: i === active ? "var(--c-point-tint)" : undefined }}
               onMouseDown={(e) => { e.preventDefault(); pick(h); }}>
               {h.code} · {h.table_name}{!h.latest_version_id ? " (값 없음)" : taken.includes(h.formulation_id) ? " (추가됨)" : ""}
             </li>

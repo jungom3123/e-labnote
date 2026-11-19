@@ -44,7 +44,7 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
           {!reviewOnly && <button type="button" ref={trigger} disabled={layout.loading || editing} onClick={() => setSettings(true)}>화면 설정</button>}
         </span>
       </header>
-      {layout.failed && <p className="notice info" style={{ borderRadius: 0 }}>화면 설정을 불러오지 못해 기본 배치로 보여 줍니다.</p>}
+      {layout.failed && <p className="notice info">화면 설정을 불러오지 못해 기본 배치로 보여 줍니다.</p>}
       {settings && !reviewOnly && (
         <ScreenSettingsDialog failed={layout.failed} onReorder={() => { setSettings(false); setSaved(""); setEditing(true); }} onClose={close} />
       )}

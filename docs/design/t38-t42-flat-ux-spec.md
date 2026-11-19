@@ -1,0 +1,664 @@
+# T38~T42 플랫 디자인·화면 공통 UX 구현 명세
+
+> 설계 제안(책임자 결정 2026-11-17 반영 — A-107~A-118, 구현 전) · 갱신: 2026-11-17 · 관련: [결정 기록 A-107~A-118·D-43~D-47](../decisions/decision-log.md), [DESIGN.md](../../DESIGN.md)(T38에서 다시 씀), [구현 계획 T38~T42](../plans/implementation-plan.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md), [T34 작업 공간 명세](t34-workspace-tabs-spec.md), [홈 런처 설계](home-launcher-spec.md), [T37 명세](t37-result-table-format-spec.md)
+
+프론트엔드 개발자가 T38 → T42를 **차례로** 구현하기 위한 작업 지시서다. 책임자가 정한 것은 2장의 A-107~A-118 문장뿐이고, 값·이름·구현 방법은 **설계 제안**(D-43~D-47)이다. 코드 식별자는 영문 그대로 쓴다. 코드 확인은 2026-11-17 `feat/t38-flat-design`(= `main` b928ced) 기준이다. 아직 아무것도 구현·실행하지 않았다.
+
+## 0. 작업 분담과 파일 범위 (모듈 경계)
+
+**백엔드는 다섯 작업 모두 변경 없음.** 새 끝점·모델·마이그레이션·권한·감사 이벤트가 없다. 쓰는 끝점은 전부 이미 있다(`POST /exports`·`GET /exports/{id}`·`GET /exports/{id}/download`, `GET·POST /notes/{id}/comments` — 응답에 `created_at`이 이미 있다, `backend/apps/comments/services.py`). 각 작업의 검증에 `git diff --stat backend/`가 비어 있음을 넣는다.
+
+작업은 병렬이 아니라 **쌓는 브랜치**다(`styles.css`·`main.tsx`·화면 파일을 여러 작업이 고친다). 앞 작업이 병합(또는 검토 통과)된 뒤 다음 작업을 시작한다.
+
+| 작업 | 브랜치(제안) | 건드리는 범위 | 건드리지 않는 범위 |
+|---|---|---|---|
+| T38 플랫 디자인 바탕 | `feat/t38-flat-design` | `DESIGN.md`(다시 씀), `frontend/src/styles.css`, **새** `frontend/src/features/nav/Hint.tsx`, 버튼 줄·긴 설명 글이 있는 화면 TSX(3.7 표), **새** `frontend/src/design/tokens.test.ts`, **새** `frontend/tests/e2e/flat-design.spec.ts`, 이름이 바뀐 버튼을 쓰는 e2e | `frontend/src/api/**`, `features/workspace/state.ts`, `features/body/tableFormat.ts`와 `styles.css`의 T37 표 칸 색 블록(사용자 콘텐츠), `features/home/icons.tsx`의 기존 아이콘, 화면의 DOM 순서·기능 |
+| T39 공통 피드백 | `feat/t39-common-feedback` | **새 폴더** `frontend/src/features/feedback/`(`feedback.ts`·`Feedback.tsx`·`LoadingButton.tsx`·`feedback.test.ts`), `main.tsx`, `features/workspace/Workspace.tsx`(`hasUnsavedInput` 한 함수), `styles.css`, `ApiError`를 잡는 화면 TSX(4.6), **새** `frontend/tests/e2e/feedback.spec.ts`, `getByRole("alert")`을 쓰는 e2e 9개 | `api/client.ts`(변경 없음 — 분류는 `feedback.ts`가 한다), `daily-notes/saveQueue.ts`·`recoveryStore.ts`(자동저장 상태 표시는 그대로), `features/connection/**`, `features/auth/**`의 인증 실패 문구 |
+| T40 런처 전환·내보내기·의견 | `feat/t40-export-comments` | `styles.css`, `features/exports/ExportPanel.tsx`(다시 씀), `features/history/NoteHistoryPage.tsx`(`Comments` 떼어 냄), **새** `features/history/CommentThread.tsx`·`relativeTime.ts`·`relativeTime.test.ts`, `features/home/icons.tsx`(내려받기 아이콘 추가), e2e `exports.spec.ts`·`history.spec.ts`·`home-launcher.spec.ts` | `features/nav/AllScreensPopover.tsx`(전환은 CSS만), `backend/apps/exports/**`·`comments/**` |
+| T41 진행 순서 사이드바 | `feat/t41-step-sidebar` | **새 폴더** `frontend/src/features/sidebar/`(`PageShell.tsx`·`StepSidebar.tsx`·`steps.ts`·`steps.test.ts`), `main.tsx`(화면을 `PageShell`로 감쌈), `features/nav/TopBar.tsx`(머리줄 높이 변수), `styles.css`, 모든 화면 TSX에 `data-step`/`data-section`/`data-required` 속성(6.5), **새** `frontend/tests/e2e/step-sidebar.spec.ts`, e2e `reflow.spec.ts`·`workspace-tabs.spec.ts`·`home-launcher.spec.ts` 회귀 | `features/workspace/Workspace.tsx`·`state.ts`(감싸기는 `main.tsx`의 `render`에서), 화면의 DOM 순서, 대화상자 안(단계 없음), `features/auth/**` |
+| T42 사용 방법 코치마크 | `feat/t42-coach-marks` | **새** `frontend/src/features/coach/CoachMarks.tsx`, `features/sidebar/StepSidebar.tsx`(`사용 방법` 버튼), `styles.css`, 모든 화면 TSX에 `data-coach` 속성, **새** `frontend/tests/e2e/coach-marks.spec.ts` | 그 밖 전부 |
+| 공통(각 작업 끝에) | — | 10장 문서 갱신, `CHANGELOG.md` | — |
+
+`package.json`은 다섯 작업 모두 **새 의존성 없음**(`@floating-ui/dom` 1.8.0이 이미 있다). vitest는 DOM 환경(jsdom)이 없으므로 단위 시험은 순수 함수만 다룬다.
+
+## 1. 목표·범위 밖
+
+**목표.** ① 뉴모피즘을 걷어 내고 5색 플랫 디자인으로 바꾼다 ② 버튼의 위계와 간격으로 "무엇이 주 동작인지"가 보이게 한다 ③ 오류·진행 중·완료를 화면마다 같은 방식으로 알린다 ④ 모든 화면 왼쪽에 "어떤 순서로 진행하는지"를 보이는 사이드바를 둔다 ⑤ 모든 화면에 사용 방법 안내(코치마크)를 둔다.
+
+**범위 밖 — 하지 않는 것.**
+
+- 서버 변경, 새 기능·새 화면·새 런처 타일.
+- 화면 안 입력칸의 **순서 바꾸기**. 사이드바 단계 순서는 지금의 DOM 순서다.
+- 어두운 모드, 사용자별 색 바꾸기, 글자 크기 설정.
+- 아이콘 다시 그리기. 기존 선 아이콘(`features/home/icons.tsx`)을 그대로 쓰고 새 아이콘(내려받기·확인·물음표·접기)도 같은 양식으로 그린다.
+- `⋯` 메뉴 컴포넌트(3.5 — 보조 버튼 묶음으로 충분하다).
+- 범용 `Modal` React 컴포넌트. 내보내기 창은 네이티브 `<dialog>` + CSS 클래스다. 기존 창(`SubmitDialog`·`ExcerptDialog`·`ImportDialog`·`ExtractionDialog`·`ScreenSettingsDialog`)의 구조는 그대로 두고 색·선만 새 토큰을 따른다.
+- 코치마크의 "처음 온 사람에게 자동 시작", 진행 기록 저장, 화면 밖(다른 탭) 안내.
+- 완료 화면을 실험 제출·프로젝트 생성 등 다른 동작에 붙이기(A-113은 보고서 제출·검토 승인·반려 세 곳).
+- 의견의 답글(대댓글)·좋아요·멘션·실시간 갱신.
+- 보고서 본문 표 칸 색(T37 `bg`·`bc` 토큰)은 사용자 콘텐츠라 5색에서 제외하고 값을 바꾸지 않는다(A-115).
+
+## 2. 결정 요약
+
+### 2.1 확정 (책임자, 2026-11-17)
+
+| ID | 결정 | 작업 |
+|---|---|---|
+| A-107 | 뉴모피즘(Porcelain Spot Plate, 확정 2026-10-29)을 **폐기**하고 플랫 디자인으로 바꾼다. `DESIGN.md`를 플랫 기준으로 다시 쓴다(다른 프로젝트 재사용 가능하게) | T38 |
+| A-108 | 모든 화면에 **왼쪽 고정 사이드바**. 입력 화면은 진행 단계 목록(포커스한 칸의 단계가 강조, 단계의 필수 글자 입력을 다 채우면 아이콘이 체크 — 순서 무관), 입력 없는 화면은 구역 목차(누르면 이동, 스크롤하면 강조 이동). 오른쪽 위 아이콘 버튼으로 접고 편다. 좁은 칸(분할·휴대폰 767px 이하)에서는 본문 위 띠로 접힌다 | T41 |
+| A-109 | 버튼 배치: 화면의 주 동작 하나만 채운 버튼으로 화면 머리 오른쪽 끝, 보조 동작은 테두리 버튼 묶음, 파괴 동작(철회·삭제·폐기)은 떼어 둔다. 버튼 사이 12px, 묶음 사이 24px. 휴대폰에서 버튼 글자가 한 글자씩 꺾이지 않게 한다 | T38 |
+| A-110 | 버튼 위계(주요 채움 / 보조 테두리 / 글자 / 위험)를 눈에 보이게 하고, 긴 설명 글은 툴팁으로 옮긴다 | T38 |
+| A-111 | 노트 의견을 SNS 댓글처럼(이니셜 원, 이름, 상대 시각, 글, 작은 글자 동작, 아래에 입력칸, 오래된 것 → 새것) | T40 |
+| A-112 | 오류는 화면 위 배너 + `새로고침` 버튼으로 알린다 | T39 |
+| A-113 | 작성·검토를 마치면 `[보고서 제출]을 완료했어요 !` 식의 완료 화면을 약 3초 보인다. 동작 줄이기 설정에서는 움직임 없이 글자만 | T39 |
+| A-114 | 모든 화면에 `사용 방법` 버튼 → 코치마크(대상은 그대로, 주변은 어둡게, 강조는 **원**, 화면 오른쪽 아래에 `이전`/`다음`) | T42 |
+| A-115 | 색은 이름 붙인 **5색만**: 바탕 #ffffff, 글자 #1d2530, 선·면(연회색), 포인트 #1f5fb0, 위험 #a8322a. 나머지는 이 5색의 불투명도·섞기로만 만든다. 성공 초록 → 포인트, 경고 주황 → 위험 또는 포인트. 본문 표 칸 색(T37)은 제외 | T38 |
+| A-116 | 완료 버튼(작성·저장·제출, 의견 남기기, 승인·반려, 내보내기 저장)은 저장이 끝날 때까지 로딩 버튼 | T39 |
+| A-117 | `모든 화면` 아이콘을 누르면 팝오버가 확대 전환으로 열린다(동작 줄이기에서는 없음) | T40 |
+| A-118 | 내보내기 영역의 글자를 모두 없애고 내려받기 아이콘 버튼 하나로. 누르면 창: 체크박스 `모든 개정본을 함께` 하나, 원본 첨부는 **항상 포함**, 아래에 옅은 선으로 나눈 `취소`·`저장`. 저장 → 로딩 → 만들기 → 끝나면 자동 내려받기 → 스낵바 `저장되었습니다`. 실패는 오류 배너 | T40 |
+
+### 2.2 설계 제안 (이 문서, 틀리면 한 곳만 고치면 된다)
+
+| ID | 무엇 | 장 |
+|---|---|---|
+| D-43 | T38: 디자인 시스템 이름 `Flat Five`, 선·면 색 값 #e3e7ea, 파생색 4개의 섞는 비율, 그림자 0·둥글기 6px 하나, `.panel`은 상자 대신 위 선, 버튼 치수·클래스, `⋯` 메뉴 없음, `Hint` 툴팁 | 3 |
+| D-44 | T39: 오류 분류 규칙과 예외, `feedback.ts` 네 함수, `LoadingButton`, 완료 화면 문구·대상 세 곳, 스낵바 = 기존 토스트 | 4 |
+| D-45 | T40: 확대 150ms, 네이티브 `<dialog>`, 내보내기 흐름·`complete=false` 문구, 의견 아바타·상대 시각 규칙, 버튼 이름 `의견 남기기` 유지 | 5 |
+| D-46 | T41: `data-step`·`data-section`·`data-required` 규약, 컨테이너 너비 767px 기준, 접힘은 `localStorage`, 로그인·암호 재설정 화면 제외, 화면별 목록 | 6 |
+| D-47 | T42: `data-coach` 규약, 원형 강조를 `<dialog>` 배경의 `radial-gradient`로, 버튼 위치·키보드 | 7 |
+
+## 3. T38 플랫 디자인 바탕 (A-107·A-109·A-110·A-115, D-43)
+
+이 장이 새 `DESIGN.md`의 내용이다. T38 구현자는 3.1~3.6을 `DESIGN.md`로 옮겨 쓰고(머리 YAML의 `name`·`colors`·`rounded` 갱신, `shadows` 삭제, "다른 프로젝트에 옮기기"의 `:root` 블록 교체), 옛 문서의 "높이 단계"·"우물"·"돌출 면" 절은 지운다.
+
+### 3.1 색 토큰 — 5색 + 파생 6개
+
+| 이름(한글) | CSS 변수 | 값 | 쓰는 곳 |
+|---|---|---|---|
+| **바탕색** | `--c-bg` | #ffffff | 페이지·머리줄·사이드바·입력칸·창의 면 |
+| **글자색** | `--c-text` | #1d2530 | 본문·제목, 툴팁·스낵바의 면 |
+| **선·면색** | `--c-line` | #e3e7ea | 구분선, 표 행 선, 비활성 입력·`code`·막대 트랙·아바타의 면, 보조 버튼 hover |
+| **포인트색** | `--c-point` | #1f5fb0 | 주요 버튼 채움, 링크, 포커스 링, 선택·현재 위치, 완료 체크, (옛 성공 초록 자리) |
+| **위험색** | `--c-danger` | #a8322a | 위험 버튼, 오류 글자, 오류 배너 경계, 끊김 신호, (옛 경고 주황 자리) |
+
+파생색은 새 색상(hue)을 만들지 않고 위 5색을 `color-mix(in srgb, …)`로 섞는다. hex는 계산해 본 근삿값이고 CSS에는 `color-mix` 식만 쓴다.
+
+| 이름 | CSS 변수 | 식 | 근삿값 | 쓰는 곳 |
+|---|---|---|---|---|
+| 보조 글자색 | `--c-text-sub` | 글자 75% + 바탕 | #565c64 | 라벨, 캡션, placeholder, 표 머리글, 비활성 글자 |
+| 입력 테두리색 | `--c-control` | 글자 60% + 바탕 | #777c83 | 입력·선택·보조 버튼·창·팝오버의 1px 테두리 |
+| 포인트 옅은 면 | `--c-point-tint` | 포인트 10% + 바탕 | #e9eff7 | 선택된 항목 면, 정보 띠·배지 |
+| 위험 옅은 면 | `--c-danger-tint` | 위험 10% + 바탕 | #f6ebea | 오류 배너·위험 띠·위험 배지·위험 버튼 hover |
+| 포인트 누름색 | `--c-point-press` | 포인트 85% + 글자 | — | 주요 버튼 hover·active |
+| 가림색 | `--c-shade` | 글자 60% + transparent | — | 창 뒤 배경, 코치마크의 어두운 부분 |
+
+**옛 변수 → 새 변수.** `styles.css`의 `:root`에는 위 11개 색 변수만 남기고 옛 이름(`--porcelain*`·`--ink`·`--graphite`·`--reagent*`·`--iron-oxide`·`--green`·`--color-*`·`--shadow-*`)은 전부 지운다. TSX의 인라인 `var(--color-…)`도 함께 바꾼다.
+
+| 옛 | 새 |
+|---|---|
+| `porcelain`·`color-canvas` | `--c-bg` |
+| `porcelain-well`·`color-surface` | 입력칸은 `--c-bg`, 비활성·`code`·트랙은 `--c-line` |
+| `ink`·`color-fg`·`color-grey800` | `--c-text` |
+| `graphite`·`color-body`·`color-caption` | `--c-text-sub` |
+| `reagent`·`color-primary-strong`·`color-weak-fg` | `--c-point` |
+| `reagent-deep`·`color-primary-stronger` | `--c-point-press` |
+| `color-weak-bg`, `green50` | `--c-point-tint` |
+| `green`·`color-green900` | `--c-point` |
+| `iron-oxide`·`color-red800`·`color-red900`, `color-orange500` | `--c-danger` |
+| `color-red50`, `color-yellow50`(경고 띠) | `--c-danger-tint` |
+| `color-orange50`(배지 `warn` — "미저장 변경 있음") | 면 `--c-line` + 글자 `--c-text` |
+| `color-control-border` | `--c-control` |
+| `color-border`(divider) | `--c-line` |
+| `shadow-*` 7개 | 삭제 |
+
+색이 줄어도 상태는 **글자·모양**으로 구분된다(NFR-006): 배지는 모두 글자가 상태를 말한다. 연결 신호 점은 정상 = 포인트 채운 원, 주의 = 위험색 **빈 원**(테두리만), 끊김 = 위험색 채운 원 + 글자. 운영 화면 막대는 정상 포인트, 경고·위험은 위험색이고 옆에 숫자·글자가 있다.
+
+### 3.2 대비 (WCAG 2.x)
+
+손으로 계산한 값이다(상대 휘도: 바탕 1.000, 선·면 0.794, 글자 0.018, 포인트 0.116, 위험 0.108, 보조 글자 0.104, 입력 테두리 0.200). 12.42·5.08·5.35·6.32는 옛 `DESIGN.md`의 계산과 같은 쌍이다. **AT-149가 같은 계산을 코드로 고정한다** — 구현 때 값이 다르면 13장에 적는다.
+
+| 글자 / 대상 | 바탕 #ffffff 위 | 선·면 #e3e7ea 위 | 기준 |
+|---|---|---|---|
+| 글자색 | 15.45:1 | 12.42:1 | 4.5:1 통과 |
+| 보조 글자색 | 6.80:1 | 5.47:1 | 4.5:1 통과 |
+| 포인트색(링크·포커스 링) | 6.32:1 | 5.08:1 | 4.5:1 통과 |
+| 위험색 | 6.65:1 | 5.35:1 | 4.5:1 통과 |
+| 입력 테두리색(비텍스트) | 4.19:1 | 3.37:1 | 3:1 통과 |
+| 선·면색(장식 선) | 1.24:1 | — | 장식이라 기준 없음 |
+
+- 흰 글자: 포인트 위 6.32:1, 위험 위 6.65:1, 글자색(툴팁·스낵바) 위 15.45:1, 포인트 누름색 위는 6.32:1보다 높다.
+- 옅은 면 위: 포인트 글자 / 포인트 옅은 면 5.46:1, 위험 글자 / 위험 옅은 면 5.69:1, 글자색은 둘 다 13:1 이상.
+- 선·면색은 경계를 **알려야 하는** 곳(입력칸·창·팝오버 테두리)에 쓰지 않는다. 거기는 입력 테두리색이다.
+
+### 3.3 그 밖의 토큰
+
+| 종류 | 값 | 비고 |
+|---|---|---|
+| 그림자 | **없음** | `box-shadow`를 쓰지 않는다. 겹치는 면(창·팝오버·스낵바)은 1px 입력 테두리색 선으로 구분 |
+| 둥글기 | `--radius: 6px` 하나 | 버튼·입력·창·배지·툴팁·띠. 원(아바타·상태 점·단계 아이콘)은 50%. 구역·카드에는 둥글기 없음 |
+| 간격 | 4·6·8·**12**·16·24·32px | 12px 추가(`--space-12`). 버튼 사이 12, 묶음 사이 24, 구역 사이 24, 페이지 여백 24(640px 이하 16) |
+| 글자 | 지금 그대로(Pretendard, 14·16·20·24) | 변경 없음 |
+| 높이 | 버튼·입력 40px, 작은 버튼 32px, 767px 이하 누르는 대상 44px | |
+| 포커스 | 2px 포인트 외곽선, 2px 띄움 | 지금 그대로 |
+| 움직임 | 허용 목록만: 런처 확대 150ms(T40), 스낵바 나타남 150ms, 완료 화면 400ms(T39), 로딩 회전(T39). hover는 색만. `prefers-reduced-motion: reduce`에서는 전부 끔 | 버튼 `:active`의 `scale(0.98)`은 지운다 |
+
+### 3.4 컴포넌트 규칙
+
+- **머리줄(`.app-header`)**: 바탕색 + 아래 1px 선·면 선. 그림자 없음. 탭 줄의 선택 탭은 아래 2px 포인트 막대 + 포인트 글자(옛 `pressed` 대신).
+- **구역**: 상자를 만들지 않는다. `.panel`은 `border-top: 1px solid var(--c-line); padding-top: 24px; border-radius: 0; background: none`(위 선 = `<hr />`과 같은 모양, TSX 40여 곳의 클래스를 건드리지 않는다). `.panel.quiet`(목록 안에서 펼친 편집 폼)는 왼쪽 2px 선·면 선 + 왼쪽 여백 16px. `.note-card`·`.status-card`도 그림자·둥글기·면을 없애고 같은 규칙(카드 격자 `.status-grid`의 칸은 왼쪽 1px 선).
+- **입력**: 바탕색 면, 1px 입력 테두리색, 6px. 비활성·읽기 전용은 선·면색 면 + 보조 글자색. 체크박스는 `accent-color: var(--c-point)`.
+- **창(`.dialog`·`dialog.modal`)·팝오버(`.all-screens`)**: 바탕색 면, 1px 입력 테두리색, 6px, 그림자 없음. 창 뒤는 가림색.
+- **배지**: 6px, 그림자 없음. `info`·`ok` = 포인트 옅은 면 + 포인트 글자, `danger` = 위험 옅은 면 + 위험 글자, `warn`·기본 = 선·면색 면 + 글자색.
+- **띠(`.notice`)**: 옅은 면 + 왼쪽 4px 경계, 글자는 글자색. `info` = 포인트, `warn`·`danger` = 위험.
+- **툴팁·스낵바**: 글자색 면 + 흰 글자, 6px.
+- **표**: 행 아래 1px 선·면 선, 머리글은 보조 글자색 600. 변경 없음.
+- **런처 타일**: 1px 선·면 선, 6px, 그림자 없음. 순서 편집 = 2px 점선 입력 테두리색, 집은 타일 = 포인트 테두리 + 포인트 옅은 면, 끄는 타일 = 2px 포인트 테두리. 흐린 타일(A-46)은 지금 규칙에서 그림자만 뺀다.
+- **켜짐 상태(`aria-pressed="true"`)**: 포인트 옅은 면 + 포인트 글자 + 1px 포인트 테두리. 아이콘 버튼의 현재 화면·펼침도 같다.
+
+### 3.5 버튼 위계와 배치 (A-109·A-110)
+
+| 위계 | 클래스 | 모양 | 쓰는 곳 |
+|---|---|---|---|
+| 주요 | `button.primary` | 포인트 채움 + 흰 글자, hover는 포인트 누름색 | **보이는 화면(또는 창)마다 하나**: 제출·저장·만들기 |
+| 보조 | `button`(기본) | 바탕색 면 + 1px 입력 테두리색 + 글자색, hover 면은 선·면색 | 복사·비교·불러오기·취소 |
+| 글자 | `button.text` | 테두리·면 없음 + 포인트 글자, hover 밑줄 | 목록 줄 안의 작은 동작(수정·이력), 닫기 |
+| 위험 | `button.danger` | 바탕색 면 + 1px 위험 테두리 + 위험 글자, hover 면은 위험 옅은 면 | 폐기·철회·삭제·사용 중지·반려 |
+| 위험 확인 | `button.danger.primary` | 위험 채움 + 흰 글자 | 확인 단계의 마지막 파괴 버튼(`폐기 확인`) 하나 |
+| 비활성 | `:disabled` | 선·면색 면 + 보조 글자색, 테두리 없음, `cursor: not-allowed` | |
+
+모든 버튼: `white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis`(휴대폰에서 한 글자씩 꺾이는 문제의 수정 — 버튼은 꺾이지 않고 **줄이** 꺾인다). 버튼 글자는 12자 이내로 쓰고 넘치는 설명은 `Hint`로 옮긴다.
+
+**배치 클래스(새로 2개).**
+
+```css
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }       /* 묶음 사이 24 */
+.actions .group { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }    /* 버튼 사이 12 */
+```
+
+- 화면 머리 = `.page-head`(이미 있음): 왼쪽 `<h1>`, 오른쪽 끝(`margin-left: auto`) `.actions`. `.actions` 안의 순서는 **위험 묶음 → 보조 묶음 → 주요 버튼(맨 오른쪽)**.
+- 성격이 다른 버튼을 한 `.group`에 넣지 않는다(복사 4개는 한 묶음, 폐기는 따로).
+- 화면 머리에 주요 버튼을 둔 화면은 본문 아래에 같은 버튼을 다시 두지 않는다.
+- `⋯` 메뉴는 만들지 않는다. 지금 한 묶음이 4개를 넘는 화면이 없다. 넘는 화면이 생기면 그때 만든다.
+
+### 3.6 `Hint` — 긴 설명 툴팁 (A-110)
+
+`frontend/src/features/nav/Hint.tsx`. 기존 `IconButton`의 `.tooltip` CSS와 닫기 방식을 그대로 쓴다.
+
+| 항목 | 정의 |
+|---|---|
+| props | `text: string`(설명 글), `id?: string`(설명이 붙는 컨트롤이 `aria-describedby`로 가리킬 때) |
+| DOM | `<button type="button" class="hint" aria-label="설명" aria-describedby={id}>` 물음표 아이콘 + `<span role="tooltip" id={id} class="tooltip">{text}</span>` |
+| 상태 | hover·키보드 포커스에서 보임, **Esc**로 닫힘(포커스는 그대로), 포커스가 떠나면 닫힘. 터치는 누르면 포커스를 받아 보인다 |
+| 모양 | 24px 원 글자 버튼(767px 이하 44px 누름 영역), 툴팁은 `white-space: normal; width: max-content; max-width: min(280px, 80vw)` |
+| 낭독기 | 버튼 이름 "설명" + 설명 글(`aria-describedby`). 설명이 붙는 버튼·체크박스에도 같은 `id`를 `aria-describedby`로 건다 |
+| 가장자리 | 320px에서 툴팁이 화면 밖으로 나가면 `@floating-ui/dom`의 `computePosition`+`shift`로 옮긴다(구현 때 확인해 13장에 적는다) |
+
+### 3.7 화면별 손볼 곳 (T38)
+
+`styles.css`를 바꾸면 대부분의 화면은 따라온다. TSX를 고치는 곳은 아래뿐이다. 버튼 이름이 바뀌는 곳은 e2e도 함께 고친다.
+
+| 파일 | 고칠 것 |
+|---|---|
+| `features/history/NoteHistoryPage.tsx` | 복사 4개(`이 버전 링크 복사`·`현재 노트 링크 복사`·`텍스트 복사`·`이미지 복사`)를 `.actions > .group` 한 묶음으로. `<small>링크를 받아도 권한이 생기지 않습니다.</small>` → 묶음 끝의 `Hint`. `CopyPanel`: `새 실험으로 복제(실험번호 다시 선택)` → `새 실험으로 복제` + `Hint`("실험번호는 다시 고릅니다"), legend `가져올 항목(…가져오지 않음)` → `가져올 항목` + `Hint` |
+| `features/daily-notes/NoteCard.tsx` | `<footer>`의 버튼을 카드 머리로 올려 `.actions`: 위험 묶음 `폐기` / 보조 묶음 `저장`·`목록으로` / 주요 `제출`. 충돌 안내의 `서버 최신본 열기(내 입력은 복구 안내로 보관)` → `서버 최신본 열기` + `Hint`. `폐기 확인`은 `danger primary`. `LockedCard`의 동작도 같은 규칙 |
+| `features/experiments/ExperimentDetailPage.tsx` | 화면 머리에 `.actions`: 위험 `초안 폐기` / 보조 `이전 실험에서 불러오기` / 주요 `제출`(`제출(모두에게 공개)` → `제출` + `Hint` "제출하면 로그인한 모든 사람이 봅니다"). 폐기 확인의 마지막 버튼은 `danger primary`(지금은 `primary`) |
+| `features/reviews/ReviewInbox.tsx` | 결정 줄: 주요 `승인`, 24px 띄우고 `반려 사유` + 위험 `반려` |
+| `main.tsx` | 검토 전용 띠의 인라인 `borderRadius: 0` 삭제(띠 규칙으로). 글은 그대로 |
+| 그 밖 | `rg "style=\{\{[^}]*gap: 8" src`로 찾은 버튼 줄을 `.actions`/`.group`으로, `rg "<small>" src`로 찾은 **한 문장을 넘는** 설명을 `Hint`로. 찾은 목록과 바꾼 것을 13장에 적는다 |
+
+### 3.8 시험 (T38) — 8장 AT-149~AT-153
+
+## 4. T39 공통 피드백 (A-112·A-113·A-116, D-44)
+
+### 4.1 한 모듈, 네 함수
+
+`frontend/src/features/feedback/feedback.ts`는 React 밖의 작은 저장소(구독 + 현재 값)이고, `Feedback.tsx`가 그것을 그린다. `<Feedback />`는 `main.tsx`의 `App`에 **한 번** 마운트한다(로그인 화면에서도 오류 배너가 뜨게).
+
+```ts
+export function isFieldError(e: unknown): boolean;   // ApiError && (status 400 | 422) && fields가 하나 이상
+export function showError(e: unknown): string;       // 필드 오류면 화면에 쓸 글을 돌려주고, 아니면 배너에 올리고 "" 반환
+export function banner(message: string): void;       // 배너에 직접 올림(화면이 문구를 정할 때)
+export function snackbar(message: string): void;     // 4초 스낵바
+export function celebrate(message: string): void;    // 3초 완료 화면
+```
+
+화면의 `catch`는 한 줄로 바뀐다: `setError(e instanceof ApiError ? … : String(e))` → `setError(showError(e))`.
+
+### 4.2 오류 분류 규칙 (A-112의 정확한 뜻)
+
+| 오류 | 어디에 | 이유 |
+|---|---|---|
+| `ApiError` 400·422이고 `fields`가 하나 이상 | **그 화면의 입력칸 옆**(지금의 `role="alert"` 자리). 글 = `[message, ...fields 값].join(" ")` | 새로 고치면 쓰던 입력이 사라진다. 고칠 곳이 입력칸이다 |
+| 그 밖 전부: 네트워크 실패(`fetch` 거부), 5xx, 401, 403, 404, 409, `fields` 없는 400·422, `ApiError`가 아닌 예외 | **오류 배너** | 다시 읽어야 풀린다 |
+
+배너 글: `ApiError`면 `e.message`(서버 문구, 없으면 `client.ts`의 기본 "요청을 처리할 수 없습니다."), `fetch` 거부(`TypeError`)면 "서버에 연결하지 못했습니다.", 그 밖은 "문제가 생겼습니다.". 화면이 더 정확한 문구를 아는 경우(`ReviewInbox`의 409 "검토 대상이 바뀌었거나 이미 처리됐습니다…")는 `banner(문구)`를 직접 부른다.
+
+**배너로 보내지 않는 것(지금 그대로).**
+
+- 보고서 자동저장의 상태(`NoteCard`의 저장 상태 배지, `충돌 안내`·`복구 안내` 영역). 내 입력을 지키는 전용 길이 이미 있다.
+- 로그인·암호 재설정 화면의 인증 실패(틀린 암호 등). 새로 고쳐도 풀리지 않는다.
+- 지금도 조용히 넘기는 뒤쪽 읽기(알림 수, 권한 다시 읽기, 연결 신호, 주기 요청).
+- "볼 수 없는 보고서입니다" 같은 빈 상태 글은 본문에 그대로 둔다(오류 글 모양이 아니라 보통 문단).
+
+### 4.3 `ErrorBanner`
+
+| 항목 | 정의 |
+|---|---|
+| 위치 | 화면 맨 위 `position: fixed; top: 0; left: 0; right: 0; z-index: 40`(머리줄 위에 겹친다) |
+| 내용 | 오류 글 + 보조 버튼 `새로고침` + 글자 버튼 `닫기` |
+| 모양 | 위험 옅은 면, 아래 1px 위험 선, 글자는 글자색 600. 그림자 없음 |
+| 상태 | 한 번에 하나. 새 오류가 오면 글을 바꾼다(같은 글이어도 다시 읽히게 `key`를 올린다). 저절로 사라지지 않는다 |
+| `새로고침` | `hasUnsavedInput()`이 참이면 `window.confirm("저장하지 않은 입력이 사라질 수 있습니다. 새로 고칠까요?")` 뒤 `location.reload()`. 탭은 `sessionStorage`로 되살아난다(T34), 보고서 초안 입력은 복구 안내로 되살아난다 |
+| 접근성 | `role="alert"`. 포커스를 옮기지 않는다. 버튼은 Tab 순서의 맨 앞(문서 맨 앞에 그린다). `닫기`는 `aria-label="오류 알림 닫기"` |
+
+`hasUnsavedInput(): boolean`은 `features/workspace/Workspace.tsx`가 내보낸다 — 이미 있는 `dirtyOf`·`inputSeen`(탭 새로 고침 확인에 쓰는 것)을 그대로 읽는다. 새 추적을 만들지 않는다.
+
+### 4.4 `LoadingButton` (A-116)
+
+| 항목 | 정의 |
+|---|---|
+| props | `<button>`의 속성 전부 + `busy?: boolean` + `onClick?: (e) => void \| Promise<unknown>` |
+| 동작 | `onClick`이 Promise를 돌려주면 끝날 때까지(성공·실패 모두) 바쁨. `busy`를 주면 그 값도 바쁨(이미 `busy` 상태를 가진 화면용) |
+| 바쁨 상태 | `disabled` + `aria-busy="true"` + 글자 앞에 16px 회전 표시(`currentColor` 테두리 원). 글자는 그대로 두어 너비가 변하지 않는다 |
+| 동작 줄이기 | 회전을 끄고 멈춘 표시만 |
+| 키보드·낭독기 | 네이티브 버튼 그대로. 바쁜 동안 다시 누를 수 없어 요청이 한 번만 간다 |
+
+**바꿀 버튼**: 서버에 쓰는 요청을 보내는 `className="primary"` 버튼 전부와 `반려`·`폐기 확인`·의견 `수정 저장`. 구현 때 `rg 'className="primary"' src`로 목록을 확정한다(2026-11-17 기준 20개 파일: `NoteCard`·`SubmitDialog`·`ReviewInbox`·`NoteHistoryPage`·`ExperimentDetailPage`·`ExperimentsPanel`·`FormulationEntry`·`FormulationTablePage`·`ImportDialog`·`ExtractionDialog`·`ExcerptDialog`·`ComparisonPage`·`TemplatesPage`·`MeasurementTemplatesPanel`·`ItemPicker`·`ProjectsPage`·`PermissionsPage`·`OperationsPage`·`LauncherEditor`·`ReportsPage`, 그리고 `LoginPage`·`ResetPasswordPage`). 검색(`SearchPage`의 `검색`)은 읽기라 그대로 둔다.
+
+### 4.5 `CompletionOverlay` (A-113)와 `Snackbar`
+
+**완료 화면.** `celebrate(글)`을 부르는 곳은 세 곳뿐이다.
+
+| 때 | 부르는 곳 | 글 |
+|---|---|---|
+| 보고서 제출 성공 | `NoteCard`의 `SubmitDialog` `onDone` | `[보고서 제출]을 완료했어요 !` |
+| 검토 승인 성공 | `ReviewInbox.submit("APPROVE")` | `[검토 승인]을 완료했어요 !` |
+| 검토 반려 성공 | `ReviewInbox.submit("RETURN")` | `[검토 반려]를 완료했어요 !` |
+
+| 항목 | 정의 |
+|---|---|
+| 모양 | 화면 전체(`position: fixed; inset: 0; z-index: 50`), 바탕색 면, 가운데 96px 포인트 원 안의 체크 + 24/36/600 글 |
+| 시간 | 3000ms 뒤 저절로 닫힘. 그 전에 아무 곳이나 누르거나 아무 키나 누르면 닫힘(그 누름은 아래 화면에 전달하지 않는다) |
+| 움직임 | 원이 0.8 → 1로 커지고 체크 선이 그려짐(400ms). `prefers-reduced-motion: reduce`에서는 움직임 없이 같은 그림과 글을 3초 |
+| 접근성 | `role="status"`(`aria-live="polite"`)로 글을 읽는다. 포커스를 옮기지 않고 가두지 않는다. 닫힌 뒤 포커스는 원래 자리 |
+| 기존 글 | `ReviewInbox`의 `role="status" aria-label="검토 결과"`("승인했습니다.")는 그대로 둔다(완료 화면이 사라진 뒤에도 결과가 남는다) |
+
+**스낵바.** 새로 만들지 않는다. `main.tsx` `Signed`의 4초 안내(`flash` + `<p role="status" class="toast">`)를 `Feedback.tsx`로 옮기고 `flash`가 `snackbar`를 부르게 한다. 화면 아래 가운데, 글자색 면 + 흰 글자, 4초, 늘 붙어 있는 `role="status" aria-live="polite"` 영역(지금과 같다). 새 글이 오면 바꾸고 시간을 다시 잰다.
+
+### 4.6 화면에서 고칠 곳 (T39)
+
+`rg "instanceof ApiError" src`의 모든 `catch`를 4.1의 한 줄로(4.2의 예외 제외), 4.4의 버튼을 `LoadingButton`으로. 필드별로 따로 보이는 곳(`SubmitDialog`의 `experiments`)은 그 처리를 남기고 나머지만 `showError`로 넘긴다. 처음 읽기 실패(`NoteHistoryPage` "이 기록을 볼 수 없습니다." 등)는 `banner`로 보낸다.
+
+## 5. T40 런처 전환·내보내기·의견 (A-117·A-118·A-111, D-45)
+
+### 5.1 런처 확대 전환 (A-117)
+
+CSS만 바꾼다(`AllScreensPopover.tsx` 변경 없음).
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  .all-screens { transform-origin: top left; animation: zoom-in 150ms ease-out; }
+}
+@keyframes zoom-in { from { transform: scale(0.9); opacity: 0; } }
+```
+
+닫힘은 전환 없이 바로 사라진다(지금처럼 DOM에서 뺀다). 640px 이하(전체 너비)에서도 같은 전환이다.
+
+### 5.2 내보내기 (A-118)
+
+`features/exports/ExportPanel.tsx`를 다시 쓴다(파일·내보내는 이름 `ExportPanel`·props `scopeType`·`scopeId`는 그대로 — 부르는 곳은 `NoteHistoryPage` 하나). `NoteHistoryPage`는 이것을 화면 머리 `.actions`의 보조 묶음에 둔다(지금의 `<section className="panel"><h2>내보내기</h2>` 영역은 없어진다). 검토 전용 세션에서는 지금처럼 그리지 않는다.
+
+| 부분 | 정의 |
+|---|---|
+| 여는 버튼 | `IconButton` `label="내보내기"`(툴팁 겸 이름), 내려받기 아이콘, `aria-haspopup="dialog"` |
+| 창 | 네이티브 `<dialog class="modal" aria-label="내보내기">`를 `showModal()`로 연다 — 포커스 가두기·Esc·뒤 화면 비활성은 브라우저가 한다. 뒤는 가림색(`::backdrop`), 배경을 누르면 닫힘 |
+| 본문(`.modal-body`) | 체크박스 하나: `<label><input type="checkbox" /> 모든 개정본을 함께</label>`(= `include_history`, 기본 꺼짐). 다른 글 없음 |
+| 아래(`.modal-foot`) | 본문과 **1px 선·면 선**으로 나눔. 오른쪽 정렬, 12px 간격: 보조 `취소`(창 면과 같은 바탕색) → 주요 `저장`(`LoadingButton`) |
+| 키보드 | 열리면 체크박스에 포커스. Tab: 체크박스 → 취소 → 저장. Esc = 취소. 닫히면 여는 버튼으로 포커스 복귀(브라우저 기본) |
+
+**`저장` 흐름.**
+
+1. `POST /exports` `{scope_type, scope_id, include_attachments: true, include_history}` + 요청키 → `{id}`. 원본 첨부는 **항상** `true`(체크박스 없음).
+2. 1초마다 `GET /exports/{id}`(지금의 주기 그대로) — `SUCCEEDED`·`FAILED`까지. 그동안 `저장`은 로딩 버튼, `취소`는 누를 수 있다(누르면 묻기를 멈추고 창을 닫는다 — 서버 작업은 끝까지 간다).
+3. `SUCCEEDED` → `<a href="/api/v1/exports/{id}/download" download>`를 만들어 `click()`(같은 출처, 자동 내려받기) → 창 닫기 → `snackbar("저장되었습니다")`. `complete === false`면 글을 `저장되었습니다. 일부 항목은 빠졌습니다.`로(FR-016 "누락·제한 항목 명시" — 빠진 항목의 목록은 패키지 안에 있다).
+4. `FAILED` 또는 요청 실패 → 창 닫기 → `banner(…)`(`PERMISSION_REVOKED`는 "권한이 회수되어 만들지 못했습니다.", 그 밖은 "내보내기를 만들지 못했습니다."). 1단계의 422 필드 오류도 창에 고칠 입력이 없으므로 배너로 보낸다.
+
+없어지는 글: `내보내기`(h2), `원본 첨부 포함`, `이력 포함`, `내보내기 만들기`, `… · 준비됨`, `만드는 중…`, `패키지 내려받기`, `패키지 지문 sha256 …`. 패키지 지문은 화면에서 사라진다(감사기록과 패키지 안에는 남는다 — 9장 위험).
+
+### 5.3 `CommentThread` (A-111)
+
+`NoteHistoryPage.tsx`의 `Comments`를 `features/history/CommentThread.tsx`로 옮겨 다시 그린다. 끝점·요청은 그대로다(`GET·POST /notes/{id}/comments`, `POST /comments/{id}/revisions`·`/withdraw`, `GET /comments/{id}/revisions`). `CommentRow` 타입에 `created_at: string`만 더한다(응답에 이미 있다).
+
+| 부분 | 정의 |
+|---|---|
+| 구역 | `<section aria-label="의견">`, 제목 `의견` + `Hint`("확정 본문과 별도로 남습니다") |
+| 목록 | `<ol aria-label="의견 목록">`, **오래된 것 → 새것**(서버 순서 그대로), 항목 사이 16px, 상자·선 없음. 없으면 "아직 의견이 없습니다." |
+| 한 항목 | 왼쪽 32px 원 아바타(선·면색 면 + 글자색 14/600, `aria-hidden`) — 글자는 `author_name`의 앞 두 글자. 오른쪽 첫 줄: 이름(600) · 대상(`v2`, 노트 전체면 없음) · `<time dateTime={created_at} title={KST 절대 시각}>` 상대 시각 · `수정됨`(있을 때). 둘째 줄: 글(줄바꿈 유지). 셋째 줄: 작은 글자 버튼 `수정`·`이력`, 12px 띄우고 위험 글자 버튼 `철회`(내 의견이고 철회 전일 때만) |
+| 철회된 의견 | 글 자리에 보조 글자색 "철회된 의견". 동작은 `이력`만 |
+| 수정 | 그 항목 안에서 글이 입력칸으로 바뀜: `aria-label="의견 수정"` + `수정 저장`(`LoadingButton`) + `취소` |
+| 이력 | 그 항목 아래 `<ol aria-label="의견 이력">`(지금 그대로) |
+| 입력칸(맨 아래) | 내 아바타 + `<textarea aria-label="새 의견" placeholder="의견을 남겨 보세요" rows={2}>` + 아래 줄에 `대상 버전` 선택(작게)과 오른쪽 끝 주요 `의견 남기기`(`LoadingButton`, 글이 비면 비활성). 보낸 뒤 입력칸을 비우고 목록 끝으로 스크롤 |
+| 상대 시각 | `relativeTime(iso, now)`(순수 함수): 1분 미만 "방금", 60분 미만 "N분 전", 24시간 미만 "N시간 전", 7일 미만 "N일 전", 그 뒤는 `YYYY-MM-DD`(Asia/Seoul). 그릴 때 한 번 계산한다(타이머 없음) |
+| 키보드·낭독기 | 전부 네이티브 버튼·입력. 아바타는 숨기고 이름이 글로 있다. 시각은 `<time>`의 `title`로 절대 시각 |
+| 오류 | 4.2 규칙: 필드 오류는 입력칸 아래, 나머지는 배너 |
+
+버튼 이름 `의견 남기기`와 라벨 `새 의견`은 **그대로 둔다**(이름이 분명하고 `history.spec.ts`의 흐름이 유지된다). 제목 `의견 (확정 본문과 별도)`와 한 줄 글 형식(`이름 · 노트 전체: 글`)은 없어진다.
+
+## 6. T41 진행 순서 사이드바 (A-108, D-46)
+
+### 6.1 구조
+
+```
+PageShell  (main.tsx가 홈과 각 탭 화면을 감싼다 — Workspace.tsx는 그대로)
+├─ StepSidebar   <nav>  왼쪽 220px, sticky
+└─ .shell-body   화면(<main class="page">)
+```
+
+- `main.tsx`: `<Workspace w={ws} render={(h) => <PageShell>{screenFor(h)}</PageShell>} />`, 홈도 `<PageShell><HomePage … /></PageShell>`. 분할이면 칸마다 사이드바가 따로 있다.
+- 로그인·암호 재설정 화면에는 두지 않는다(로그인 전 한 폼 화면).
+- `StepSidebar`는 `.shell-body`의 DOM을 읽어 목록을 만든다. **화면은 속성만 단다**(6.2). 화면이 사이드바를 import하지 않는다.
+
+### 6.2 화면이 다는 속성 (규약 전부)
+
+| 속성 | 어디에 | 뜻 |
+|---|---|---|
+| `data-step="이름"` | 입력 화면의 단계 하나를 감싸는 요소(`<label>`·`<section>`·`<div>`) | 진행 단계. 순서 = DOM 순서. 번호가 붙는다 |
+| `data-required` | 단계 안의 `<input>`·`<textarea>`·`<select>` | 그 단계의 필수 입력. 값이 `trim()` 뒤 비어 있지 않으면 채운 것 |
+| `data-section="이름"` | 입력 없는 화면의 구역 요소 | 목차 항목. 번호 없음 |
+
+- 한 화면은 `data-step` **또는** `data-section` 한 가지만 쓴다. 둘 다 있으면 `data-step`만 읽는다.
+- 조건부로 그리는 단계(예: 첨부가 있을 때만)는 그려졌을 때만 목록에 있다.
+- 대화상자 안에는 달지 않는다.
+- `data-required`는 표시일 뿐 검사가 아니다. 제출 검사는 지금처럼 서버가 한다(규칙 3). 네이티브 `required`를 쓰지 않는 이유: `<form>` 안에서 브라우저 검사가 켜져 동작이 바뀐다.
+
+### 6.3 `StepSidebar` 동작
+
+| 항목 | 정의 |
+|---|---|
+| 목록 만들기 | `.shell-body`를 `MutationObserver`(자식 변화, `data-step`·`data-section`·`data-required` 속성)로 보고 다시 읽는다 |
+| 현재 강조 | ① 포커스가 어떤 단계 안에 있으면 그 단계(`focusin`) ② 아니면 보이는 영역 위쪽에 걸린 첫 단계·구역(`IntersectionObserver`, `rootMargin: "0px 0px -60% 0px"`, root 없음 — 창 스크롤과 분할 칸 스크롤 모두에서 동작) |
+| 완료 체크 | 단계에 `[data-required]`가 하나 이상 있고 **전부** 채워졌으면 완료. 순서와 무관하고, 포커스와도 무관하다. `input`·`change`·`focusin`·`focusout`·목록 다시 읽기 때 다시 계산. 필수 입력이 없는 단계는 번호 그대로 |
+| 누르기 | 그 단계·구역으로 `scrollIntoView({ block: "start" })`. 단계면 그 안의 첫 입력에 포커스, 구역이면 구역 요소(`tabindex="-1"`)에 포커스 |
+| 접기 | 사이드바 오른쪽 위 아이콘 버튼. 접으면 48px 띠에 아이콘(번호·체크)만. 상태는 `localStorage` `eln:sidebar-collapsed`(모든 화면 공통) |
+| 좁은 칸 | `.shell { container-type: inline-size }`, `@container (max-width: 767px)`에서 본문 **위** 가로 띠로(같은 `<nav>`, 가로 스크롤, 높이 44px, 현재 항목을 `scrollIntoView({ inline: "nearest" })`). 분할 칸과 휴대폰이 같은 규칙으로 접힌다. 띠에서는 접기 버튼을 숨긴다 |
+| 붙박이 | `position: sticky; top: var(--header-h, 0px)`, `max-height: calc(100vh - var(--header-h, 0px))`, 넘치면 안에서 스크롤. `--header-h`는 `TopBar`가 `ResizeObserver`로 `<html>`에 적는다(홈은 0). 분할 칸은 칸이 스크롤하므로 `top: 0` |
+| 모양 | 바탕색 면 + 오른쪽 1px 선·면 선(띠일 때는 아래 선). 떠 있는 카드가 아니다. 단계 아이콘은 24px 원: 보통 = 1px 입력 테두리색 + 번호, 현재 = 포인트 채움 + 흰 번호, 완료 = 포인트 원 안의 체크. 현재 항목은 글자 600 + 왼쪽 2px 포인트 막대 + 포인트 옅은 면(색만으로 알리지 않는다) |
+| 접근성 | `<nav aria-label="진행 순서">` + `<ol>`(단계) / `<nav aria-label="이 화면의 구역">` + `<ul>`(구역). 항목은 `<button type="button">`(해시 주소를 쓰는 앱이라 `<a href="#…">`를 쓰지 않는다). 현재 항목 `aria-current="step"`(구역은 `"true"`), 완료 항목 이름 끝에 숨긴 글 "완료". 접기 버튼 `aria-expanded`·`aria-controls`, 이름 `사이드바 접기`/`사이드바 펴기`. 접힌 띠의 아이콘 버튼은 `aria-label`로 단계 이름을 가진다 |
+| 목록이 빈 화면 | `<nav>`는 그리되 목록 없이 `사용 방법` 버튼(T42)만 |
+
+`steps.ts`(순수 함수, vitest): `isDone(values: string[]): boolean`(하나 이상이고 전부 `trim()` 뒤 비어 있지 않음), `currentIndex(focused: number | null, spied: number | null): number | null`(포커스 우선).
+
+`shortcut:` React가 입력 이벤트 없이 값을 바꾼 경우(서버 최신본 다시 열기 등)는 다음 `input`·포커스 이동 때 체크가 맞춰진다. 어긋난다는 말이 나오면 그 화면이 `shell-body`에 `change` 이벤트를 한 번 보낸다.
+
+### 6.4 `TopBar`
+
+머리줄 높이를 `--header-h`로 적는 `ResizeObserver` 하나만 더한다. 다른 변경 없음.
+
+### 6.5 화면별 목록
+
+★ = `data-required`. 순서는 지금의 DOM 순서이고, 구현 때 DOM이 이 표와 다르면 **DOM이 이긴다**(13장에 적는다). 괄호의 조건부 항목은 그려졌을 때만 있다.
+
+**입력 화면 — `data-step`**
+
+| 화면 | 파일 | 단계 |
+|---|---|---|
+| 보고서 편집 `#/reports/{id}` | `daily-notes/NoteCard.tsx`, `reports/IncludedExperiments.tsx` | 제목(★ 제목) → 결과 상태 → 포함한 실험 → 결과 요약(★ 결과 요약) → 본문 → (첨부) → 제출(머리의 `.actions`). 잠긴 보고서(`LockedCard`)는 단계 없이 `data-section="보고서"` 하나 |
+| 실험 `#/experiments/{id}` | `experiments/ExperimentDetailPage.tsx`, `ResultTable.tsx`, `AttachmentsArea.tsx` | 제목 → 목적 → 방법 및 조건 → 고찰 및 결론 → 배합 → 결과 데이터 → 첨부 → 제출(초안일 때). 필수 없음(FR-030 빈칸 허용) — 체크 표시가 생기지 않는다 |
+| 실험·원료 `#/catalog` | `catalog/CatalogPage.tsx`, `experiments/ExperimentsPanel.tsx`, `assets/AssetsPanel.tsx` | 실험 찾기 → 새 실험(★ 프로젝트) → 등록 구역들(`CatalogPage`의 `title`마다 하나) → 원본 파일 |
+| 배합표 `#/formulations` | `formulation-table/FormulationTablePage.tsx` | 프로젝트·배합표 고르기 → (새 배합표: ★ 이름 ★ 표 약어) → 배합 구성 → 기존 시트 붙여넣기 |
+| 측정 결과 비교 `#/analytics` | `analytics/ComparisonPage.tsx` | 저장한 표(★ 표 이름) → 배합 → 항목 → 비교 표 → (뺀 행) |
+| 템플릿 `#/templates` | `templates/TemplatesPage.tsx`, `measurements/MeasurementTemplatesPanel.tsx` | 템플릿 목록 → 새 템플릿(★ 새 템플릿 이름) → (새 버전 편집) → 측정 항목(★ 새 측정 항목 이름) → 측정 템플릿(★ 새 측정 템플릿 이름) |
+| 프로젝트 `#/projects` | `projects/ProjectsPage.tsx` | 프로젝트 목록 → 새 프로젝트(★ 프로젝트 코드 ★ 프로젝트 이름) → (프로젝트 상세) → (담당 인계: ★ 인계 사유) |
+| 사용자·권한 `#/permissions` | `permissions/PermissionsPage.tsx` | 사용자 목록 → (역할 변경: ★ 사유) → 계정 추가(★ 로그인명 ★ 표시명) |
+| 검토하기 `#/reviews` | `reviews/ReviewInbox.tsx` | 검토 요청 목록 → (검토 대상) → (결정). 필수 없음(승인은 사유가 필요 없다) |
+
+**입력 없는 화면 — `data-section`**
+
+| 화면 | 파일 | 구역 |
+|---|---|---|
+| 홈 `#/` | `home/HomePage.tsx`, `RecentNotifications.tsx` | 화면 바로가기 · 최근 알림 |
+| 보고서 목록 `#/daily` | `reports/ReportsPage.tsx` | 찾기 · 보고서 목록 |
+| 노트 찾기 `#/search` | `search/SearchPage.tsx` | 검색 조건 · (검색 결과) |
+| 알림 `#/notifications` | `notifications/NotificationsPage.tsx` | 알림 목록 · 알림 설정 |
+| 변경 이력 `#/audit` | `history/AuditPage.tsx` | 감사 범위 · 기록 |
+| 서버·백업 `#/operations` | `operations/OperationsPage.tsx` | 상태 · 백업 실행 · 대기·실패 작업 |
+| 노트 열람 `#/notes/{id}` | `history/NoteHistoryPage.tsx`, `CommentThread.tsx` | 개정본 목록 · (새 노트 만들기) · (선택한 개정본) · (버전 비교) · 의견 |
+| 검토 전용 막힘 화면 등 글 한 줄 화면 | `main.tsx` | 없음(사이드바에는 `사용 방법`만) |
+
+## 7. T42 사용 방법 코치마크 (A-114, D-47)
+
+### 7.1 규약
+
+화면은 설명할 요소에 `data-coach="설명 글"`만 단다. 순서 = DOM 순서. 화면마다 3~6개, **작은 요소**(버튼·제목·입력칸 라벨)에 단다(큰 표 전체에 달면 원이 화면을 덮는다). `StepSidebar` 자신도 하나를 가진다(`data-coach="이 화면의 진행 순서입니다. 누르면 그 자리로 갑니다."`) — 그래서 대상이 0개인 화면이 없다.
+
+### 7.2 `사용 방법` 버튼
+
+`StepSidebar`의 맨 아래에 보조 버튼 `사용 방법`(접힌 띠·가로 띠에서는 물음표 아이콘 버튼, `aria-label="사용 방법"`). 사이드바가 모든 화면에 있으므로 버튼도 모든 화면에 있다. 누르면 **그 칸**(`PageShell`) 안의 대상만으로 코치마크를 시작한다.
+
+### 7.3 `CoachMarks`
+
+| 항목 | 정의 |
+|---|---|
+| props | `root: HTMLElement`(대상을 찾을 범위), `onClose: () => void` |
+| 대상 | 시작할 때 `root.querySelectorAll("[data-coach]")` 중 보이는 것(`getClientRects().length > 0`)만. 진행 중 사라진 대상은 건너뛴다 |
+| 틀 | 네이티브 `<dialog class="coach" aria-label="사용 방법">`를 `showModal()` — 화면 전체를 덮는 투명한 창이다(`inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; border: 0; padding: 0`). 포커스 가두기·Esc·뒤 화면 비활성은 브라우저가 한다 |
+| 원형 강조 | 창의 배경이 `radial-gradient(circle at {x}px {y}px, transparent {r}px, var(--c-shade) {r + 1}px)`. 가운데 = 대상의 중심, `r` = 대상 사각형 대각선의 절반 + 8px(최대 `40vmin`). 대상 요소 자체는 **건드리지 않는다**(스타일·클래스·z-index 변경 없음) — 구멍으로 그대로 보인다. `::backdrop`은 투명 |
+| 위치 맞추기 | 단계가 바뀌면 대상을 `scrollIntoView({ block: "center" })` 한 뒤 좌표를 읽는다. `scroll`·`resize` 때 `requestAnimationFrame`으로 다시 읽는다 |
+| 설명 글 | 바탕색 면 + 1px 입력 테두리색 + 6px의 작은 글 상자, `@floating-ui/dom` `computePosition`(`offset`·`flip`·`shift`)으로 대상 옆에 둔다. `aria-live="polite"` |
+| 조작 | 화면 **오른쪽 아래**(`position: fixed; right: 24px; bottom: 24px`)에 `.group`: 글자 버튼 `닫기` · `2 / 5` · 보조 `이전`(첫 단계에서 비활성) · 주요 `다음`(마지막 단계에서는 `마침`) |
+| 키보드 | 열리면 `다음`에 포커스. `→`/`←` = 다음/이전, **Esc** = 닫기, Tab은 세 버튼 안에서 돈다. 닫히면 `사용 방법` 버튼으로 포커스 복귀 |
+| 움직임 | 원이 옮겨 갈 때 전환 없음(바로 옮긴다) — 동작 줄이기 설정과 무관하게 같다 |
+| 어두운 부분 누르기 | 아무 일도 하지 않는다(실수로 닫히지 않게) |
+| 낭독기 | 창 이름 "사용 방법", 단계가 바뀔 때마다 설명 글과 "2 / 5"를 읽는다 |
+
+화면별 `data-coach` 글은 T42 구현자가 화면을 보며 쓴다(한 글 40자 이내, 무엇을 하는 곳인지 한 문장). 글 목록은 구현 뒤 13장에 표로 남긴다.
+
+## 8. 시험 계획 (AT-149 ~ AT-167, 마지막 사용 AT-148)
+
+합성 데이터만 쓴다. **아직 실행하지 않았다.** 인수 시험 문서에는 상태 `미실행`으로 올린다. 전용 FR이 없어 NFR-006(오류 안내·키보드 이동·상태의 글자 표시·색만으로 표현하지 않음)과 닿는 기능의 FR에 건다.
+
+| AT | 작업 | 요구사항 | 이름 | 확인 내용 | 어디서 |
+|---|---|---|---|---|---|
+| AT-149 | T38 | NFR-006 | 5색 토큰과 대비 (A-115) | WCAG 대비 계산 함수로: 보조 글자색이 바탕·선·면 위에서 4.5:1 이상, 입력 테두리색이 바탕 위 3:1 이상, 흰 글자가 포인트·위험·글자색 위 4.5:1 이상, 포인트·위험 글자가 각자의 옅은 면 위 4.5:1 이상(3.2 표 값과 ±0.05). `styles.css`를 읽어: `:root`의 색 변수가 3.1의 11개뿐, `box-shadow`·`--shadow`·옛 변수 이름 0건, `#rrggbb` 값은 5색뿐(T37 표 칸 색 블록은 표시 주석 사이로 제외). `src/**/*.tsx`에 hex 색 0건 | vitest `src/design/tokens.test.ts` |
+| AT-150 | T38 | NFR-006 | 플랫 화면 (A-107) | 홈·보고서 편집·실험·검토함·운영 화면에서: `body` 배경 `rgb(255, 255, 255)`, 머리줄·버튼·입력·`.panel`·`.note-card`·런처 타일·창의 계산된 `box-shadow`가 `none`, `.panel`의 `border-radius` 0·배경 투명·위 선 있음, 포커스한 버튼에 2px 외곽선 | e2e `flat-design.spec.ts` |
+| AT-151 | T38 | NFR-006 | 버튼 위계와 간격 (A-109·A-110) | 보고서 편집: 보이는 `.primary` 버튼이 `제출` 하나이고 화면 머리 `.actions`의 맨 오른쪽, `폐기`는 다른 `.group`, 같은 묶음 버튼 사이 12px·묶음 사이 24px(사각형 좌표로). 노트 열람: 복사 4개가 한 `.group`의 테두리 버튼(배경 흰색·테두리 1px). 실험: 주요 버튼 이름이 `제출`, 폐기 확인의 마지막 버튼이 위험 채움. 위계별 계산된 배경·테두리·글자색이 3.5 표와 같음 | e2e `flat-design.spec.ts`; 이름이 바뀐 버튼을 쓰는 `experiment-page.spec.ts`·`note-copy.spec.ts`·`autosave.spec.ts`·`report-page.spec.ts` 갱신 |
+| AT-152 | T38 | NFR-006 | 휴대폰에서 버튼이 꺾이지 않는다 (A-109) | 375px 노트 열람: 복사 버튼 4개가 각각 한 줄 글자(높이 44px 이상 48px 이하, `white-space: nowrap`)이고 줄이 꺾여 화면 안에 있음. 320px·200% 확대에서 가로 스크롤 없음(기존 `reflow.spec.ts` 통과) | e2e `flat-design.spec.ts`, `reflow.spec.ts` |
+| AT-153 | T38 | NFR-006 | 설명 툴팁 (A-110) | 노트 열람에서 "링크를 받아도 권한이 생기지 않습니다."가 평소에는 보이지 않음 → `설명` 버튼에 Tab으로 포커스하면 `role="tooltip"`으로 보임 → Esc로 닫히고 포커스는 그대로 → hover로도 보임. 버튼의 접근 가능한 설명이 그 글. 375px에서 툴팁이 화면 안 | e2e `flat-design.spec.ts` |
+| AT-154 | T39 | NFR-006 | 오류 분류 (A-112) | `isFieldError`·`showError` 단위: 400·422 + `fields` 있음 → 글을 돌려주고 배너 없음. 422 `fields` 없음, 401, 403, 404, 409, 500, `TypeError`(네트워크), 보통 `Error` → `""`를 돌려주고 배너에 글(네트워크는 "서버에 연결하지 못했습니다.") | vitest `features/feedback/feedback.test.ts` |
+| AT-155 | T39 | NFR-006 | 오류 배너와 새로고침 (A-112) | `route`로 의견 저장을 500으로 → 화면 맨 위 `role="alert"`에 글 + `새로고침`·닫기 버튼, 입력칸 옆에는 오류 글 없음 → `새로고침` → 페이지가 다시 읽히고 열려 있던 탭 2개가 그대로. 422 + `fields`(프로젝트 생성의 중복 코드) → 배너 없음, 폼 옆에 글, 입력값 유지. 닫기 → 배너 사라짐. 저장 안 된 입력이 있는 탭에서 `새로고침` → 확인 창, 취소하면 그대로. 로그인 화면의 틀린 암호는 배너가 아니라 폼 옆 | e2e `feedback.spec.ts`; `getByRole("alert")`를 쓰는 9개 파일(`assets`·`catalog`·`experiment-results`·`formulation-drop`·`home-launcher`·`login`·`permissions`·`password-reset`·`report-page`) 회귀·갱신 |
+| AT-156 | T39 | NFR-006, NFR-004 | 로딩 버튼 (A-116) | `route`로 응답을 1초 늦춤 → `의견 남기기`를 누르면 버튼이 `disabled`·`aria-busy="true"`·회전 표시, 너비 불변 → 그동안 두 번 더 눌러도 `POST`는 1번 → 응답 뒤 원래대로. 보고서 `제출`·검토 `승인`·`반려`·내보내기 `저장`도 같음. 실패(500)해도 버튼이 풀림 | e2e `feedback.spec.ts` |
+| AT-157 | T39 | FR-011, NFR-006 | 완료 화면 (A-113) | 보고서 제출 → `[보고서 제출]을 완료했어요 !`가 `role="status"`로 보임 → 2.5초 뒤에도 보이고 3.5초 뒤에는 없음. 검토 승인 → `[검토 승인]을 완료했어요 !`, 반려 → `[검토 반려]를 완료했어요 !`. 보이는 중 아무 키 → 바로 닫힘. `reducedMotion: "reduce"`에서 계산된 `animation-name`이 `none`이고 글은 보임. 실험 제출에는 뜨지 않음. 기존 `검토 결과` 글("승인했습니다.")은 그대로 | e2e `feedback.spec.ts`, `review.spec.ts`·`mobile-review.spec.ts` 회귀 |
+| AT-158 | T40 | FR-027, NFR-006 | 런처 확대 전환 (A-117) | `모든 화면` 버튼 → 팝오버의 계산된 `animation-name`이 `zoom-in`·150ms, 끝난 뒤 `transform`이 없음(`none`). `reducedMotion: "reduce"`에서는 `animation-name: none`. 키보드(Enter·Esc·Tab 순서)와 흐린 타일 안내는 그대로(`home-launcher.spec.ts` 통과) | e2e `home-launcher.spec.ts` |
+| AT-159 | T40 | FR-016, NFR-006 | 내보내기 창 (A-118) | 노트 열람에 `내보내기` 글·`원본 첨부 포함`·`이력 포함`·`내보내기 만들기`가 없음, `내보내기` 아이콘 버튼 하나 → 누르면 `dialog` 열림, 포커스가 체크박스 `모든 개정본을 함께`, 아래 줄 위에 1px 선, `취소`(배경 흰색)·`저장`(배경 포인트색) → 체크 → `저장` → 로딩 버튼 → `POST /exports` 본문이 `include_attachments: true, include_history: true` → 내려받기 이벤트 발생(파일 이름 확인) → 창 닫힘 → 스낵바 `저장되었습니다` → 포커스가 아이콘 버튼. 체크하지 않으면 `include_history: false`·`include_attachments: true`. 검토 전용 세션에는 버튼 없음 | e2e `exports.spec.ts`(다시 씀) |
+| AT-160 | T40 | FR-016, NFR-006 | 내보내기 실패·취소 (A-118) | `route`로 작업 상태를 `FAILED`(`PERMISSION_REVOKED`)로 → 창 닫힘 + 오류 배너 "권한이 회수되어 만들지 못했습니다.", 내려받기 없음. 만드는 중 `취소` → 창 닫힘, 그 뒤 상태 요청 없음, 내려받기 없음. Esc = 취소. `complete: false`면 스낵바가 `저장되었습니다. 일부 항목은 빠졌습니다.` | e2e `exports.spec.ts` |
+| AT-161 | T40 | FR-012, NFR-006 | 의견 스레드 (A-111) | 단위: `relativeTime`의 경계(59초 "방금", 1분, 59분, 1시간, 23시간, 1일, 6일, 7일 → 날짜). e2e: 두 사람이 의견 3개 → `의견 목록`이 오래된 것부터, 항목마다 아바타(이름 앞 두 글자, `aria-hidden`)·이름·`<time>`(상대 시각 + `title`)·글, 대상 버전이 있으면 `v1` → 내 의견에만 `수정`·`철회` → 수정하면 `수정됨` → `이력`에 두 판 → 철회하면 "철회된 의견"이고 `이력`만 → 맨 아래 `새 의견`에 쓰고 `의견 남기기` → 목록 끝에 추가·입력칸 비움. 남의 의견에는 `수정`·`철회` 없음. 검토 전용 세션에서도 의견 남기기 가능(기존 규칙) | vitest `features/history/relativeTime.test.ts`, e2e `history.spec.ts`(갱신), `mobile-review.spec.ts` 회귀 |
+| AT-162 | T41 | NFR-006 | 단계 판정 (A-108) | `isDone`: `[]` → 거짓, `["a"]` → 참, `["a", " "]` → 거짓, `["a", "b"]` → 참. `currentIndex`: 포커스가 있으면 포커스, 없으면 스크롤 위치, 둘 다 없으면 `null` | vitest `features/sidebar/steps.test.ts` |
+| AT-163 | T41 | NFR-006 | 진행 순서 사이드바 (A-108) | 보고서 편집(1280px): 왼쪽에 `nav` "진행 순서", 단계가 6.5 표 순서 → `결과 요약`에 포커스 → 그 항목만 `aria-current="step"` → 제목은 비운 채 결과 요약을 채움 → `결과 요약` 항목이 완료(이름에 "완료", 체크 아이콘), `제목`은 번호 그대로(순서 무관) → 제목을 채우면 완료, 지우면 다시 번호 → 사이드바의 `본문`을 누르면 본문이 보이는 영역 위로 오고 포커스가 편집기 → 스크롤해도 사이드바는 화면에 붙어 있음 → 접기 버튼 → 폭 48px·아이콘만, `aria-expanded="false"` → 다른 화면으로 가도, 새로 고쳐도 접힌 채 → 펴기. 사이드바 전체를 키보드로 조작. 필수 없는 실험 화면에는 체크가 생기지 않음 | e2e `step-sidebar.spec.ts` |
+| AT-164 | T41 | NFR-006 | 구역 목차와 모든 화면 (A-108) | 서버·백업 화면: `nav` "이 화면의 구역"에 6.5의 구역 → `대기·실패 작업`을 누르면 그 구역으로 스크롤·`aria-current` → 맨 위로 스크롤하면 첫 구역이 현재. 런처의 모든 화면 + 홈 + 보고서 편집 + 실험 + 노트 열람을 돌며 사이드바 `nav`가 하나씩 있고 6.5 표의 첫 항목이 있음. 로그인 화면에는 없음 | e2e `step-sidebar.spec.ts` |
+| AT-165 | T41 | FR-033, NFR-006 | 좁은 칸에서는 띠 (A-108) | 1280px에서 좌우 분할 → 두 칸 모두 사이드바가 본문 **위** 가로 띠(높이 44px, 띠의 아래가 본문의 위보다 위), 접기 버튼 없음 → 분할을 풀면 왼쪽 사이드바로. 375px: 띠, 가로 스크롤은 띠 안에서만(문서 가로 넘침 없음), 포커스한 단계가 띠 안에서 보이게 스크롤됨. 320px `reflow.spec.ts`·`workspace-tabs.spec.ts`·`home-launcher.spec.ts`(홈 격자) 통과 | e2e `step-sidebar.spec.ts` + 회귀 3개 |
+| AT-166 | T42 | NFR-006 | 사용 방법 코치마크 (A-114) | 보고서 편집에서 `사용 방법` → `dialog` "사용 방법" 열림, 포커스가 `다음`, 화면 오른쪽 아래에 `닫기`·`1 / n`·`이전`(비활성)·`다음` → 첫 대상의 중심 픽셀은 가려지지 않고(창 배경의 `radial-gradient` 중심·반지름이 대상 사각형과 맞음) 대상의 `class`·`style`이 시작 전과 같음 → `다음`·`→` → 설명 글과 `2 / n`이 바뀌고 화면 밖 대상은 가운데로 스크롤됨 → `←` → 이전 → 마지막 단계에서 버튼이 `마침` → 누르면 닫히고 포커스가 `사용 방법`. 도중 Esc·`닫기`로도 닫힘. 어두운 부분을 눌러도 닫히지 않고 뒤 화면 버튼이 눌리지 않음 | e2e `coach-marks.spec.ts` |
+| AT-167 | T42 | NFR-006 | 모든 화면의 사용 방법 (A-114) | 런처의 모든 화면 + 홈 + 보고서 편집 + 실험 + 노트 열람에 `사용 방법` 버튼이 있고, 시작하면 단계가 1개 이상·끝까지 `다음`으로 갈 수 있음(보이지 않는 대상은 건너뜀). 분할 화면에서는 누른 칸의 대상만 돈다. 375px(띠)에서도 버튼이 있고 조작 버튼이 화면 안. `reducedMotion: "reduce"`에서도 같은 동작 | e2e `coach-marks.spec.ts` |
+
+추적표: `NFR-006 → T38~T42 → AT-149~AT-167`, `FR-011 → T39 → AT-157`, `FR-012 → T40 → AT-161`, `FR-016 → T40 → AT-159·AT-160`, `FR-027 → T40 → AT-158`, `FR-033 → T41 → AT-165`, `NFR-004 → T39 → AT-156`(같은 요청이 한 번만). 실행: `cd frontend && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e`, 그리고 `git diff --stat backend/`가 비어 있음. 실행하지 않은 시험을 통과했다고 적지 않는다.
+
+## 9. 위험 요소
+
+| 위험 | 대응 |
+|---|---|
+| **e2e가 넓게 깨진다**(전체 88건이 글자·역할·위치로 화면을 찾는다) | 작업마다 깨지는 범위가 다르다 — T38: 이름이 바뀐 버튼, T39: `getByRole("alert")` 19곳·완료 화면 3초, T40: `exports.spec.ts`·`history.spec.ts`, T41: 폭이 220px 줄어 생기는 배치 단정. 각 작업은 전체 e2e 통과가 끝이다. 이름·라벨은 꼭 필요한 곳만 바꾼다(3.7·5.3) |
+| **완료 화면이 3초 동안 누름을 막는다** | 아무 곳이나 누르면 바로 닫힌다. e2e는 다음 동작이 저절로 기다리지만(최대 3초) 느려지면 시험이 화면을 한 번 눌러 닫는다 |
+| **`새로고침`이 저장 안 된 입력을 지운다** | 필드 오류는 배너로 보내지 않는다(4.2). 저장 안 된 입력이 있으면 확인 창(4.3). 보고서 초안은 복구 안내로 되살아난다. 그 밖의 폼은 확인 창이 유일한 보호다 |
+| **배너가 머리줄을 가린다** | 닫기 버튼. 오류가 없으면 아무것도 없다 |
+| **패키지 지문·제한 항목이 화면에서 사라진다**(A-118 "글자를 모두 없앤다") | 지문은 서버 기록과 패키지 안에 남는다. 빠진 항목이 있으면 스낵바가 한 문장으로 알린다(5.2). 화면에서 지문을 봐야 한다는 요구가 나오면 창 본문에 한 줄 |
+| **원본 첨부 항상 포함으로 패키지가 커진다** | 책임자 결정(A-118). 만드는 동안 `취소`로 창을 닫을 수 있다. 용량 문제는 운영에서 관찰 |
+| **입력 테두리 대비가 선·면 위에서 3.37:1**(여유가 작다) | 입력칸은 바탕색 위에만 둔다(4.19:1). AT-149가 고정 |
+| **상태 색이 둘로 줄어 성공·정보, 경고·오류가 같은 색** | 모든 상태에 글자가 있다(NFR-006). 연결 신호의 주의는 빈 원으로 모양을 달리한다(3.1) |
+| **사이드바가 본문 폭을 줄인다**(넓은 표: 배합표·비교 표·결과 표) | 접기 버튼(48px), 접힘 상태 기억. 표는 지금처럼 가로 스크롤 |
+| **`color-mix`·컨테이너 쿼리·`<dialog>`** | 확인한 환경은 Chromium뿐이다(옛 `DESIGN.md`와 같다). 셋 다 현행 Chrome·Edge·Safari·Firefox에 있으나 이 저장소에서 Chromium 밖은 시험하지 않는다 |
+| **분할 칸의 `zoom`(칸별 배율)과 컨테이너 너비·코치마크 좌표** | 구현 때 배율 60%·150%에서 띠 전환과 원 위치를 확인해 13장에 적는다. 어긋나면 코치마크는 배율이 100%가 아닌 칸에서 좌표에 배율을 곱한다 |
+| **숨은 탭**(문서 밖에 떼어 둔 화면)의 사이드바 관찰자 | 떼어 둔 동안에는 스크롤·포커스 이벤트가 없어 일하지 않는다. 다시 붙을 때 목록을 한 번 다시 읽는다 |
+| **이 명세가 확인하지 못한 것** | ① 손으로 한 대비 계산(AT-149로 확인) ② `Hint` 툴팁의 320px 가장자리 ③ `showModal()`한 투명 `<dialog>` 뒤의 대상이 스크롤될 때 좌표 갱신 ④ 프로그램이 만든 `<a download>` 클릭을 Playwright가 내려받기 이벤트로 받는지 ⑤ 6.5의 단계 이름과 실제 DOM 순서(파일을 훑어 적었다). 각 작업 첫 단계에서 확인해 13장에 적는다 |
+
+## 10. 문서 갱신 목록
+
+### 10.1 이 명세와 함께(구현 전) 넣을 것
+
+아래 세 블록은 **그대로 붙여 넣을 문장**이다. (이 명세를 쓴 작업은 파일 전체 덮어쓰기 도구만 있어, 긴 확정 기록 파일을 통째로 다시 쓰다 훼손할 위험을 피하려고 직접 고치지 않았다.) 세 문서의 머리 `갱신:` 날짜도 2026-11-17로 바꾼다.
+
+**(가) `docs/decisions/decision-log.md` §1 확정 결정 표 끝(A-106 다음)**
+
+```markdown
+| A-107 | 확정(2026-11-17) | **뉴모피즘(Porcelain Spot Plate, 2026-10-29 확정 디자인 시스템)을 폐기하고 플랫 디자인으로 바꾼다.** `DESIGN.md`를 플랫 기준으로 다시 쓰고(다른 프로젝트 재사용 가능) 프론트엔드 전체에 적용한다 | 이 결정이 Porcelain Spot Plate 디자인 시스템(`DESIGN.md` 2026-10-29판)을 **대체**한다. 그림자·돌출 면·우물 규칙은 모두 없어진다. T38, 구현 모델 D-43, [T38~T42 명세](../design/t38-t42-flat-ux-spec.md) 3장. 화면 구조(A-44 홈 런처, A-96 탭)는 그대로 |
+| A-108 | 확정(2026-11-17) | **모든 화면에 왼쪽 고정 사이드바.** 입력 화면은 진행 단계 목록 — 포커스한 입력칸의 단계가 강조되고, 포커스와 무관하게 단계의 필수 글자 입력을 다 채우면 그 단계 아이콘이 체크로 바뀐다(순서대로 하지 않아도 됨). 입력 없는 화면(홈·알림·변경 이력·운영·검색·목록)은 구역 목차 — 누르면 그 구역으로 스크롤, 스크롤하면 강조가 따라간다. 사이드바 오른쪽 위 아이콘 버튼으로 접고 편다. 칸이 좁으면(분할 칸, 휴대폰 767px 이하) 본문 위 단계 띠로 접힌다 | T41, 구현 모델 D-46. 서버 변경 없음. 입력칸의 순서는 바꾸지 않는다(단계 순서 = 지금의 화면 순서) |
+| A-109 | 확정(2026-11-17) | **버튼 배치.** 화면의 주 동작(제출·저장) 하나만 채운 버튼으로 화면 머리 오른쪽 끝에 둔다. 보조 동작(노트 화면의 복사 4개 등)은 테두리 버튼 묶음으로, 파괴 동작(철회·삭제·폐기)은 떼어 둔다. 버튼 사이 12px, 묶음 사이 24px. 휴대폰에서 버튼 글자가 한 글자씩 꺾이지 않게 한다(버튼은 한 줄, 줄이 꺾임) | T38, D-43. `⋯` 메뉴는 만들지 않았다(묶음으로 충분) |
+| A-110 | 확정(2026-11-17) | **버튼 위계를 눈에 보이게**(주요 채움 / 보조 테두리 / 글자 / 위험) 하고, 설명 글이 길면 **툴팁으로 옮긴다**(예: "링크를 받아도 권한이 생기지 않습니다.") | T38, D-43. 툴팁은 hover·키보드 포커스·터치로 열리고 낭독기에는 설명으로 읽힌다 |
+| A-111 | 확정(2026-11-17) | **노트 의견을 SNS 댓글 모양으로**: 이니셜 원, 이름, 상대 시각, 글, 작은 글자 동작, 맨 아래 입력칸, 오래된 것 → 새것 순 | T40, D-45. 의견 끝점·수정 이력·철회 규칙(FR-012)은 그대로. 답글·좋아요는 없다 |
+| A-112 | 확정(2026-11-17) | **오류는 화면 위 배너와 `새로고침` 버튼으로 알린다** | T39, D-44(정확한 규칙: 입력칸에 묶인 검증 오류는 입력칸 옆에 그대로 두고, 그 밖의 오류 — 연결 실패·서버 오류·권한·없음·충돌 — 가 배너로 간다). 새로 고쳐도 탭은 `sessionStorage`로 유지(A-98) |
+| A-113 | 확정(2026-11-17) | **작성·검토를 마치면 완료 화면을 약 3초 보인다**(`[보고서 제출]을 완료했어요 !`). 동작 줄이기 설정에서는 움직임 없이 글자만 보인다 | T39, D-44. 대상은 보고서 제출·검토 승인·검토 반려 세 곳 |
+| A-114 | 확정(2026-11-17) | **모든 화면에 `사용 방법` 버튼** → 코치마크: 안내할 요소는 그대로 두고 주변을 어둡게, 강조 모양은 **원**, 진행 중에는 화면 오른쪽 아래에 `이전`·`다음` 버튼(Esc와 닫기 버튼으로 나감) | T42, D-47. 화면은 요소에 `data-coach` 속성만 단다. 자동 시작·진행 기록 저장은 없다 |
+| A-115 | 확정(2026-11-17) | **색에 이름을 붙이고 5색만 쓴다**: 바탕색 #ffffff, 글자색 #1d2530, 선·면색(연회색), 포인트색 #1f5fb0, 위험색 #a8322a. 보조 글자·입력 테두리·옅은 면은 이 5색의 불투명도·섞기로만 만든다(새 색상 없음, WCAG 대비 확인). 성공 초록 → 포인트색, 경고 주황 → 위험색 또는 포인트색. 보고서 본문 표 칸 색(T37, A-106)은 사용자 콘텐츠라 제외 | T38, D-43(선·면색 값 #e3e7ea와 파생색 비율). 상태는 색이 아니라 글자·모양으로 구분한다(NFR-006) |
+| A-116 | 확정(2026-11-17) | **완료 버튼**(작성·저장·제출, 의견 남기기, 승인·반려, 내보내기 저장)은 저장이 끝날 때까지 **로딩 버튼**(회전 표시, 누를 수 없음) | T39, D-44. 같은 요청이 두 번 가지 않는다 |
+| A-117 | 확정(2026-11-17) | 머리줄의 `모든 화면` 아이콘을 누르면 팝오버가 **확대(scale-up) 전환**으로 열린다. 동작 줄이기 설정에서는 전환 없음 | T40, D-45. A-44의 팝오버 내용·키보드 동작은 그대로 |
+| A-118 | 확정(2026-11-17) | **내보내기 영역의 글자를 모두 없애고 내려받기 아이콘 버튼 하나로.** 누르면 창이 열리고 체크박스 `모든 개정본을 함께` 하나만 있다. **원본 첨부는 항상 포함**(선택 없음). 창 아래에 옅은 선으로 나눈 `취소`(창과 같은 바탕색)·`저장`(포인트색 채움). `저장` → 로딩 버튼 → 내보내기 만들기 → 끝나면 자동 내려받기 → 스낵바 `저장되었습니다`. 실패는 오류 배너 | T40, D-45. 서버 끝점·패키지 내용은 그대로(`include_attachments`를 늘 `true`로 보낸다). 화면의 패키지 지문 표시는 없어진다 |
+```
+
+**(나) `docs/decisions/decision-log.md` §2 설계 제안 표 끝(D-42 다음)**
+
+```markdown
+| D-43 | T38(A-107·A-109·A-110·A-115) 구현 모델(2026-11-17): ① 디자인 시스템 이름 `Flat Five` ② 선·면색 = **#e3e7ea**(옛 바탕색을 구분선·비활성 면으로 재사용) ③ 파생색은 `color-mix(in srgb)`로만: 보조 글자 = 글자 75%(바탕 위 6.80:1, 선·면 위 5.47:1), 입력 테두리 = 글자 60%(바탕 위 4.19:1), 포인트·위험 옅은 면 = 각 10%, 포인트 누름색 = 포인트 85% + 글자, 가림색 = 글자 60% 투명 섞기 — 대비는 손 계산이고 AT-149가 코드로 고정 ④ `box-shadow` 0, 둥글기 6px 하나(원은 50%), 간격에 12px 추가 ⑤ `.panel`·`.note-card`·`.status-card`는 상자 대신 위 1px 선(클래스 이름 유지, TSX 무변경) ⑥ 버튼 5종(`primary`·기본·`text`·`danger`·`danger primary`) + `nowrap`, 배치 클래스 `.actions`·`.group`(12px·24px), 주요 버튼은 보이는 화면마다 하나·화면 머리 오른쪽 끝, `⋯` 메뉴 없음 ⑦ 긴 설명은 `Hint`(기존 `.tooltip` 재사용, `aria-describedby`) ⑧ 연결 신호의 주의는 위험색 빈 원(색이 줄어든 만큼 모양으로 구분) ⑨ 아이콘은 기존 선 아이콘 유지. [명세](../design/t38-t42-flat-ux-spec.md) 3장 |
+| D-44 | T39(A-112·A-113·A-116) 구현 모델(2026-11-17): ① `features/feedback/feedback.ts` 한 모듈의 `showError`·`banner`·`snackbar`·`celebrate` + `App`에 한 번 마운트하는 `Feedback` ② 오류 분류: `ApiError` 400·422이고 `fields`가 있으면 입력칸 옆, 그 밖(연결 실패·5xx·401·403·404·409·`fields` 없는 400·422·예외)은 배너. `api/client.ts`는 바꾸지 않고 화면의 `catch`가 `showError(e)` 한 줄 ③ 배너로 보내지 않는 것: 보고서 자동저장 상태·충돌·복구 안내, 로그인·암호 재설정의 인증 실패, 지금도 조용한 뒤쪽 읽기 ④ `새로고침`은 저장 안 된 입력이 있으면 확인 창(`Workspace`의 기존 추적 재사용) ⑤ `LoadingButton`은 `onClick`이 돌려준 Promise가 끝날 때까지 `disabled`·`aria-busy` ⑥ 완료 화면은 3초·아무 입력에나 닫힘·`role="status"`·포커스 이동 없음, 글 세 가지(`[보고서 제출]을`·`[검토 승인]을`·`[검토 반려]를 완료했어요 !`) ⑦ 스낵바는 기존 4초 토스트(`main.tsx`의 `flash`)를 옮긴 것. 명세 4장 |
+| D-45 | T40(A-117·A-118·A-111) 구현 모델(2026-11-17): ① 런처 전환은 CSS만(`scale(0.9)` → 1, 150ms, 닫힘은 전환 없음) ② 내보내기 창은 네이티브 `<dialog>` + `.modal` 클래스(범용 Modal 컴포넌트 없음), 창 이름은 `aria-label="내보내기"` ③ 흐름: `POST /exports`(`include_attachments: true`) → 1초 주기 상태 확인 → `<a download>` 클릭으로 자동 내려받기 → 창 닫기 → 스낵바. 만드는 중 `취소`는 확인만 멈춘다. `complete=false`면 스낵바 `저장되었습니다. 일부 항목은 빠졌습니다.` ④ 의견: 아바타 글자 = `author_name` 앞 두 글자(끝점 변경 없음), 상대 시각 = 방금 / N분 전 / N시간 전 / N일 전 / 7일 뒤 날짜(그릴 때 한 번 계산), 대상 버전 선택과 버튼 이름 `의견 남기기`·라벨 `새 의견`은 유지. 명세 5장 |
+| D-46 | T41(A-108) 구현 모델(2026-11-17): ① `main.tsx`가 홈과 각 탭 화면을 `PageShell`로 감싸고(분할이면 칸마다), `StepSidebar`가 화면 DOM을 읽는다 — 화면은 `data-step="이름"`·`data-required`·`data-section="이름"` 속성만 단다 ② 현재 단계 = 포커스가 있는 단계, 없으면 스크롤 위치(`IntersectionObserver`) ③ 완료 = 단계의 `[data-required]` 입력이 하나 이상이고 전부 비어 있지 않음(네이티브 `required`는 쓰지 않음 — 표시일 뿐 검사가 아니다) ④ 좁은 칸 판정은 컨테이너 쿼리 767px(분할 칸과 휴대폰이 같은 규칙) ⑤ 접힘 상태는 `localStorage`에 화면 공통으로 ⑥ 로그인·암호 재설정 화면과 대화상자 안에는 두지 않는다 ⑦ 화면별 단계·구역 목록은 명세 6.5 |
+| D-47 | T42(A-114) 구현 모델(2026-11-17): ① 화면은 요소에 `data-coach="설명"`만 달고 순서는 DOM 순서 ② `사용 방법` 버튼은 사이드바 아래(모든 화면에 있다), 누른 칸 안의 대상만 돈다 ③ 틀은 화면 전체를 덮는 투명 네이티브 `<dialog>`, 원형 강조는 그 배경의 `radial-gradient`(대상 요소는 건드리지 않는다), 설명 글 위치는 이미 있는 `@floating-ui/dom` ④ 조작은 화면 오른쪽 아래 `닫기`·`n / m`·`이전`·`다음`(마지막은 `마침`), 키보드 ←·→·Esc ⑤ 원이 옮겨 갈 때 전환 없음, 어두운 부분을 눌러도 닫히지 않음. 명세 7장 |
+```
+
+**(다) `docs/plans/implementation-plan.md` — T37 작업 기록 다음, `## 8. 개발 순서와 병렬화 경계` 앞**
+
+```markdown
+### T38~T42. 플랫 디자인·화면 공통 UX (설계 제안, 2026-11-17)
+
+- **요구사항:** NFR-006 중심(A-107~A-118) · **설계:** [T38~T42 명세](../design/t38-t42-flat-ux-spec.md)(구현 모델 D-43~D-47, 결정 필요 없음)
+- **순서:** T38 → T39 → T40 → T41 → T42. 브랜치를 쌓는다(T39는 T38에서, …). **백엔드 변경 없음**(다섯 작업 모두 `git diff --stat backend/`가 비어야 한다)
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀(전체 e2e) → 기능 단위 커밋. 새 의존성 없음
+
+#### T38. 플랫 디자인 바탕
+
+- **요구사항:** NFR-006(A-107·A-109·A-110·A-115), AT-149~AT-153 · **선행:** T37 · **설계:** 명세 3장(D-43)
+- **경로(프론트):** `DESIGN.md`(다시 씀), `frontend/src/styles.css`, 새 `frontend/src/features/nav/Hint.tsx`, `features/history/NoteHistoryPage.tsx`, `features/daily-notes/NoteCard.tsx`, `features/experiments/ExperimentDetailPage.tsx`, `features/reviews/ReviewInbox.tsx`, `main.tsx`, 그 밖 버튼 줄·긴 설명이 있는 화면
+- **인터페이스:** 색 변수 11개(`--c-bg`·`--c-text`·`--c-line`·`--c-point`·`--c-danger` + 파생 6개), 버튼 클래스 `primary`·`text`·`danger`·`danger primary`, 배치 클래스 `.actions`·`.group`, `Hint({ text, id? })`
+- **시험 파일:** 새 vitest `frontend/src/design/tokens.test.ts`(AT-149), 새 e2e `frontend/tests/e2e/flat-design.spec.ts`(AT-150~AT-153), `reflow.spec.ts` 회귀, 이름이 바뀐 버튼을 쓰는 e2e 갱신
+- [ ] 시험: 5색·대비 계산·그림자 0건; 화면의 계산된 그림자·배경; 버튼 위계·12px/24px 간격·주요 버튼 하나; 휴대폰에서 버튼 한 줄; 설명 툴팁(포커스·Esc·hover)
+- [ ] 구현: 토큰 교체·옛 변수 삭제, `.panel` 등 상자 → 위 선, 버튼 5종·`nowrap`, `.actions`·`.group`, `Hint`, 명세 3.7의 화면, `DESIGN.md`
+- [ ] 검증: `(cd frontend && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e) && git diff --stat backend/`
+- [ ] 커밋: `feat: flat five-color design system and button hierarchy (T38, A-107)`
+
+#### T39. 공통 피드백(오류 배너·로딩 버튼·완료 화면)
+
+- **요구사항:** NFR-006·FR-011·NFR-004(A-112·A-113·A-116), AT-154~AT-157 · **선행:** T38 · **설계:** 명세 4장(D-44)
+- **경로(프론트):** 새 폴더 `frontend/src/features/feedback/`(`feedback.ts`·`Feedback.tsx`·`LoadingButton.tsx`·`feedback.test.ts`), `main.tsx`, `features/workspace/Workspace.tsx`(`hasUnsavedInput`), `styles.css`, `ApiError`를 잡는 화면과 `primary` 버튼이 있는 화면
+- **인터페이스:** `isFieldError(e)`, `showError(e): string`, `banner(msg)`, `snackbar(msg)`, `celebrate(msg)`, `LoadingButton({ busy?, onClick → Promise })`, `hasUnsavedInput(): boolean`
+- **시험 파일:** vitest `features/feedback/feedback.test.ts`(AT-154), 새 e2e `frontend/tests/e2e/feedback.spec.ts`(AT-155~AT-157), `getByRole("alert")`를 쓰는 e2e 9개·`review.spec.ts`·`mobile-review.spec.ts` 회귀
+- [ ] 시험: 오류 분류; 배너·새로고침·탭 유지·확인 창; 로딩 버튼(요청 1번); 완료 화면 3초·동작 줄이기
+- [ ] 구현: 피드백 모듈·`Feedback` 마운트, 토스트 이전, 화면의 `catch` 한 줄 교체, 버튼 교체, `celebrate` 세 곳
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: error banner, loading buttons and completion screen (T39)`
+
+#### T40. 런처 전환·내보내기 창·의견 스레드
+
+- **요구사항:** FR-016·FR-012·FR-027·NFR-006(A-117·A-118·A-111), AT-158~AT-161 · **선행:** T39 · **설계:** 명세 5장(D-45)
+- **경로(프론트):** `styles.css`, `features/exports/ExportPanel.tsx`(다시 씀), `features/history/NoteHistoryPage.tsx`, 새 `features/history/CommentThread.tsx`·`relativeTime.ts`·`relativeTime.test.ts`, `features/home/icons.tsx`
+- **인터페이스:** `ExportPanel({ scopeType, scopeId })`(그대로), `CommentThread({ noteId, userId, revisions })`, `relativeTime(iso, now): string`. 서버 끝점 변경 없음(`POST /exports`에 `include_attachments: true` 고정)
+- **시험 파일:** e2e `exports.spec.ts`(다시 씀, AT-159·AT-160), `history.spec.ts`(AT-161), `home-launcher.spec.ts`(AT-158), vitest `relativeTime.test.ts`
+- [ ] 시험: 확대 전환·동작 줄이기; 내보내기 창(포커스·본문·자동 내려받기·스낵바·실패 배너·취소); 의견 순서·아바타·상대 시각·수정·철회·이력
+- [ ] 구현: `zoom-in` 키프레임, 내보내기 아이콘 버튼 + `<dialog>`, `CommentThread`
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: export dialog, comment thread and launcher zoom (T40)`
+
+#### T41. 진행 순서 사이드바
+
+- **요구사항:** NFR-006·FR-033(A-108), AT-162~AT-165 · **선행:** T40 · **설계:** 명세 6장(D-46)
+- **경로(프론트):** 새 폴더 `frontend/src/features/sidebar/`(`PageShell.tsx`·`StepSidebar.tsx`·`steps.ts`·`steps.test.ts`), `main.tsx`, `features/nav/TopBar.tsx`(`--header-h`), `styles.css`, 모든 화면 TSX(속성만 — 명세 6.5)
+- **인터페이스:** 화면 규약 `data-step="이름"`·`data-required`·`data-section="이름"`, `isDone(values)`, `currentIndex(focused, spied)`, `localStorage` `eln:sidebar-collapsed`
+- **시험 파일:** vitest `features/sidebar/steps.test.ts`(AT-162), 새 e2e `frontend/tests/e2e/step-sidebar.spec.ts`(AT-163~AT-165), `reflow.spec.ts`·`workspace-tabs.spec.ts`·`home-launcher.spec.ts` 회귀
+- [ ] 시험: 단계 판정; 포커스 따라가기·순서 무관 체크·누르면 이동·접기 유지; 구역 목차·스크롤 강조·모든 화면; 분할·휴대폰에서 띠
+- [ ] 구현: `PageShell`·`StepSidebar`, 머리줄 높이 변수, 화면별 속성
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: step sidebar with focus tracking and section contents (T41, A-108)`
+
+#### T42. 사용 방법 코치마크
+
+- **요구사항:** NFR-006(A-114), AT-166·AT-167 · **선행:** T41 · **설계:** 명세 7장(D-47)
+- **경로(프론트):** 새 `frontend/src/features/coach/CoachMarks.tsx`, `features/sidebar/StepSidebar.tsx`(버튼), `styles.css`, 모든 화면 TSX(`data-coach` 속성만)
+- **인터페이스:** 화면 규약 `data-coach="설명"`, `CoachMarks({ root, onClose })`
+- **시험 파일:** 새 e2e `frontend/tests/e2e/coach-marks.spec.ts`(AT-166·AT-167)
+- [ ] 시험: 시작·원형 강조·이전/다음·Esc·닫기·포커스 복귀; 모든 화면에 버튼·끝까지 진행; 분할 칸 범위; 휴대폰
+- [ ] 구현: `CoachMarks`, `사용 방법` 버튼, 화면별 설명 글
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: coach marks behind a help button on every screen (T42, A-114)`
+```
+
+**(라) `docs/plans/traceability.md`** — 표의 여섯 행을 아래로 바꾸고, 문서 끝에 문단 하나를 더한다.
+
+```markdown
+| FR-011 | T09, T21, T35, T32, T36, T37, T39 | AT-028, AT-029, AT-030(재인증 부분은 T36·A-101로 대체 → AT-137), AT-031(T36 이전 서명에만 해당 → AT-138, A-105로 폐지), AT-032, AT-080(A-53으로 대체), AT-088, AT-089, AT-120, AT-137, AT-138(A-105로 폐지), AT-147, AT-157 |
+| FR-012 | T10, T40 | AT-033, AT-161 |
+| FR-016 | T12, T37, T40 | AT-039, AT-040, AT-041, AT-146, AT-159, AT-160 |
+| FR-027 | T27, T35, T40 | AT-082, AT-083, AT-084, AT-085, AT-093, AT-158 |
+| FR-033 | T34, T41 | AT-132, AT-133, AT-134, AT-135, AT-165 |
+| NFR-004 | T07, T08, T09, T16, T39 | AT-015, AT-018, AT-019, AT-028, AT-029, AT-063, AT-156 |
+| NFR-006 | T07, T08, T14, T34, T37, T38, T39, T40, T41, T42 | AT-020, AT-133, AT-136, AT-147, AT-148, AT-149~AT-167 |
+```
+
+```markdown
+AT-149~AT-167은 T38~T42(플랫 디자인·화면 공통 UX, [T38~T42 명세](../design/t38-t42-flat-ux-spec.md) 8장, A-107~A-118·D-43~D-47, 2026-11-17 설계 — **구현 전, 전부 미실행**)로 추가했다: 전용 FR이 없어 모두 NFR-006(오류 안내·키보드 이동·상태의 글자 표시·색만으로 표현하지 않음)에 걸고, 닿는 기능에도 건다 — T38 → AT-149~AT-153(5색·플랫·버튼 위계·휴대폰 버튼·설명 툴팁), T39 → AT-154~AT-157(오류 분류·배너·로딩 버튼·완료 화면; AT-156은 같은 요청이 한 번만 가므로 NFR-004, AT-157은 제출·검토라 FR-011에도), T40 → AT-158(런처 전환, FR-027)·AT-159·AT-160(내보내기 창, FR-016)·AT-161(의견 스레드, FR-012), T41 → AT-162~AT-165(사이드바; AT-165는 분할 칸이라 FR-033에도), T42 → AT-166·AT-167(코치마크). 서버 변경이 없어 다른 요구사항 행은 그대로다.
+```
+
+### 10.2 각 작업 구현 뒤 같은 변경에서
+
+| 문서 | 고칠 곳 | 언제 |
+|---|---|---|
+| `DESIGN.md` | 3장 전체로 다시 씀(이름 `Flat Five`, 상태 줄, 색·대비·컴포넌트·하지 말 것·옮기기 블록). "미해결"의 어두운 모드는 남긴다 | T38 |
+| `docs/testing/acceptance-and-operations.md` | §2 표에 그 작업의 AT(8장 표, 상태 `미실행` → 실행 결과) | 각 T |
+| `docs/product/prd.md` | NFR-006 비고에 "T38~T42: 5색 플랫·오류 배너·로딩 버튼·사이드바·코치마크(A-107~A-118)". FR-016 비고에 "T40: 화면은 아이콘 버튼 + 창, 원본 첨부 항상 포함(A-118)". FR-012 비고에 "T40: SNS 모양(A-111)" | T38·T40 |
+| `docs/product/functional-spec.md` | 화면 공통 절(사이드바·사용 방법·오류 배너·완료 화면), 노트 열람(내보내기·의견), 버튼 이름이 바뀐 화면 | 각 T |
+| `docs/design/architecture.md` | 프론트 모듈 표에 `features/feedback`·`sidebar`·`coach` | T39·T41·T42 |
+| `docs/design/home-launcher-spec.md` | 타일·팝오버의 모양(그림자 → 선), 팝오버 확대 전환 | T38·T40 |
+| `docs/design/t34-workspace-tabs-spec.md` | 선택 탭 표시(눌림 → 아래 막대), 칸 안의 사이드바 띠 | T38·T41 |
+| `docs/plans/implementation-plan.md` | 각 T의 체크·작업 기록(시험 건수) | 각 T |
+| `CLAUDE.md` | 첫 단락 현재 단계 | 각 T |
+| `CHANGELOG.md` | 날짜 항목 | 각 T |
+| 이 문서 13장 | 구현 편차 | 각 T |
+
+## 11. 결정 필요
+
+**없음.** 책임자 결정 12개(A-107~A-118)로 범위가 정해졌고, 나머지는 2.2의 설계 제안이다. 설계 제안 가운데 책임자의 뜻과 다를 수 있어 **구현 전에 한 번 보여 주면 좋은 것**만 적는다(답이 없어도 제안대로 진행한다).
+
+| 제안 | 다르게 정하면 바뀌는 곳 |
+|---|---|
+| 완료 화면은 세 곳(보고서 제출·검토 승인·반려)만. 실험 제출에는 없다 | `ExperimentDetailPage.doSubmit`에 `celebrate` 한 줄 |
+| 로그인·암호 재설정 화면에는 사이드바·사용 방법이 없다("모든 화면"의 예외) | `App`에서 두 화면도 `PageShell`로 감싼다 |
+| 아이콘은 기존 선 아이콘 그대로(색 한 가지) | `icons.tsx` 전체를 다시 그리는 별도 작업 |
+| 내보내기 창에 제목 글자가 없다(체크박스 하나뿐, 이름은 낭독기용 `aria-label`) | 창 본문 위에 제목 한 줄 |
+
+## 12. D-43~D-47 요약
+
+10.1 (나)의 다섯 행이 결정 기록에 옮길 문장이다. 책임자가 정한 것은 A-107~A-118의 문장뿐이고 D-43~D-47은 이 제안의 해석이다.
+
+## 13. 구현 편차
+
+(구현 중 이 명세와 달라진 점을 날짜와 함께 적는다.)
+
+| 날짜 | 작업 | 영역 | 편차 |
+|---|---|---|---|
+| 2026-11-17 | T38 | 대비 | 코드 계산(`tokens.test.ts`)이 3.2 표 값과 같다(보조 글자 6.80, 포인트 6.32, 위험 6.65, 글자 / 선·면 12.42, 입력 테두리 ≥ 3). 값 편차 없음 |
+| 2026-11-17 | T38 | 표시 주석 | AT-149가 "T37 표 칸 색 블록"을 가르도록 `styles.css`에 `/* T37-COLORS:BEGIN */`·`/* T37-COLORS:END */` 주석을 더했다. 그 안의 hex·`border-width`는 그대로 |
+| 2026-11-17 | T38 | `Hint` | 설명 상자는 늘 DOM에 두고 `hidden`만 바꾼다(닫혀 있어도 `aria-describedby`로 읽힘). 위치는 `computePosition`(`fixed`, `offset(6)`·`flip`·`shift(8)`)을 열릴 때 한 번 계산. 375px에서 화면 안임을 AT-153이 확인, **320px은 따로 확인하지 않았다**. 마우스가 나가면 포커스가 남아 있어도 닫힌다(포커스를 다시 받으면 열림) |
+| 2026-11-17 | T38 | 버튼 배치 | 보고서 편집(`NoteCard`)은 명세대로 주요 `제출`이 `.actions`의 직계 자식이다. 실험 화면은 `Hint`와 함께 쓰려고 주요 `제출`이 `.group` 안에 있다(`.page-head .actions .primary`). 실험의 `이전 실험에서 불러오기`는 버튼이 아니라 입력칸(콤보박스)이라 보조 `.group`에 넣었고, 화면 머리로 올라가며 이 입력칸이 제목 입력칸보다 앞(DOM 순서)이 되었다 |
+| 2026-11-17 | T38 | `LockedCard` | 제출·반려·확정 카드는 머리줄을 바꾸지 않고 `다시 작성`·`정정 시작`에 `primary`만 붙였다(원래 동작이 하나뿐이라 묶음이 필요 없다) |
+| 2026-11-17 | T38 | 휴대폰 보호 규칙 | `nowrap` 버튼 줄이 320px에서 열을 밀어 `reflow.spec.ts`(`#/permissions`)가 깨졌다. 권한 화면의 저장·재설정 링크 발급·비활성화 줄을 `.actions`로 바꾸고(위험 `비활성화` 분리, `저장` 맨 오른쪽), 같은 종류의 재발을 막으려고 `.page > * { min-width: 0 }` 한 줄을 더했다. 아직 `.actions`로 바꾸지 않은 `display: flex; gap: 8` 줄은 이 규칙 때문에 넘치는 대신 버튼 글자가 줄임표로 잘릴 수 있다 |
+| 2026-11-17 | T38 | `rg` 목록 | `rg "style=\{\{[^}]*gap: 8" src` 38곳(입력칸이 섞인 줄 대부분). **바꾼 곳**: `NoteHistoryPage`(복사 묶음·후속 기록 줄), `NoteCard`(머리줄), `ExperimentDetailPage`(머리), `ReviewInbox`, `PermissionsPage`(저장·재설정·비활성화). 나머지는 입력·라벨 줄이거나 버튼 한두 개라 그대로 둔다 → T39 이후 화면을 고칠 때 함께 정리. `rg "<small>"` 중 두 문장 이상이거나 한 줄을 넘는 안내 4곳(`ComparisonPage` 요약 설명, `FormulationTablePage` 끌어놓기 안내, `PermissionsPage` 역할 설명, `ProjectsPage` 인계 설명)과 `NoteHistoryPage` 2곳(링크 권한, 복제의 실험번호·가져올 항목)을 `Hint`로 옮겼다. 상태·건수 같은 짧은 `<small>`은 그대로 |
+| 2026-11-17 | T38 | 인라인 색 | `var(--color-…, #…)` 같은 인라인 색을 `--c-*`로 바꿨다(`ComparisonPage`·`ExperimentCombobox`·`FormulationEntry`·`FormulationPicker`·`MaterialCombobox`·`charts.tsx`·`formulationDrag.ts`). 목록 상자(listbox) 테두리는 선·면색이 아니라 입력 테두리색. `HomePage`의 인라인 `borderRadius: 0`도 `main.tsx`와 함께 지웠다(명세는 `main.tsx`만 적음). `features/clipboard/copy.ts`의 캔버스 색(`#ffffff`·`#191f28`)은 복사하는 이미지의 색이라 화면 토큰이 아니어서 그대로 둔다(AT-149는 `.tsx`만 검사) |
+| 2026-11-17 | T38 | e2e 갱신 | 이름이 바뀐 버튼 때문에 고친 e2e는 4개(`note-copy`·`experiment-page`·`experiment-results`·`formulation-drop`). 명세가 적은 `autosave`·`report-page`는 정규식·`제출` 이름이 그대로 맞아 바꾸지 않았다 |
+| 2026-11-17 | T38 | 시험 격리 | 새 `flat-design.spec.ts`가 노트 열람용 제출 노트를 만들려고 `e2e-member`를 Approver로 올렸다가, 같은 DB를 쓰는 뒤 시험(`formulation-page`)이 깨졌다. 제출 직후 Author로 되돌린다 |
+| 2026-11-17 | T38 | 시험 범위 | AT-150의 `.dialog`는 보고서 제출 창 하나로 확인(`dialog.modal`은 T40에서 생김). Chromium 밖과 320px `Hint`는 시험하지 않았다 |
+| 2026-11-17 | T38 | 검토 반영 | `Hint`: 버튼+설명을 한 덮개(`hint-wrap`)로 묶어 포인터가 설명 위로 옮겨 가도 열려 있고(틈 8px 보강), 열려 있는 동안 문서 Esc로 닫히며(WCAG 1.4.13), `autoUpdate`로 스크롤을 따라간다. 설명이 붙는 컨트롤(실험 `제출`, `서버 최신본 열기`, `새 실험으로 복제`, 링크 복사 2개, 가져올 항목, 비교 `요약 보기`)에 `aria-describedby`. 편집 모드 런처 타일은 `white-space: normal`, 목록 선택 버튼은 `.pick`, `검색` 복사 줄·첨부 줄은 `.actions`, 비활성 눌림 버튼은 포인트 테두리 유지. `--c-shade`는 T40 모달부터 쓰므로 DESIGN.md에 "아직 쓰는 화면 없음"으로 적었다. `FormulationTablePage`·`PermissionsPage`·`ProjectsPage`의 `Hint`는 특정 컨트롤이 없어 `aria-describedby`를 걸지 않았다 |

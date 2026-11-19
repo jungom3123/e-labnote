@@ -1,3 +1,4 @@
+import { Hint } from "../nav/Hint";
 import { useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
@@ -77,7 +78,7 @@ export function PermissionsPage() {
   return (
     <main className="page">
       <h1>사용자·권한 설정하기</h1>
-      <p><small>Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 노트 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다.</small></p>
+      <p><Hint text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 노트 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다." /></p>
       <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
       {view?.users.map((u) => (
         <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}
@@ -141,10 +142,10 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
           <label>
             비활성화 사유 <input aria-label={`${name} 비활성화 사유`} value={offReason} onChange={(e) => setOffReason(e.target.value)} />
           </label>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="actions">
+            <div className="group"><button type="button" className="danger" aria-label={`${name} 비활성화`} onClick={() => onDeactivate(offReason)} disabled={!offReason.trim() || deactivating}>비활성화</button></div>
+            <div className="group"><button type="button" aria-label={`${name} 재설정 링크 발급`} onClick={onIssue} disabled={issuing}>재설정 링크 발급</button></div>
             <button className="primary" aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</button>
-            <button type="button" aria-label={`${name} 재설정 링크 발급`} onClick={onIssue} disabled={issuing}>재설정 링크 발급</button>
-            <button type="button" aria-label={`${name} 비활성화`} onClick={() => onDeactivate(offReason)} disabled={!offReason.trim() || deactivating}>비활성화</button>
           </div>
         </>
       )}

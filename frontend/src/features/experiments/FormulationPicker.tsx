@@ -56,7 +56,7 @@ export function FormulationPicker({ tables, picked, setPicked }: { tables: Table
 
           return (
             <li key={r.formulation_id} id={`${id}-${i}`} role="option" aria-selected={on} aria-disabled={!r.version_id || undefined}
-              style={{ cursor: r.version_id ? "pointer" : "default", fontWeight: on ? 700 : 400, outline: i === active ? "1px dotted currentColor" : undefined, background: on ? "var(--selected, #e8eefc)" : undefined }}
+              style={{ cursor: r.version_id ? "pointer" : "default", fontWeight: on ? 700 : 400, outline: i === active ? "1px dotted currentColor" : undefined, background: on ? "var(--c-point-tint)" : undefined }}
               onClick={() => { setActive(i); toggle(r); }}>
               {on ? "✓ " : ""}{r.code}{!r.version_id && " (값 없음)"}
             </li>

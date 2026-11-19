@@ -1,3 +1,4 @@
+import { Hint } from "../nav/Hint";
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
@@ -69,7 +70,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
               <div role="group" aria-label={g.name} key={g.id ?? "none"}>
                 <strong>{g.name}</strong>
                 {items.map((p) => (
-                  <button key={p.id} aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}
+                  <button key={p.id} className="pick" aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}
                     style={{ display: "block", marginLeft: 12, fontWeight: p.id === selected ? "bold" : undefined }}>
                     {p.code} · {p.name} ({STATUS_LABEL[p.status]})
                   </button>
@@ -191,7 +192,7 @@ function Handover({ projectId }: { projectId: string | null }) {
   return (
     <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
       <h3>{projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}</h3>
-      <p><small>작성 중인 노트를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다.</small></p>
+      <p><Hint text="작성 중인 노트를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다." /></p>
       {view.notes.length === 0 && <p>작성 중인 노트가 없습니다.</p>}
       {view.notes.map((n) => (
         <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} style={{ display: "grid", gap: 4, marginBottom: 8 }}>

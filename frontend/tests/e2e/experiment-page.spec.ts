@@ -101,7 +101,7 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await expect(other.getByText("찾을 수 없습니다")).toBeVisible();
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
-  await page.getByRole("button", { name: "제출(모두에게 공개)" }).click();
+  await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("group", { name: "제출 확인" }).getByRole("button", { name: "제출" }).click();
   await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
 

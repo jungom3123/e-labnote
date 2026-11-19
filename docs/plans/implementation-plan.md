@@ -1,6 +1,6 @@
 # 구현 계획
 
-> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
+> 상태: 검토용 계획 v0.1 · 갱신: 2026-11-17 · 기준: [PRD](../product/prd.md), [기능 명세](../product/functional-spec.md), [아키텍처](../design/architecture.md), [데이터 모델](../design/data-model.md), [API·권한](../design/api-and-permissions.md) · 연결표: [추적표](traceability.md)
 
 아래 파일·명령·시험은 **앞으로 만들고 실행할 대상**이다. 현재 존재하거나 통과한 것이 아니며, 이 문서는 구현·커밋·푸시 허가가 아니다.
 
@@ -571,6 +571,70 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - **시험 파일:** 새 `backend/tests/integration/test_body_table_format.py`, 새 `frontend/tests/e2e/report-table-format.spec.ts`, `rich-body.spec.ts`·`workspace-tabs.spec.ts` 사례 추가
 
 > **T37 작업 기록 (2026-11-13):** 명세와 달리 구현한 점은 [T37 명세 13장](../design/t37-result-table-format-spec.md)(공용 토큰 파일 `tableFormat.ts`, 병합 안내는 늘 붙어 있는 `aria-live` 글자, 선택 상자의 키보드 고르기는 Enter에 한 번 적용, 병합은 `mergeCells` dispatch 콜백에서 왼쪽 위 내용 복원, 보안 검토로 더한 줄 너비·본문 칸 수 상한·표 자식 제한·`colwidth`·`align`·`orderedList.start` 검사·템플릿 본문 검사, T37 e2e 중 발견한 작업 공간 탭 경쟁 수정 등). 시험 결과(SQLite, 2026-11-13): 백엔드 `pytest -q` 573 passed·8 skipped, `ELN_TEST_PG=1` 581 passed, `makemigrations --check` 변경 없음, `test_restore.sh` 통과, secret scan 0건(443 파일), 프론트 typecheck·lint 오류 0, vitest 23 passed, e2e 전체 88 passed
+
+### T38~T42. 플랫 디자인·화면 공통 UX (설계 제안, 2026-11-17)
+
+- **요구사항:** NFR-006 중심(A-107~A-118) · **설계:** [T38~T42 명세](../design/t38-t42-flat-ux-spec.md)(구현 모델 D-43~D-47, 결정 필요 없음)
+- **순서:** T38 → T39 → T40 → T41 → T42. 브랜치를 쌓는다(T39는 T38에서, …). **백엔드 변경 없음**(다섯 작업 모두 `git diff --stat backend/`가 비어야 한다)
+- 각 T는 실패하는 시험 → 최소 구현 → 회귀(전체 e2e) → 기능 단위 커밋. 새 의존성 없음
+
+#### T38. 플랫 디자인 바탕
+
+- **요구사항:** NFR-006(A-107·A-109·A-110·A-115), AT-149~AT-153 · **선행:** T37 · **설계:** 명세 3장(D-43)
+- **경로(프론트):** `DESIGN.md`(다시 씀), `frontend/src/styles.css`, 새 `frontend/src/features/nav/Hint.tsx`, `features/history/NoteHistoryPage.tsx`, `features/daily-notes/NoteCard.tsx`, `features/experiments/ExperimentDetailPage.tsx`, `features/reviews/ReviewInbox.tsx`, `main.tsx`, 그 밖 버튼 줄·긴 설명이 있는 화면
+- **인터페이스:** 색 변수 11개(`--c-bg`·`--c-text`·`--c-line`·`--c-point`·`--c-danger` + 파생 6개), 버튼 클래스 `primary`·`text`·`danger`·`danger primary`, 배치 클래스 `.actions`·`.group`, `Hint({ text, id? })`
+- **시험 파일:** 새 vitest `frontend/src/design/tokens.test.ts`(AT-149), 새 e2e `frontend/tests/e2e/flat-design.spec.ts`(AT-150~AT-153), `reflow.spec.ts` 회귀, 이름이 바뀐 버튼을 쓰는 e2e 갱신
+- [x] 시험: 5색·대비 계산·그림자 0건; 화면의 계산된 그림자·배경; 버튼 위계·12px/24px 간격·주요 버튼 하나; 휴대폰에서 버튼 한 줄; 설명 툴팁(포커스·Esc·hover)
+- [x] 구현: 토큰 교체·옛 변수 삭제, `.panel` 등 상자 → 위 선, 버튼 5종·`nowrap`, `.actions`·`.group`, `Hint`, 명세 3.7의 화면, `DESIGN.md`
+- [x] 검증: `(cd frontend && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e) && git diff --stat backend/`
+- [x] 커밋: `feat: flat five-color design system and button hierarchy (T38, A-107)`
+
+> **T38 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(표시 주석 `T37-COLORS`, 실험 화면 주요 버튼은 `.group` 안, `.page > * { min-width: 0 }` 보호 규칙, 권한 화면 버튼 줄 `.actions`, 긴 설명 4곳 `Hint`, 시험이 바꾼 구성원 역할 되돌림 등). 시험 결과(SQLite, 2026-11-17): 프론트 typecheck·lint 오류 0, vitest 29 passed(새 `tokens.test.ts` 6), e2e 전체 92 passed·0 failed·0 skipped(새 `flat-design.spec.ts` 4), `git diff --stat main -- backend/` 비어 있음(백엔드 변경 없음)
+
+#### T39. 공통 피드백(오류 배너·로딩 버튼·완료 화면)
+
+- **요구사항:** NFR-006·FR-011·NFR-004(A-112·A-113·A-116), AT-154~AT-157 · **선행:** T38 · **설계:** 명세 4장(D-44)
+- **경로(프론트):** 새 폴더 `frontend/src/features/feedback/`(`feedback.ts`·`Feedback.tsx`·`LoadingButton.tsx`·`feedback.test.ts`), `main.tsx`, `features/workspace/Workspace.tsx`(`hasUnsavedInput`), `styles.css`, `ApiError`를 잡는 화면과 `primary` 버튼이 있는 화면
+- **인터페이스:** `isFieldError(e)`, `showError(e): string`, `banner(msg)`, `snackbar(msg)`, `celebrate(msg)`, `LoadingButton({ busy?, onClick → Promise })`, `hasUnsavedInput(): boolean`
+- **시험 파일:** vitest `features/feedback/feedback.test.ts`(AT-154), 새 e2e `frontend/tests/e2e/feedback.spec.ts`(AT-155~AT-157), `getByRole("alert")`를 쓰는 e2e 9개·`review.spec.ts`·`mobile-review.spec.ts` 회귀
+- [ ] 시험: 오류 분류; 배너·새로고침·탭 유지·확인 창; 로딩 버튼(요청 1번); 완료 화면 3초·동작 줄이기
+- [ ] 구현: 피드백 모듈·`Feedback` 마운트, 토스트 이전, 화면의 `catch` 한 줄 교체, 버튼 교체, `celebrate` 세 곳
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: error banner, loading buttons and completion screen (T39)`
+
+#### T40. 런처 전환·내보내기 창·의견 스레드
+
+- **요구사항:** FR-016·FR-012·FR-027·NFR-006(A-117·A-118·A-111), AT-158~AT-161 · **선행:** T39 · **설계:** 명세 5장(D-45)
+- **경로(프론트):** `styles.css`, `features/exports/ExportPanel.tsx`(다시 씀), `features/history/NoteHistoryPage.tsx`, 새 `features/history/CommentThread.tsx`·`relativeTime.ts`·`relativeTime.test.ts`, `features/home/icons.tsx`
+- **인터페이스:** `ExportPanel({ scopeType, scopeId })`(그대로), `CommentThread({ noteId, userId, revisions })`, `relativeTime(iso, now): string`. 서버 끝점 변경 없음(`POST /exports`에 `include_attachments: true` 고정)
+- **시험 파일:** e2e `exports.spec.ts`(다시 씀, AT-159·AT-160), `history.spec.ts`(AT-161), `home-launcher.spec.ts`(AT-158), vitest `relativeTime.test.ts`
+- [ ] 시험: 확대 전환·동작 줄이기; 내보내기 창(포커스·본문·자동 내려받기·스낵바·실패 배너·취소); 의견 순서·아바타·상대 시각·수정·철회·이력
+- [ ] 구현: `zoom-in` 키프레임, 내보내기 아이콘 버튼 + `<dialog>`, `CommentThread`
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: export dialog, comment thread and launcher zoom (T40)`
+
+#### T41. 진행 순서 사이드바
+
+- **요구사항:** NFR-006·FR-033(A-108), AT-162~AT-165 · **선행:** T40 · **설계:** 명세 6장(D-46)
+- **경로(프론트):** 새 폴더 `frontend/src/features/sidebar/`(`PageShell.tsx`·`StepSidebar.tsx`·`steps.ts`·`steps.test.ts`), `main.tsx`, `features/nav/TopBar.tsx`(`--header-h`), `styles.css`, 모든 화면 TSX(속성만 — 명세 6.5)
+- **인터페이스:** 화면 규약 `data-step="이름"`·`data-required`·`data-section="이름"`, `isDone(values)`, `currentIndex(focused, spied)`, `localStorage` `eln:sidebar-collapsed`
+- **시험 파일:** vitest `features/sidebar/steps.test.ts`(AT-162), 새 e2e `frontend/tests/e2e/step-sidebar.spec.ts`(AT-163~AT-165), `reflow.spec.ts`·`workspace-tabs.spec.ts`·`home-launcher.spec.ts` 회귀
+- [ ] 시험: 단계 판정; 포커스 따라가기·순서 무관 체크·누르면 이동·접기 유지; 구역 목차·스크롤 강조·모든 화면; 분할·휴대폰에서 띠
+- [ ] 구현: `PageShell`·`StepSidebar`, 머리줄 높이 변수, 화면별 속성
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: step sidebar with focus tracking and section contents (T41, A-108)`
+
+#### T42. 사용 방법 코치마크
+
+- **요구사항:** NFR-006(A-114), AT-166·AT-167 · **선행:** T41 · **설계:** 명세 7장(D-47)
+- **경로(프론트):** 새 `frontend/src/features/coach/CoachMarks.tsx`, `features/sidebar/StepSidebar.tsx`(버튼), `styles.css`, 모든 화면 TSX(`data-coach` 속성만)
+- **인터페이스:** 화면 규약 `data-coach="설명"`, `CoachMarks({ root, onClose })`
+- **시험 파일:** 새 e2e `frontend/tests/e2e/coach-marks.spec.ts`(AT-166·AT-167)
+- [ ] 시험: 시작·원형 강조·이전/다음·Esc·닫기·포커스 복귀; 모든 화면에 버튼·끝까지 진행; 분할 칸 범위; 휴대폰
+- [ ] 구현: `CoachMarks`, `사용 방법` 버튼, 화면별 설명 글
+- [ ] 검증: T38과 같음
+- [ ] 커밋: `feat: coach marks behind a help button on every screen (T42, A-114)`
+```
 
 ## 8. 개발 순서와 병렬화 경계
 
