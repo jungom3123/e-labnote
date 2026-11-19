@@ -54,7 +54,7 @@ class Command(BaseCommand):
 
         v = notes.create_note(actor(admin), DraftCreateInput(), meta())
         v = notes.save_draft(actor(admin), v.note_id, {
-            "title": "합성 점도 측정", "result_summary": "1200 cP", "result_status": "DONE",
+            "title": "합성 점도 측정", "result_summary": "1200 cP",
             "no_experiments": True,
         }, v.etag, meta())
         notes.add_attachment(actor(admin), v.note_id, {"asset_version_id": version_id, "caption": "원본"}, meta())

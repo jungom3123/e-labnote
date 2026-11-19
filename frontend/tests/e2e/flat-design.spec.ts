@@ -86,23 +86,19 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   await expect(submit).toHaveClass(/primary/);
   await expect(card.locator("footer")).toHaveCount(0);
 
-  const danger = actions.locator(".group", { has: page.getByRole("button", { name: "폐기" }) });
-  const secondary = actions.locator(".group", { has: page.getByRole("button", { name: "저장" }) });
-  await expect(danger.getByRole("button")).toHaveCount(1);
-  await expect(secondary.getByRole("link", { name: "목록으로" })).toBeVisible();
+  // 머리 순서(A-123): 목록으로 → 폐기 → 임시 저장 → 제출, 사이는 모두 24px
+  const items = actions.locator(":scope > a, :scope > button");
+  await expect(items).toHaveText(["목록으로", "폐기", "임시 저장", "제출"]);
 
-  const [d, s] = await boxes(actions.locator(":scope > .group"));
-  const [p] = await boxes(submit);
-  expect(s.left - d.right).toBeCloseTo(24, 0);
-  expect(p.left - s.right).toBeCloseTo(24, 0);
+  const [list, discard, save, p] = await boxes(items);
+  for (const [a, b] of [[list, discard], [discard, save], [save, p]]) expect(b.left - a.right).toBeCloseTo(24, 0);
 
-  const [save, list] = await boxes(secondary.locator("button, a"));
-  expect(list.left - save.right).toBeCloseTo(12, 0);
-
-  // 위계별 색(명세 3.5)
+  // 위계별 색(명세 3.5, A-123: 목록으로는 면 없는 테두리 상자, 임시 저장은 포인트 옅은 면)
   expect(await style(submit, ["background-color", "color"])).toEqual([POINT, WHITE]);
-  expect(await style(secondary.getByRole("button", { name: "저장" }), ["background-color", "color", "border-top-width"])).toEqual([WHITE, TEXT, "1px"]);
-  expect(await style(danger.getByRole("button", { name: "폐기" }), ["background-color", "color", "border-top-color"])).toEqual([WHITE, DANGER, DANGER]);
+  expect(await style(actions.getByRole("link", { name: "목록으로" }), ["background-color", "color", "border-top-width"])).toEqual(["rgba(0, 0, 0, 0)", TEXT, "1px"]);
+  const [tonalBg, tonalText] = await style(actions.getByRole("button", { name: "임시 저장" }), ["background-color", "color"]);
+  expect([tonalBg === WHITE, tonalText]).toEqual([false, POINT]);
+  expect(await style(actions.getByRole("button", { name: "폐기" }), ["background-color", "color", "border-top-color"])).toEqual([WHITE, DANGER, DANGER]);
 
   // 노트 열람: 복사 4개는 한 묶음의 테두리 버튼
   const noteId = await submittedNote(page);

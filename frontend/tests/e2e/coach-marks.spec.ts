@@ -56,7 +56,7 @@ async function walk(page: Page) {
 
 // AT-166
 test("사용 방법: 대상 모양 강조·이전/다음·키보드·포커스 복귀", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.setViewportSize({ width: 1280, height: 360 }); // 결과 상태 칸을 없앤 뒤(A-123) 420px에서는 마지막 대상이 처음부터 보인다
   await loginAs(page, E2E_USER);
   await newReport(page);
 

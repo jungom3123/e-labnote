@@ -7,7 +7,7 @@ from apps.notes.body import lines
 from apps.notes.models import NoteRevision
 from apps.notes.services import can_view_revision
 
-FIELDS = ["title", "work_date", "purpose", "result_status", "result_summary", "interpretation", "formulation_description",
+FIELDS = ["title", "work_date", "purpose", "result_summary", "interpretation", "formulation_description",
           "amendment_reason"]
 
 

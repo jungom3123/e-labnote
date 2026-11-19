@@ -28,7 +28,7 @@ shadows: none
 
 # Flat Five 디자인 시스템
 
-> 상태: 확정(케미존 ELN 적용, 다른 프로젝트 재사용용) · 갱신: 2026-11-17 · 관련 문서: [frontend/src/styles.css](frontend/src/styles.css), [T38~T42 명세](docs/design/t38-t42-flat-ux-spec.md), [CHANGELOG.md](CHANGELOG.md) · 이전 시스템(Porcelain Spot Plate)은 A-107로 폐기
+> 상태: 확정(케미존 ELN 적용, 다른 프로젝트 재사용용) · 갱신: 2026-11-19 · 관련 문서: [frontend/src/styles.css](frontend/src/styles.css), [T38~T42 명세](docs/design/t38-t42-flat-ux-spec.md), [CHANGELOG.md](CHANGELOG.md) · 이전 시스템(Porcelain Spot Plate)은 A-107로 폐기
 
 ## 개요
 
@@ -128,6 +128,8 @@ shadows: none
 |---|---|---|---|
 | 주요 | `button.primary` | 포인트 채움 + 흰 글자, hover는 포인트 누름색 | 보이는 화면(또는 창)마다 하나: 제출·저장·만들기 |
 | 보조 | `button`(기본) | 바탕색 면 + 1px `control` 테두리 + 글자색, hover 면은 `line` | 복사·비교·불러오기·취소 |
+| 옅은 보조 | `button.tonal` | 포인트 옅은 면 + 포인트 글자, 테두리 없음, hover 글자는 포인트 누름색 | 보고서 편집의 `임시 저장`(A-123) |
+| 링크 상자 | `a.button` | 면 없음 + 1px `control` 테두리 + 글자색, hover 면은 `line` | 버튼처럼 보이는 이동 링크: 보고서 편집의 `목록으로`(A-123) |
 | 글자 | `button.text` | 테두리·면 없음 + 포인트 글자, hover 밑줄 | 목록 줄 안의 작은 동작, 닫기 |
 | 위험 | `button.danger` | 바탕색 면 + 1px 위험 테두리 + 위험 글자, hover 면은 위험 옅은 면 | 폐기·철회·삭제·사용 중지·반려 |
 | 위험 확인 | `button.danger.primary` | 위험 채움 + 흰 글자, hover는 불투명도 0.85 | 확인 단계의 마지막 파괴 버튼 하나 |
@@ -136,7 +138,7 @@ shadows: none
 
 - 모든 버튼은 `white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis`다. 좁으면 **버튼이 아니라 줄이 꺾인다**(휴대폰에서 한 글자씩 꺾이지 않게). 버튼 글자는 12자 이내로 쓰고, 넘치는 설명은 `Hint`로 옮긴다.
 - 배치 클래스: `.actions`(묶음 사이 24px, 줄 꺾임)과 `.actions .group`(버튼 사이 12px).
-- 화면 머리(`.page-head`)는 왼쪽 `<h1>`, 오른쪽 끝 `.actions`. 순서는 **위험 묶음 → 보조 묶음 → 주요 버튼(맨 오른쪽)**.
+- 화면 머리(`.page-head`)는 왼쪽 `<h1>`, 오른쪽 끝 `.actions`. 순서는 **위험 묶음 → 보조 묶음 → 주요 버튼(맨 오른쪽)**. 예외: 보고서 편집 머리는 `목록으로 → 폐기 → 임시 저장 → 제출`(A-123).
 - 성격이 다른 버튼을 한 `.group`에 넣지 않는다. 화면 머리에 주요 버튼을 둔 화면은 본문 아래에 같은 버튼을 다시 두지 않는다.
 - `⋯` 더보기 메뉴는 만들지 않는다. 한 묶음이 4개를 넘는 화면이 생기면 그때 만든다.
 

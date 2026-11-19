@@ -25,10 +25,9 @@ from apps.search.indexing import index_draft
 from apps.search.models import SearchDocument
 
 SEOUL = ZoneInfo("Asia/Seoul")
-RESULT_STATUSES = {"", "IN_PROGRESS", "WAITING", "DONE", "STOPPED"}
 TEXT_FIELDS = {"title": 300, "purpose": 20000, "result_summary": 20000, "interpretation": 20000,
                "formulation_description": 20000}
-EDITABLE = set(TEXT_FIELDS) | {"work_date", "result_status", "body_json", "no_experiments"}
+EDITABLE = set(TEXT_FIELDS) | {"work_date", "body_json", "no_experiments"}
 MAX_BODY_BYTES = 1_000_000
 DEFAULT_BODY = {"blocks": []}
 
@@ -123,7 +122,7 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "legacy_formulation": {"code": fv.formulation.code, "version_no": fv.version_no} if fv else None,
         "workflow_state": note.workflow_state, "lifecycle_state": note.lifecycle_state,
         "draft_version": d.row_version, "title": d.title, "work_date": d.work_date.isoformat(),
-        "purpose": d.purpose, "result_summary": d.result_summary, "result_status": d.result_status,
+        "purpose": d.purpose, "result_summary": d.result_summary,
         "interpretation": d.interpretation, "formulation_description": d.formulation_description,
         "body_json": body_doc.to_doc(d.body_json), "body_schema_version": body_doc.SCHEMA_VERSION,
         "template_version_id": str(d.template_version_id) if d.template_version_id else None,
@@ -319,10 +318,6 @@ def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list
         if wd > today_seoul():
             warnings.append("FUTURE_WORK_DATE")
         d.work_date = wd
-    if "result_status" in changes:
-        if changes["result_status"] not in RESULT_STATUSES:
-            raise ValidationFailedError(fields={"result_status": "결과 상태를 확인하세요."})
-        d.result_status = changes["result_status"]
     if "body_json" in changes:
         body = changes["body_json"]
         if not isinstance(body, dict) or len(json.dumps(body, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
@@ -381,7 +376,7 @@ def save_draft(actor: ActorContext, note_id, changes: dict, if_match, meta: Comm
 def snapshot_of(d: NoteWorkingCopy) -> dict:
     """복사·제출용 전체 작업 스냅샷. 키는 save_draft의 허용 필드와 같다."""
     return {
-        **{f: getattr(d, f) for f in TEXT_FIELDS}, "work_date": d.work_date.isoformat(), "result_status": d.result_status,
+        **{f: getattr(d, f) for f in TEXT_FIELDS}, "work_date": d.work_date.isoformat(),
         "body_json": body_doc.validate(d.body_json), "no_experiments": d.no_experiments,
     }
 

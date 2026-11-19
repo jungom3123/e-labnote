@@ -100,6 +100,12 @@ button.danger.primary:hover:not(:disabled) { background: var(--c-danger); opacit
 button.small { min-height: 32px; font-size: 14px; padding: 0 var(--space-md); }
 button.text { background: transparent; border-color: transparent; color: var(--c-point); padding: 0 var(--space-xs); min-height: 32px; }
 button.text:hover:not(:disabled) { background: transparent; text-decoration: underline; }
+/* 옅은 보조: 포인트 옅은 면 + 포인트 글자, 테두리 없음(보고서 편집의 임시 저장, A-123) */
+button.tonal { background: var(--c-point-tint); border-color: transparent; color: var(--c-point); }
+button.tonal:hover:not(:disabled) { background: var(--c-point-tint); color: var(--c-point-press); }
+/* 이동 링크를 버튼 상자로: 면 없음 + control 테두리 + 글자색(보고서 편집의 목록으로, A-123) */
+a.button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-lg); border: 1px solid var(--c-control); border-radius: var(--radius); color: var(--c-text); font-weight: 600; line-height: 24px; text-decoration: none; white-space: nowrap; }
+a.button:hover { background: var(--c-line); }
 button[aria-pressed="true"] { background: var(--c-point-tint); border-color: var(--c-point); color: var(--c-point); }
 button[aria-pressed="true"]:disabled { border-color: var(--c-point); }
 button:disabled, button.primary:disabled, button.danger:disabled, button.text:disabled { background: var(--c-line); border-color: transparent; color: var(--c-text-sub); cursor: not-allowed; text-decoration: none; }
@@ -320,7 +326,10 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 .rich-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-xs); }
 .rich-toolbar button { min-height: 32px; padding: 0 10px; font-size: 14px; }
 .rich-toolbar .tool { width: 40px; min-height: 40px; padding: 0; display: inline-grid; place-items: center; }
+.rich-toolbar .tool { position: relative; overflow: visible; }
 .rich-toolbar .tool svg { width: 24px; height: 24px; }
+/* 비활성(셀 병합·병합 풀기)도 무엇인지 알 수 있게 툴팁을 띄운다 */
+.rich-toolbar .tool:hover > .tooltip:not(.quiet), .rich-toolbar .tool:focus-visible > .tooltip:not(.quiet) { display: block; }
 .rich-body { min-height: 96px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--c-control); border-radius: var(--radius); background: var(--c-bg); }
 /* 쓰는 중인 본문은 처음부터 넉넉한 높이, 내용이 늘면 화면을 스크롤(읽기 전용은 내용만큼) */
 .rich-body[contenteditable="true"] { min-height: 360px; }
@@ -354,7 +363,7 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 
 /* 휴대폰: 손가락으로 누르는 대상은 44px 이상, 서로 8px 이상 띄운다(위 규칙보다 뒤에 둬야 이긴다) */
 @media (max-width: 767px) {
-  button, button.small, button.text, .rich-toolbar button, input:not([type="checkbox"]), select { min-height: 44px; }
+  button, button.small, button.text, .rich-toolbar button, a.button, input:not([type="checkbox"]), select { min-height: 44px; }
   button.hint { min-width: 44px; min-height: 44px; }
   .app-header { row-gap: var(--space-md); }
   .rich-toolbar { gap: var(--space-md); }

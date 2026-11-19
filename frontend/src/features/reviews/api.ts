@@ -22,7 +22,6 @@ export type Snapshot = {
   title: string;
   display_number: string;
   work_date: string;
-  result_status: string;
   result_summary: string;
   purpose: string;
   interpretation: string;

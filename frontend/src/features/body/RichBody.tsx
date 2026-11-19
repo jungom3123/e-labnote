@@ -6,7 +6,7 @@ import type { Node } from "@tiptap/pm/model";
 import { CellSelection, cellAround, mergeCells, selectedRect, splitCell } from "@tiptap/pm/tables";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { KeyboardEvent, MutableRefObject, ReactNode, useEffect, useRef, useState } from "react";
+import { KeyboardEvent, MutableRefObject, ReactNode, useEffect, useId, useRef, useState } from "react";
 import { DocNode } from "./doc";
 import { CELL_FORMATS, CELL_FORMAT_NAMES, CellFormatName, cellToken } from "./tableFormat";
 
@@ -73,6 +73,7 @@ const EXTENSIONS = [
 // 서식 버튼 아이콘(듀오톤: 주요 형태는 진하게, 본문 줄은 같은 색을 옅게). 이름은 aria-label·title로 둔다.
 const svg = (children: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">{children}</svg>;
 
+const outline = (d: string) => <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />;
 const line = (y: number, x = 10) => <rect x={x} y={y - 1.25} width={21 - x} height="2.5" rx="1.25" opacity=".35" />;
 
 const ICONS = {
@@ -82,7 +83,31 @@ const ICONS = {
   아래첨자: svg(<><text x="1" y="16" fontSize="19" fontWeight="600">x</text><text x="13.5" y="22.5" fontSize="10" fontWeight="700">2</text></>),
   위첨자: svg(<><text x="1" y="21" fontSize="19" fontWeight="600">x</text><text x="13.5" y="10" fontSize="10" fontWeight="700">2</text></>),
   "표 삽입": svg(<><rect x="3" y="4" width="18" height="5" opacity=".35" /><path d="M3 4h18v16H3zM3 9h18M3 14.5h18M9 4v16M15 4v16" fill="none" stroke="currentColor" strokeWidth="1.6" /></>),
+  "행 추가": svg(<><rect x="3" y="3" width="18" height="10" opacity=".35" />{outline("M3 3h18v10H3zM3 8h18M9 3v10M15 3v10M12 16v6M9 19h6")}</>),
+  "열 추가": svg(<><rect x="3" y="3" width="10" height="18" opacity=".35" />{outline("M3 3h10v18H3zM3 9h10M3 15h10M8 3v18M19 9v6M16 12h6")}</>),
+  "행 삭제": svg(<><rect x="3" y="3" width="18" height="10" opacity=".35" />{outline("M3 3h18v10H3zM3 8h18M9 3v10M15 3v10M9 19h6")}</>),
+  "열 삭제": svg(<><rect x="3" y="3" width="10" height="18" opacity=".35" />{outline("M3 3h10v18H3zM3 9h10M3 15h10M8 3v18M16 12h6")}</>),
+  "표 삭제": svg(<><rect x="2.5" y="2.5" width="13" height="13" opacity=".35" />{outline("M2.5 2.5h13v13h-13zM2.5 9h13M9 2.5v13M16 16l5 5M21 16l-5 5")}</>),
+  "셀 병합": svg(<><rect x="3" y="5" width="18" height="14" opacity=".35" />{outline("M3 5h18v14H3zM5.5 12h5M8 9.5l2.5 2.5L8 14.5M18.5 12h-5M16 9.5L13.5 12l2.5 2.5")}</>),
+  "병합 풀기": svg(<><rect x="3" y="5" width="18" height="14" opacity=".35" />{outline("M3 5h18v14H3zM12 5v14M10 12H5.5M7.5 9.5L5 12l2.5 2.5M14 12h4.5M16.5 9.5L19 12l-2.5 2.5")}</>),
+  "서식 지우기": svg(<><path d="M3.4 15.8 9 10.2l5 5L9.2 20H5.6z" opacity=".35" />{outline("M14.6 3.4a1.5 1.5 0 0 1 2.1 0l3.9 3.9a1.5 1.5 0 0 1 0 2.1L10 20H5.6l-2.2-2.2a1.5 1.5 0 0 1 0-2.1zM13 20h8")}</>),
 };
+
+type ToolName = keyof typeof ICONS;
+
+/** 아이콘 도구 버튼. 툴팁은 hover·키보드 포커스에서 보이고 Esc로 닫힌다(IconButton과 같은 방식). 누를 때 편집기 선택을 지키려고 onMouseDown을 받는다. */
+function Tool({ label, onClick, onMouseDown, pressed, disabled }: { label: ToolName; onClick: () => void; onMouseDown: (e: { preventDefault: () => void }) => void; pressed?: boolean; disabled?: boolean }) {
+  const tip = useId();
+  const [quiet, setQuiet] = useState(false);
+
+  return (
+    <button type="button" className="tool" aria-label={label} aria-describedby={tip} aria-pressed={pressed} disabled={disabled} onMouseDown={onMouseDown} onClick={onClick}
+      onKeyDown={(e) => { if (e.key === "Escape") setQuiet(true); }} onFocus={() => setQuiet(false)} onMouseLeave={() => setQuiet(false)}>
+      {ICONS[label]}
+      <span role="tooltip" id={tip} className={quiet ? "tooltip quiet" : "tooltip"}>{label}</span>
+    </button>
+  );
+}
 
 export function RichBody(props: {
   value: DocNode;
@@ -257,7 +282,7 @@ export function RichBody(props: {
     }
   };
 
-  const tools: [keyof typeof ICONS, () => void, boolean?][] = [
+  const tools: [ToolName, () => void, boolean?][] = [
     ["소제목", run(() => editor.chain().focus().toggleHeading({ level: 2 }).run()), editor.isActive("heading")],
     ["글머리 목록", run(() => editor.chain().focus().toggleBulletList().run()), editor.isActive("bulletList")],
     ["번호 목록", run(() => editor.chain().focus().toggleOrderedList().run()), editor.isActive("orderedList")],
@@ -266,7 +291,7 @@ export function RichBody(props: {
     ["표 삽입", run(() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())],
   ];
 
-  const tableTools: [string, () => void][] = [
+  const tableTools: [ToolName, () => void][] = [
     ["행 추가", run(() => editor.chain().focus().addRowAfter().run())],
     ["열 추가", run(() => editor.chain().focus().addColumnAfter().run())],
     ["행 삭제", run(() => editor.chain().focus().deleteRow().run())],
@@ -278,14 +303,12 @@ export function RichBody(props: {
     <div className="rich-body-wrap" onKeyDown={wrapKeys}>
       {(props.editable ?? true) && (
         <div role="toolbar" aria-label="본문 서식" aria-keyshortcuts="Alt+F10" className="rich-toolbar" ref={toolbarRef}>
-          {tools.map(([label, onClick, pressed]) => (
-            <button key={label} type="button" className="tool" aria-label={label} title={label} onMouseDown={keepFocus} onClick={onClick} aria-pressed={pressed ?? undefined}>{ICONS[label]}</button>
-          ))}
-          {inTable && tableTools.map(([label, onClick]) => <button key={label} type="button" onMouseDown={keepFocus} onClick={onClick}>{label}</button>)}
+          {tools.map(([label, onClick, pressed]) => <Tool key={label} label={label} onMouseDown={keepFocus} onClick={onClick} pressed={pressed} />)}
+          {inTable && tableTools.map(([label, onClick]) => <Tool key={label} label={label} onMouseDown={keepFocus} onClick={onClick} />)}
           {inTable && (
             <>
-              <button type="button" onMouseDown={keepFocus} onClick={mergeKeepingTopLeft} disabled={!mergeCells(editor.state)}>셀 병합</button>
-              <button type="button" onMouseDown={keepFocus} onClick={split} disabled={!splitCell(editor.state)}>병합 풀기</button>
+              <Tool label="셀 병합" onMouseDown={keepFocus} onClick={mergeKeepingTopLeft} disabled={!mergeCells(editor.state)} />
+              <Tool label="병합 풀기" onMouseDown={keepFocus} onClick={split} disabled={!splitCell(editor.state)} />
               {CELL_FORMAT_NAMES.map((name) => (
                 <label key={name} className="tool-select">{CELL_FORMATS[name].label}{" "}
                   <select
@@ -303,7 +326,7 @@ export function RichBody(props: {
                   </select>
                 </label>
               ))}
-              <button type="button" onMouseDown={keepFocus} onClick={() => applyFormat({ bg: null, size: null, bw: null, bc: null })}>서식 지우기</button>
+              <Tool label="서식 지우기" onMouseDown={keepFocus} onClick={() => applyFormat({ bg: null, size: null, bw: null, bc: null })} />
             </>
           )}
           <span aria-live="polite" className="tool-status">{notice}</span>

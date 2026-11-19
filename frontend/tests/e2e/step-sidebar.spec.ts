@@ -20,7 +20,7 @@ test("보고서 편집의 진행 순서 사이드바가 현재 단계·완료·�
   const side = page.getByRole("navigation", { name: "진행 순서" });
   const item = (name: string) => side.getByRole("button", { name, exact: true });
 
-  await expect(names(side)).toHaveText(["제목", "결과 상태", "포함한 실험", "결과 요약", "본문"]);
+  await expect(names(side)).toHaveText(["제목", "포함한 실험", "결과 요약", "본문"]);
 
   // 포커스한 칸의 단계만 aria-current="step"
   await card.getByLabel("결과 요약").focus();

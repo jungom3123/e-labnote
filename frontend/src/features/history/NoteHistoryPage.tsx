@@ -17,7 +17,7 @@ type Diff = {
 };
 
 const FIELD = new Map(Object.entries({
-  title: "제목", work_date: "업무일", purpose: "목적", result_status: "결과 상태", result_summary: "결과 요약", interpretation: "해석",
+  title: "제목", work_date: "업무일", purpose: "목적", result_summary: "결과 요약", interpretation: "해석",
   formulation_description: "배합 설명", amendment_reason: "정정 사유", primary_experiment: "실험번호", primary_formulation: "배합번호", experiments: "포함한 실험",
 }));
 

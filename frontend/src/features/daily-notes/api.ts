@@ -24,7 +24,6 @@ export type Draft = {
   title: string;
   work_date: string;
   result_summary: string;
-  result_status: string;
   body_json: DocNode | LegacyBody;
   latest_submitted_revision_no: number | null;
   latest_finalized_revision_no: number | null;
@@ -61,7 +60,6 @@ export const createNote = (key: string) => api.post<DraftResponse>("/notes", {},
 
 export type DraftChanges = {
   title: string;
-  result_status: string;
   result_summary: string;
   body_json: DocNode;
   no_experiments: boolean;

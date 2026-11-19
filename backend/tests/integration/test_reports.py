@@ -286,6 +286,11 @@ def test_save_empty_no_experiments_and_old_keys(world):
     with pytest.raises(ValidationFailedError) as e:
         save(world.writer, fresh(world.writer, v), {"primary_experiment_state": "NONE"})
     assert e.value.fields == {"primary_experiment_state": "수정할 수 없는 항목입니다."}
+    # 결과 상태 칸은 없앴다(A-123): 보내면 거부, 초안에도 없다
+    with pytest.raises(ValidationFailedError) as e:
+        save(world.writer, fresh(world.writer, v), {"result_status": "DONE"})
+    assert e.value.fields == {"result_status": "수정할 수 없는 항목입니다."}
+    assert "result_status" not in draft(world.writer, v)
 
 
 def test_approver_cannot_create(world):

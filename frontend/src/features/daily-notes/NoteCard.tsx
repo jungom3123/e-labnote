@@ -18,7 +18,6 @@ import { LoadingButton } from "../feedback/LoadingButton";
 
 export type Form = {
   title: string;
-  result_status: string;
   result_summary: string;
   body: DocNode;
   noExperiments: boolean;
@@ -34,12 +33,9 @@ const STATUS_BADGE: Record<SaveStatus, string> = {
   clean: "", dirty: "warn", saving: "info", saved: "ok", failed: "danger", conflict: "danger", auth: "danger",
 };
 
-const RESULT_STATUS: [string, string][] = [["", "선택 안 함"], ["IN_PROGRESS", "진행 중"], ["WAITING", "결과 대기"], ["DONE", "완료"], ["STOPPED", "중단"]];
-
 export function formOf(d: Draft): Form {
   return {
     title: d.title,
-    result_status: d.result_status,
     result_summary: d.result_summary,
     body: toDoc(d.body_json),
     noExperiments: d.no_experiments,
@@ -48,7 +44,6 @@ export function formOf(d: Draft): Form {
 
 export const changesOf = (f: Form): DraftChanges => ({
   title: f.title,
-  result_status: f.result_status,
   result_summary: f.result_summary,
   body_json: f.body,
   no_experiments: f.noExperiments,
@@ -222,11 +217,9 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <span className="project">{draft.name} (초안){draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
         <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
         <div className="actions">
-          <div className="group"><button className="danger" onClick={() => setDiscarding(true)}>폐기</button></div>
-          <div className="group">
-            <LoadingButton data-coach="지금까지 쓴 내용을 저장합니다." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"}>저장</LoadingButton>
-            <a href="#/daily">목록으로</a>
-          </div>
+          <a href="#/daily" className="button">목록으로</a>
+          <button className="danger" onClick={() => setDiscarding(true)}>폐기</button>
+          <LoadingButton data-coach="지금까지 쓴 내용을 저장합니다." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"} className="tonal">임시 저장</LoadingButton>
           <LoadingButton data-coach="다 썼으면 검토자에게 제출합니다." onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
         </div>
       </header>
@@ -246,14 +239,6 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         </div>
       )}
       <label data-step="제목" data-coach="보고서 제목을 씁니다.">제목 <input data-required value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} style={wide} /></label>
-      <div data-step="결과 상태" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <label>
-          결과 상태
-          <select value={form.result_status} onChange={(e) => edit({ result_status: e.target.value })}>
-            {RESULT_STATUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
-      </div>
       <IncludedExperiments draft={draft} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
         onNoExperiments={(noExperiments) => edit({ noExperiments })} onAdd={() => setExcerpting(true)} onRemove={removeIncluded} />
       <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약합니다.">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} style={wide} /></label>

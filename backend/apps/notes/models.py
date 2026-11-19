@@ -70,7 +70,6 @@ class NoteWorkingCopy(models.Model):
     work_date = models.DateField()
     purpose = models.TextField(blank=True)
     result_summary = models.TextField(blank=True)
-    result_status = models.CharField(max_length=12, blank=True)
     interpretation = models.TextField(blank=True)
     formulation_description = models.TextField(blank=True)
     body_json = models.JSONField(default=dict)

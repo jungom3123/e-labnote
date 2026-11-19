@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md) · 보고서: [T32 명세](t32-report-page-spec.md) · 묶음·서명·체크포인트 정리: [T36 명세](t36-a56-cleanup-spec.md) · 보고서 표 서식: [T37 명세](t37-result-table-format-spec.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-19 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md) · 보고서: [T32 명세](t32-report-page-spec.md) · 묶음·서명·체크포인트 정리: [T36 명세](t36-a56-cleanup-spec.md) · 보고서 표 서식: [T37 명세](t37-result-table-format-spec.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -144,7 +144,7 @@ latest_finalized_revision_id는 정정 초안을 만드는 동안에도 기존 �
 
 ### 6.2 NoteWorkingCopy
 
-노트당 최대 한 개의 활성 작업 초안이다. 필드: `note_id`, `base_revision_id`, `row_version`, `title`, `work_date`, `purpose`, `result_summary`, `result_status`, `interpretation`, `formulation_description`, `body_json`, `body_schema_version`, `template_version_id`, `primary_experiment_state`, `primary_experiment_id`, `experiment_none_reason`, `primary_formulation_state`, `primary_formulation_version_id`, `formulation_none_reason`, `amendment_reason`, `no_experiments`(T32).
+노트당 최대 한 개의 활성 작업 초안이다. 필드: `note_id`, `base_revision_id`, `row_version`, `title`, `work_date`, `purpose`, `result_summary`, `interpretation`, `formulation_description`, `body_json`, `body_schema_version`, `template_version_id`, `primary_experiment_state`, `primary_experiment_id`, `experiment_none_reason`, `primary_formulation_state`, `primary_formulation_version_id`, `formulation_none_reason`, `amendment_reason`, `no_experiments`(T32). 결과 상태(`result_status`)는 A-123(2026-11-19)으로 지웠다(옛 개정본 스냅샷에는 남아 있다).
 
 **T32(2026-11-11, A-51·A-85, D-38):** 대표 실험·배합 열 6개(`primary_*`·`*_none_reason`)와 CHECK 2개는 **옛 데이터용으로 남기고 새 코드는 쓰지 않는다**(기본 `UNSET`). 대신 **포함한 실험 목록** `NoteExperiment`(`id`, `note`(PROTECT, related `experiment_links`), `experiment`(PROTECT, related `report_links`), `excerpts` JSON 목록 — 한 건 `{at, by, parts, run_nos}`, `added_by`, `added_at`; `UNIQUE(note, experiment)`)와 `no_experiments`(명시적 없음, 사유 없음)를 둔다. 상태는 저장하지 않고 계산한다: 연결이 있으면 `INCLUDED`, 없고 `no_experiments`면 `NONE`, 둘 다 아니면 `UNSET`. 연결이 있으면 `no_experiments`는 false(서비스 불변식). 들어가는 실험은 `SUBMITTED`만(A-85). 아래 번호 상태 표와 동일 프로젝트 제한은 옛 노트(T32 이전) 설명이다. 이관(`notes/0005`): 제출된 실험에 `LINKED`인 옛 초안 → 연결 1건, `NONE` → `no_experiments`, 초안 실험에 걸린 `LINKED`는 옮기지 않음.
 

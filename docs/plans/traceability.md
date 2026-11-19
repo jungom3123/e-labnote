@@ -1,6 +1,6 @@
 # 요구사항 추적표
 
-> 상태: 검토본 v0.1 · 갱신: 2026-11-17 · 요구사항: [PRD](../product/prd.md#6-기능-요구사항) · 작업: [구현 계획](implementation-plan.md) · 시험: [인수 시험](../testing/acceptance-and-operations.md#2-인수-시험-목록)
+> 상태: 검토본 v0.1 · 갱신: 2026-11-19 · 요구사항: [PRD](../product/prd.md#6-기능-요구사항) · 작업: [구현 계획](implementation-plan.md) · 시험: [인수 시험](../testing/acceptance-and-operations.md#2-인수-시험-목록)
 
 FR/NFR → 작업(T) → 인수 시험(AT) 연결표. 요구사항·작업·시험 중 하나를 추가·변경하면 이 표도 같은 변경에서 갱신한다.
 
@@ -47,7 +47,7 @@ FR/NFR → 작업(T) → 인수 시험(AT) 연결표. 요구사항·작업·시�
 | NFR-003 | T09, T10, T13, T37 | AT-027, AT-029, AT-031, AT-032, AT-034, AT-045, AT-145 |
 | NFR-004 | T07, T08, T09, T16, T39 | AT-015, AT-018, AT-019, AT-028, AT-029, AT-063, AT-156 |
 | NFR-005 | T11, T15 | AT-037, AT-053 |
-| NFR-006 | T07, T08, T14, T34, T37, T38, T39, T40, T41, T42 | AT-020, AT-133, AT-136, AT-147, AT-148, AT-149~AT-167 |
+| NFR-006 | T07, T08, T14, T34, T37, T38, T39, T40, T41, T42 | AT-020, AT-133, AT-136, AT-147, AT-148, AT-149~AT-168 |
 | NFR-007 | T06, T13 | AT-047 |
 | NFR-008 | T01, T13, T15, T28, T29, T30, T31, T32, T36 | AT-048, AT-055(A-105로 폐지), AT-097, AT-100, AT-107, AT-111, AT-117, AT-138·AT-143(A-105로 폐지) |
 

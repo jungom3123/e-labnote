@@ -5,7 +5,6 @@ import { banner, celebrate, showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { decide, experimentsLine, getReview, InboxItem, listInbox, ReviewDetail } from "./api";
 
-const RESULT_STATUS = new Map(Object.entries({ IN_PROGRESS: "진행 중", WAITING: "결과 대기", DONE: "완료", STOPPED: "중단", "": "선택 안 함" }));
 
 /** 검토함: 지정된 정확한 개정본만 보여주고, 열었던 그 버전에 대해서만 승인·반려한다. */
 export function ReviewInbox() {
@@ -74,7 +73,7 @@ export function ReviewInbox() {
           <p style={{ margin: 0 }}>업무일 {snap.work_date} · 작성 {snap.author.display_name} · 제출 {snap.submitted_by.display_name}{snap.handed_over ? " (인계 후 제출)" : ""}</p>
           {snap.amendment_reason && <p style={{ margin: 0 }}>정정 사유: {snap.amendment_reason}</p>}
           <p style={{ margin: 0 }}>{experimentsLine(snap)}</p>
-          <p style={{ margin: 0 }}>결과({RESULT_STATUS.get(snap.result_status) ?? snap.result_status}): {snap.result_summary}</p>
+          <p style={{ margin: 0 }}>결과 요약: {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
           {snap.attachments.length > 0 && (
             <ul aria-label="첨부">{snap.attachments.map((a) => <li key={a.sha256}>{a.filename} · {a.caption} · sha256 {a.sha256.slice(0, 12)}…</li>)}</ul>

@@ -63,7 +63,7 @@ def complete_draft(world, experiments=(), legacy_project=None, **extra):
     v = notes().create_note(w, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
     if legacy_project:
         as_legacy_note(v.note_id, legacy_project)
-    changes = {"title": "업무 결과 기록", "result_summary": "자료 정리 결과를 기록함", "result_status": "DONE", **extra}
+    changes = {"title": "업무 결과 기록", "result_summary": "자료 정리 결과를 기록함", **extra}
     if not experiments:
         changes["no_experiments"] = True
     v = notes().save_draft(w, v.note_id, changes, v.etag, meta())
@@ -139,7 +139,7 @@ def test_explicit_none_and_common_project_can_be_submitted(world):
     grant(world.writer, common.id, "notes.create", "notes.edit", "notes.submit", "notes.draft.read")
     grant(world.reviewer, common.id, "notes.review", "notes.read")
     world.project = common.id
-    v = complete_draft(world, result_status="WAITING", result_summary="결과 대기 — 측정 예정")
+    v = complete_draft(world, result_summary="결과 대기 — 측정 예정")
     rev = submit(world, v)
     assert rev.version == 1
 
