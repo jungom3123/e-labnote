@@ -38,12 +38,15 @@ async function experimentWithResults(page: Page) {
 
 /** 보고서 초안에 그 실험의 결과 표를 발췌해 넣는다. */
 async function excerptResults(page: Page, card: Locator, code: string) {
-  await card.getByRole("region", { name: "포함한 실험" }).getByRole("button", { name: "실험 넣기" }).click();
+  await card.getByRole("region", { name: "포함한 실험" }).getByRole("button", { name: "실험 불러오기" }).click();
   const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
 
   await dialog.getByRole("combobox", { name: "실험 검색" }).fill(code);
   await dialog.getByRole("option", { name: new RegExp(code) }).click();
+  await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("checkbox", { name: "결과 표" }).check();
+  await dialog.getByRole("button", { name: "다음" }).click();
+  await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("button", { name: "본문에 넣기" }).click();
   await expect(dialog).toHaveCount(0);
 }

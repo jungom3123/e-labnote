@@ -72,7 +72,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
           </li>
         ))}
       </ul>
-      <div data-step="새 템플릿">
+      <div data-step="새 템플릿" className="field-row">
         <label>새 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
         <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
           템플릿 만들기

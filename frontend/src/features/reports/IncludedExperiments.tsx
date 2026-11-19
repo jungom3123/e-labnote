@@ -25,18 +25,23 @@ export function IncludedExperiments(props: {
   const status = list.length > 0 ? `실험 ${list.length}개` : props.noExperiments ? "실험 없음" : "실험을 아직 고르지 않았습니다";
 
   return (
-    <section aria-label="포함한 실험" className="panel quiet" data-step="포함한 실험">
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <strong>포함한 실험</strong>
-        <span>{status}</span>
-        <button type="button" onClick={props.onAdd} disabled={props.disabled}>실험 넣기</button>
+    <section aria-label="포함한 실험" className="included" data-step="포함한 실험">
+      <div className="included-row">
+        <button type="button" onClick={props.onAdd} disabled={props.disabled}>실험 불러오기</button>
+        {list.length === 0 && <span>{status}</span>}
+        {list.map((x) => (
+          <span key={x.id}>{expNo(x)} {x.title}{" "}
+            <button type="button" className="text small" aria-label={`${expNo(x)} 빼기`} onClick={() => setConfirming(x.id)} disabled={props.disabled}>빼기</button>
+          </span>
+        ))}
+        {list.length === 0 && (
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
+            <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없습니다
+          </label>
+        )}
       </div>
       {list.map((x) => (
         <div key={x.id}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span>{expNo(x)} {x.title}</span>
-            <button type="button" onClick={() => setConfirming(x.id)} disabled={props.disabled}>{expNo(x)} 빼기</button>
-          </div>
           {x.excerpts.map((e) => <small key={e.at} className="caption" style={{ display: "block" }}>발췌 {record(e)}</small>)}
           {confirming === x.id && (
             <p role="group" aria-label="빼기 확인" style={{ margin: 0 }}>
@@ -47,11 +52,6 @@ export function IncludedExperiments(props: {
           )}
         </div>
       ))}
-      {list.length === 0 && (
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
-          <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없습니다
-        </label>
-      )}
       {props.draft.legacy_formulation && <small className="caption">이전 대표 배합: {props.draft.legacy_formulation.code} v{props.draft.legacy_formulation.version_no}</small>}
       {props.error && <p role="alert" style={{ margin: 0 }}>{props.error}</p>}
     </section>

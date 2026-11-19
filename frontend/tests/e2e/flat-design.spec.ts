@@ -91,6 +91,7 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   await expect(items).toHaveText(["목록으로", "폐기", "임시 저장", "제출"]);
 
   const [list, discard, save, p] = await boxes(items);
+
   for (const [a, b] of [[list, discard], [discard, save], [save, p]]) expect(b.left - a.right).toBeCloseTo(24, 0);
 
   // 위계별 색(명세 3.5, A-123: 목록으로는 면 없는 테두리 상자, 임시 저장은 포인트 옅은 면)

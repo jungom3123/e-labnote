@@ -116,7 +116,7 @@ function ItemCreate({ run }: { run: Run }) {
   const body: NewItem = { name: name.trim(), unit: unit.trim(), kind, grade_options: kind === "GRADE" ? splitOptions(opts) : [] };
 
   return (
-    <div>
+    <div className="field-row">
       <label>새 측정 항목 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       <label>종류
@@ -176,7 +176,7 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
         ))}
       </ul>
       {canWrite && (
-        <div>
+        <div className="field-row">
           <label>새 측정 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
           <LoadingButton className="primary" busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
             측정 템플릿 만들기

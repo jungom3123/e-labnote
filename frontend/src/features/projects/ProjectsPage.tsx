@@ -93,7 +93,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
         </nav>
         <>
             <hr />
-            <form onSubmit={addFolder}>
+            <form onSubmit={addFolder} className="field-row">
               <label>새 폴더 이름 <input name="name" required /></label>
               <LoadingButton type="submit" busy={busy}>폴더 추가</LoadingButton>
             </form>

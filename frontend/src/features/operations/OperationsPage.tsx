@@ -307,7 +307,7 @@ export function OperationsPage() {
       <div className="status-grid" data-section="상태">
         {dash.cards.map((c) => (
           <section key={c.key} aria-label={c.title} className="status-card">
-            <h2 style={{ fontSize: 16, lineHeight: "24px" }}>{c.title}</h2>
+            <h2 className="heading-body">{c.title}</h2>
             <span className={BADGE[c.status]}>{LABEL[c.status]}</span>
             <p>{c.message}</p>
             <CardMetrics c={c} samples={dbSamples} />
@@ -370,7 +370,7 @@ export function OperationsPage() {
         );
       })()}
       <section aria-label="작업 목록" data-section="대기·실패 작업">
-        <h2 style={{ fontSize: 16 }}>대기·실패 작업</h2>
+        <h2 className="heading-body">대기·실패 작업</h2>
         {jobs.length === 0 && <p>대기·실패 작업이 없습니다.</p>}
         <ul>
           {jobs.map((j) => (

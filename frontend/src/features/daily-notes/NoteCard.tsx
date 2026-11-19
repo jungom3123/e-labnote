@@ -245,7 +245,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       <div data-step="본문">
         <span className="field-label">본문</span>
         <RichBody value={form.body} cursorRef={cursor} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
-        <button type="button" onClick={() => setImporting(true)} disabled={status === "saving" || status === "conflict"}>배합표에서 불러오기</button>
+        <button type="button" onClick={() => setImporting(true)} disabled={status === "saving" || status === "conflict"}>배합표 불러오기</button>
       </div>
       {(draft.attachments ?? []).length > 0 && (
         <section aria-label="첨부" data-step="첨부">
@@ -276,7 +276,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
           onDone={() => { setSubmitting(false); celebrate("[보고서 제출]을 완료했어요 !"); void reloadDraft(); }} />
       )}
       {discarding && (
-        <div>
+        <div className="field-row">
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <LoadingButton className="danger primary" disabled={!reason.trim()} onClick={confirmDiscard}>폐기 확인</LoadingButton>
           <button onClick={() => setDiscarding(false)}>취소</button>
@@ -318,7 +318,7 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
       <p style={{ margin: 0 }}><strong>{draft.title}</strong> — {draft.result_summary}</p>
       {draft.workflow_state === "RETURNED" && <LoadingButton className="primary" onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</LoadingButton>}
       {draft.workflow_state === "FINALIZED" && draft.latest_finalized_revision_id && (
-        <div>
+        <div className="field-row">
           <label>정정 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <LoadingButton className="primary" disabled={!reason.trim()} onClick={() => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))}>
             정정 시작

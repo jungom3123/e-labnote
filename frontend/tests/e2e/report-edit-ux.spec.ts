@@ -29,3 +29,24 @@ test("본문 도구는 모두 아이콘 버튼이고 마우스를 올리면 이�
     await expect(button.getByRole("tooltip")).toHaveText(name);
   }
 });
+
+// A-124: 머리 아래 구분선·구역 간격·포함한 실험 구역 정리·불러오기 버튼 두 개
+test("보고서 머리 아래에 구분선이 있고 포함한 실험 구역은 제목 글자와 왼쪽 선 없이 불러오기 버튼과 없음 체크를 한 줄에 둔다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const card = await newReport(page);
+  const included = card.getByRole("region", { name: "포함한 실험" });
+
+  expect(await card.locator("header").evaluate((h) => getComputedStyle(h).borderBottomWidth)).toBe("1px");
+  expect(await card.evaluate((c) => getComputedStyle(c).rowGap)).toBe("32px");
+  await expect(included.getByText("포함한 실험", { exact: true })).toHaveCount(0);
+  expect(await included.evaluate((s) => getComputedStyle(s).borderLeftWidth)).toBe("0px");
+  const row = included.locator(".included-row");
+
+  await expect(row.locator("> *")).toHaveText(["실험 불러오기", "실험을 아직 고르지 않았습니다", "이 보고서에는 실험이 없습니다"]); // 버튼 → 안내 → 없음 체크
+  await expect(row.getByRole("checkbox", { name: "이 보고서에는 실험이 없습니다" })).toBeVisible();
+  await expect(included.getByRole("button")).toHaveText(["실험 불러오기"]);
+  await expect(card.getByRole("button", { name: "배합표 불러오기" })).toBeVisible();
+  await expect(included.getByRole("button", { name: "배합표 불러오기" })).toHaveCount(0); // 본문 구역에 있다
+  await expect(card.getByRole("button", { name: "배합표에서 불러오기" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "실험 넣기" })).toHaveCount(0);
+});

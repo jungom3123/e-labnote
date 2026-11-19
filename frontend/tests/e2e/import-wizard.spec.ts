@@ -41,13 +41,26 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
 
   // 노트에 불러오기
   const card = await newReport(page);
-  await card.getByRole("button", { name: "배합표에서 불러오기" }).click();
+  await card.getByRole("button", { name: "배합표 불러오기" }).click();
   const dialog = page.getByRole("dialog", { name: "배합표에서 불러오기" });
+  const next = dialog.getByRole("button", { name: "다음" });
+  await expect(dialog.getByText("1 / 4 · 프로젝트")).toBeVisible();
   await dialog.getByLabel("배합표 프로젝트").selectOption({ label: "TBL-1 · 배합표" }); // 보고서는 프로젝트가 없어 창에서 고른다
+  await next.click();
+  await expect(dialog.getByText("2 / 4 · 배합(행)")).toBeVisible();
+  await expect(next).toBeDisabled(); // 행을 하나도 안 골랐다
   await dialog.getByRole("checkbox", { name: /F 5/ }).check();
   await dialog.getByRole("checkbox", { name: /TBL-1-A-001/ }).check();
+  await next.click();
+  await expect(dialog.getByText("3 / 4 · 항목(열)")).toBeVisible();
+  await expect(next).toBeDisabled();
   await dialog.getByRole("checkbox", { name: "NMP" }).check();
+  await next.click();
+  await expect(dialog.getByText("4 / 4 · 확인")).toBeVisible();
   await expect(dialog).toContainText("행 2개 × 열 1개");
+  await dialog.getByRole("button", { name: "이전" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "NMP" })).toBeChecked();
+  await next.click();
   await dialog.getByRole("button", { name: "불러오기" }).click();
   await expect(dialog).toHaveCount(0);
 

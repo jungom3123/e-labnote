@@ -331,7 +331,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         </div>
       )}
       {confirm === "discard" && (
-        <div role="group" aria-label="폐기 확인" className="notice danger">
+        <div role="group" aria-label="폐기 확인" className="notice danger field-row">
           <p>초안을 폐기하면 목록에서 사라집니다. 폐기 사유를 적어 주세요.</p>
           <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>{" "}
           <LoadingButton type="button" className="danger primary" busy={working} disabled={!reason.trim()} onClick={doDiscard}>폐기</LoadingButton>{" "}
