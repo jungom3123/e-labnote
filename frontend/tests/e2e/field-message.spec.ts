@@ -75,6 +75,7 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
   // 측정 결과 비교의 배합번호 검색: 옆 입력칸과 아래쪽 선이 같고 쪽 높이가 그대로다
   await openScreen(page, "측정 결과");
   const entry = page.getByRole("combobox", { name: "배합번호" });
+  await page.waitForLoadState("networkidle"); // 화면 목록이 다 그려진 뒤 높이를 잰다
   const height = await pageHeight(page);
 
   await entry.fill("없는배합zz");
@@ -96,6 +97,7 @@ test("프로젝트 코드 안내는 자리를 비워 두어 아래 칸이 움직
   const place = form.getByLabel("생성 위치");
   // 위 목록이 늦게 그려져도 흔들리지 않게 코드 칸과 아래 칸의 거리를 잰다
   const gap = async () => (await y(place)) - (await y(code));
+  await page.waitForLoadState("networkidle");
   const before = await gap();
 
   await code.pressSequentially("ab-가 ");
