@@ -223,6 +223,7 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
 
   await open.focus();
   await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("combobox")).toBeFocused(); // 창이 포커스를 옮기기 전에 치면 글자가 사라진다
   await page.keyboard.type(x.code);
   await dialog.getByRole("option", { name: new RegExp(x.code) }).waitFor();
   await page.keyboard.press("Escape"); // 제안 목록만 닫고 창은 남는다
