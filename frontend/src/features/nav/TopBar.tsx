@@ -10,7 +10,8 @@ import { useHeaderHeight } from "./useHeaderHeight";
 
 type Props = {
   title: string; hash: string; items: LauncherItem[] | null; badge: Unread | null; userName: string; onLogout: () => void;
-  block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void; children?: ReactNode; // 둘째 줄(탭 줄, A-96)
+  block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void;
+  menu?: ReactNode; tools?: ReactNode; children?: ReactNode; // menu: 휴대폰 ☰(맨 앞), tools: 보기 도구, children: 안내 줄
 };
 
 /** 2단계 화면 제목: 레지스트리 라벨, 노트 열람·이력은 "노트 열람". */
@@ -19,16 +20,18 @@ export function screenTitle(hash: string) {
 }
 
 /** 2단계 화면 상단 줄. 이동은 아이콘만, 로그아웃은 일부러 글자 버튼. */
-export function TopBar({ title, hash, items, badge, userName, onLogout, block, onBlocked, children }: Props) {
+export function TopBar({ title, hash, items, badge, userName, onLogout, block, onBlocked, menu, tools, children }: Props) {
   const head = useRef<HTMLElement>(null);
 
   useHeaderHeight(head);
 
   return (
     <header className="app-header" ref={head}>
+      {menu}
       <IconButton label="홈" icon={<LauncherIcon id="home" />} href="#/" />
       <AllScreensPopover hash={hash} items={items} badge={badge} block={block} onBlocked={onBlocked} />
       <span className="screen-title">{title}</span>
+      {tools}
       <NotificationBell hash={hash} badge={badge} />
       <span className="user">{userName}님</span>
       <button onClick={onLogout}>로그아웃</button>

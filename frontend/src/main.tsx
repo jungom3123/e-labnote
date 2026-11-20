@@ -27,7 +27,9 @@ import { HomePage } from "./features/home/HomePage";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
 import { screenTitle, TopBar } from "./features/nav/TopBar";
-import { TabBar } from "./features/workspace/TabBar";
+import { SidebarDrawer } from "./features/nav/SidebarDrawer";
+import { TabSidebar } from "./features/workspace/TabSidebar";
+import { ViewTools } from "./features/workspace/ViewTools";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
 import { PageShell } from "./features/sidebar/PageShell";
 import { dismiss, snackbar } from "./features/feedback/feedback";
@@ -195,13 +197,20 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     </p>
   );
 
+  const drawer = ws.narrow && <SidebarDrawer>{(close) => <TabSidebar w={ws} onClose={close} />}</SidebarDrawer>;
+
   return (
     <>
-      {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
-      {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} />{notice}</TopBar>}
-      {home && notice}
-      {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} />}
-      <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />
+      <div className="app-frame">
+        {!ws.narrow && <TabSidebar w={ws} />}
+        <div className="app-main">
+          {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
+          {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked} menu={drawer} tools={<ViewTools w={ws} />}>{notice}</TopBar>}
+          {home && notice}
+          {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} />}
+          <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />
+        </div>
+      </div>
       <Snackbar />
     </>
   );

@@ -48,9 +48,9 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   await expect(page.getByLabel("붙여넣을 표")).toHaveValue("점도");
   await expect(page.getByRole("combobox", { name: "프로젝트" })).toHaveValue(pid);
 
-  // 홈 아이콘 → 홈에는 탭 줄 없음 → 같은 타일은 같은 탭
+  // 홈 아이콘 → 홈에서도 탭은 사이드바에 남되 선택된 탭은 없음 → 같은 타일은 같은 탭
   await page.getByRole("link", { name: "홈", exact: true }).click();
-  await expect(tablist(page)).toHaveCount(0);
+  await expect(tablist(page).getByRole("tab", { selected: true })).toHaveCount(0);
   await page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "배합표" }).click();
   await expect(tablist(page).getByRole("tab")).toHaveCount(2);
   await expect(page.getByLabel("붙여넣을 표")).toHaveValue("점도");
@@ -132,14 +132,14 @@ test("탭 목록은 키보드로 열고 새로 고치고 닫는다", async ({ pa
 
   // Tab 한 번에 선택된 탭, 화살표는 포커스만
   await tab(page, "배합표").focus();
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
   await expect(tab(page, "실험·원료")).toBeFocused();
   expect(await hashOf(page)).toBe("#/formulations");
   await page.keyboard.press("Home");
   await expect(tab(page, "프로젝트")).toBeFocused();
   await page.keyboard.press("End");
   await expect(tab(page, "배합표")).toBeFocused();
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
   await expect(tab(page, "프로젝트")).toBeFocused();
   await page.keyboard.press("Enter");
   expect(await hashOf(page)).toBe("#/projects");

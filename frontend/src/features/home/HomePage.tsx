@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CoachMarks } from "../coach/CoachMarks";
 import { useHeaderHeight } from "../nav/useHeaderHeight";
@@ -17,13 +17,14 @@ type Props = {
   me: Me; reviewOnly: boolean; badge: Unread | null; onLogout: () => void; layout: ReturnType<typeof useHomeLayout>;
   // ready: 배치와 권한을 다 읽었다(흐림이 바뀌며 깜빡이지 않게 그 전에는 그리드를 그리지 않는다)
   ready: boolean; block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void;
+  menu?: ReactNode; // 휴대폰 ☰(맨 앞)
 };
 
 // 표시용 오늘 날짜. 업무일·서버 기록시각과 무관하다(규칙 8).
 const TODAY = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full", timeZone: "Asia/Seoul" });
 
 /** 1단계 홈: 머리줄, 런처 그리드(또는 순서 편집 모드), 최근 알림. 런처 표시는 편의일 뿐 권한은 서버가 검사한다. */
-export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block, onBlocked }: Props) {
+export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block, onBlocked, menu }: Props) {
   const [settings, setSettings] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState("");
@@ -45,6 +46,7 @@ export function HomePage({ me, reviewOnly, badge, onLogout, layout, ready, block
   return (
     <>
       <header className="app-header home-head" ref={head}>
+        {menu}
         <h1 className="home-date">{TODAY.format(new Date())}</h1>
         <span className="home-name">{me.display_name}님</span>
         <span className="home-actions">

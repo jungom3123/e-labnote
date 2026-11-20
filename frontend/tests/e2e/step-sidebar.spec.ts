@@ -51,20 +51,20 @@ test("보고서 편집의 진행 순서 사이드바가 현재 단계·완료·�
   expect((await side.boundingBox())!.y).toBeLessThan(200);
 
   // 접힘이 기본: 48px 띠, 아이콘만. 펴면 다른 화면에도 유지되지만 새로 고치면 다시 접힌다
-  const opener = page.getByRole("button", { name: "사이드바 펴기" });
+  const opener = nav(page).getByRole("button", { name: "사이드바 펴기" });
 
   await expect(opener).toHaveAttribute("aria-expanded", "false");
   expect((await side.boundingBox())!.width).toBe(48);
   expect((await names(side).first().boundingBox())!.width).toBeLessThanOrEqual(1); // 글자는 낭독기에만
   await expect(item("본문")).toBeVisible(); // 이름은 그대로 있다
   await opener.click();
-  await expect(page.getByRole("button", { name: "사이드바 접기" })).toHaveAttribute("aria-expanded", "true");
+  await expect(nav(page).getByRole("button", { name: "사이드바 접기" })).toHaveAttribute("aria-expanded", "true");
   expect((await side.boundingBox())!.width).toBe(220);
 
   await openScreen(page, "프로젝트");
-  await expect(page.getByRole("button", { name: "사이드바 접기" })).toHaveAttribute("aria-expanded", "true");
+  await expect(nav(page).getByRole("button", { name: "사이드바 접기" })).toHaveAttribute("aria-expanded", "true");
   await page.reload();
-  await expect(page.getByRole("button", { name: "사이드바 펴기" })).toHaveAttribute("aria-expanded", "false");
+  await expect(nav(page).getByRole("button", { name: "사이드바 펴기" })).toHaveAttribute("aria-expanded", "false");
 });
 
 test("필수 입력이 없는 실험 화면에는 완료 체크가 생기지 않는다", async ({ page }) => {
@@ -265,23 +265,23 @@ test("좌우 분할을 하면 펴 둔 사이드바가 접힌다", async ({ page 
   await loginAs(page, E2E_USER);
   await go(page, "#/projects");
   await go(page, "#/operations");
-  await page.getByRole("button", { name: "사이드바 펴기" }).click();
-  await expect(page.getByRole("button", { name: "사이드바 접기" })).toBeVisible();
+  await nav(page).getByRole("button", { name: "사이드바 펴기" }).click();
+  await expect(nav(page).getByRole("button", { name: "사이드바 접기" })).toBeVisible();
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "사이드바 펴기" })).toHaveAttribute("aria-expanded", "false");
+  await expect(nav(page).getByRole("button", { name: "사이드바 펴기" })).toHaveAttribute("aria-expanded", "false");
   expect((await nav(page).boundingBox())!.width).toBe(48);
 
   // 같은 탭에서 로그아웃 → 다시 로그인해도 접힌 채로 시작한다(페이지를 새로 읽지 않는 경로)
-  await page.getByRole("button", { name: "사이드바 펴기" }).click();
+  await nav(page).getByRole("button", { name: "사이드바 펴기" }).click();
   await page.getByRole("button", { name: "로그아웃" }).click();
   await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
   await page.getByLabel("암호").fill(E2E_USER.password);
   await page.getByRole("button", { name: "로그인" }).click();
   await go(page, "#/operations");
-  await expect(page.getByRole("button", { name: "사이드바 펴기" })).toHaveAttribute("aria-expanded", "false");
+  await expect(nav(page).getByRole("button", { name: "사이드바 펴기" })).toHaveAttribute("aria-expanded", "false");
 });
 
 // 사이드바는 머리줄 아래 화면 높이를 다 채운다: 짧은 화면에서도 경계선이 끝까지 가고 사용 방법은 왼쪽 맨 아래
@@ -291,7 +291,7 @@ test("사이드바가 화면 높이를 채우고 사용 방법은 왼쪽 아래�
   await go(page, "#/search");
 
   for (const open of [false, true]) {
-    if (open) await page.getByRole("button", { name: "사이드바 펴기" }).click();
+    if (open) await nav(page).getByRole("button", { name: "사이드바 펴기" }).click();
 
     const side = (await nav(page).boundingBox())!;
     const help = (await nav(page).getByRole("button", { name: "사용 방법" }).boundingBox())!;
