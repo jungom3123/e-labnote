@@ -3,6 +3,7 @@ import type { Draft, ExcerptPart, IncludedExperiment } from "../daily-notes/api"
 import { IconButton } from "../nav/IconButton";
 import { expNo } from "../experiments/ExperimentCombobox";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { seoulMinute } from "../dates/seoul";
 
 const SHORT: Record<ExcerptPart, string> = { purpose: "목적", method: "방법", formulations: "배합", results: "결과", conclusion: "결론", attachments: "첨부" };
 
@@ -14,10 +15,9 @@ const ADD_EXPERIMENT_ICON = (
   </svg>
 );
 
-const seoul = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 
 const record = (e: IncludedExperiment["excerpts"][number]) =>
-  [seoul.format(new Date(e.at)).slice(5), e.parts.map((p) => SHORT[p]).join("·") || "목록만", e.run_nos?.map((n) => `No.${n}`).join(", ")].filter(Boolean).join(" ");
+  [seoulMinute(e.at).slice(5), e.parts.map((p) => SHORT[p]).join("·") || "목록만", e.run_nos?.map((n) => `No.${n}`).join(", ")].filter(Boolean).join(" ");
 
 /** 포함한 실험 영역: 미선택 / 실험 있음 / 명시적 없음(규칙 4). 실험을 빼도 본문에 넣은 내용과 첨부는 남는다. */
 export function IncludedExperiments(props: {

@@ -4,7 +4,7 @@ import { api, newRequestKey } from "../../api/client";
 import { copyLinks, copyNotes, copyPng, elementToPng, imageUrlToPng, noteUrl } from "../clipboard/copy";
 import { CopyImage, ImagePickDialog } from "../clipboard/ImagePickDialog";
 import { ExportPanel } from "../exports/ExportPanel";
-import { todaySeoul } from "../daily-notes/api";
+import { seoulDateTime, seoulDay } from "../dates/seoul";
 import { experimentsLine, Revision } from "../reviews/api";
 import { Hint } from "../nav/Hint";
 import { PageHead } from "../nav/PageHead";
@@ -127,7 +127,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
               <label className="check-label">
                 <input type="radio" name={radioName} checked={selected?.id === r.id} onChange={() => pick(r.id)} />
                 <span>
-                  {[r.name ?? `v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), new Date(r.submitted_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
+                  {[r.name ?? `v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
                 </span>
               </label>
             </li>
@@ -147,7 +147,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
               <ul aria-label="검토 결정">
                 {selected.decisions!.map((d) => (
                   <li key={d.at + d.decision}>
-                    {DECISION.get(d.decision) ?? d.decision} · {d.actor_name} · {new Date(d.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}{d.reason && ` · ${d.reason}`}
+                    {DECISION.get(d.decision) ?? d.decision} · {d.actor_name} · {seoulDateTime(d.at)}{d.reason && ` · ${d.reason}`}
                   </li>
                 ))}
               </ul>
@@ -220,7 +220,7 @@ const COPY_ITEMS: [string, string][] = [["title", "제목"], ["purpose", "목적
 function CopyDialog({ noteId, onMade, onClose }: { noteId: string; onMade: (message: string) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [items, setItems] = useState<Set<string>>(new Set(["title", "purpose", "body"]));
-  const [workDate, setWorkDate] = useState(todaySeoul());
+  const [workDate, setWorkDate] = useState(seoulDay());
   const [key, setKey] = useState(newRequestKey);
   const [error, setError] = useState("");
 

@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
 import { showError } from "../feedback/feedback";
 import { PageHead } from "../nav/PageHead";
+import { seoulDateTime } from "../dates/seoul";
 
 type Event = { id: string; at: string; actor_name: string | null; action: string; resource_type: string; resource_id: string; reason: string };
 
@@ -44,7 +45,7 @@ export function AuditPage() {
           <tbody>
             {events.map((e) => (
               <tr key={e.id}>
-                <td>{new Date(e.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
+                <td>{seoulDateTime(e.at)}</td>
                 <td>{e.actor_name ?? "(로그인 전)"}</td>
                 <td>{e.action}</td>
                 <td>{e.resource_type}:{e.resource_id.slice(0, 8)}</td>

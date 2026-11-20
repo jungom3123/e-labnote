@@ -88,7 +88,3 @@ export const startAmendment = (noteId: string, baseRevisionId: string, reason: s
   api.post<DraftResponse>(`/notes/${noteId}/amendments`, { base_revision_id: baseRevisionId, reason }, newRequestKey());
 
 export const getDraft = (noteId: string) => api.get<DraftResponse>(`/notes/${noteId}/draft`);
-
-export function todaySeoul(): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
-}

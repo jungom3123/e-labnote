@@ -8,6 +8,7 @@ import { LoadingButton } from "../feedback/LoadingButton";
 import { LauncherIcon } from "../home/icons";
 import { IconButton } from "../nav/IconButton";
 import { PageHead } from "../nav/PageHead";
+import { seoulDateTime } from "../dates/seoul";
 
 type Status = Level;
 
@@ -74,7 +75,6 @@ const ms = (v: number) => (v < 0.1 ? "0.1 ms 미만" : `${v} ms`);
 
 const seconds = (b: BackupSet) => (b.finished_at ? Math.max(0, Math.round((Date.parse(b.finished_at) - Date.parse(b.started_at)) / 1000)) : 0);
 
-const when = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 
 function Row({ items }: { items: [string, number][] }) {
   return (
@@ -318,7 +318,7 @@ export function OperationsPage() {
             <p>{c.message}</p>
             <CardMetrics c={c} samples={dbSamples} />
             <small className="help">{HELP.get(c.key)}</small>
-            <small>점검 {when(c.checked_at)}</small>
+            <small>점검 {seoulDateTime(c.checked_at)}</small>
           </section>
         ))}
         </div>
@@ -337,7 +337,7 @@ export function OperationsPage() {
                 <Bars
                   name="최근 백업 소요 시간"
                   unit="초"
-                  items={backups.sets.slice(0, 10).reverse().map((b) => ({ label: when(b.snapshot_at ?? b.started_at), value: seconds(b), status: SET_LEVEL.get(b.status) ?? "UNCHECKED" }))}
+                  items={backups.sets.slice(0, 10).reverse().map((b) => ({ label: seoulDateTime(b.snapshot_at ?? b.started_at), value: seconds(b), status: SET_LEVEL.get(b.status) ?? "UNCHECKED" }))}
                 />
               </>
             )}
@@ -367,7 +367,7 @@ export function OperationsPage() {
             <ul aria-label="최근 백업 세트" className="wrap-any">
               {backups.sets.map((b) => (
                 <li key={b.id}>
-                  {SET_LABEL.get(b.status) ?? b.status} · {new Date(b.snapshot_at ?? b.started_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} · {b.location}
+                  {SET_LABEL.get(b.status) ?? b.status} · {seoulDateTime(b.snapshot_at ?? b.started_at)} · {b.location}
                   {b.missing_count > 0 && ` · 누락 ${b.missing_count}건`}{b.error_code && ` · ${b.error_code}`}
                 </li>
               ))}

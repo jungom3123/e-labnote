@@ -5,8 +5,8 @@ import { createExperiment, ExperimentSummary, listExperiments } from "./api";
 import { ExperimentCombobox, expNo } from "./ExperimentCombobox";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { seoulDay } from "../dates/seoul";
 
-const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -15,7 +15,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<ExperimentSummary[]>([]);
   const [listError, setListError] = useState("");
   const [projectId, setProjectId] = useState("");
-  const [workDate, setWorkDate] = useState(today());
+  const [workDate, setWorkDate] = useState(seoulDay());
   const [title, setTitle] = useState("");
   const [source, setSource] = useState<ExperimentSummary | null>(null);
   const [busy, setBusy] = useState(false);

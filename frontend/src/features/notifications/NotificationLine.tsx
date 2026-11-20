@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LauncherIcon } from "../home/icons";
 import { IconButton } from "../nav/IconButton";
+import { seoulMinute } from "../dates/seoul";
 
 export type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; title: string | null; display_number: string | null;
@@ -9,8 +10,6 @@ export type Item = {
 };
 
 export const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려", BACKUP_DUE: "백업할 때가 됐어요", PASSWORD_RESET_REQUESTED: "암호 재설정 요청" }));
-
-const TIME = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }); // YYYY-MM-DD HH:mm
 
 /** 읽음 처리가 끝나면 알린다: 상단 종 아이콘의 안 읽은 수를 다시 읽는다. detail이 "popover"면 알림 화면도 목록을 다시 읽는다. */
 export const NOTIFICATIONS_CHANGED = "eln:notifications-changed";
@@ -45,7 +44,7 @@ export function NotificationLine({ n, busy, onRead, children }: { n: Item; busy:
         <input type="checkbox" aria-label={`${text} 읽음`} checked={n.read} disabled={n.read || busy} onChange={onRead} />
         <span className={n.read ? "check-text" : "check-text unread"}>{text}</span>
       </label>
-      <time dateTime={n.created_at}>{TIME.format(new Date(n.created_at))}</time>
+      <time dateTime={n.created_at}>{seoulMinute(n.created_at)}</time>
       {children}
       {href && <IconButton label={href.label} href={href.to} icon={<LauncherIcon id="open" />} />}
     </>
