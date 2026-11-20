@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
-import { showError } from "../feedback/feedback";
+import { useCallback, useId, useState } from "react";
 import type { TableSummary } from "../formulation-table/api";
+import { useSuggestions } from "../search/useSuggestions";
 import { FormulationHit, searchFormulations, Slot, Unresolved } from "./api";
 
 const SEP = /[,;\n，]/;
@@ -24,30 +24,11 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
   const [slotId, setSlotId] = useState("");
   const [tableId, setTableId] = useState("");
   const [text, setText] = useState("");
-  const [found, setFound] = useState<FormulationHit[]>([]);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-  const [done, setDone] = useState(""); // 검색이 끝난 검색어: 바뀌면 일치 없음 안내가 사라진다
   const slot = slots.find((s) => s.id === slotId) ?? slots[0];
   const table = tables.find((t) => t.id === tableId) ?? tables[0];
   const { head, tail } = split(text);
-
-  useEffect(() => {
-    if (!tail) {
-      setFound([]); setOpen(false); setActive(-1);
-
-      return;
-    }
-
-    let live = true; // 늦게 온 옛 응답 버림
-
-    const t = setTimeout(() => searchFormulations(projectId, tail).then(
-      (r) => { if (live) { setFound(r); setDone(tail); setOpen(true); setActive(-1); } },
-      (e) => { if (live) { setFound([]); setOpen(false); showError(e); } }, // 검색 실패는 '일치 없음'이 아니다
-    ), 200);
-
-    return () => { live = false; clearTimeout(t); };
-  }, [tail, projectId]);
+  const search = useCallback((q: string) => searchFormulations(projectId, q), [projectId]);
+  const { found, open, setOpen, active, done, navigate } = useSuggestions(tail, search);
 
   const pick = (h: FormulationHit) => {
     if (!h.latest_version_id) return;
@@ -67,12 +48,9 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing || navigate(e)) return;
 
-    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(found.length - 1, a + 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
-    else if (e.key === "Escape") setOpen(false);
-    else if (e.key === "Enter") {
+    if (e.key === "Enter") {
       e.preventDefault();
 
       if (open && found[active]) pick(found[active]);

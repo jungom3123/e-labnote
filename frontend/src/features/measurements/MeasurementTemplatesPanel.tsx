@@ -8,6 +8,9 @@ import { ItemPicker } from "./ItemPicker";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { IconButton } from "../nav/IconButton";
 import { LauncherIcon } from "../home/icons";
+import { useSuggestions } from "../search/useSuggestions";
+
+const searchAll = (q: string) => searchItems(q, true); // 사용 중지된 항목도: 같은 이름을 다시 만들지 않게
 
 type Run = (fn: () => Promise<void>) => Promise<void>;
 
@@ -95,24 +98,8 @@ function ItemCreate({ run }: { run: Run }) {
   const [unit, setUnit] = useState("");
   const [kind, setKind] = useState<Item["kind"]>("NUMBER");
   const [opts, setOpts] = useState("");
-  const [similar, setSimilar] = useState<Item[]>([]);
   const key = clientKey(name);
-
-  useEffect(() => {
-    if (!key) {
-      setSimilar([]);
-
-      return;
-    }
-
-    let live = true;
-    const t = setTimeout(() => searchItems(name.trim(), true).then((r) => live && setSimilar(r), () => live && setSimilar([])), 200);
-
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [name, key]);
+  const { found: similar } = useSuggestions(key ? name.trim() : "", searchAll);
 
   const dup = key ? similar.find((i) => i.key === itemKey(name, unit)) : undefined;
   const near = key ? similar.filter((i) => i !== dup && i.key.startsWith(key)).slice(0, 5) : [];
