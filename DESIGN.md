@@ -28,7 +28,7 @@ shadows: none
 
 # Flat Five 디자인 시스템
 
-> 상태: 확정(케미존 ELN 적용, 다른 프로젝트 재사용용) · 갱신: 2026-11-19 · 관련 문서: [frontend/src/styles.css](frontend/src/styles.css), [T38~T42 명세](docs/design/t38-t42-flat-ux-spec.md), [CHANGELOG.md](CHANGELOG.md) · 이전 시스템(Porcelain Spot Plate)은 A-107로 폐기
+> 상태: 확정(케미존 ELN 적용, 다른 프로젝트 재사용용) · 갱신: 2026-11-21 · 관련 문서: [frontend/src/styles.css](frontend/src/styles.css), [T38~T42 명세](docs/design/t38-t42-flat-ux-spec.md), [CHANGELOG.md](CHANGELOG.md) · 이전 시스템(Porcelain Spot Plate)은 A-107로 폐기
 
 ## 개요
 

@@ -1,6 +1,6 @@
 # 요구사항 추적표
 
-> 상태: 검토본 v0.1 · 갱신: 2026-11-19 · 요구사항: [PRD](../product/prd.md#6-기능-요구사항) · 작업: [구현 계획](implementation-plan.md) · 시험: [인수 시험](../testing/acceptance-and-operations.md#2-인수-시험-목록)
+> 상태: 검토본 v0.1 · 갱신: 2026-11-21 · 요구사항: [PRD](../product/prd.md#6-기능-요구사항) · 작업: [구현 계획](implementation-plan.md) · 시험: [인수 시험](../testing/acceptance-and-operations.md#2-인수-시험-목록)
 
 FR/NFR → 작업(T) → 인수 시험(AT) 연결표. 요구사항·작업·시험 중 하나를 추가·변경하면 이 표도 같은 변경에서 갱신한다.
 

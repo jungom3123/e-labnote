@@ -1,6 +1,6 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-11-20 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-11-21 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
 
 ## 2026-11-21
 - 변경: 탭 사이드바(T48, A-153, [명세](docs/design/t48-tab-sidebar-spec.md)) — 진행 순서·구역 목차 사이드바를 지우고 왼쪽 전체 높이에 열린 탭을 세로로(줄마다 새로 고침·닫기, ↑·↓·Home·End·Delete·R, 접으면 56px이고 `localStorage`에 기억, 단축키 `[`), 아래에 계정·`사용 방법`·`설정`을 두었다. 머리줄은 한 줄, 휴대폰은 ☰ `메뉴` 서랍. 홈에도 사이드바가 있다(O-91 등 임시 기준 그대로 구현, 상태는 설계 제안·결정 필요 유지). 백엔드·API·권한 변경 없음.

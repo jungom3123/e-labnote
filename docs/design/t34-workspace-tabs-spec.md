@@ -1,6 +1,6 @@
 # T34 탭·분할·배율 + 배합 끌어다 놓기 구현 명세
 
-> 설계 제안(확정 결정 A-96~A-99 반영, 구현 2026-11-11·편차는 12장, 구현 모델 D-40, 남은 결정 필요 없음, 11장) · 갱신: 2026-11-19 · 관련: [기획안 구현 계획 §4 T34·§5](../plans/sketch-pages-plan.md), [결정 기록 A-40·A-44·A-45·A-46·A-50·A-76·A-96~A-99·D-36·D-40](../decisions/decision-log.md), [홈 런처 설계 §2·§5](home-launcher-spec.md), [T30 명세 §6.6](t30-experiment-page-spec.md), [T29 명세](t29-formulation-page-spec.md), [PRD FR-027·FR-029·FR-030·FR-033](../product/prd.md), [추적표](../plans/traceability.md)
+> 설계 제안(확정 결정 A-96~A-99 반영, 구현 2026-11-11·편차는 12장, 구현 모델 D-40, 남은 결정 필요 없음, 11장) · 갱신: 2026-11-21 · 관련: [기획안 구현 계획 §4 T34·§5](../plans/sketch-pages-plan.md), [결정 기록 A-40·A-44·A-45·A-46·A-50·A-76·A-96~A-99·D-36·D-40](../decisions/decision-log.md), [홈 런처 설계 §2·§5](home-launcher-spec.md), [T30 명세 §6.6](t30-experiment-page-spec.md), [T29 명세](t29-formulation-page-spec.md), [PRD FR-027·FR-029·FR-030·FR-033](../product/prd.md), [추적표](../plans/traceability.md)
 
 > **T38(A-107, 2026-11-17):** 선택 탭 표시가 눌림(`pressed` 그림자)에서 아래 2px 포인트 막대 + 포인트 글자로 바뀌었다. 칸 안의 사이드바 띠는 T41에서 더한다.
 

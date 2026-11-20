@@ -1,6 +1,6 @@
 # 인수 시험·운영·백업·배포 기준
 
-> 상태: 계획 v0.1(제품 시험 전부 미실행) · 갱신: 2026-11-19 · 기준: [PRD](../product/prd.md), [구현 계획](../plans/implementation-plan.md), [추적표](../plans/traceability.md)
+> 상태: 계획 v0.1(제품 시험 전부 미실행) · 갱신: 2026-11-21 · 기준: [PRD](../product/prd.md), [구현 계획](../plans/implementation-plan.md), [추적표](../plans/traceability.md)
 
 **이 문서의 제품 시험은 모두 미실행이다. 시험 정의와 실제 통과 증빙을 구분한다.** 문서 파일의 링크·구조 점검은 제품 코드·보안·복구 시험을 대신하지 않는다.
 

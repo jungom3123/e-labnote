@@ -1,6 +1,6 @@
 # T38~T42 플랫 디자인·화면 공통 UX 구현 명세
 
-> 설계 제안(책임자 결정 2026-11-17 반영 — A-107~A-118, 구현 전) · 갱신: 2026-11-17 · 관련: [결정 기록 A-107~A-118·D-43~D-47](../decisions/decision-log.md), [DESIGN.md](../../DESIGN.md)(T38에서 다시 씀), [구현 계획 T38~T42](../plans/implementation-plan.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md), [T34 작업 공간 명세](t34-workspace-tabs-spec.md), [홈 런처 설계](home-launcher-spec.md), [T37 명세](t37-result-table-format-spec.md)
+> 설계 제안(책임자 결정 2026-11-17 반영 — A-107~A-118, 구현 전) · 갱신: 2026-11-21 · 관련: [결정 기록 A-107~A-118·D-43~D-47](../decisions/decision-log.md), [DESIGN.md](../../DESIGN.md)(T38에서 다시 씀), [구현 계획 T38~T42](../plans/implementation-plan.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md), [T34 작업 공간 명세](t34-workspace-tabs-spec.md), [홈 런처 설계](home-launcher-spec.md), [T37 명세](t37-result-table-format-spec.md)
 
 프론트엔드 개발자가 T38 → T42를 **차례로** 구현하기 위한 작업 지시서다. 책임자가 정한 것은 2장의 A-107~A-118 문장뿐이고, 값·이름·구현 방법은 **설계 제안**(D-43~D-47)이다. 코드 식별자는 영문 그대로 쓴다. 코드 확인은 2026-11-17 `feat/t38-flat-design`(= `main` b928ced) 기준이다. 아직 아무것도 구현·실행하지 않았다.
 
