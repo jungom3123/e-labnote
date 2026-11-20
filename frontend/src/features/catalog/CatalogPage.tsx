@@ -52,7 +52,7 @@ function AddForm({ label, fields, onSubmit }: { label: string; fields: [string, 
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="panel" data-step={title}>
+    <section aria-label={title} className="panel">
       <h2>{title}</h2>
       {children}
     </section>

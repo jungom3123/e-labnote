@@ -83,7 +83,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
           <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작해요." data-coach-last onClick={add}><LauncherIcon id="plus" /></LoadingButton>
         </div>
       )}
-      <section className="panel" data-section="찾기">
+      <section className="panel">
         <h2>찾기</h2>
         <div className="field-row">
         <label data-coach="제목·번호·본문으로 찾아요.">검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
@@ -102,7 +102,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </div>
       </section>
       {error && <p role="alert">{error}</p>}
-      <section className="panel" data-section="보고서">
+      <section className="panel">
         <h2>보고서</h2>
       {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없어요." : "보고서가 없어요. ‘새 보고서’로 시작하세요."}</p>}
       {rows && rows.length > 0 && (

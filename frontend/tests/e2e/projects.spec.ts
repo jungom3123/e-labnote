@@ -85,7 +85,7 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
 test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영문 대문자·숫자만 받는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "프로젝트");
-  const form = page.locator('[data-step="새 프로젝트"]');
+  const form = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "새 프로젝트", exact: true }) });
 
   await expect(form.locator("label")).toContainText([/^프로젝트 이름/, /^프로젝트 코드/]);
 

@@ -28,7 +28,7 @@ export function AuditPage() {
   return (
     <main className="page">
       <PageHead title="변경 이력 보기" coach="누가 무엇을 바꿨는지 봐요." />
-      <section className="panel" data-section="감사 범위">
+      <section className="panel">
         <h2>감사 범위</h2>
         <label data-coach="볼 범위를 골라요.">대상
           <select value={scope} onChange={(e) => setScope(e.target.value)}>
@@ -38,7 +38,7 @@ export function AuditPage() {
         </label>
       </section>
       {error && <p role="alert">{error}</p>}
-      <section className="panel" data-section="기록">
+      <section className="panel">
         <h2>기록</h2>
         <table aria-label="감사 이벤트">
           <thead><tr><th>시각</th><th>행위자</th><th>동작</th><th>대상</th><th>사유</th></tr></thead>

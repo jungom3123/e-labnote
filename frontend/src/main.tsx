@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
@@ -34,7 +34,6 @@ import { SidebarDrawer } from "./features/nav/SidebarDrawer";
 import { TabSidebar } from "./features/workspace/TabSidebar";
 import { ViewTools } from "./features/workspace/ViewTools";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
-import { PageShell } from "./features/sidebar/PageShell";
 import { dismiss, snackbar } from "./features/feedback/feedback";
 import { Feedback, Snackbar } from "./features/feedback/FeedbackHost";
 
@@ -57,7 +56,6 @@ function useHash() {
 }
 
 /** 화면이 있으면 왼쪽 사이드바와 함께 그린다(로그인 전 화면에는 두지 않는다). */
-const screenShell = (screen: ReactNode) => screen && <PageShell>{screen}</PageShell>;
 
 function App() {
   return <><Feedback /><Gate /></>;
@@ -239,7 +237,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
           {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} block={block} onBlocked={onBlocked} menu={drawer} tools={<ViewTools w={ws} />}>{notice}</TopBar>}
           {home && notice}
           {home && <HomePage reviewOnly={reviewOnly} badge={badge} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} editRequested={launcherEdit} onEditStarted={() => { setLauncherEdit(false); setEditing(true); }} onEditEnded={() => { setEditing(false); refocus("settings"); }} />}
-          <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />
+          <Workspace w={ws} render={(h) => screenFor(h)} />
         </div>
       </div>
       {settings && !reviewOnly && (

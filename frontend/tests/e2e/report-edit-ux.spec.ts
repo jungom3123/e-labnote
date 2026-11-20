@@ -73,7 +73,7 @@ test("불러오기 버튼은 글자 없는 아이콘이고 툴팁이 뜨며 배�
   }
 
   await expect(tools.getByRole("button").first()).toHaveAccessibleName("배합표 불러오기");
-  await expect(card.locator('[data-step="본문"] > button')).toHaveCount(0); // 에디터 아래 옛 글자 버튼은 없다
+  await expect(card.locator("div:has(> span.field-label:text-is('본문')) > button")).toHaveCount(0); // 에디터 아래 옛 글자 버튼은 없다
   await card.getByRole("textbox", { name: "본문" }).click();
   await page.keyboard.press("Alt+F10");
   await expect(table).toBeFocused();

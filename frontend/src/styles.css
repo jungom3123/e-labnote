@@ -195,54 +195,15 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 .signal.down .dot { background: var(--c-danger); }
 .signal.down { color: var(--c-danger); }
 
-/* ---- 진행 순서 사이드바(T41, D-46): 왼쪽 가장자리에 붙은 1px 선. 칸 폭 767px 이하(분할 칸·휴대폰)는 컨테이너 쿼리로 본문 위 띠 ---- */
-.shell { container-type: inline-size; }
-.shell-grid { display: flex; align-items: flex-start; }
-.shell-body { flex: 1; min-width: 0; border-left: 1px solid var(--c-line); align-self: stretch; }
-.step-sidebar {
-  flex: none; width: 220px; display: flex; flex-direction: column; background: var(--c-bg);
-  position: sticky; top: calc(var(--header-h, 0px) / var(--pane-zoom, 1)); height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1)); overflow-y: auto; /* 머리줄은 칸 배율(zoom) 밖이라 배율만큼 나눈다. 높이를 다 채워 짧은 화면에서도 경계선이 끝까지 가고 사용 방법이 맨 아래에 선다 */
-}
-.workspace.split .step-sidebar { top: 0; height: calc((100dvh - var(--header-h, 0px) - 2px) / var(--pane-zoom, 1)); } /* 칸 위 2px 선만큼 뺀다 */
-.step-sidebar[data-folded] { width: 48px; }
 .sidebar-toggle { align-self: flex-end; flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-color: transparent; background: var(--c-bg); overflow: visible; }
 .sidebar-toggle svg { width: 24px; height: 24px; }
-.step-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.step-list li + li { margin-top: 0; }
-.step-item {
-  display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 44px; padding: var(--space-xs) var(--space-md);
-  border: 0; border-left: 2px solid transparent; border-radius: 0; background: var(--c-bg); text-align: left; white-space: normal; font-weight: 400;
-}
-.step-item[aria-current] { border-left-color: var(--c-point); background: var(--c-point-tint); font-weight: 600; }
-.step-mark { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--c-control); border-radius: 50%; font-size: var(--font-label); line-height: var(--line-label); font-weight: 600; color: var(--c-text-sub); }
-.step-mark svg { width: 16px; height: 16px; }
-.step-item[aria-current] .step-mark { background: var(--c-point); border-color: var(--c-point); color: var(--c-bg); }
-.step-mark.done { background: var(--c-point); border-color: var(--c-point); color: var(--c-bg); }
-.step-sidebar[data-folded] .step-item { padding: var(--space-xs) 0; justify-content: center; }
-.step-sidebar[data-folded] .step-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-[data-step], [data-section] { scroll-margin-top: calc(var(--header-h, 0px) / var(--pane-zoom, 1) + var(--space-lg)); }
-.workspace.split :is([data-step], [data-section]) { scroll-margin-top: var(--space-lg); } /* 분할은 칸이 스크롤한다 */
-[data-step]:focus, [data-section]:focus { outline: none; } /* 구역 전체를 감싸는 큰 포커스 링은 마우스·누르기에는 쓰지 않는다 */
-[data-step]:focus-visible, [data-section]:focus-visible { outline: 1px solid var(--c-point); outline-offset: 2px; }
-@container (max-width: 767px) {
-  .shell-grid { flex-direction: column; align-items: stretch; }
-  .shell-body { border-left: 0; align-self: auto; }
-  .step-sidebar, .step-sidebar[data-folded], .workspace.split .step-sidebar { position: static; width: auto; min-height: 44px; height: auto; flex-direction: row; align-items: center; overflow: auto hidden; border-bottom: 1px solid var(--c-line); }
-  .sidebar-toggle { display: none; }
-  .step-list { display: flex; }
-  .step-item, .step-sidebar[data-folded] .step-item { width: auto; white-space: nowrap; padding: var(--space-xs) var(--space-md); border-left: 0; border-bottom: 2px solid transparent; justify-content: flex-start; }
-  .step-item[aria-current] { border-bottom-color: var(--c-point); }
-  .step-sidebar[data-folded] .step-name { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
-}
 
 /* PC에서도 화면 너비를 다 쓴다(좌우 여백은 24px만) */
 .page { padding: var(--space-xl); display: grid; gap: var(--gap-section); }
 .page > * { min-width: 0; } /* 한 줄 버튼 줄(nowrap)이 좁은 화면에서 열을 밀어내지 않게 */
-/* 내 보고서의 새 보고서 버튼: .shell이 container라 fixed가 뷰포트에 붙지 않는다. 쪽을 화면 높이만큼 채우고 맨 끝 줄을 sticky로 붙인다 */
+/* 내 보고서의 새 보고서 버튼: .tab-host가 container라 fixed가 뷰포트에 붙지 않는다. 쪽을 화면 높이만큼 채우고 맨 끝 줄을 sticky로 붙인다 */
 .page.reports { display: flex; flex-direction: column; min-height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1)); }
 .workspace.split .page.reports { min-height: calc((100dvh - var(--header-h, 0px) - 2px) / var(--pane-zoom, 1)); }
-@container (max-width: 767px) { .page.reports { min-height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1) - 45px); } } /* 진행 순서 줄 44px + 선 1px */
-@container (max-width: 767px) { .workspace.split .page.reports { min-height: calc((100dvh - var(--header-h, 0px) - 2px) / var(--pane-zoom, 1) - 45px); } } /* 분할 칸은 위 2px 선도 뺀다 */
 .fab-dock { order: 1; position: sticky; bottom: var(--space-xl); align-self: flex-end; margin-top: auto; padding-top: var(--space-lg); } /* DOM은 제목 바로 뒤(키보드 첫 도착), 눈에는 맨 끝(order) */
 button.fab { width: 56px; height: 56px; min-width: 56px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; overflow: visible; }
 button.fab .launcher-icon { width: 28px; height: 28px; }
@@ -555,7 +516,7 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 
 /* ---- 작업 공간: 탭 줄·칸·경계선 (t34-workspace-tabs-spec) ---- */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.tab-host { display: contents; }
+.tab-host { display: block; container-type: inline-size; } /* 화면 안 position: fixed 요소(.celebrate, .hint-tip)의 기준 상자를 예전 .shell과 같게 */
 /* 탭 사이드바(T48): 앱 왼쪽 전체 높이. 폭은 펼침 240px·접힘 56px */
 .app-frame { display: grid; grid-template-columns: auto 1fr; align-items: start; }
 .app-main { grid-column: 2; min-width: 0; }

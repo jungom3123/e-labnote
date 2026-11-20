@@ -103,7 +103,7 @@ type Metrics = {
   h1Count: number; h1InHead: boolean; h1: string[]; head: { x: number; y: number; w: number; h: number; bt: string; bb: string } | null;
   cardBorders: string[]; firstPanel: { top: number; bt: string } | null; headBottom: number;
   details: number; badStyle: string[]; iconProblems: string[]; primaries: number;
-  sectionGaps: string[]; groupGaps: string[]; formGroupGaps: string[]; leftBorders: string[]; marks: string[]; rowBottoms: string[]; checks: string[];
+  sectionGaps: string[]; groupGaps: string[]; formGroupGaps: string[]; leftBorders: string[]; rowBottoms: string[]; checks: string[];
 };
 
 async function measure(page: Page): Promise<Metrics> {
@@ -181,14 +181,6 @@ async function measure(page: Page): Promise<Metrics> {
     const formGroupGaps = [...main.querySelectorAll(".panel.form-groups")].flatMap((e) => (getComputedStyle(e).rowGap === "32px" ? [] : [`${desc(e)} row-gap=${getComputedStyle(e).rowGap}`]));
     const leftBorders = [...main.querySelectorAll(".panel")].flatMap((e) => (getComputedStyle(e).borderLeftWidth === "0px" ? [] : [`${desc(e)} bl=${getComputedStyle(e).borderLeftWidth}`]));
 
-    const marks = [...document.querySelectorAll(".step-sidebar .step-mark")].flatMap((e, i) => {
-      const r = e.getBoundingClientRect();
-      const ok = (e.textContent === String(i + 1) && !e.querySelector("svg")) || (e.textContent === "" && !!e.querySelector("svg"));
-
-      return Math.abs(r.width - 24) > 0.5 || Math.abs(r.height - 24) > 0.5 || getComputedStyle(e).borderRadius !== "50%" || !ok
-        ? [`#${i + 1} ${r.width}x${r.height} radius=${getComputedStyle(e).borderRadius} text="${e.textContent}"`] : [];
-    });
-
     const bottom = (e: Element) => e.getBoundingClientRect().bottom;
 
     const rowBottoms = [...main.querySelectorAll(".field-row")].flatMap((row) => [...row.children].flatMap((c) => {
@@ -215,7 +207,7 @@ async function measure(page: Page): Promise<Metrics> {
     });
 
     return {
-      sectionGaps, groupGaps, formGroupGaps, leftBorders, marks, rowBottoms, checks,
+      sectionGaps, groupGaps, formGroupGaps, leftBorders, rowBottoms, checks,
       h1Count: h1s.length, h1InHead: !!head, h1: cs(h1 ?? null, "font-size", "line-height", "font-weight"),
       head: hr ? { x: hr.x, y: hr.y, w: hr.width, h: hr.height, bt: cs(head, "border-top-width")[0], bb: cs(head, "border-bottom-width")[0] } : null,
       cardBorders: [...main.querySelectorAll(".note-card")].flatMap((c) => cs(c, "border-top-width", "border-bottom-width")),
@@ -282,7 +274,6 @@ for (const s of SCREENS) {
     expect.soft(m.groupGaps, "구역 안 묶음 사이 32px").toEqual([]);
     expect.soft(m.formGroupGaps, "입력 묶음 row-gap 32px").toEqual([]);
     expect.soft(m.leftBorders, "구역 왼쪽 선 없음").toEqual([]);
-    expect.soft(m.marks, "사이드바 표시 24px 원 + 숫자").toEqual([]);
     expect.soft(m.rowBottoms, "한 줄 입력칸 아래 선").toEqual([]);
     expect.soft(m.checks, "체크박스·라디오 18px·글자 위치").toEqual([]);
 

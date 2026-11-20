@@ -107,7 +107,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   return (
     <main className="page">
       <PageHead title="배합표 정리하기" coach="프로젝트별 배합표를 정리해요." />
-      <section className="panel" data-step="프로젝트·배합표 고르기">
+      <section className="panel">
         <h2>프로젝트·배합표 고르기</h2>
         <div className="field-row">
           <label>
@@ -373,7 +373,7 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
   };
 
   return (
-    <section aria-label="배합 구성" className="panel" data-step="배합 구성">
+    <section aria-label="배합 구성" className="panel">
       <div className="panel-head">
         <h2>배합 구성</h2>
         {writable && <LoadingButton className="primary" busy={saving} disabled={rows.length === 0 || busy} onClick={saveAll}>저장</LoadingButton>}
@@ -540,7 +540,7 @@ function PastePanel({ table, onDirty, onDone }: { table: Table; onDirty: (d: boo
   }
 
   return (
-    <section className="panel" data-step="기존 시트 붙여넣기">
+    <section className="panel">
       <h2>기존 시트 붙여넣기 <Hint kind="help" text={PASTE_HINT} /></h2>
       <label>붙여넣을 표 <textarea className="wide" value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} /></label>
       <div className="field-row">

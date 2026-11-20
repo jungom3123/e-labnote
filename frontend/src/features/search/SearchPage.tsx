@@ -64,7 +64,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
   return (
     <main className="page">
       <PageHead title="보고서 찾기" coach="보고서를 찾는 화면이에요." />
-      <section className="panel" data-section="검색 조건">
+      <section className="panel">
       <h2>검색 조건</h2>
       <form onSubmit={run} className="field-row">
         <label data-coach="찾을 말을 쓰고 Enter를 누르세요.">검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
@@ -81,7 +81,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
       </section>
       {error && <p role="alert">{error}</p>}
       {result && (
-        <section aria-label="검색 결과" className="panel" data-section="검색 결과">
+        <section aria-label="검색 결과" className="panel">
           <h2>검색 결과</h2>
           <p role="status">총 {result.total}건</p>
           <LinkCopyBar items={result.items} picked={picked} reviewOnly={reviewOnly} />

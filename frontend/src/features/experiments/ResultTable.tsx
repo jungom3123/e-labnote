@@ -36,7 +36,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
   const options = templates.filter((t) => t.active && t.latest_version_id);
 
   return (
-    <section aria-label="결과 데이터" className="panel" data-step="결과 데이터">
+    <section aria-label="결과 데이터" className="panel">
       <h2>결과 데이터</h2>
       {writable ? (
         <div className="field-row">

@@ -52,7 +52,7 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await page.getByRole("button", { name: "배합표 추가" }).click();
   const dialog = page.getByRole("dialog", { name: "배합표 추가" });
 
-  await expect(page.locator("main [data-step='새 배합표']")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("heading", { name: "새 배합표" })).toHaveCount(0);
   await expect(page.getByLabel("역할(선택)")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "만들기" })).toBeDisabled();
   await dialog.getByLabel("배합표 이름").fill("상도");
@@ -284,7 +284,7 @@ test("저장된 행은 잠겨 있고 수정으로 풀어 저장하면 새 버전
   await expect(grid(page).getByLabel("LOCK1-K-002 점도")).toHaveValue("20");
 
   // 붙여넣기 구역: 단위 버튼 없음, 설명 툴팁은 두 줄
-  const paste = page.locator('[data-step="기존 시트 붙여넣기"]');
+  const paste = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: /^기존 시트 붙여넣기/ }) });
 
   await expect(page.getByRole("group", { name: "붙여넣기 단위" })).toHaveCount(0);
   await expect(paste.locator("small.caption")).toHaveCount(0);

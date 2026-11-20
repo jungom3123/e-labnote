@@ -59,7 +59,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   return (
     <main className="page">
       <PageHead title="프로젝트 관리하기" coach="프로젝트와 담당자를 관리해요." />
-      <section className="panel" data-step="프로젝트">
+      <section className="panel">
         <h2>프로젝트</h2>
         <nav aria-label="프로젝트 폴더" className="stack">
           {groups.map((g) => {
@@ -86,7 +86,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
           <LoadingButton type="submit" busy={busy}>폴더 추가</LoadingButton>
         </form>
       </section>
-      <section className="panel" data-step="새 프로젝트">
+      <section className="panel">
         <h2>새 프로젝트</h2>
         <form onSubmit={addProject} className="stack">
           <label>프로젝트 이름 <input data-required name="name" required maxLength={200} /></label>
@@ -120,7 +120,7 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
   const [changing, setChanging] = useState<{ to: ProjectStatus; label: string } | null>(null);
 
   return (
-    <section aria-label="프로젝트 상세" className="panel" data-step="프로젝트 상세">
+    <section aria-label="프로젝트 상세" className="panel">
       <h2>{project.name}</h2>
       <p>{project.code} · {STATUS_LABEL[project.status]}</p>
       <div className="field-row">
@@ -197,7 +197,7 @@ function Handover({ projectId }: { projectId: string | null }) {
   if (!view) return null;
 
   return (
-    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} className={projectId ? "stack" : "panel"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
+    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} className={projectId ? "stack" : "panel"}>
       {projectId ? <h3>담당 인계</h3> : <h2>프로젝트 없는 보고서 담당 인계</h2>}
       <p><Hint text="작성 중인 보고서를 다른 Author에게 넘겨요. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않아요." /></p>
       {view.notes.length === 0 && <p>작성 중인 보고서가 없어요.</p>}

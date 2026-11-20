@@ -302,3 +302,24 @@ test("서랍에서 마지막 탭을 닫아 홈으로 가도 포커스가 메뉴 
   await expect(page.getByRole("dialog", { name: "메뉴" })).toBeHidden();
   await expect(page.locator(".app-header").getByRole("button", { name: "메뉴" })).toBeFocused();
 });
+
+// AT-207 (A-153): 진행 순서·구역 목차는 어느 화면에도 없고, 필수 표시(*)는 남는다
+test("AT-207 진행 순서·구역 목차가 어느 화면에도 없고 필수 표시는 남는다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  const none = async (where: string) => {
+    await expect(page.getByRole("navigation", { name: /진행 순서|이 화면의 구역/ }), where).toHaveCount(0);
+    await expect(page.locator("[data-step], [data-section]"), where).toHaveCount(0);
+  };
+
+  for (const route of ["#/", "#/daily", "#/search", "#/reviews", "#/notifications", "#/projects", "#/formulations", "#/analytics", "#/catalog", "#/templates", "#/permissions", "#/audit", "#/operations"]) {
+    await go(page, route);
+    await page.waitForTimeout(200);
+    await none(route);
+  }
+
+  const card = await newReport(page);
+
+  await none("보고서 작성");
+  expect(await card.getByLabel("제목", { exact: true }).evaluate((el) => getComputedStyle(el.closest("label")!, "::after").content)).toContain("*");
+});

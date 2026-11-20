@@ -281,9 +281,9 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   // 칸 배율(zoom)이 있어도 구멍이 대상에 맞는다
   for (let k = 0; k < 2; k++) await page.getByRole("group", { name: "오른쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
 
-  await help(page).click();
+  const zoomed = (await right.locator("[data-coach]:visible").first().elementHandle())!; // 안내가 열린 뒤에는 칸이 가려질 수 있어 먼저 잡는다
 
-  const zoomed = right.locator("[data-coach]:visible").nth(1);
+  await help(page).click();
 
   await stepTo(page, (await zoomed.getAttribute("data-coach"))!);
 
@@ -298,7 +298,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await page.setViewportSize({ width: 375, height: 700 });
   await go(page, "#/projects");
   await startTour(page);
-  const nb = (await coach(page).getByRole("button", { name: "다음" }).boundingBox())!;
+  const nb = (await coach(page).getByRole("button", { name: /다음|마침/ }).boundingBox())!;
 
   expect(nb.x).toBeGreaterThanOrEqual(0);
   expect(nb.x + nb.width).toBeLessThanOrEqual(375);

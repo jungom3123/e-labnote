@@ -124,7 +124,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
   }
 
   return (
-    <section aria-label={`${name} 역할`} className="panel quiet" data-step={`${name} 역할`}>
+    <section aria-label={`${name} 역할`} className="panel quiet">
       <h3>{name} ({user.login_name}){off ? " · 비활성" : ""}</h3>
       <div className="field-row">
         <label className="check-label"><input type="checkbox" aria-label={`${name} Manager`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> Manager</label>
@@ -192,7 +192,7 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
   }
 
   return (
-    <section aria-label="계정 추가" className="panel" data-step="계정 추가">
+    <section aria-label="계정 추가" className="panel">
       <h2>계정 추가</h2>
       <form onSubmit={submit} className="field-row">
         <label>로그인 아이디 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>

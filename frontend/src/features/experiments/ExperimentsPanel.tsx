@@ -53,7 +53,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   return (
     <section aria-label="실험" className="panel">
       <h2>실험</h2>
-      <div data-step="실험 찾기" className="field-row">
+      <div className="field-row">
         <label>프로젝트 필터
           <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
             <option value="">전체</option>
@@ -79,7 +79,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
       {canWrite && (
         <>
         <h3>새 실험</h3>
-        <form onSubmit={create} aria-label="새 실험" data-step="새 실험" className="field-row">
+        <form onSubmit={create} aria-label="새 실험" className="field-row">
           <label>프로젝트
             <select data-required value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
               <option value="">선택</option>

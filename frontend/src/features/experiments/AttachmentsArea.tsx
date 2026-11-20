@@ -50,7 +50,7 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
   }
 
   return (
-    <section aria-label="첨부" className="panel" data-step="첨부" onDragOver={(e: DragEvent) => { if (writable) e.preventDefault(); }}
+    <section aria-label="첨부" className="panel" onDragOver={(e: DragEvent) => { if (writable) e.preventDefault(); }}
       onDrop={(e: DragEvent) => { if (!writable) return; e.preventDefault(); upload(e.dataTransfer.files); }}>
       <h2>첨부</h2>
       {writable && (

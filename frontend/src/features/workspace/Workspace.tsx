@@ -1,6 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { foldSidebar } from "../sidebar/StepSidebar";
 import { close, dump, isSplit, load, MAX_TABS, open, RATIO_MAX, RATIO_MIN, setRatio, setTitle, setZoom, tabDomId, tabKey, toggleSplit, type Pane, type WS } from "./state";
 
 const STORE = "eln:workspace:";
@@ -11,7 +10,6 @@ let persist = true; // 로그아웃이 시작되면 끄고, 다음 로그인(kee
 /** 로그아웃(인자 없음)·로그인 직후(keepUser): 남의(keepUser가 아닌) 작업 공간 키를 지운다(4.2). */
 export function clearWorkspace(keepUser?: string) {
   persist = keepUser !== undefined;
-  foldSidebar(); // 다시 로그인해도 사이드바는 접힌 채로 시작한다(A-119)
 
   try {
     for (const k of Object.keys(sessionStorage)) if (k.startsWith(STORE) && k !== STORE + keepUser) sessionStorage.removeItem(k);
@@ -74,11 +72,6 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
   const split = isSplit(ws) && !narrow;
   const view: [string | null, string | null] = split ? ws.shown : [ws.shown[ws.focus], null];
   const activeKey = show ? view[split ? ws.focus : 0] : null;
-
-  // 분할하면 펴 둔 사이드바도 접힌다. 창 폭(narrow)으로 칸 수가 바뀌는 것은 분할이 아니므로 ws 기준으로 본다
-  const wantSplit = isSplit(ws);
-
-  useLayoutEffect(() => { if (wantSplit) foldSidebar(); }, [wantSplit]);
 
   if (show) for (const k of view) if (k) everShown.current.add(k);
 

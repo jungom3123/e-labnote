@@ -119,7 +119,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       </PageHead>
       {made && <p role="status">{made}</p>}
       {error && <p role="alert">{error}</p>}
-      <section className="panel" data-section="개정본" data-view-only>
+      <section className="panel" data-view-only>
         <h2>개정본</h2>
         <ul aria-label="개정본" className="check-list" data-coach="개정본을 고르면 그 내용을 봐요.">
           {revisions.map((r) => (
@@ -135,7 +135,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         </ul>
       </section>
       {selected && snap && (
-        <section ref={shown} aria-label="선택한 개정본" className="panel" data-section="선택한 개정본">
+        <section ref={shown} aria-label="선택한 개정본" className="panel">
           <h2>{selected.name ?? `v${selected.revision_no} · ${snap.title}`}</h2>
           <p>업무일 {snap.work_date} · {snap.project && `${snap.project.code} · `}{snap.author.display_name}</p>
           <p>{experimentsLine(snap)}</p>
@@ -156,7 +156,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         </section>
       )}
       {selected && snap && (
-        <section aria-label="공유" className="panel" data-section="공유">
+        <section aria-label="공유" className="panel">
           <h2>공유</h2>
           <div className="actions"><div className="group">
             <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId, selected.id)]), "이 버전 링크를 복사했어요.")}>이 버전 링크 복사</button>
@@ -172,7 +172,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         </section>
       )}
       {revisions.length > 1 && (
-        <section className="panel" data-section="버전 비교">
+        <section className="panel">
           <h2>버전 비교</h2>
           <div className="field-row" data-view-only>
             <label>비교 기준
