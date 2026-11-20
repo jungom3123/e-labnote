@@ -6,12 +6,9 @@ import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { LauncherIcon } from "../home/icons";
 import { PageHead } from "../nav/PageHead";
+import { seoulDay } from "../dates/seoul";
 
 const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
-
-const seoulDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
-
-const day = (iso: string) => seoulDay.format(new Date(iso));
 
 /** 보고서 목록(A-56·A-86): 제목·번호·본문 글자, 작성자, 만든 날로 찾는다. 프로젝트로는 거르지 않는다. */
 export function ReportsPage({ canWrite }: { canWrite: boolean }) {
@@ -121,7 +118,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
                 <td>{STATE.get(r.workflow_state) ?? r.workflow_state}</td>
                 <td>{r.author.display_name}</td>
                 <td>{r.created_date}</td>
-                <td>{day(r.updated_at)}</td>
+                <td>{seoulDay(r.updated_at)}</td>
                 <td>
                   {r.has_my_draft && r.workflow_state === "RETURNED" && <button onClick={() => reopen(r.note_id)}>{r.display_number} 다시 작성</button>}
                   {r.has_my_draft && r.workflow_state === "FINALIZED" && <a href={`#/reports/${r.note_id}`}>{r.display_number} 정정</a>}

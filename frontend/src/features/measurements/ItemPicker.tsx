@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { asKind, createItem, itemKey, errorText, itemLabel, searchItems, splitOptions, useSubmitKey, type Item } from "./api";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { useSuggestions } from "../search/useSuggestions";
+
+const searchActive = (q: string) => searchItems(q).then((r) => r.filter((i) => i.active));
 
 /** 항목 검색(200 ms 디바운스) + 없으면 바로 새 항목 만들기. */
 export function ItemPicker({ taken, onPick, onCreated, canCreate = true }: { taken: string[]; onPick: (i: Item) => void; onCreated: () => void; canCreate?: boolean }) {
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Item[]>([]);
+  const { found } = useSuggestions(q.trim(), searchActive);
   const [making, setMaking] = useState(false);
   const [unit, setUnit] = useState("");
   const [kind, setKind] = useState<Item["kind"]>("NUMBER");
@@ -13,22 +16,6 @@ export function ItemPicker({ taken, onPick, onCreated, canCreate = true }: { tak
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = useSubmitKey();
-
-  useEffect(() => {
-    if (!q.trim()) {
-      setFound([]);
-
-      return;
-    }
-
-    let live = true;
-    const t = setTimeout(() => searchItems(q.trim()).then((r) => live && setFound(r.filter((i) => i.active)), () => live && setFound([])), 200);
-
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [q]);
 
   const exact = found.some((i) => i.key === itemKey(q, unit));
 

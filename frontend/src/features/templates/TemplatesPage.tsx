@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import type { LegacyBody } from "../body/doc";
 import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
-import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { useRun } from "../feedback/useRun";
 import { PageHead } from "../nav/PageHead";
 
 type Template = { id: string; name: string; active: boolean; is_default: boolean; latest_version_no: number | null };
@@ -16,33 +16,12 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
   const [templates, setTemplates] = useState<Template[]>([]);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const reload = () => api.get<Template[]>("/templates").then(setTemplates);
+  const { run, busy, error } = useRun(reload);
   useEffect(() => {
     reload().catch(() => setTemplates([]));
   }, []);
-
-  async function run<T>(fn: () => Promise<T>) {
-    setError("");
-    setBusy(true);
-
-    try {
-      await fn();
-    } catch (e) {
-      setError(showError(e));
-      setBusy(false);
-
-      return false;
-    }
-
-    // 저장은 끝났다. 목록을 다시 못 읽어도 입력은 비워 같은 요청을 새 키로 또 보내지 않게 한다
-    await reload().catch((e) => setError(showError(e)));
-    setBusy(false);
-
-    return true;
-  }
 
   return (
     <main className="page">

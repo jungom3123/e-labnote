@@ -4,6 +4,7 @@ import { api, newRequestKey } from "../../api/client";
 import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { useRun } from "../feedback/useRun";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { PageHead } from "../nav/PageHead";
 
@@ -19,8 +20,6 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const codeBad = CODE_BAD.test(code);
 
@@ -30,29 +29,11 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
     setFolders(f);
   }
 
+  const { run, busy, error, setError } = useRun(reload);
+
   useEffect(() => {
     reload().catch((e) => setError(showError(e)));
   }, []);
-
-  async function run<T>(fn: () => Promise<T>) {
-    setError("");
-    setBusy(true);
-
-    try {
-      await fn();
-    } catch (e) {
-      setError(showError(e));
-      setBusy(false);
-
-      return false;
-    }
-
-    // 저장은 끝났다. 목록을 다시 못 읽어도 입력은 비워 같은 요청을 새 키로 또 보내지 않게 한다
-    await reload().catch((e) => setError(showError(e)));
-    setBusy(false);
-
-    return true;
-  }
 
   function addFolder(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

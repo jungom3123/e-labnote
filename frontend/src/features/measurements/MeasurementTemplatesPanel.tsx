@@ -6,28 +6,24 @@ import {
 import type { JsonBody } from "../../api/client";
 import { ItemPicker } from "./ItemPicker";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { useRun } from "../feedback/useRun";
 import { IconButton } from "../nav/IconButton";
 import { LauncherIcon } from "../home/icons";
+import { useSuggestions } from "../search/useSuggestions";
 
-type Run = (fn: () => Promise<void>) => Promise<void>;
+const searchAll = (q: string) => searchItems(q, true); // 사용 중지된 항목도: 같은 이름을 다시 만들지 않게
+
+type Run = ReturnType<typeof useRun>["run"];
 
 type Busy = { busy: boolean };
 
 export function MeasurementTemplatesPanel({ canWrite = true }: { canWrite?: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const reload = () => Promise.all([listItems().then(setItems), listTemplates().then(setTemplates)]);
+  const { run, busy, error, setError } = useRun(reload);
   useEffect(() => { reload().catch((e) => setError(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error))); }, []);
-
-  const run: Run = async (fn) => {
-    setError("");
-    setBusy(true);
-
-    try { await fn(); await reload(); } catch (e) { setError(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error)); } finally { setBusy(false); }
-  };
 
   return (
     <>
@@ -95,24 +91,8 @@ function ItemCreate({ run }: { run: Run }) {
   const [unit, setUnit] = useState("");
   const [kind, setKind] = useState<Item["kind"]>("NUMBER");
   const [opts, setOpts] = useState("");
-  const [similar, setSimilar] = useState<Item[]>([]);
   const key = clientKey(name);
-
-  useEffect(() => {
-    if (!key) {
-      setSimilar([]);
-
-      return;
-    }
-
-    let live = true;
-    const t = setTimeout(() => searchItems(name.trim(), true).then((r) => live && setSimilar(r), () => live && setSimilar([])), 200);
-
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [name, key]);
+  const { found: similar } = useSuggestions(key ? name.trim() : "", searchAll);
 
   const dup = key ? similar.find((i) => i.key === itemKey(name, unit)) : undefined;
   const near = key ? similar.filter((i) => i !== dup && i.key.startsWith(key)).slice(0, 5) : [];

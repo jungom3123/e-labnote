@@ -2,7 +2,7 @@ import { ButtonHTMLAttributes, MouseEvent, useState } from "react";
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
   busy?: boolean; // 이미 바쁨 상태를 가진 화면용
-  onClick?: (e: MouseEvent<HTMLButtonElement>) => void | Promise<void>;
+  onClick?: (e: MouseEvent<HTMLButtonElement>) => void | Promise<boolean | void>; // 결과는 쓰지 않고 끝나기만 기다린다
 };
 
 /** onClick이 돌려준 Promise가 끝날 때까지(성공·실패 모두) 누를 수 없고 aria-busy로 알린다(A-116). */
