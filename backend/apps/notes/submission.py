@@ -66,16 +66,16 @@ def _required_errors(d: NoteWorkingCopy, attachments: list, links: list) -> dict
     if not d.title.strip():
         errors["title"] = "제목을 입력하세요."
     if not d.result_summary.strip():
-        errors["result_summary"] = "결과 요약을 입력하세요(결과 대기도 상태와 함께 적습니다)."
+        errors["result_summary"] = "결과 요약을 입력하세요(결과 대기도 상태와 함께 적어요)."
     if not links and not d.no_experiments:
         errors["experiments"] = "실험을 하나 이상 넣거나 ‘실험 없음’을 선택하세요."
     unsubmitted = [l.experiment.code for l in links if l.experiment.status != "SUBMITTED"]  # 방어 검사(A-85)
     if unsubmitted:
-        errors["experiments"] = f"제출되지 않은 실험이 들어 있습니다: {', '.join(unsubmitted)}. 목록에서 빼세요."
+        errors["experiments"] = f"제출되지 않은 실험이 들어 있어요: {', '.join(unsubmitted)}. 목록에서 빼세요."
     if any(a["scan_state"] != "CLEAN" for a in attachments):
-        errors["attachments"] = "안전 검사를 통과하지 않은 첨부가 있습니다."
+        errors["attachments"] = "안전 검사를 통과하지 않은 첨부가 있어요."
     if d.base_revision_id and d.note.latest_finalized_revision_id and not d.amendment_reason.strip():
-        errors["amendment_reason"] = "정정 사유가 필요합니다."
+        errors["amendment_reason"] = "정정 사유가 필요해요."
     return errors
 
 
@@ -169,10 +169,10 @@ def _reopen(actor, note_id, from_state, base_revision_id, meta, action, reason="
     def apply():
         locked = Note.objects.select_for_update().get(id=note.id)
         if locked.workflow_state != from_state or locked.lifecycle_state != "ACTIVE":
-            raise StateConflictError("지금 상태에서는 새 작업 초안을 만들 수 없습니다.")
+            raise StateConflictError("지금 상태에서는 새 작업 초안을 만들 수 없어요.")
         base = base_revision_id(locked)
         if locked.project_id and locked.project.status != "ACTIVE":
-            raise StateConflictError("진행 중인 프로젝트에서만 다시 작성할 수 있습니다.")
+            raise StateConflictError("진행 중인 프로젝트에서만 다시 작성할 수 있어요.")
         d = NoteWorkingCopy.objects.select_for_update().get(note=locked)
         NoteWorkingCopy.objects.filter(pk=d.pk).update(
             base_revision_id=base, amendment_reason=reason, row_version=d.row_version + 1, updated_by_id=actor.user_id,
@@ -205,7 +205,7 @@ def start_amendment(actor: ActorContext, note_id, base_revision_id, meta: Comman
     if not _can(actor, "notes.amend", note, (note.responsible_user_id,)):
         raise PermissionDeniedError()
     if str(note.latest_finalized_revision_id) != str(base_revision_id):
-        raise StateConflictError("최신 확정본을 기준으로만 정정할 수 있습니다.")
+        raise StateConflictError("최신 확정본을 기준으로만 정정할 수 있어요.")
     view = _reopen(actor, note_id, "FINALIZED", lambda n: n.latest_finalized_revision_id, meta, "note.amendment_started", reason)
     return view
 

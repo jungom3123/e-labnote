@@ -60,7 +60,7 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
             <input type="file" disabled={busy} accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg"
               onChange={(e: ChangeEvent<HTMLInputElement>) => { upload(e.target.files); e.target.value = ""; }} />
           </label>
-          <small className="caption">여기로 파일을 끌어다 놓아도 됩니다.{exp.status === "DRAFT" && " 제출하면 모두에게 공개됩니다."}</small>
+          <small className="caption">여기로 파일을 끌어다 놓아도 돼요.{exp.status === "DRAFT" && " 제출하면 모두에게 공개돼요."}</small>
         </>
       )}
       <ul>
@@ -71,7 +71,7 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
             {writable && <> <button type="button" disabled={busy} aria-label={`${a.filename} 첨부 지우기`} onClick={() => remove(a.id)}>첨부 지우기</button></>}
           </li>
         ))}
-        {exp.attachments.length === 0 && <li>첨부가 없습니다.</li>}
+        {exp.attachments.length === 0 && <li>첨부가 없어요.</li>}
       </ul>
       {error && <p role="alert">{error}</p>}
     </section>

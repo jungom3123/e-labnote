@@ -9,7 +9,7 @@ from rest_framework import exceptions
 class DomainError(Exception):
     status = 400
     code = "INVALID_REQUEST"
-    message = "요청을 처리할 수 없습니다."
+    message = "요청을 처리할 수 없어요."
 
     def __init__(self, message=None, fields=None):
         super().__init__(message or self.message)
@@ -22,27 +22,27 @@ class AuthenticationFailedError(DomainError):
 
 
 class PermissionDeniedError(DomainError):
-    status, code, message = 403, "PERMISSION_DENIED", "권한이 없습니다."
+    status, code, message = 403, "PERMISSION_DENIED", "권한이 없어요."
 
 
 class CsrfFailedError(DomainError):
-    status, code, message = 403, "CSRF_FAILED", "보안 토큰이 유효하지 않습니다. 화면을 새로 고치세요."
+    status, code, message = 403, "CSRF_FAILED", "보안 토큰이 유효하지 않아요. 화면을 새로 고치세요."
 
 
 class NotFoundError(DomainError):
-    status, code, message = 404, "RESOURCE_NOT_FOUND", "대상을 찾을 수 없습니다."
+    status, code, message = 404, "RESOURCE_NOT_FOUND", "대상을 찾을 수 없어요."
 
 
 class IdempotencyMismatchError(DomainError):
-    status, code, message = 409, "IDEMPOTENCY_MISMATCH", "같은 요청키에 다른 내용이 전송되었습니다."
+    status, code, message = 409, "IDEMPOTENCY_MISMATCH", "같은 요청키에 다른 내용이 전송됐어요."
 
 
 class StateConflictError(DomainError):
-    status, code, message = 409, "STATE_CONFLICT", "다른 변경이 먼저 저장되었습니다. 새로 불러온 뒤 다시 시도하세요."
+    status, code, message = 409, "STATE_CONFLICT", "다른 변경이 먼저 저장됐어요. 새로 불러온 뒤 다시 시도하세요."
 
 
 class InvalidTokenError(DomainError):
-    status, code, message = 400, "INVALID_TOKEN", "링크가 만료되었거나 이미 사용되었습니다."
+    status, code, message = 400, "INVALID_TOKEN", "링크가 만료되었거나 이미 사용됐어요."
 
 
 class ValidationFailedError(DomainError):
@@ -62,14 +62,14 @@ def _body(code, message, request, fields=None):
 
 
 _DRF_CODES = {
-    exceptions.NotAuthenticated: (403, "AUTHENTICATION_REQUIRED", "로그인이 필요합니다."),
-    exceptions.AuthenticationFailed: (403, "AUTHENTICATION_REQUIRED", "로그인이 필요합니다."),
-    exceptions.PermissionDenied: (403, "PERMISSION_DENIED", "권한이 없습니다."),
-    exceptions.NotFound: (404, "RESOURCE_NOT_FOUND", "대상을 찾을 수 없습니다."),
-    exceptions.ParseError: (400, "INVALID_REQUEST", "요청 형식이 올바르지 않습니다."),
-    exceptions.ValidationError: (400, "INVALID_REQUEST", "요청 형식이 올바르지 않습니다."),
-    exceptions.UnsupportedMediaType: (415, "UNSUPPORTED_MEDIA_TYPE", "지원하지 않는 형식입니다."),
-    exceptions.MethodNotAllowed: (405, "INVALID_REQUEST", "허용되지 않는 요청입니다."),
+    exceptions.NotAuthenticated: (403, "AUTHENTICATION_REQUIRED", "로그인이 필요해요."),
+    exceptions.AuthenticationFailed: (403, "AUTHENTICATION_REQUIRED", "로그인이 필요해요."),
+    exceptions.PermissionDenied: (403, "PERMISSION_DENIED", "권한이 없어요."),
+    exceptions.NotFound: (404, "RESOURCE_NOT_FOUND", "대상을 찾을 수 없어요."),
+    exceptions.ParseError: (400, "INVALID_REQUEST", "요청 형식이 올바르지 않아요."),
+    exceptions.ValidationError: (400, "INVALID_REQUEST", "요청 형식이 올바르지 않아요."),
+    exceptions.UnsupportedMediaType: (415, "UNSUPPORTED_MEDIA_TYPE", "지원하지 않는 형식이에요."),
+    exceptions.MethodNotAllowed: (405, "INVALID_REQUEST", "허용되지 않는 요청이에요."),
 }
 
 
@@ -87,7 +87,7 @@ def exception_handler(exc, context):
     # 그 밖의 예외는 DRF 기본 처리 후 내부 정보 없이 반환
     res = drf_handler(exc, context)
     if res is not None:
-        res.data = _body("INVALID_REQUEST", "요청을 처리할 수 없습니다.", request)
+        res.data = _body("INVALID_REQUEST", "요청을 처리할 수 없어요.", request)
     return res
 
 

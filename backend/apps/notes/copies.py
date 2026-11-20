@@ -51,7 +51,7 @@ def copy_note(actor: ActorContext, source_note_id, data: dict, meta: CommandMeta
     if mode not in MODES:
         raise ValidationFailedError(fields={"mode": "새 실험 복제(NEW_EXPERIMENT) 또는 같은 실험 후속(FOLLOW_UP)을 고르세요."})
     if items is None or set(items) - set(ITEMS) - EXTRA_ITEMS:
-        raise ValidationFailedError(fields={"items": "복제할 수 없는 항목이 있습니다(결과·서명·검토 상태는 복제하지 않음)."})
+        raise ValidationFailedError(fields={"items": "복제할 수 없는 항목이 있어요(결과·서명·검토 상태는 복제하지 않음)."})
     snap = _source(actor, source)
     authorize(actor, "notes.create", SYSTEM)
     work_date = date_or_none(data.get("work_date"), "work_date")
@@ -59,10 +59,10 @@ def copy_note(actor: ActorContext, source_note_id, data: dict, meta: CommandMeta
     changes = {field: snap.get(field) for item, field in ITEMS.items() if item in items and snap.get(field) is not None}
     exp_ids = _experiment_ids(snap) if "experiments" in items or mode == "FOLLOW_UP" else []
     if mode == "FOLLOW_UP" and not exp_ids:
-        raise ValidationFailedError(fields={"mode": "원본에 포함한 실험이 없어 같은 실험 후속 기록을 만들 수 없습니다."})
+        raise ValidationFailedError(fields={"mode": "원본에 포함한 실험이 없어 같은 실험 후속 기록을 만들 수 없어요."})
     for eid in exp_ids:  # 복제한 사람이 볼 수 없는 실험은 404
         if readable(actor, eid).status != "SUBMITTED":
-            raise ValidationFailedError(fields={"experiments": "제출한 실험만 넣을 수 있습니다."})
+            raise ValidationFailedError(fields={"experiments": "제출한 실험만 넣을 수 있어요."})
     attachments = [a["asset_version_id"] for a in snap.get("attachments", [])] if "attachments" in items else []
     if attachments:
         from apps.assets.services import readable_version

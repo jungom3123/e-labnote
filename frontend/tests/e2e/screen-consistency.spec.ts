@@ -302,7 +302,7 @@ for (const s of SCREENS) {
 
       // 머리줄은 제목 길이와 상관없이 두 줄: 이름·로그아웃·연결 신호는 늘 알림 아이콘 아래 줄
       const head = document.querySelector(".app-header")!;
-      const bell = head.querySelector<HTMLElement>('[href="#/notifications"]')!.getBoundingClientRect();
+      const bell = head.querySelector<HTMLElement>('[aria-controls="notification-popover"]')!.getBoundingClientRect();
       const second = [head.querySelector(".user"), [...head.querySelectorAll("button")].find((b) => b.textContent === "로그아웃"), head.querySelector(".signal")]
         .flatMap((e) => (e && e.getBoundingClientRect().top < bell.bottom ? [e.textContent?.trim() ?? ""] : []));
       // 자료 표 칸은 한 줄(글자가 한 자씩 꺾이지 않게 표가 가로로 넘긴다)

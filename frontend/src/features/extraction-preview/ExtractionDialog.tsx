@@ -9,10 +9,10 @@ type Segment = { id: string; locator: string; text: string; cells?: string[] };
 type Extraction = { asset_version_id: string; filename: string; version_no: number; status: string; kind: "TEXT" | "TABLE" | null; segments: Segment[] };
 
 const STATUS = new Map(Object.entries({
-  UNSUPPORTED: "이 형식은 추출을 지원하지 않습니다. 원본은 그대로 보관되어 있습니다.",
-  FAILED: "추출에 실패했습니다. 원본은 그대로 보관되어 있습니다.",
-  QUEUED: "아직 추출 중입니다. 잠시 뒤 다시 여세요.",
-  NOT_AVAILABLE: "파일 검사가 끝나지 않았거나 격리된 원본입니다.",
+  UNSUPPORTED: "이 형식은 추출을 지원하지 않아요. 원본은 그대로 보관되어 있어요.",
+  FAILED: "추출에 실패했어요. 원본은 그대로 보관되어 있어요.",
+  QUEUED: "아직 추출 중이에요. 잠시 뒤 다시 여세요.",
+  NOT_AVAILABLE: "파일 검사가 끝나지 않았거나 격리된 원본이에요.",
 }));
 
 // FR-022: 첨부 추출 결과를 원문 위치와 함께 보고, 확인한 조각만 본문에 넣는다(자동 확정 없음).
@@ -78,7 +78,7 @@ export function ExtractionDialog(props: {
         </fieldset>
       )}
       {data?.status === "SUCCEEDED" && (
-        <label><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> 고른 부분을 원문과 비교해 확인했습니다</label>
+        <label><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> 고른 부분을 원문과 비교해 확인했어요</label>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="actions">

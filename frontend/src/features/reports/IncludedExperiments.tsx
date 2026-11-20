@@ -32,7 +32,7 @@ export function IncludedExperiments(props: {
   const [confirming, setConfirming] = useState<{ id: string; label: string } | null>(null);
   const list = props.draft.experiments;
 
-  const status = list.length > 0 ? `실험 ${list.length}개` : props.noExperiments ? "실험 없음" : "실험을 아직 고르지 않았습니다";
+  const status = list.length > 0 ? `실험 ${list.length}개` : props.noExperiments ? "실험 없음" : "실험을 아직 고르지 않았어요";
 
   return (
     <section aria-label="포함한 실험" className="included" data-step="포함한 실험">
@@ -48,7 +48,7 @@ export function IncludedExperiments(props: {
         ))}
         {list.length === 0 && (
           <label className="check-label">
-            <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없습니다
+            <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없어요
           </label>
         )}
       </div>
@@ -61,7 +61,7 @@ export function IncludedExperiments(props: {
       {props.draft.legacy_formulation && <small className="caption">이전 대표 배합: {props.draft.legacy_formulation.code} v{props.draft.legacy_formulation.version_no}</small>}
       {props.error && <p role="alert">{props.error}</p>}
       {confirming && (
-        <ConfirmDialog title={`${confirming.label} 실험을 목록에서 뺄까요?`} detail="목록에서만 빠집니다. 본문에 넣은 내용과 첨부는 남습니다." confirmLabel="빼기"
+        <ConfirmDialog title={`${confirming.label} 실험을 목록에서 뺄까요?`} detail="목록에서만 빠져요. 본문에 넣은 내용과 첨부는 남아요." confirmLabel="빼기"
           onConfirm={() => props.onRemove(confirming.id)} onClose={() => setConfirming(null)} />
       )}
     </section>

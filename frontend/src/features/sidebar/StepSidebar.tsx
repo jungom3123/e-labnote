@@ -171,7 +171,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
   };
 
   return (
-    <nav ref={nav} className="step-sidebar" aria-label={mode === "step" ? "진행 순서" : "이 화면의 구역"} data-coach={mode === "step" ? "이 화면의 진행 순서입니다. 누르면 그 자리로 갑니다." : "이 화면의 구역 목차입니다. 누르면 그 자리로 갑니다."} data-folded={fold ? "" : undefined}>
+    <nav ref={nav} className="step-sidebar" aria-label={mode === "step" ? "진행 순서" : "이 화면의 구역"} data-coach={mode === "step" ? "이 화면의 진행 순서예요. 누르면 그 자리로 가요." : "이 화면의 구역 목차예요. 누르면 그 자리로 가요."} data-folded={fold ? "" : undefined}>
       <button type="button" className="sidebar-toggle" aria-expanded={!fold} aria-controls={items.length ? listId : undefined} aria-label={fold ? "사이드바 펴기" : "사이드바 접기"} onClick={toggle}>
         <LauncherIcon id="sidebar" />
       </button>

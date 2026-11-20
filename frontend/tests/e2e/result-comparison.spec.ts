@@ -71,7 +71,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   await page.goto("/#/analytics");
   await expect(page.getByRole("heading", { name: "측정 결과 비교" })).toBeVisible();
   await expect(page.getByText("그래프")).toHaveCount(0);
-  await expect(page.getByText("배합번호를 넣으면 그 배합으로 한 실험 결과가 모입니다.")).toBeVisible();
+  await expect(page.getByText("배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요.")).toBeVisible();
 
   // 키보드로 배합 넣기
   await page.getByLabel("프로젝트").selectOption(pid);
@@ -143,7 +143,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   await expect(page.getByRole("option", { name: /CMP1-U-003/ })).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(table).toContainText("CMP1-U-003 · 보이는 실험 행이 없습니다.");
+  await expect(table).toContainText("CMP1-U-003 · 보이는 실험 행이 없어요.");
   await page.getByRole("combobox", { name: "배합번호" }).fill("002");
   await expect(page.getByRole("option", { name: /CMP1-U-002/ })).toBeVisible();
   await page.keyboard.press("Enter");
@@ -193,7 +193,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   const drop = page.getByRole("dialog", { name: "CMP점도 (cP) 항목을 뺄까요?" });
 
-  await expect(drop).toContainText("직접 입력한 값 1개가 함께 지워집니다.");
+  await expect(drop).toContainText("직접 입력한 값 1개가 함께 지워져요.");
   await drop.getByRole("button", { name: "빼기" }).click();
   await expect(table.getByRole("columnheader", { name: "CMP점도 (cP)" })).toHaveCount(0);
   await expect(page.getByLabel("경쟁사 A CMP점도 (cP)")).toHaveCount(0);
@@ -202,7 +202,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   const del = page.getByRole("dialog", { name: "저장한 표를 삭제할까요?" });
 
-  await expect(del).toContainText("저장한 표와 직접 입력한 행이 지워집니다.");
+  await expect(del).toContainText("저장한 표와 직접 입력한 행이 지워져요.");
   await del.getByRole("button", { name: "취소" }).click();
   await expect(del).toHaveCount(0);
   await page.getByRole("button", { name: "삭제", exact: true }).click();
@@ -219,7 +219,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   const view = other.getByRole("table", { name: "비교 표" });
 
-  await expect(view).toContainText("CMP1-U-002 · 보이는 실험 행이 없습니다.");
+  await expect(view).toContainText("CMP1-U-002 · 보이는 실험 행이 없어요.");
   await expect(view).not.toContainText("(초안)");
   await expect(other.getByLabel("직접 입력 행 1 이름")).toHaveValue("경쟁사 A");
   await expect(other.getByRole("button", { name: "저장", exact: true })).toHaveCount(0);

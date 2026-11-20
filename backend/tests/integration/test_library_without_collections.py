@@ -38,7 +38,7 @@ def test_material_code_is_unique_in_the_lab(world):
     cat.register_material(a, {"code": "M-1", "name": "수지"}, meta())
     with pytest.raises(ValidationFailedError) as e:
         cat.register_material(actor_for(world.reviewer), {"code": "M-1", "name": "다른 사람"}, meta())
-    assert e.value.fields == {"code": "이미 있는 원료 코드입니다."}
+    assert e.value.fields == {"code": "이미 있는 원료 코드예요."}
 
 
 def test_public_assets_list_hides_experiment_attachments_and_filters_by_name(world):

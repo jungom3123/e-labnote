@@ -41,11 +41,11 @@ test("알림 설정으로 메뉴 배지를 바꾸고, 검토 요청 알림은 �
   await expect(member.getByRole("checkbox", { name: "반려", exact: true })).toBeVisible();
   await member.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" }).uncheck();
   await member.getByRole("button", { name: "설정 저장" }).click();
-  await expect(member.getByText("알림 설정을 저장했습니다.")).toBeVisible();
+  await expect(member.getByText("알림 설정을 저장했어요.")).toBeVisible();
   await expect(member.getByRole("region", { name: "보고서", exact: true })).toContainText(`검토 요청 · ${c.draft.display_number}`);
 
   await openScreen(member, "보고서 찾기"); // 다른 화면으로 가면 배지를 다시 읽는다
-  await expect(member.getByRole("link", { name: "알림", exact: true })).toBeVisible();
+  await expect(member.getByRole("button", { name: "알림", exact: true })).toBeVisible();
   await expect(member.getByLabel(/안 읽은 알림/)).toHaveCount(0);
 
   const muted = await apiCall(member, "PUT", "/notifications/preferences", { muted_kinds: ["REVIEW_REQUESTED"] });
@@ -60,7 +60,7 @@ test("알림이 0건이어도 화면이 그려진다", async ({ browser }) => {
   await openScreen(member, "알림");
   await expect(member.getByRole("button", { name: "설정", exact: true })).toBeVisible(); // 설정을 읽은 뒤에 그려진 상태를 본다
   await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
-  await expect(member.getByText("알림이 없습니다.")).toBeVisible();
+  await expect(member.getByText("알림이 없어요.")).toBeVisible();
 });
 
 test("암호 재설정 요청 알림에서 바로 링크를 발급한다", async ({ browser }) => {
@@ -194,7 +194,7 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   await expect(done).toBeVisible();
   await clear.click();
   await confirm.getByRole("button", { name: "정리" }).click();
-  await expect(member.locator(".toast")).toHaveText(/^알림 \d+건을 정리했습니다\.$/);
+  await expect(member.locator(".toast")).toHaveText(/^알림 \d+건을 정리했어요\.$/);
   await expect(done).toHaveCount(0);
   await expect(clear).toHaveCount(0);
   await member.reload();
@@ -205,4 +205,88 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   await member.getByRole("region", { name: "보고서", exact: true }).getByRole("button", { name: "이 묶음 읽음" }).click();
   await expect(member.getByRole("region", { name: "보고서", exact: true })).toHaveCount(0);
   await expect(member.getByRole("region", { name: "완료", exact: true })).toBeVisible();
+});
+
+// AT-196 (A-148, T47): 상단 줄 알림 아이콘은 안 읽은 알림 팝오버를 연다. 서버 응답을 막아 줄 수·순서를 정한다.
+type Fake = { id: string; read: boolean };
+
+const fake = (i: number, read: boolean) => ({
+  id: `p${i}`, kind: "REVIEW_REQUESTED", created_at: `2026-11-${String(i).padStart(2, "0")}T01:00:00Z`, read, accessible: true,
+  target_type: "note_revision", target_id: `r${i}`, note_id: `n${i}`, subject: null, title: `팝 ${i}`, display_number: `PAM-${i}`, revision_no: 1, state: "ACTION_NEEDED", group: "report",
+});
+
+test("알림 아이콘은 안 읽은 알림 팝오버를 열고, 체크하면 읽음이 되어 사라진다", async ({ page }) => {
+  let items: (Fake & object)[] = [fake(3, false), fake(2, false), fake(1, true)];
+  const reads: string[][] = [];
+
+  await page.route("**/api/v1/notifications", (r) => r.fulfill({ json: { data: items } }));
+  await page.route("**/api/v1/notifications/summary", (r) => r.fulfill({ json: { data: { unread: items.filter((n) => !n.read).length, show_badge: true } } }));
+  await page.route("**/api/v1/notifications/read", async (r) => {
+    const ids: string[] = r.request().postDataJSON().ids;
+
+    reads.push(ids);
+    items = items.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n));
+    await r.fulfill({ json: { data: { updated: ids.length } } });
+  });
+
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/search");
+
+  const bell = page.getByRole("button", { name: "알림", exact: true });
+  const popover = page.getByRole("group", { name: "안 읽은 알림" });
+  const header = page.locator(".app-header");
+
+  await expect(page.getByRole("link", { name: "알림", exact: true })).toHaveCount(0);
+  await expect(header.getByLabel(/안 읽은 알림 \d+건/)).toHaveText(/2/);
+  await bell.click();
+  await expect(page).toHaveURL(/#\/search$/);
+  await expect(bell).toHaveAttribute("aria-expanded", "true");
+  await expect(popover.getByRole("listitem")).toHaveCount(2); // 읽은 알림은 없다
+  await expect(popover.getByRole("listitem").first()).toContainText("PAM-3"); // 최신이 위
+
+  // 줄은 두 줄: 시각이 글 아래, 바로가기는 오른쪽 끝
+  const line = popover.getByRole("listitem").first();
+  const text = (await line.locator(".check-text").boundingBox())!;
+  const time = (await line.locator("time").boundingBox())!;
+  const open = (await line.getByRole("link", { name: "보고서로 이동" }).boundingBox())!;
+
+  expect(time.y).toBeGreaterThan(text.y);
+  expect(open.x).toBeGreaterThan(text.x);
+  await expect(line.locator("time")).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+
+  // 체크하면 읽음 요청이 그 id로 한 번 가고, 줄과 배지가 줄어든다
+  await line.getByRole("checkbox").click(); // check()는 줄이 사라진 뒤 다음 줄을 다시 확인해 실패한다
+  await expect(popover.getByRole("listitem")).toHaveCount(1);
+  expect(reads).toEqual([["p3"]]);
+  await expect(header.getByLabel(/안 읽은 알림 \d+건/)).toHaveText(/1/);
+
+  // 자세히 보기: 팝오버 오른쪽 아래, 누르면 알림 화면으로 가고 닫힌다
+  const more = popover.getByRole("link", { name: "자세히 보기" });
+  const pb = (await popover.boundingBox())!;
+  const mb = (await more.boundingBox())!;
+
+  expect(mb.x + mb.width).toBeGreaterThan(pb.x + pb.width - 40);
+  await more.click();
+  await expect(page).toHaveURL(/#\/notifications$/);
+  await expect(popover).toHaveCount(0);
+
+  // 알림 화면을 열어 둔 채 팝오버에서 체크하면 그 줄이 완료 구역으로 옮겨 간다
+  await bell.click();
+  await expect(popover.getByRole("listitem")).toHaveCount(1);
+  await popover.getByRole("checkbox").click(); // 체크하면 줄이 사라져 check()의 상태 확인이 실패한다
+  await expect(page.getByRole("region", { name: "완료", exact: true })).toContainText("PAM-2");
+  await expect(popover.getByText("안 읽은 알림이 없어요.")).toBeVisible();
+
+  // Esc는 닫고 알림 버튼으로 포커스, 밖을 누르면 닫힌다
+  await page.keyboard.press("Escape");
+  await expect(popover).toHaveCount(0);
+  await expect(bell).toBeFocused();
+  await bell.click();
+  await page.locator("main").click({ position: { x: 5, y: 5 } });
+  await expect(popover).toHaveCount(0);
+
+  // 안 읽은 알림이 12건이면 10건만
+  items = Array.from({ length: 12 }, (_, i) => fake(12 - i, false));
+  await bell.click();
+  await expect(popover.getByRole("listitem")).toHaveCount(10);
 });

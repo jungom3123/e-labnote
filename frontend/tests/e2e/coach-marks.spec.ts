@@ -158,11 +158,11 @@ test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => 
   await loginAs(page, E2E_USER);
   await newReport(page);
 
-  const save = page.locator('[data-coach="지금까지 쓴 내용을 저장합니다."]');
+  const save = page.locator('[data-coach="지금까지 쓴 내용을 저장해요."]');
   const c = coach(page);
 
   await page.getByRole("button", { name: "사용 방법" }).click();
-  await stepTo(page, "지금까지 쓴 내용을 저장합니다.");
+  await stepTo(page, "지금까지 쓴 내용을 저장해요.");
   const radius = await save.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
   const hb = await hole(c);
 
@@ -173,7 +173,7 @@ test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => 
 
   await go(page, "#/daily");
   await page.getByRole("button", { name: "사용 방법" }).click();
-  await stepTo(page, "새 보고서를 시작합니다.");
+  await stepTo(page, "새 보고서를 시작해요.");
   const fab = (await page.locator("button.fab[data-coach]").boundingBox())!;
   const hf = await hole(c);
 
@@ -205,7 +205,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
     expect(first.x + first.width).toBeGreaterThan(vp.width - 40);
     expect(first.y + first.height).toBeGreaterThan(vp.height - 40);
 
-    await stepTo(page, "새 보고서를 시작합니다.");
+    await stepTo(page, "새 보고서를 시작해요.");
     await expect(c.getByRole("button", { name: "마침" })).toBeVisible(); // 마지막 단계
 
     await expect.poll(async () => {
@@ -218,7 +218,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
     const search = c.locator(".coach-tip");
 
     await page.keyboard.press("ArrowLeft");
-    await expect(search).toHaveText("제목·번호·본문으로 찾습니다.");
+    await expect(search).toHaveText("제목·번호·본문으로 찾아요.");
   });
 }
 
@@ -338,13 +338,13 @@ test("사용 방법: 화면 크기만 한 큰 대상에서도 설명 글이 화�
   await loginAs(page, E2E_USER);
   await page.goto("/#/daily");
   await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
-  await page.locator("main.page").evaluate((el) => el.setAttribute("data-coach", "큰 대상입니다."));
+  await page.locator("main.page").evaluate((el) => el.setAttribute("data-coach", "큰 대상이에요."));
   await page.getByRole("button", { name: "사용 방법" }).click();
 
   const c = coach(page);
 
   await expect(c).toBeVisible();
-  await stepTo(page, "큰 대상입니다.");
+  await stepTo(page, "큰 대상이에요.");
 
   const tip = c.locator(".coach-tip");
 

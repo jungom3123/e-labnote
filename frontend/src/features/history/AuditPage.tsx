@@ -26,10 +26,10 @@ export function AuditPage() {
 
   return (
     <main className="page">
-      <PageHead title="변경 이력 보기" coach="누가 무엇을 바꿨는지 봅니다." />
+      <PageHead title="변경 이력 보기" coach="누가 무엇을 바꿨는지 봐요." />
       <section className="panel" data-section="감사 범위">
         <h2>감사 범위</h2>
-        <label data-coach="볼 범위를 고릅니다.">대상
+        <label data-coach="볼 범위를 골라요.">대상
           <select value={scope} onChange={(e) => setScope(e.target.value)}>
             <option value="">시스템 전체</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}

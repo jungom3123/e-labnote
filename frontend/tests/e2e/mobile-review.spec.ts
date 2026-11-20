@@ -27,7 +27,7 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
 
   for (const name of ["내 보고서", "프로젝트", "사용자·권한"]) await expect(grid.getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");
   await grid.getByRole("link", { name: "프로젝트" }).click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
-  await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.")).toBeVisible();
+  await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면이에요.")).toBeVisible();
   await expect(phone).toHaveURL(/\/(#\/)?$/);
 
   await openScreen(phone, "검토하기");
@@ -42,5 +42,5 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   expect(blocked.json.error.code).toBe("MODE_RESTRICTED");
 
   await review.getByRole("button", { name: "승인" }).click();
-  await expect(phone.getByRole("status", { name: "검토 결과" })).toHaveText("승인했습니다.");
+  await expect(phone.getByRole("status", { name: "검토 결과" })).toHaveText("승인했어요.");
 });

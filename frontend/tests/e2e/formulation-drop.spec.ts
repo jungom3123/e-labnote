@@ -111,7 +111,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 칸에 끌어다 놓
 
   // 선택한 두 행을 상도 칸 머리글에: 요청은 집어 놓기와 같은 모양
   await drag(page, rowOf(page, "DRP1-U-001"), head(page, 0));
-  await expect(result(page)).toHaveText("2개를 상도 칸에 넣었습니다.");
+  await expect(result(page)).toHaveText("2개를 상도 칸에 넣었어요.");
   expect(body).toHaveLength(1);
   expect(Object.keys(body[0]).sort()).toEqual(["expected_row_version", "formulation_ids", "slot_id"]);
   expect(body[0].formulation_ids).toHaveLength(2);
@@ -126,7 +126,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 칸에 끌어다 놓
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
   await page.getByRole("button", { name: "하도 칸에 놓기" }).click();
-  await expect(result(page)).toHaveText("2개를 하도 칸에 넣었습니다.");
+  await expect(result(page)).toHaveText("2개를 하도 칸에 넣었어요.");
   expect(body).toHaveLength(2);
   expect(Object.keys(body[1]).sort()).toEqual(Object.keys(body[0]).sort());
   expect([...body[1].formulation_ids].sort()).toEqual([...body[0].formulation_ids].sort());
@@ -135,7 +135,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 칸에 끌어다 놓
   // 글자가 선택된 번호 칸에서 끌어도 놓인다. 선택 없이 한 행을 차시 1의 하도 칸에: run_id가 든 요청
   await rowOf(page, "DRP1-U-003").evaluate((el) => window.getSelection()?.selectAllChildren(el));
   await drag(page, rowOf(page, "DRP1-U-003"), cell(page, 1, 1));
-  await expect(result(page)).toHaveText("No.1의 하도 칸에 놓았습니다.");
+  await expect(result(page)).toHaveText("No.1의 하도 칸에 놓았어요.");
   await expect(cell(page, 1, 1)).toContainText("DRP1-U-003");
   expect(body).toHaveLength(2);
   expect(body[1]).toMatchObject({ slot_id: expect.any(String), run_id: expect.any(String) });
@@ -145,7 +145,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 칸에 끌어다 놓
   await pick(page, "DRP1-U-001").check();
   await pick(page, "DRP1-U-002").check();
   await drag(page, rowOf(page, "DRP1-U-001"), cell(page, 2, 1));
-  await expect(page.getByRole("alert").filter({ hasText: "한 행의 한 칸에는 배합 하나만 넣습니다." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "한 행의 한 칸에는 배합 하나만 넣어요." })).toBeVisible();
   await expect(pick(page, "DRP1-U-001")).toBeChecked();
   expect(body).toHaveLength(3);
 
@@ -154,7 +154,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 칸에 끌어다 놓
   await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "DRP2 · 다른 프로젝트" });
   await expect(rowOf(page, "DRP2-U-001")).toBeVisible();
   await drag(page, rowOf(page, "DRP2-U-001"), head(page, 0));
-  await expect(result(page)).toHaveText("다른 프로젝트의 배합은 놓을 수 없습니다.");
+  await expect(result(page)).toHaveText("다른 프로젝트의 배합은 놓을 수 없어요.");
   expect(body).toHaveLength(3);
 
   // 왼쪽 60 %·오른쪽 80 %에서도 같은 자리에 놓인다
@@ -168,7 +168,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 칸에 끌어다 놓
   await zoom("왼쪽", 4);
   await zoom("오른쪽", 2);
   await drag(page, rowOf(page, "DRP1-U-002"), cell(page, 1, 0));
-  await expect(result(page)).toHaveText("No.1의 상도 칸에 놓았습니다.");
+  await expect(result(page)).toHaveText("No.1의 상도 칸에 놓았어요.");
   await expect(cell(page, 1, 0)).toContainText("DRP1-U-002");
   expect(body).toHaveLength(4);
 });
@@ -183,14 +183,14 @@ test("작성자가 아니면 배합 칸에 놓을 자리가 없다", async ({ pa
   await expect(page.locator("th[data-formulation-drop]")).toHaveCount(2);
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
+  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
 
   const ctx = await browser.newContext();
   const m = await ctx.newPage();
 
   await loginAs(m, E2E_MEMBER);
   await go(m, `#/experiments/${eid}`);
-  await expect(m.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
+  await expect(m.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
   await expect(m.locator("[data-formulation-drop]")).toHaveCount(0);
   await ctx.close();
 });

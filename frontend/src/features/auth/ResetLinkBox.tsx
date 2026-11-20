@@ -16,7 +16,7 @@ export function ResetLinkBox({ link }: { link: ResetLink }) {
 
     try {
       await navigator.clipboard.writeText(url);
-      snackbar("복사했습니다.");
+      snackbar("복사했어요.");
     } catch {
       setCopyFailed(true);
     }
@@ -28,8 +28,8 @@ export function ResetLinkBox({ link }: { link: ResetLink }) {
         <input className="grow" aria-label="재설정 링크" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
         <button type="button" onClick={copy}>복사</button>
       </div>
-      <small className="caption">이 링크는 지금 한 번만 표시됩니다. 본인에게 직접 전달하세요. 24시간 뒤 또는 한 번 쓰면 무효가 됩니다.</small>
-      {copyFailed && <p role="alert">복사하지 못했습니다. 입력란을 선택해 직접 복사하세요.</p>}
+      <small className="caption">이 링크는 지금 한 번만 표시돼요. 본인에게 직접 전달하세요. 24시간 뒤 또는 한 번 쓰면 무효가 돼요.</small>
+      {copyFailed && <p role="alert">복사하지 못했어요. 입력란을 선택해 직접 복사하세요.</p>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
-import { KIND } from "../notifications/NotificationsPage";
+import { KIND } from "../notifications/NotificationLine";
 
 type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; display_number: string | null; note_id: string | null;
@@ -52,13 +52,13 @@ export function RecentNotifications() {
 
   return (
     <section className="panel recent" aria-labelledby="recent-title" data-section="최근 알림">
-      <h2 id="recent-title" data-coach="안 읽은 알림이 여기에 모입니다.">최근 알림</h2>
+      <h2 id="recent-title" data-coach="안 읽은 알림이 여기에 모여요.">최근 알림</h2>
       {failed ? (
         <div className="stack">
-          <p role="alert">알림을 불러오지 못했습니다.</p>
+          <p role="alert">알림을 불러오지 못했어요.</p>
           <div><button type="button" onClick={load}>다시 시도</button></div>
         </div>
-      ) : items && (items.length === 0 ? <p>알림이 없습니다.</p> : (
+      ) : items && (items.length === 0 ? <p>알림이 없어요.</p> : (
         <ul className="recent-list">
           {items.map((n) => {
             const href = target(n);

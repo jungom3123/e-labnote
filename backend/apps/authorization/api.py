@@ -40,7 +40,7 @@ def user_roles(request, user_id: UUID):
     if not isinstance(reason, str) or not reason.strip():
         raise DomainError(fields={"reason": "변경 사유를 입력하세요."})
     if not isinstance(epoch, int) or isinstance(epoch, bool):
-        raise DomainError("expected_authz_epoch가 필요합니다.")
+        raise DomainError("expected_authz_epoch가 필요해요.")
     meta = command_meta(request, reason=reason.strip())
     r = services.set_roles(actor, user_id, data, epoch, meta)
     return ok({"resource_id": str(r.resource_id), "version": r.version, "replayed": r.replayed})

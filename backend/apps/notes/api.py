@@ -24,7 +24,7 @@ def _uuid(value, field):
     try:
         return UUID(str(value))
     except ValueError:
-        raise DomainError(fields={field: "ID 형식이 올바르지 않습니다."})
+        raise DomainError(fields={field: "ID 형식이 올바르지 않아요."})
 
 
 @api_view(["GET", "POST"])
@@ -60,7 +60,7 @@ def draft(request, nid):
 def lifecycle(request, nid):
     d = body(request)
     if d.get("action") != "VOID":
-        raise DomainError(fields={"action": "현재 지원하는 동작은 초안 폐기(VOID)입니다."})
+        raise DomainError(fields={"action": "현재 지원하는 동작은 초안 폐기(VOID)예요."})
     s.discard_draft(actor_of(request), nid, command_meta(request, reason=str(d.get("reason") or "")))
     return Response(status=204)
 
@@ -95,12 +95,12 @@ def experiment_link(request, nid, eid):
 def responsibility_transfers(request, uid):
     d = body(request)
     if d.get("object_type") != "note":
-        raise DomainError(fields={"object_type": "note만 지원합니다."})
+        raise DomainError(fields={"object_type": "note만 지원해요."})
     note_id = _uuid(d.get("object_id"), "object_id")
     from apps.notes.models import Note
 
     if not Note.objects.filter(id=note_id, responsible_user_id=uid).exists():
-        raise DomainError(fields={"object_id": "현재 담당자가 아닌 사용자에게서 인계할 수 없습니다."})
+        raise DomainError(fields={"object_id": "현재 담당자가 아닌 사용자에게서 인계할 수 없어요."})
     s.transfer_responsibility(actor_of(request), note_id, _uuid(d.get("to_user_id"), "to_user_id"),
                               command_meta(request, reason=str(d.get("reason") or "")))
     return Response(status=204)
@@ -178,7 +178,7 @@ def diff(request, nid):
         raise DomainError(fields={"from": "비교할 두 버전을 선택하세요."})
     result = compare_revisions(actor_of(request), left, right)
     if result["note_id"] != str(nid):
-        raise DomainError(fields={"from": "이 보고서의 버전이 아닙니다."})
+        raise DomainError(fields={"from": "이 보고서의 버전이 아니에요."})
     return ok(result)
 
 

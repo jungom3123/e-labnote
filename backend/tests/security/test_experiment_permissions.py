@@ -133,7 +133,7 @@ def test_note_link_and_submit_guards(cast, make_user):
     mine = notes.create_note(w, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
     with pytest.raises(ValidationFailedError) as err:
         add_excerpt(w, mine.note_id, {**body}, meta())
-    assert err.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있습니다."}
+    assert err.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있어요."}
     ex().submit_experiment(w, cast.eid, 0, meta())
     v = complete_draft(cast.world, experiments=[cast.eid])
     assert submit(cast.world, v).version == 1

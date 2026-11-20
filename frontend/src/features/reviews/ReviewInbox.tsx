@@ -42,13 +42,13 @@ export function ReviewInbox() {
       await decide(detail.id, {
         expected_review_version: detail.row_version, target_revision_id: detail.revision.id, decision, reason,
       });
-      setResult(decision === "APPROVE" ? "승인했습니다." : "반려했습니다.");
+      setResult(decision === "APPROVE" ? "승인했어요." : "반려했어요.");
       celebrate(decision === "APPROVE" ? "[검토 승인]을 완료했어요 !" : "[검토 반려]를 완료했어요 !");
       setReturning(false); // 반려 창이 언마운트되며 닫혀도 close 이벤트가 오지 않아, 다음 검토 대상에서 다시 열리지 않게 직접 닫는다
       setDetail(null);
       await reload();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) banner("검토 대상이 바뀌었거나 이미 처리됐습니다. 목록에서 다시 열어 확인하세요.");
+      if (e instanceof ApiError && e.status === 409) banner("검토 대상이 바뀌었거나 이미 처리됐어요. 목록에서 다시 열어 확인하세요.");
       else setError(showError(e));
     } finally {
       setBusy(false);
@@ -59,11 +59,11 @@ export function ReviewInbox() {
 
   return (
     <main className="page">
-      <PageHead title="검토하기" coach="검토를 요청받은 보고서입니다." />
+      <PageHead title="검토하기" coach="검토를 요청받은 보고서예요." />
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       <section className="panel" data-step="검토 요청">
         <h2>검토 요청</h2>
-        {items.length === 0 && <p>지정된 검토 요청이 없습니다.</p>}
+        {items.length === 0 && <p>지정된 검토 요청이 없어요.</p>}
         <ul className="pick-list">
           {items.map((i) => (
             <li key={i.id}>
@@ -86,7 +86,7 @@ export function ReviewInbox() {
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
           <div className="actions" data-step="결정">
             <LoadingButton className="danger" onClick={() => setReturning(true)} disabled={busy}>반려</LoadingButton>
-            <LoadingButton className="primary" data-coach="이 개정본을 승인합니다." onClick={() => submit("APPROVE")} disabled={busy}>승인</LoadingButton>
+            <LoadingButton className="primary" data-coach="이 개정본을 승인해요." onClick={() => submit("APPROVE")} disabled={busy}>승인</LoadingButton>
           </div>
           {error && <p role="alert">{error}</p>}
           {returning && (

@@ -44,14 +44,14 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
 
   // 복사 결과는 스낵바, 실패는 오류 배너(A-142). 링크 복사는 서버 호출이 없어 브라우저가 거부할 때만 실패한다.
   async function copyDone<T>(fn: () => Promise<T>, done: string) {
-    try { await fn(); snackbar(done); } catch (e) { if (e instanceof TypeError || e instanceof DOMException) banner("복사하지 못했습니다."); else showError(e); }
+    try { await fn(); snackbar(done); } catch (e) { if (e instanceof TypeError || e instanceof DOMException) banner("복사하지 못했어요."); else showError(e); }
   }
 
   // 권한 검사와 감사기록은 서버의 기존 복사 끝점이 한다(D-20). 돌려준 글은 쓰지 않는다.
   // revId는 그림을 만든 개정본: 그 사이 다른 개정본을 골라도 감사기록이 그림과 맞는다. 서버 오류는 클립보드 오류와 따로 알린다.
   async function copyOne(png: Blob, revId: string) {
     try { await api.post("/notes/clipboard", { note_ids: [noteId], format: "IMAGE", revision_id: revId }, newRequestKey()); } catch (e) { showError(e); return; }
-    await copyDone(() => copyPng(png), "이미지를 복사했습니다.");
+    await copyDone(() => copyPng(png), "이미지를 복사했어요.");
   }
 
   // 후보: 화면의 본문 표(문서 순서) → PNG·JPEG 첨부. 그리지 못한 후보는 뺀다.
@@ -68,7 +68,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
     const done = await Promise.allSettled(jobs.map((j) => j.make()));
     const images = done.flatMap((r, i) => (r.status === "fulfilled" ? [{ label: jobs[i].label, png: r.value }] : []));
 
-    if (images.length === 0) snackbar("복사할 표나 이미지가 없습니다.");
+    if (images.length === 0) snackbar("복사할 표나 이미지가 없어요.");
     else if (images.length === 1) await copyOne(images[0].png, revId);
     else setPicks({ images, revId });
   }
@@ -90,7 +90,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       const target = revisionId ?? revs[revs.length - 1]?.id;
 
       if (target) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${target}`));
-    }, () => banner("이 보고서를 볼 수 없습니다.")).catch((e) => showError(e));
+    }, () => banner("이 보고서를 볼 수 없어요.")).catch((e) => showError(e));
   }, [noteId, revisionId]);
 
   async function compare() {
@@ -109,7 +109,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   useEffect(() => { if (snap?.display_number) tab?.setTitle(snap.display_number); }, [snap?.display_number]);
   return (
     <main className="page">
-      <PageHead title={snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록입니다.">
+      <PageHead title={snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요.">
         {revisions.length > 0 && !reviewOnly && (
           <div className="group">
             <button onClick={() => setCopying(true)}>새 보고서 만들기</button>
@@ -121,7 +121,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       {error && <p role="alert">{error}</p>}
       <section className="panel" data-section="개정본" data-view-only>
         <h2>개정본</h2>
-        <ul aria-label="개정본" className="check-list" data-coach="개정본을 고르면 그 내용을 봅니다.">
+        <ul aria-label="개정본" className="check-list" data-coach="개정본을 고르면 그 내용을 봐요.">
           {revisions.map((r) => (
             <li key={r.id}>
               <label className="check-label">
@@ -159,15 +159,15 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         <section aria-label="공유" className="panel" data-section="공유">
           <h2>공유</h2>
           <div className="actions"><div className="group">
-            <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId, selected.id)]), "이 버전 링크를 복사했습니다.")}>이 버전 링크 복사</button>
-            <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId)]), "현재 보고서 링크를 복사했습니다.")}>현재 보고서 링크 복사</button>
+            <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId, selected.id)]), "이 버전 링크를 복사했어요.")}>이 버전 링크 복사</button>
+            <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId)]), "현재 보고서 링크를 복사했어요.")}>현재 보고서 링크 복사</button>
             {!reviewOnly && (
               <>
-                <button onClick={() => copyDone(() => copyNotes([noteId], "TEXT", selected.id), "텍스트를 복사했습니다.")}>텍스트 복사</button>
+                <button onClick={() => copyDone(() => copyNotes([noteId], "TEXT", selected.id), "텍스트를 복사했어요.")}>텍스트 복사</button>
                 <LoadingButton onClick={copyImage}>이미지 복사</LoadingButton>
               </>
             )}
-            <Hint id="hint-link-perm" text="링크를 받아도 권한이 생기지 않습니다." />
+            <Hint kind="info" id="hint-link-perm" text="링크를 받아도 권한이 생기지 않아요." />
           </div></div>
         </section>
       )}
@@ -192,7 +192,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
           {diff && (
             <section aria-label="변경 비교" className="stack">
               <h3>바뀐 내용</h3>
-              {diff.fields.length === 0 && diff.body.length === 0 && <p>바뀐 내용이 없습니다.</p>}
+              {diff.fields.length === 0 && diff.body.length === 0 && <p>바뀐 내용이 없어요.</p>}
               <table>
                 <tbody>
                   {diff.fields.map((f) => (
@@ -232,7 +232,7 @@ function CopyDialog({ noteId, onMade, onClose }: { noteId: string; onMade: (mess
     try {
       const res = await api.post<{ draft: { display_number: string } }>(`/notes/${noteId}/copies`, { mode, items: [...items], work_date: workDate }, key);
       setKey(newRequestKey());
-      onMade(`${res.draft.display_number} 초안을 만들었습니다(보고서 화면에서 이어서 쓰세요).`);
+      onMade(`${res.draft.display_number} 초안을 만들었어요(보고서 화면에서 이어서 쓰세요).`);
       dialog.current?.close();
     } catch (e) {
       setError(showError(e));
@@ -243,7 +243,7 @@ function CopyDialog({ noteId, onMade, onClose }: { noteId: string; onMade: (mess
     <dialog ref={dialog} className="modal confirm" aria-label="새 보고서 만들기" onClose={onClose}>
       <div className="modal-body">
         <fieldset aria-describedby="hint-copy-items">
-          <legend>가져올 항목 <Hint id="hint-copy-items" text="결과·서명·검토 상태는 가져오지 않습니다." /></legend>
+          <legend>가져올 항목 <Hint kind="info" id="hint-copy-items" text="결과·서명·검토 상태는 가져오지 않아요." /></legend>
           {COPY_ITEMS.map(([id, label]) => (
             <label key={id} className="check-label">
               <input type="checkbox" checked={items.has(id)} onChange={(e) => {
@@ -262,7 +262,7 @@ function CopyDialog({ noteId, onMade, onClose }: { noteId: string; onMade: (mess
         <button type="button" onClick={() => dialog.current?.close()}>취소</button>
         <LoadingButton onClick={() => copy("FOLLOW_UP")}>같은 실험 후속 보고서</LoadingButton>
         <LoadingButton aria-describedby="hint-copy-new" onClick={() => copy("NEW_EXPERIMENT")}>새 실험으로 복제</LoadingButton>
-        <Hint id="hint-copy-new" text="실험번호는 다시 고릅니다." />
+        <Hint kind="info" id="hint-copy-new" text="실험번호는 다시 골라요." />
       </div>
     </dialog>
   );

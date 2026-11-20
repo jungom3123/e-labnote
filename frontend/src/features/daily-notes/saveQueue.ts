@@ -104,7 +104,7 @@ export class SaveQueue<F, R> {
         if (this.o.getForm() !== form) this.again = true;
         else this.o.onStatus("saved");
       } catch (e) {
-        const err = e instanceof ApiError ? e : new ApiError(0, "NETWORK", "서버에 연결할 수 없습니다.");
+        const err = e instanceof ApiError ? e : new ApiError(0, "NETWORK", "서버에 연결할 수 없어요.");
 
         if (err.code === "DRAFT_ETAG_MISMATCH") {
           this.stopped = true;

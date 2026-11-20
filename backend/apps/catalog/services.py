@@ -63,7 +63,7 @@ def _project_write(actor, project_id) -> Project:
     p = _get(Project, project_id, "project_id")
     authorize(actor, "notes.create", ResourceRef("project", p.id))
     if p.status != "ACTIVE":
-        raise StateConflictError("진행 중인 프로젝트에서만 등록할 수 있습니다.")
+        raise StateConflictError("진행 중인 프로젝트에서만 등록할 수 있어요.")
     return p
 
 
@@ -84,7 +84,7 @@ def register_material(actor: ActorContext, data: dict, meta: CommandMeta) -> UUI
     )
 
     def apply():
-        m = _unique_create(Material, {"code": "이미 있는 원료 코드입니다."}, code=code, **fields)
+        m = _unique_create(Material, {"code": "이미 있는 원료 코드예요."}, code=code, **fields)
         _audit(actor, "material.registered", "material", m.id, meta)
         return m.id, 0
 
@@ -114,7 +114,7 @@ def register_lot(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
 
     def apply():
         lot = _unique_create(
-            MaterialLot, {"supplier_lot_code": "이미 등록된 로트입니다."},
+            MaterialLot, {"supplier_lot_code": "이미 등록된 로트예요."},
             material=material, supplier_lot_code=code, received_date=received, notes=notes,
         )
         _audit(actor, "material_lot.registered", "material_lot", lot.id, meta)
@@ -168,16 +168,16 @@ def list_formulations(actor: ActorContext) -> list:
 def create_formulation_version(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta) -> VersionRef:
     f = _get(Formulation, formulation_id, "formulation_id")
     if f.table_id is None:
-        raise StateConflictError("옛 자료실 배합은 읽기 전용입니다. 배합표에서 새로 만드세요.")
+        raise StateConflictError("옛 자료실 배합은 읽기 전용이에요. 배합표에서 새로 만드세요.")
     authorize(actor, "catalog.manage", table_target(f.table), owner_id=formulation_owner(f))
     status = data.get("registration_status")
     components = data.get("components") or []
     if status not in ("REFERENCE_ONLY", "STRUCTURED"):
         raise ValidationFailedError(fields={"registration_status": "REFERENCE_ONLY 또는 STRUCTURED"})
     if status == "REFERENCE_ONLY" and components:
-        raise ValidationFailedError(fields={"components": "번호만 등록하는 버전에는 구성을 넣지 않습니다."})
+        raise ValidationFailedError(fields={"components": "번호만 등록하는 버전에는 구성을 넣지 않아요."})
     if status == "STRUCTURED" and not components:
-        raise ValidationFailedError(fields={"components": "정식 배합 버전에는 구성이 필요합니다."})
+        raise ValidationFailedError(fields={"components": "정식 배합 버전에는 구성이 필요해요."})
     rows = []
     for i, c in enumerate(components):
         c = c if isinstance(c, dict) else {}
@@ -256,7 +256,7 @@ def add_document_version(actor: ActorContext, document_id, data: dict, meta: Com
 
         asset_version = readable_version(actor, data["asset_version_id"])  # 숨긴 원본은 404
         if asset_version.scan.state != "CLEAN":
-            raise ValidationFailedError(fields={"asset_version_id": "안전 검사를 통과한 원본만 연결할 수 있습니다."})
+            raise ValidationFailedError(fields={"asset_version_id": "안전 검사를 통과한 원본만 연결할 수 있어요."})
 
     def apply():
         v = SourceDocumentVersion.objects.create(
@@ -330,16 +330,16 @@ def register_sample(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     e = _experiment_write(actor, data.get("experiment_id"))
     code = norm_code(data.get("code"))
     if re.fullmatch(r"R\d+(-T\d*)?", code, re.IGNORECASE):  # 결과 표가 쓰는 시료번호(T31)
-        raise ValidationFailedError(fields={"code": "R1, R2-T처럼 결과 표가 쓰는 시료번호는 쓸 수 없습니다."})
+        raise ValidationFailedError(fields={"code": "R1, R2-T처럼 결과 표가 쓰는 시료번호는 쓸 수 없어요."})
     execution = None
     if data.get("execution_id"):
         execution = _get(ExecutionRecord, data["execution_id"], "execution_id")
         if execution.experiment_id != e.id:
-            raise ValidationFailedError(fields={"execution_id": "같은 실험의 수행 기록만 연결할 수 있습니다."})
+            raise ValidationFailedError(fields={"execution_id": "같은 실험의 수행 기록만 연결할 수 있어요."})
     desc = text(data.get("description"), "description", required=False, max_len=2000)
 
     def apply():
-        s = _unique_create(Sample, {"code": "이 실험에 이미 있는 시료번호입니다."}, experiment=e, execution=execution, code=code, description=desc)
+        s = _unique_create(Sample, {"code": "이 실험에 이미 있는 시료번호예요."}, experiment=e, execution=execution, code=code, description=desc)
         _audit(actor, "sample.registered", "sample", s.id, meta)
         return s.id, 0
 
@@ -358,7 +358,7 @@ def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UU
     if status == "MEASURED" and not has_value:
         raise ValidationFailedError(fields={"value": "측정값을 입력하세요."})
     if status != "MEASURED" and has_value:
-        raise ValidationFailedError(fields={"value": "측정하지 않은 결과에는 값을 넣지 않습니다(0으로 대체 금지)."})
+        raise ValidationFailedError(fields={"value": "측정하지 않은 결과에는 값을 넣지 않아요(0으로 대체 금지)."})
     raw, d = decimal_text(data.get("value"), "value") if has_value else ("", None)
     fields = dict(
         metric_name=text(data.get("metric_name"), "metric_name", max_len=200),
@@ -370,7 +370,7 @@ def record_measurement(actor: ActorContext, data: dict, meta: CommandMeta) -> UU
 
     item = MeasurementItem.objects.filter(key=item_key(fields["metric_name"], fields["unit"])).first()  # 요청키 payload에는 넣지 않는다
     if item is None:  # 마스터는 manage 권한·감사기록이 있는 길로만 늘린다(T31)
-        raise ValidationFailedError(fields={"metric_name": "측정 항목에 없는 이름·단위입니다. 측정 템플릿 화면에서 항목을 먼저 만드세요."})
+        raise ValidationFailedError(fields={"metric_name": "측정 항목에 없는 이름·단위예요. 측정 템플릿 화면에서 항목을 먼저 만드세요."})
 
     def apply():
         m = MeasurementResult.objects.create(sample=sample, value_status=status, value_text=raw, value_decimal=d, item=item, **fields)

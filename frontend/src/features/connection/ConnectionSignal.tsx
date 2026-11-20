@@ -9,7 +9,7 @@ type Level = "ok" | "warn" | "down";
 const LABEL: Record<Level, string> = { ok: "연결됨", warn: "느림", down: "연결 끊김" };
 
 async function probe(): Promise<{ level: Level; label: string; detail: string }> {
-  if (!navigator.onLine) return { level: "down", label: LABEL.down, detail: "이 기기가 네트워크에 연결되어 있지 않습니다." };
+  if (!navigator.onLine) return { level: "down", label: LABEL.down, detail: "이 기기가 네트워크에 연결되어 있지 않아요." };
 
   const t0 = performance.now();
 
@@ -17,20 +17,20 @@ async function probe(): Promise<{ level: Level; label: string; detail: string }>
     // 시간 초과 시 요청 자체를 끊어, 서버가 멈춰도 확인 요청이 쌓여 저장 요청을 막지 않게 한다
     const res = await fetch("/api/v1/health", { credentials: "same-origin", signal: AbortSignal.timeout(TIMEOUT_MS) });
 
-    if (res.status >= 500) return { level: "down", label: LABEL.down, detail: "서버에 연결할 수 없습니다. 저장이 되지 않을 수 있습니다." };
+    if (res.status >= 500) return { level: "down", label: LABEL.down, detail: "서버에 연결할 수 없어요. 저장이 되지 않을 수 있어요." };
 
     // 서버가 4xx로 답했다면 연결 자체는 살아 있다(세션 만료 등은 각 화면이 처리)
-    if (!res.ok) return { level: "ok", label: LABEL.ok, detail: "서버와 연결되어 있습니다." };
+    if (!res.ok) return { level: "ok", label: LABEL.ok, detail: "서버와 연결되어 있어요." };
 
     const h: { maintenance: boolean } = (await res.json()).data;
 
-    if (h.maintenance) return { level: "warn", label: "점검 중", detail: "백업·점검 중이라 저장이 잠시 막힙니다. 입력 내용은 지워지지 않습니다." };
+    if (h.maintenance) return { level: "warn", label: "점검 중", detail: "백업·점검 중이라 저장이 잠시 막혀요. 입력 내용은 지워지지 않아요." };
 
-    if (performance.now() - t0 > SLOW_MS) return { level: "warn", label: LABEL.warn, detail: "서버 응답이 느립니다." };
+    if (performance.now() - t0 > SLOW_MS) return { level: "warn", label: LABEL.warn, detail: "서버 응답이 느려요." };
 
-    return { level: "ok", label: LABEL.ok, detail: "서버와 정상 연결되어 있습니다." };
+    return { level: "ok", label: LABEL.ok, detail: "서버와 정상 연결되어 있어요." };
   } catch {
-    return { level: "down", label: LABEL.down, detail: "서버에 연결할 수 없습니다. 저장이 되지 않을 수 있습니다." };
+    return { level: "down", label: LABEL.down, detail: "서버에 연결할 수 없어요. 저장이 되지 않을 수 있어요." };
   }
 }
 

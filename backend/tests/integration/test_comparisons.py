@@ -168,19 +168,19 @@ def test_excluded_runs_and_limits_and_validation(fx):
     assert p["rows"] == [] and p["formulations"][0]["row_count"] == 0 and p["summary"] == {}
     assert P(fx)["rows"] == [] and P(fx)["formulations"] == []
     cases = [
-        (D(formulations=[f["U1"]] * 2), "formulation_ids", "같은 배합이 두 번 들어 있습니다."),
-        (D(formulations=["00000000-0000-4000-8000-000000000002"]), "formulation_ids", "존재하지 않는 배합이 있습니다."),
-        (D(items=["00000000-0000-4000-8000-000000000002"]), "item_ids", "존재하지 않는 항목이 있습니다."),
-        (D(items=[fx.visc] * 2), "item_ids", "같은 항목이 두 번 들어 있습니다."),
-        ({**D(), "formulation_ids": "x"}, "formulation_ids", "목록이어야 합니다."),
-        ({**D(), "item_ids": ["not-uuid"]}, "item_ids", "ID가 올바르지 않습니다."),
-        ({k: v for k, v in D().items() if k != "manual_rows"}, "manual_rows", "필수입니다."),
+        (D(formulations=[f["U1"]] * 2), "formulation_ids", "같은 배합이 두 번 들어 있어요."),
+        (D(formulations=["00000000-0000-4000-8000-000000000002"]), "formulation_ids", "존재하지 않는 배합이 있어요."),
+        (D(items=["00000000-0000-4000-8000-000000000002"]), "item_ids", "존재하지 않는 항목이 있어요."),
+        (D(items=[fx.visc] * 2), "item_ids", "같은 항목이 두 번 들어 있어요."),
+        ({**D(), "formulation_ids": "x"}, "formulation_ids", "목록이어야 해요."),
+        ({**D(), "item_ids": ["not-uuid"]}, "item_ids", "ID가 올바르지 않아요."),
+        ({k: v for k, v in D().items() if k != "manual_rows"}, "manual_rows", "필수예요."),
     ]
     import uuid
 
-    cases += [(D(formulations=[str(uuid.uuid4()) for _ in range(51)]), "formulation_ids", "배합은 50개까지입니다."),
-              (D(items=[str(uuid.uuid4()) for _ in range(41)]), "item_ids", "항목은 40개까지입니다."),
-              (D(excluded=[str(uuid.uuid4()) for _ in range(501)]), "excluded_run_ids", "뺀 행은 500개까지입니다.")]
+    cases += [(D(formulations=[str(uuid.uuid4()) for _ in range(51)]), "formulation_ids", "배합은 50개까지예요."),
+              (D(items=[str(uuid.uuid4()) for _ in range(41)]), "item_ids", "항목은 40개까지예요."),
+              (D(excluded=[str(uuid.uuid4()) for _ in range(501)]), "excluded_run_ids", "뺀 행은 500개까지예요.")]
     for d, key, msg in cases:
         with pytest.raises(ValidationFailedError) as e:
             cmp().clean(d)
@@ -246,10 +246,10 @@ def test_manual_rows_interpretation_and_validation(fx):
         assert list(e.value.fields) == [key]
     with pytest.raises(ValidationFailedError) as e:
         cmp().clean(D(items=[fx.visc], manual=[{"label": "a", "cells": {fx.visc: "1e20"}}]))
-    assert e.value.fields[key] == "숫자가 너무 큽니다."
+    assert e.value.fields[key] == "숫자가 너무 커요."
     with pytest.raises(ValidationFailedError) as e:
         cmp().clean(D(manual=[{"label": "a"}] * 21))
-    assert e.value.fields == {"manual_rows": "직접 입력 행은 20개까지입니다."}
+    assert e.value.fields == {"manual_rows": "직접 입력 행은 20개까지예요."}
     # 항목 종류가 다른 열에 같은 원문 -> 해석은 열 종류를 따른다
     p = P(fx, items=[fx.visc, fx.gard], manual=[{"label": "a", "cells": {fx.visc: "<5", fx.gard: "<5"}}])
     assert [p["manual_rows"][0]["cells"][i]["status"] for i in (fx.visc, fx.gard)] == ["BELOW_LIMIT", "MEASURED"]

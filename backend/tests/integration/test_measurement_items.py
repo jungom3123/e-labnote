@@ -55,13 +55,13 @@ def test_create_validates_and_rejects_duplicates(make_user, api):
     assert r.status_code == 201
     item_id = r.json()["data"]["id"]
     dup = make(a, name=" 점 도 ", unit=" cp ", key="k2")  # 이름·단위 정규화 후 같으면 중복
-    assert dup.status_code == 422 and dup.json()["error"]["fields"]["name"] == "같은 이름과 단위의 항목이 이미 있습니다: 점도 (cP)"
+    assert dup.status_code == 422 and dup.json()["error"]["fields"]["name"] == "같은 이름과 단위의 항목이 이미 있어요: 점도 (cP)"
     assert make(a, name=" 점 도 ", unit="mPa·s", key="k2b").status_code == 201  # O-26: 단위가 다르면 다른 항목
     assert make(a, name="ＶＩＳＣ", unit="x").status_code == 201
     assert make(a, name="VISC", unit="x", key="k3").status_code == 422
     # 필드 검증
-    assert make(a, name="a", unit="").json()["error"]["fields"] == {"unit": "숫자 항목에는 단위가 필요합니다."}
-    assert make(a, name="b", kind="X").json()["error"]["fields"] == {"kind": "NUMBER, GRADE 또는 TEXT여야 합니다."}
+    assert make(a, name="a", unit="").json()["error"]["fields"] == {"unit": "숫자 항목에는 단위가 필요해요."}
+    assert make(a, name="b", kind="X").json()["error"]["fields"] == {"kind": "NUMBER, GRADE 또는 TEXT여야 해요."}
     assert "grade_options" in make(a, name="c", unit="", kind="GRADE", grades=["우수"]).json()["error"]["fields"]
     assert "grade_options" in make(a, name="d", unit="", kind="GRADE", grades=["우수", "우수"]).json()["error"]["fields"]
     assert "grade_options" in make(a, name="e", unit="u", grades=["우수", "불량"]).json()["error"]["fields"]
@@ -86,7 +86,7 @@ def test_patch_rules_and_idempotency(make_user, api):
     a = login(api, make_user("w3"))
     gid = make(a, name="외관", unit="", kind="GRADE", grades=["우수", "불량"]).json()["data"]["id"]
     nid = make(a).json()["data"]["id"]
-    assert a.patch(f"{BASE}/{gid}", {"kind": "NUMBER"}, key="p1").json()["error"]["fields"] == {"kind": "종류는 바꿀 수 없습니다."}
+    assert a.patch(f"{BASE}/{gid}", {"kind": "NUMBER"}, key="p1").json()["error"]["fields"] == {"kind": "종류는 바꿀 수 없어요."}
     assert a.patch(f"{BASE}/{gid}", {}, key="p2").status_code == 422
     assert a.patch(f"{BASE}/{gid}", {"zzz": 1}, key="p3").status_code == 422
     assert a.patch(f"{BASE}/{nid}", {"grade_options": ["a", "b"]}, key="p4").status_code == 422
@@ -153,7 +153,7 @@ def test_migration_groups_metric_names_and_is_idempotent(make_user):
     for name, unit in (("점도", "Gardner"), ("모름", "cP")):
         with pytest.raises(ValidationFailedError) as err:
             c.record_measurement(a, {"sample_id": str(s), "metric_name": name, "value": "2", "value_status": "MEASURED", "unit": unit}, meta())
-        assert err.value.fields == {"metric_name": "측정 항목에 없는 이름·단위입니다. 측정 템플릿 화면에서 항목을 먼저 만드세요."}
+        assert err.value.fields == {"metric_name": "측정 항목에 없는 이름·단위예요. 측정 템플릿 화면에서 항목을 먼저 만드세요."}
     assert MeasurementItem.objects.count() == n_items  # 마스터를 늘리지 않는다
     listed = c.list_samples(a, e)[0]["measurements"]
     assert {x["item_id"] for x in listed} == {str(i.id) for i in items.values()}

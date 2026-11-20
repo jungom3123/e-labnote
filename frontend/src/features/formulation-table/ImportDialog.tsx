@@ -71,7 +71,7 @@ export function ImportDialog(props: {
         <select aria-label="배합표 프로젝트" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           {props.projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
         </select>
-        {table && saved.length === 0 && <p>이 프로젝트 배합표에 저장된 배합이 없습니다.</p>}
+        {table && saved.length === 0 && <p>이 프로젝트 배합표에 저장된 배합이 없어요.</p>}
       </>
     ) },
     { name: "배합(행)", ready: rows.size > 0, body: (
@@ -103,8 +103,8 @@ export function ImportDialog(props: {
     ) },
     { name: "확인", ready: rows.size > 0 && cols.size > 0, body: (
       <p>
-        보고서에 행 {rows.size}개 × 열 {cols.size + (remark ? 1 : 0)}개 표를 넣습니다. 고른 값만 이 보고서에 공개되고 배합표 전체는 붙지 않습니다.
-        {props.draft.project_id && projectId !== props.draft.project_id && " 다른 프로젝트의 값이 이 보고서의 프로젝트에 공개됩니다."}
+        보고서에 행 {rows.size}개 × 열 {cols.size + (remark ? 1 : 0)}개 표를 넣어요. 고른 값만 이 보고서에 공개되고 배합표 전체는 붙지 않아요.
+        {props.draft.project_id && projectId !== props.draft.project_id && " 다른 프로젝트의 값이 이 보고서의 프로젝트에 공개돼요."}
       </p>
     ) },
   ];

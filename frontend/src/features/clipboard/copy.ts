@@ -49,16 +49,16 @@ function render(lines: string[]): Promise<Blob> {
   ctx.textBaseline = "top";
   wrapped.forEach((l, i) => ctx.fillText(l, pad, pad + i * lineHeight));
 
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했습니다."))), "image/png"));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했어요."))), "image/png"));
 }
 
-const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했습니다."))), "image/png"));
+const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했어요."))), "image/png"));
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const img = new Image();
 
   img.onload = () => resolve(img);
-  img.onerror = () => reject(new Error("이미지를 읽지 못했습니다."));
+  img.onerror = () => reject(new Error("이미지를 읽지 못했어요."));
   img.src = src;
 });
 

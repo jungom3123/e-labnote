@@ -58,7 +58,7 @@ export function TabBar({ w }: { w: WorkspaceApi }) {
 
   return (
     <div className="tab-row">
-      <p id={help} className="sr-only">Delete로 탭을 닫고 R로 새로 고칩니다</p>
+      <p id={help} className="sr-only">Delete로 탭을 닫고 R로 새로 고쳐요</p>
       <div role="tablist" aria-label="열린 화면" className="tab-list">
         {tabs.map((t, i) => {
           const pane = w.split ? w.ws.shown.indexOf(t.key) : -1;
@@ -82,7 +82,7 @@ export function TabBar({ w }: { w: WorkspaceApi }) {
       </div>
       {!w.narrow && (
         <div className="view-tools">
-          <span title={tabs.length < 2 && !w.split ? "탭이 둘 이상일 때 나눌 수 있습니다" : undefined}>
+          <span title={tabs.length < 2 && !w.split ? "탭이 둘 이상일 때 나눌 수 있어요" : undefined}>
             <IconButton label="좌우 분할" icon={<LauncherIcon id="split" />} pressed={w.split} disabled={tabs.length < 2 && !w.split} onClick={w.toggleSplit} />
           </span>
           {CAN_ZOOM && panes.map((p) => {

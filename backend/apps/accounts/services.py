@@ -79,7 +79,7 @@ def _clean_initials(raw, exclude_id=None) -> str:
     if not INITIALS_RE.fullmatch(value):
         raise ValidationFailedError(fields={"initials": "영문 대문자 2~5자로 입력하세요."})
     if User.objects.filter(initials=value).exclude(id=exclude_id).exists():
-        raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜입니다."})
+        raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜이에요."})
     return value
 
 
@@ -93,14 +93,14 @@ def create_user(actor: ActorContext, login_name: str, display_name: str, meta: C
 
     def apply():
         if User.objects.filter(login_name__iexact=login_name).exists():
-            raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인 아이디입니다."})
+            raise ValidationFailedError(fields={"login_name": "이미 사용 중인 로그인 아이디예요."})
         value = _clean_initials(initials) if initials else ""
         try:
             with transaction.atomic():
                 user = User.objects.create_user(login_name, display_name, initials=value)
         except IntegrityError:  # 사전 검사 뒤 동시에 같은 이니셜이 들어간 경우
             if value and User.objects.filter(initials=value).exists():
-                raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜입니다."})
+                raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜이에요."})
             raise
         append_event(actor, "user.invited", _user_ref(user.id), meta)
         return user.id, 0
@@ -117,7 +117,7 @@ def set_initials(actor: ActorContext, user_id: UUID, initials: str, meta: Comman
     if not (meta.reason or "").strip():
         raise ValidationFailedError(fields={"reason": "변경 사유를 입력하세요."})
     if not str(initials or "").strip():
-        raise ValidationFailedError(fields={"initials": "이니셜은 비울 수 없습니다."})
+        raise ValidationFailedError(fields={"initials": "이니셜은 비울 수 없어요."})
     value = _clean_initials(initials, exclude_id=user_id)
 
     def apply():
@@ -130,7 +130,7 @@ def set_initials(actor: ActorContext, user_id: UUID, initials: str, meta: Comman
             try:
                 user.save(update_fields=["initials"])
             except IntegrityError:  # 동시에 같은 이니셜을 넣은 경우
-                raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜입니다."})
+                raise ValidationFailedError(fields={"initials": "이미 사용 중인 이니셜이에요."})
             append_event(actor, "user.initials_changed", _user_ref(user.id), meta, before_ref=before, after_ref=value)
         return user.id, 0
 
@@ -141,7 +141,7 @@ def set_initials(actor: ActorContext, user_id: UUID, initials: str, meta: Comman
 def deactivate_user(actor: ActorContext, user_id: UUID, meta: CommandMeta) -> MutationResult:
     _require_user_admin(actor)
     if user_id == actor.user_id:
-        raise DomainError("본인 계정은 비활성화할 수 없습니다.")
+        raise DomainError("본인 계정은 비활성화할 수 없어요.")
 
     def apply():
         user = User.objects.select_for_update().filter(id=user_id).first()
@@ -188,7 +188,7 @@ def issue_password_reset_link(actor: ActorContext, user_id: UUID, meta: CommandM
     if user is None:
         raise NotFoundError()
     if not user.is_active:
-        raise StateConflictError("비활성화된 사용자에게는 재설정 링크를 발급할 수 없습니다.")
+        raise StateConflictError("비활성화된 사용자에게는 재설정 링크를 발급할 수 없어요.")
     append_event(actor, "user.password_reset_link_issued", _user_ref(user.id), meta)
     return {**issue_password_token(user), "expires_in_seconds": settings.PASSWORD_RESET_TIMEOUT}
 

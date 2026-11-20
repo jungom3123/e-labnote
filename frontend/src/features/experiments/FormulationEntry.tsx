@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { showError } from "../feedback/feedback";
 import type { TableSummary } from "../formulation-table/api";
 import { FormulationHit, searchFormulations, Slot, Unresolved } from "./api";
 
@@ -26,6 +27,7 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
   const [found, setFound] = useState<FormulationHit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [done, setDone] = useState(""); // 검색이 끝난 검색어: 바뀌면 일치 없음 안내가 사라진다
   const slot = slots.find((s) => s.id === slotId) ?? slots[0];
   const table = tables.find((t) => t.id === tableId) ?? tables[0];
   const { head, tail } = split(text);
@@ -40,8 +42,8 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
     let live = true; // 늦게 온 옛 응답 버림
 
     const t = setTimeout(() => searchFormulations(projectId, tail).then(
-      (r) => { if (live) { setFound(r); setOpen(true); setActive(-1); } },
-      () => { if (live) { setFound([]); setOpen(true); } },
+      (r) => { if (live) { setFound(r); setDone(tail); setOpen(true); setActive(-1); } },
+      (e) => { if (live) { setFound([]); setOpen(false); showError(e); } }, // 검색 실패는 '일치 없음'이 아니다
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -78,7 +80,8 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
     }
   }
 
-  const show = open && tail !== "";
+  const show = open && tail !== "" && found.length > 0;
+  const none = tail !== "" && done === tail && found.length === 0;
 
   return (
     <div className="field-row">
@@ -96,7 +99,7 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
       </label>
       <div className="combo">
         <label>배합번호 입력
-          <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`} placeholder="PAM-U-001, PAM-U-003~005"
+          <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`} aria-invalid={none || undefined} aria-describedby={`${id}-msg`} placeholder="PAM-U-001, PAM-U-003~005"
             aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={text}
             onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} onBlur={() => setOpen(false)}
             onPaste={(e) => { // 입력 칸이 줄바꿈을 공백으로 바꾸므로 구분자로 먼저 바꿔 넣는다
@@ -112,8 +115,8 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
               {h.code} · {h.table_name}{!h.latest_version_id && " (값 없음)"}
             </li>
           ))}
-          {found.length === 0 && <li>일치하는 배합이 없습니다.</li>}
         </ul>
+        <p id={`${id}-msg`} className="field-msg" aria-live="polite">{none ? "일치하는 배합이 없어요." : ""}</p>
       </div>
       <button type="button" disabled={sending || !text.trim()} onClick={go}>넣기</button>
       {unresolved.length > 0 && (

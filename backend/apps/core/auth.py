@@ -29,5 +29,5 @@ def actor_of(request) -> ActorContext:
 def command_meta(request, reason=None) -> CommandMeta:
     key = request.headers.get("Idempotency-Key", "").strip()
     if not key or len(key) > 200:
-        raise DomainError("Idempotency-Key 헤더가 필요합니다.")
+        raise DomainError("Idempotency-Key 헤더가 필요해요.")
     return CommandMeta(request_id=request_id_of(request), idempotency_key=key, reason=reason)

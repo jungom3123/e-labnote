@@ -96,7 +96,7 @@ test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영�
 
   await code.pressSequentially("-가 ");
   await expect(code).toHaveAttribute("aria-invalid", "true");
-  await expect(form.getByText("영문 대문자와 숫자만 쓸 수 있습니다.")).toBeVisible();
+  await expect(form.getByText("영문 대문자와 숫자만 쓸 수 있어요.")).toBeVisible();
   expect(await code.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(168, 50, 42)");
   await expect(form.getByRole("button", { name: "프로젝트 생성" })).toBeDisabled();
 

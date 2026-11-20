@@ -74,7 +74,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 
   const included = card.getByRole("region", { name: "포함한 실험" });
 
-  await expect(included).toContainText("실험을 아직 고르지 않았습니다");
+  await expect(included).toContainText("실험을 아직 고르지 않았어요");
   await included.getByRole("button", { name: "실험 불러오기" }).click();
   const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
   const search = dialog.getByRole("combobox", { name: "실험 검색" });
@@ -129,7 +129,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("button", { name: "다음" }).click(); // 아무 부분도 안 고르면 행 고르기를 건너뛴다
   await expect(dialog.getByRole("heading", { name: "확인" })).toBeVisible();
-  await expect(dialog).toContainText("목록에만 넣습니다");
+  await expect(dialog).toContainText("목록에만 넣어요");
   await dialog.getByRole("button", { name: "목록에만 넣기" }).click();
   await expect(included).toContainText(b.code);
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
@@ -138,7 +138,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await included.getByRole("button", { name: new RegExp(`${b.code} 빼기`) }).click();
   const removing = page.getByRole("dialog", { name: /실험을 목록에서 뺄까요\?/ });
 
-  await expect(removing).toContainText("목록에서만 빠집니다. 본문에 넣은 내용과 첨부는 남습니다.");
+  await expect(removing).toContainText("목록에서만 빠져요. 본문에 넣은 내용과 첨부는 남아요.");
   await removing.getByRole("button", { name: "빼기", exact: true }).click();
   await expect(included).toContainText(a.code); await expect(included).not.toContainText(b.code);
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
@@ -165,7 +165,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await page.getByPlaceholder("제목·번호·본문").fill("접착력 개선 목적");
   await expect(row).toBeVisible();
   await page.getByPlaceholder("제목·번호·본문").fill("존재하지않는글자");
-  await expect(page.getByText("조건에 맞는 보고서가 없습니다.")).toBeVisible();
+  await expect(page.getByText("조건에 맞는 보고서가 없어요.")).toBeVisible();
   await page.getByPlaceholder("제목·번호·본문").fill("");
   await page.getByLabel("작성자").selectOption({ label: E2E_USER.display });
   await expect(row).toBeVisible();
@@ -245,7 +245,7 @@ test("서버가 이니셜 없음으로 거부하면 새 보고서 화면이 안�
   await loginAs(page, E2E_USER);
   await page.route(/\/api\/v1\/notes$/, (route) =>
     route.request().method() === "POST"
-      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없습니다. Manager에게 이니셜 지정을 요청하세요." } } }) })
+      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. Manager에게 이니셜 지정을 요청하세요." } } }) })
       : route.continue(),
   );
   await page.goto("/#/daily");

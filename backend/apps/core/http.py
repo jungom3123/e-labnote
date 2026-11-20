@@ -19,7 +19,7 @@ def body(request) -> dict:
 def version(data: dict, name: str) -> int:
     v = data.get(name)
     if not isinstance(v, int) or isinstance(v, bool):
-        raise DomainError(f"{name}가 필요합니다.")
+        raise DomainError(f"{name}가 필요해요.")
     return v
 
 
@@ -30,5 +30,5 @@ def mutation(r):
 def query(request, name: str) -> str:
     value = request.query_params.get(name)
     if not value:
-        raise DomainError(fields={name: "필수 조회 조건입니다."})
+        raise DomainError(fields={name: "필수 조회 조건이에요."})
     return value

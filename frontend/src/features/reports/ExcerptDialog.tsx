@@ -105,7 +105,7 @@ export function ExcerptDialog(props: {
     ) },
     { name: "넣을 부분", ready: true, body: exp && (
       <fieldset>
-        <legend>{expNo(exp)} · 본문에 넣을 부분 (고르지 않으면 목록에만 넣습니다)</legend>
+        <legend>{expNo(exp)} · 본문에 넣을 부분 (고르지 않으면 목록에만 넣어요)</legend>
         {optionsOf(exp).map((o) => (
           <div key={o.part}>
             <label className="check-label">
@@ -131,7 +131,7 @@ export function ExcerptDialog(props: {
     { name: "확인", ready: !!exp, body: exp && (
       <>
         <p>{expNo(exp)} · {exp.title}</p>
-        <p>{parts_.length ? `본문에 넣을 부분: ${parts_.map((o) => o.label).join(", ")}` : "본문에는 넣지 않고 포함한 실험 목록에만 넣습니다."}</p>
+        <p>{parts_.length ? `본문에 넣을 부분: ${parts_.map((o) => o.label).join(", ")}` : "본문에는 넣지 않고 포함한 실험 목록에만 넣어요."}</p>
         {needsRuns && <p>행 {runs.size}개 / 전체 {exp.runs.length}개</p>}
       </>
     ) },
@@ -140,7 +140,7 @@ export function ExcerptDialog(props: {
   return (
     <Wizard title="실험 내용 발췌" steps={steps} busy={busy} onCancel={props.onCancel} onFinish={insert} finishLabel={parts.size === 0 ? "목록에만 넣기" : "본문에 넣기"}
       footNote={<>
-        {conflict && <p role="alert">다른 창에서 먼저 고쳤습니다. <button onClick={props.onReload}>다시 불러오기</button></p>}
+        {conflict && <p role="alert">다른 창에서 먼저 고쳤어요. <button onClick={props.onReload}>다시 불러오기</button></p>}
         {error && <p role="alert">{error}</p>}
       </>} />
   );

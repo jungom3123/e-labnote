@@ -269,7 +269,7 @@ export function RichBody(props: {
       editor.view.dispatch(tr);
     });
 
-    setNotice(merged && dropped ? "왼쪽 위 칸의 값만 남겼습니다. 되돌리려면 Ctrl+Z." : "");
+    setNotice(merged && dropped ? "왼쪽 위 칸의 값만 남겼어요. 되돌리려면 Ctrl+Z." : "");
     editor.commands.focus();
   };
 

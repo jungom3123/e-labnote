@@ -81,21 +81,21 @@ def build_blocks(view: dict, parts, run_ids, at: dt.datetime, actor_name: str) -
 def _clean(data: dict, view: dict, doc_len: int):
     parts = data.get("parts")
     if not isinstance(parts, list) or not all(isinstance(p, str) for p in parts):
-        raise ValidationFailedError(fields={"parts": "목록이어야 합니다."})
+        raise ValidationFailedError(fields={"parts": "목록이어야 해요."})
     if set(parts) - set(PARTS):
-        raise ValidationFailedError(fields={"parts": "모르는 항목입니다."})
+        raise ValidationFailedError(fields={"parts": "모르는 항목이에요."})
     if len(set(parts)) != len(parts):
-        raise ValidationFailedError(fields={"parts": "같은 항목이 두 번 들어 있습니다."})
+        raise ValidationFailedError(fields={"parts": "같은 항목이 두 번 들어 있어요."})
     run_ids = data.get("run_ids")
     if run_ids is not None:
         mine = {r["id"] for r in view["runs"]}
         if not isinstance(run_ids, list) or any(str(r) not in mine for r in run_ids):
-            raise ValidationFailedError(fields={"run_ids": "이 실험의 행이 아닙니다."})
+            raise ValidationFailedError(fields={"run_ids": "이 실험의 행이 아니에요."})
         run_ids = [str(r) for r in run_ids]
     at = data.get("insert_at")
     if parts and at is not None:  # 목록에만 넣기는 위치를 보지 않는다. 길이 초과는 끝으로 맞춘다(편집기 끝 빈 문단 때문에 하나 더 셀 수 있음)
         if not isinstance(at, int) or isinstance(at, bool) or at < 0:
-            raise ValidationFailedError(fields={"insert_at": "본문 범위를 벗어났습니다."})
+            raise ValidationFailedError(fields={"insert_at": "본문 범위를 벗어났어요."})
         at = min(at, doc_len)
     return parts, run_ids, at
 
@@ -105,16 +105,16 @@ def add_excerpt(actor: ActorContext, note_id, data: dict, meta: CommandMeta) -> 
     note = s._readable_draft(actor, note_id)
     expected = data.get("expected_draft_version")
     if not isinstance(expected, int) or isinstance(expected, bool):
-        raise ValidationFailedError(fields={"expected_draft_version": "초안 버전이 필요합니다."})
+        raise ValidationFailedError(fields={"expected_draft_version": "초안 버전이 필요해요."})
     e = experiments.readable(actor, data.get("experiment_id"))  # 남의 초안·폐기·없음 → 404
     if e.status != "SUBMITTED":
-        raise ValidationFailedError(fields={"experiment_id": "제출한 실험만 넣을 수 있습니다."})
+        raise ValidationFailedError(fields={"experiment_id": "제출한 실험만 넣을 수 있어요."})
     view = experiments.get_experiment(actor, e.id)
     d0 = NoteWorkingCopy.objects.get(note=note)
     parts, run_ids, insert_at = _clean(data, view, len(body_doc.to_doc(d0.body_json).get("content", [])))
     attachments = view["attachments"] if "attachments" in parts else []
     if any(a["scan_state"] != "CLEAN" for a in attachments):
-        raise ValidationFailedError(fields={"attachments": "안전 검사를 통과하지 않은 첨부는 넣을 수 없습니다."})
+        raise ValidationFailedError(fields={"attachments": "안전 검사를 통과하지 않은 첨부는 넣을 수 없어요."})
     from apps.assets.services import readable_version
 
     versions = [readable_version(actor, a["asset_version_id"]) for a in attachments]

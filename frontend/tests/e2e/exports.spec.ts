@@ -56,7 +56,7 @@ test("특정 버전 링크로 같은 스냅샷을 열고, 내보내기를 만든
   expect((await post).postDataJSON()).toMatchObject({ include_attachments: true, include_history: true });
   expect((await download).suggestedFilename()).toMatch(/^eln-export-.+\.zip$/);
   await expect(dialog).toBeHidden();
-  await expect(writer.getByText("저장되었습니다", { exact: true })).toBeVisible();
+  await expect(writer.getByText("저장됐어요", { exact: true })).toBeVisible();
   await expect(open).toBeFocused();
 
   // 체크하지 않으면 include_history: false, 원본 첨부는 그대로 true
@@ -124,7 +124,7 @@ test("내보내기 실패는 배너, 취소·Esc는 확인을 멈추고, 일부 
   await open.click();
   await save.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("alert").filter({ hasText: "권한이 회수되어 만들지 못했습니다." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "권한이 회수되어 만들지 못했어요." })).toBeVisible();
   expect(downloads).toBe(0);
 
   // 만드는 중 취소 → 창 닫힘, 그 뒤 상태 요청 없음
@@ -151,7 +151,7 @@ test("내보내기 실패는 배너, 취소·Esc는 확인을 멈추고, 일부 
   job = { ...job, status: "SUCCEEDED", complete: false };
   await open.click();
   await save.click();
-  await expect(page.getByText("저장되었습니다. 일부 항목은 빠졌습니다.")).toBeVisible();
+  await expect(page.getByText("저장됐어요. 일부 항목은 빠졌어요.")).toBeVisible();
   await expect(dialog).toBeHidden();
 
   // 만들기 요청이 가는 중 취소 → 첫 상태 요청도 보내지 않는다

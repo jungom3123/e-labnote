@@ -66,7 +66,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
 
   writer.on("dialog", onDialog);
   await writer.getByRole("button", { name: /새로 고침$/ }).filter({ visible: true }).last().click();
-  await expect(writer.getByRole("status").filter({ hasText: "탭을 새로 고쳤습니다." })).toBeVisible();
+  await expect(writer.getByRole("status").filter({ hasText: "탭을 새로 고쳤어요." })).toBeVisible();
   writer.off("dialog", onDialog);
   expect(asked).toEqual([]);
   await expect(list.getByRole("radio").nth(1)).toBeChecked();

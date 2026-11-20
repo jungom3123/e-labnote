@@ -33,12 +33,12 @@ def test_template_versions_keep_order_and_validate(make_user, api):
     assert s["latest_version_no"] == 2 and s["latest_version_id"] == v2.json()["data"]["id"]
     # 같은 요청키 재전송은 새 버전을 만들지 않는다
     assert a.post(f"{T}/{tid}/versions", {"item_ids": [i1, i2]}, key="v1").json()["data"]["version_no"] == 1
-    for ids, msg in (([], "항목을 하나 이상 고르세요."), ("x", "항목을 하나 이상 고르세요."), ([i1, i1], "같은 항목이 두 번 들어 있습니다."),
-                     (["nope"], "존재하지 않는 항목이 있습니다."), ([i1, "00000000-0000-4000-8000-000000000000"], "존재하지 않는 항목이 있습니다.")):
+    for ids, msg in (([], "항목을 하나 이상 고르세요."), ("x", "항목을 하나 이상 고르세요."), ([i1, i1], "같은 항목이 두 번 들어 있어요."),
+                     (["nope"], "존재하지 않는 항목이 있어요."), ([i1, "00000000-0000-4000-8000-000000000000"], "존재하지 않는 항목이 있어요.")):
         r = a.post(f"{T}/{tid}/versions", {"item_ids": ids}, key=f"bad-{msg}-{ids}")
         assert r.status_code == 422 and r.json()["error"]["fields"] == {"item_ids": msg}
     a.patch(f"/api/v1/measurement-items/{i2}", {"active": False}, key="off")
-    assert a.post(f"{T}/{tid}/versions", {"item_ids": [i1, i2]}, key="off2").json()["error"]["fields"] == {"item_ids": "사용 중지된 항목은 넣을 수 없습니다."}
+    assert a.post(f"{T}/{tid}/versions", {"item_ids": [i1, i2]}, key="off2").json()["error"]["fields"] == {"item_ids": "사용 중지된 항목은 넣을 수 없어요."}
     # 중지된 항목도 상세에는 그대로 보인다
     assert a.get(f"{T}/{tid}").json()["data"]["versions"][0]["items"][1]["active"] is False
 

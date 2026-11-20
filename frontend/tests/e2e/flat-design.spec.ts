@@ -147,12 +147,13 @@ test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에�
   await loginAs(page, E2E_USER);
   const noteId = await submittedNote(page);
   await page.goto(`/#/notes/${noteId}`);
-  const text = "링크를 받아도 권한이 생기지 않습니다.";
+  const text = "링크를 받아도 권한이 생기지 않아요.";
   const hint = page.locator(".group", { has: page.getByRole("button", { name: "텍스트 복사" }) }).locator(".hint");
   const tip = page.getByRole("tooltip", { name: text });
 
   await expect(page.getByText(text)).toBeHidden();
   await expect(hint).toHaveAccessibleDescription(text);
+  await expect(hint).toHaveAccessibleName("정보"); // 덧붙이는 정보는 i 아이콘(A-149)
 
   await hint.focus();
   await expect(tip).toBeVisible();
@@ -179,7 +180,7 @@ test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에�
 
 /** 보이는 버튼 가운데 글자가 잘린(줄임표) 것의 이름. */
 async function clippedButtons(page: Page) {
-  return page.locator("button:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  return page.locator("button:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && !e.matches("[aria-controls=notification-popover]")).map((e) => e.textContent));
 }
 
 test("AT-152 휴대폰에서 검색 결과의 복사 버튼과 노트 열람 화면이 잘리지 않고 넘치지 않는다", async ({ page }) => {

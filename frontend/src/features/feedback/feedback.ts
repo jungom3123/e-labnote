@@ -36,7 +36,7 @@ export const banner = (message: string) => set({ banner: message, bannerKey: sta
 export function showError(e: unknown): string {
   if (isFieldError(e)) return [e.message, ...Object.values(e.fields)].join(" ");
 
-  banner(e instanceof ApiError ? e.message : e instanceof TypeError ? "서버에 연결하지 못했습니다." : "문제가 생겼습니다.");
+  banner(e instanceof ApiError ? e.message : e instanceof TypeError ? "서버에 연결하지 못했어요." : "문제가 생겼어요.");
 
   return "";
 }

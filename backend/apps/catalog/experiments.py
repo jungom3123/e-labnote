@@ -56,7 +56,7 @@ def writable(actor: ActorContext, experiment_id, void_ok=False) -> Experiment:
     e = readable(actor, experiment_id, void_ok)
     authorize(actor, "catalog.manage", ResourceRef("project", e.project_id), owner_id=e.created_by_id)
     if e.project.status != "ACTIVE":
-        raise StateConflictError("진행 중인 프로젝트에서만 수정할 수 있습니다.")
+        raise StateConflictError("진행 중인 프로젝트에서만 수정할 수 있어요.")
     return e
 
 
@@ -192,7 +192,7 @@ def _load_into(target: Experiment, src: Experiment) -> tuple:
 
 def register_experiment(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     if "code" in data:
-        raise ValidationFailedError(fields={"code": "실험번호는 자동으로 붙습니다(A-63)."})
+        raise ValidationFailedError(fields={"code": "실험번호는 자동으로 붙어요(A-63)."})
     project = _project_write(actor, data.get("project_id"))
     wd = date_or_none(data.get("work_date"), "work_date") or _today()
     title = text(data.get("title"), "title", required=False, max_len=300)
@@ -217,7 +217,7 @@ def _ref(field, value):
 
 def update_experiment(actor: ActorContext, experiment_id, data: dict, expected: int, meta: CommandMeta):
     e = writable(actor, experiment_id)
-    bad = {k: "수정할 수 없는 항목입니다." for k in data if k not in FIELDS and k != "expected_row_version"}
+    bad = {k: "수정할 수 없는 항목이에요." for k in data if k not in FIELDS and k != "expected_row_version"}
     if bad:
         raise ValidationFailedError(fields=bad)
     new = {}
@@ -254,7 +254,7 @@ def submit_experiment(actor: ActorContext, experiment_id, expected: int, meta: C
     def apply():
         locked = _lock(e, expected)
         if locked.status != "DRAFT":
-            raise StateConflictError("이미 제출한 실험입니다.")
+            raise StateConflictError("이미 제출한 실험이에요.")
         locked.status = "SUBMITTED"
         locked.save(update_fields=["status"])
         _ev(actor, "experiment.submitted", e, meta, "DRAFT", "SUBMITTED")
@@ -272,7 +272,7 @@ def discard_experiment(actor: ActorContext, experiment_id, data: dict, meta: Com
     def apply():
         locked = Experiment.objects.select_for_update().get(id=e.id)
         if locked.status != "DRAFT":
-            raise StateConflictError("제출한 실험은 폐기할 수 없습니다.")
+            raise StateConflictError("제출한 실험은 폐기할 수 없어요.")
         locked.status = "VOID"
         locked.save(update_fields=["status"])
         _ev(actor, "experiment.discarded", e, CommandMeta(meta.request_id, meta.idempotency_key, reason), "DRAFT", "VOID")
@@ -285,7 +285,7 @@ def load_from(actor: ActorContext, experiment_id, source_id, expected: int, meta
     e = writable(actor, experiment_id)
     src = readable(actor, source_id)
     if src.id == e.id:
-        raise ValidationFailedError(fields={"source_id": "같은 실험입니다."})
+        raise ValidationFailedError(fields={"source_id": "같은 실험이에요."})
     kept = []
 
     def apply():
@@ -308,16 +308,16 @@ def put_slots(actor: ActorContext, experiment_id, data: dict, expected: int, met
     e = writable(actor, experiment_id)
     raw = data.get("slots")
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_SLOTS:
-        raise ValidationFailedError(fields={"slots": "배합 칸은 1~6개입니다."})
+        raise ValidationFailedError(fields={"slots": "배합 칸은 1~6개예요."})
     known, seen, req = {s["id"] for s in e.slots}, set(), []
     for s in raw:
         s = s if isinstance(s, dict) else {}
         name = str(s.get("name") or "").strip()
         if len(name) > MAX_SLOT_NAME:
-            raise ValidationFailedError(fields={"slots": "칸 이름은 50자 이내입니다."})
+            raise ValidationFailedError(fields={"slots": "칸 이름은 50자 이내예요."})
         sid = s.get("id")
         if sid is not None and (sid not in known or sid in seen):
-            raise ValidationFailedError(fields={"slots": "모르는 칸입니다."})
+            raise ValidationFailedError(fields={"slots": "모르는 칸이에요."})
         seen.add(sid)
         req.append((sid, name))
 
@@ -327,7 +327,7 @@ def put_slots(actor: ActorContext, experiment_id, data: dict, expected: int, met
         removed = [s for s in old if s["id"] not in {sid for sid, _ in req}]
         if removed and ExecutionFormulation.objects.filter(execution__experiment=locked, slot_id__in=[s["id"] for s in removed]).exists():
             used = set(ExecutionFormulation.objects.filter(execution__experiment=locked).values_list("slot_id", flat=True))
-            raise ValidationFailedError(fields={"slots": "배합이 들어 있는 칸은 지울 수 없습니다: " + ", ".join(s["name"] or s["id"] for s in removed if s["id"] in used)})
+            raise ValidationFailedError(fields={"slots": "배합이 들어 있는 칸은 지울 수 없어요: " + ", ".join(s["name"] or s["id"] for s in removed if s["id"] in used)})
         new = [{"id": sid or "s" + secrets.token_hex(4), "name": name} for sid, name in req]
         if new == old:
             return e.id, locked.row_version
@@ -345,8 +345,8 @@ def put_slots(actor: ActorContext, experiment_id, data: dict, expected: int, met
 Entry = namedtuple("Entry", "raw left right")  # right=None이면 단일
 _ASCII_DIGITS = re.compile(r"\d+", re.ASCII)
 REASONS = {
-    "NOT_FOUND": "없는 배합번호입니다.", "NO_VERSION": "값이 없는 배합입니다(번호만 있음).",
-    "AMBIGUOUS": "같은 번호가 여러 개입니다. 전체 번호로 입력하세요.", "NEED_TABLE": "숫자만 입력하려면 배합표를 고르세요.",
+    "NOT_FOUND": "없는 배합번호예요.", "NO_VERSION": "값이 없는 배합이에요(번호만 있음).",
+    "AMBIGUOUS": "같은 번호가 여러 개예요. 전체 번호로 입력하세요.", "NEED_TABLE": "숫자만 입력하려면 배합표를 고르세요.",
     "BAD_RANGE": "범위를 확인하세요(같은 배합표, 작은 번호~큰 번호, 50개 이내).",
 }
 
@@ -381,7 +381,7 @@ class _Resolver:
         if table_id:
             self.table = next((t for t in self.tables if t.id == uuid_of(table_id, "table_id")), None)
             if self.table is None:
-                raise ValidationFailedError(fields={"table_id": "이 프로젝트의 배합표가 아닙니다."})
+                raise ValidationFailedError(fields={"table_id": "이 프로젝트의 배합표가 아니에요."})
         elif len(self.tables) == 1:
             self.table = self.tables[0]
         self.rows = list(Formulation.objects.filter(table__in=self.tables).select_related("table")
@@ -457,7 +457,7 @@ def _resolve(project_id, data: dict):
             found += f
             bad += b
     if len(found) + len(bad) > MAX_ENTRIES:
-        raise ValidationFailedError(fields={"entries": "한 번에 100개까지 넣습니다."})
+        raise ValidationFailedError(fields={"entries": "한 번에 100개까지 넣어요."})
     latest = {}
     for v in FormulationVersion.objects.filter(formulation_id__in={f.id for f in found}).order_by("version_no"):
         latest[v.formulation_id] = v
@@ -478,7 +478,7 @@ def link_formulations(actor: ActorContext, experiment_id, data: dict, expected: 
     e = writable(actor, experiment_id)
     slot_id = data.get("slot_id")
     if slot_id not in {s["id"] for s in e.slots}:
-        raise ValidationFailedError(fields={"slot_id": "모르는 칸입니다."})
+        raise ValidationFailedError(fields={"slot_id": "모르는 칸이에요."})
     modes = [k for k in ("text", "formulation_ids", "clear") if data.get(k)]
     if len(modes) != 1:
         raise ValidationFailedError(fields={"entries": "번호 입력과 선택 중 하나만 보내세요."})
@@ -493,7 +493,7 @@ def link_formulations(actor: ActorContext, experiment_id, data: dict, expected: 
     found, unresolved = ([], []) if clear else _resolve(e.project_id, data)
     if run and not clear and (len(found) != 1 or unresolved):
         raise ValidationFailedError(fields={"entries": f"{unresolved[0]['text']}: {unresolved[0]['message']}" if unresolved
-                                            else "한 행의 한 칸에는 배합 하나만 넣습니다."})
+                                            else "한 행의 한 칸에는 배합 하나만 넣어요."})
 
     def apply():
         locked = _lock(e, expected)
@@ -552,7 +552,7 @@ def delete_run(actor: ActorContext, experiment_id, run_id, expected: int, meta: 
         locked = _lock(e, expected)
         samples = list(Sample.objects.filter(execution=run))
         if run.materials.exists() or not all(s.is_table for s in samples):  # A-80: 표용 시료의 값은 함께 지운다
-            raise StateConflictError("옛 시료나 로트 기록이 있는 행은 지울 수 없습니다.")
+            raise StateConflictError("옛 시료나 로트 기록이 있는 행은 지울 수 없어요.")
         results = MeasurementResult.objects.filter(sample__in=samples)
         n = results.count()
         results.delete()
@@ -601,7 +601,7 @@ def add_attachment(actor: ActorContext, experiment_id, data: dict, meta: Command
     e = writable(actor, experiment_id)
     av = _readable_version(actor, data.get("asset_version_id"))  # 보이지 않는 원본은 404
     if not av.asset.for_experiment:  # 전원 공개 원본을 초안 실험에 붙여 숨김 규칙을 흐리지 않는다
-        raise ValidationFailedError(fields={"asset_version_id": "실험 첨부로 올린 원본만 붙일 수 있습니다."})
+        raise ValidationFailedError(fields={"asset_version_id": "실험 첨부로 올린 원본만 붙일 수 있어요."})
     caption = text(data.get("caption"), "caption", required=False, max_len=200)
 
     def apply():

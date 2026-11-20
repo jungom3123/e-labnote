@@ -49,7 +49,7 @@ def _folder(folder_id):
     try:
         return Folder.objects.get(id=UUID(str(folder_id)))
     except (ValueError, Folder.DoesNotExist):
-        raise ValidationFailedError(fields={"folder_id": "폴더를 찾을 수 없습니다."})
+        raise ValidationFailedError(fields={"folder_id": "폴더를 찾을 수 없어요."})
 
 
 # ---- 조회 ----
@@ -73,20 +73,20 @@ def create_project(actor: ActorContext, data: ProjectInput, meta: CommandMeta) -
     if not code or not name or len(code) > 50 or len(name) > 200:
         raise ValidationFailedError(fields={"code": "프로젝트 코드와 이름을 입력하세요."})
     if not re.fullmatch(r"[A-Z0-9]+", code):  # A-127: 새 코드만 검사한다(기존 코드는 그대로 둔다)
-        raise ValidationFailedError(fields={"code": "프로젝트 코드는 영문 대문자와 숫자만 쓸 수 있습니다."})
+        raise ValidationFailedError(fields={"code": "프로젝트 코드는 영문 대문자와 숫자만 쓸 수 있어요."})
     fmt = validate_format(data.formulation_format) if data.formulation_format else None
 
     def apply():
         folder = _folder(data.folder_id)
         if Project.objects.filter(code__iexact=code).exists():
-            raise ValidationFailedError(fields={"code": "이미 사용 중인 프로젝트 코드입니다."})
+            raise ValidationFailedError(fields={"code": "이미 사용 중인 프로젝트 코드예요."})
         try:
             with transaction.atomic():
                 p = Project.objects.create(
                     code=code, name=name, folder=folder, created_by_id=actor.user_id, formulation_format=fmt
                 )
         except IntegrityError:
-            raise ValidationFailedError(fields={"code": "이미 사용 중인 프로젝트 코드입니다."})
+            raise ValidationFailedError(fields={"code": "이미 사용 중인 프로젝트 코드예요."})
         append_event(actor, "project.created", _ref(p.id), meta)
         return p.id, p.row_version
 
@@ -106,7 +106,7 @@ def update_project(actor: ActorContext, pid: UUID, changes: dict, expected_versi
     _authorize_update(actor, pid)
     unknown = set(changes) - {"name", "folder_id", "formulation_format"}
     if unknown:
-        raise ValidationFailedError(fields={k: "변경할 수 없는 항목입니다." for k in unknown})
+        raise ValidationFailedError(fields={k: "변경할 수 없는 항목이에요." for k in unknown})
 
     def apply():
         p = _locked(pid, expected_version)
@@ -120,7 +120,7 @@ def update_project(actor: ActorContext, pid: UUID, changes: dict, expected_versi
         if "formulation_format" in changes:
             fmt = validate_format(changes["formulation_format"])
             if fmt != p.formulation_format and has_numbers(p):
-                raise StateConflictError("배합번호를 발급한 뒤에는 형식을 바꿀 수 없습니다.")
+                raise StateConflictError("배합번호를 발급한 뒤에는 형식을 바꿀 수 없어요.")
             p.formulation_format = fmt
         p.row_version += 1
         p.save()
@@ -136,20 +136,20 @@ def change_project_state(actor: ActorContext, pid: UUID, data: LifecycleInput, m
     if not reason:
         raise ValidationFailedError(fields={"reason": "사유를 입력하세요."})
     if data.target_status not in TRANSITIONS:
-        raise ValidationFailedError(fields={"target_status": "알 수 없는 상태입니다."})
+        raise ValidationFailedError(fields={"target_status": "알 수 없는 상태예요."})
     meta = CommandMeta(meta.request_id, meta.idempotency_key, reason)
 
     def apply():
         p = _locked(pid, data.expected_version)
         if p.is_common:
-            raise StateConflictError("공통 업무 프로젝트는 보관할 수 없습니다.")
+            raise StateConflictError("공통 업무 프로젝트는 보관할 수 없어요.")
         if data.target_status not in TRANSITIONS[p.status]:
-            raise StateConflictError("현재 상태에서 바꿀 수 없는 상태입니다.")
+            raise StateConflictError("현재 상태에서 바꿀 수 없는 상태예요.")
         if data.target_status == "ARCHIVED":
             from apps.reviews.services import has_open_reviews
 
             if has_open_reviews(p.id):
-                raise StateConflictError("미처리 제출본(열린 검토 요청)이 있어 보관할 수 없습니다.")
+                raise StateConflictError("미처리 제출본(열린 검토 요청)이 있어 보관할 수 없어요.")
         before = p.status
         p.status = data.target_status
         p.row_version += 1
@@ -165,14 +165,14 @@ def delete_project(actor: ActorContext, pid: UUID, meta: CommandMeta) -> None:
     """기록·참조가 전혀 없는 프로젝트만 삭제. 기록 테이블의 PROTECT FK가 최종 방어선이다."""
     p = _authorize_update(actor, pid)
     if p.is_common:
-        raise StateConflictError("공통 업무 프로젝트는 삭제할 수 없습니다.")
+        raise StateConflictError("공통 업무 프로젝트는 삭제할 수 없어요.")
     try:
         with transaction.atomic():
             revoke_scope("PROJECT", pid)
             p.delete()
             append_event(actor, "project.deleted", _ref(pid), meta, before_ref=p.code)
     except ProtectedError:
-        raise StateConflictError("기록이 있는 프로젝트는 삭제할 수 없습니다. 보관을 사용하세요.")
+        raise StateConflictError("기록이 있는 프로젝트는 삭제할 수 없어요. 보관을 사용하세요.")
 
 
 # ---- 폴더 (프로젝트 생성 권한자가 관리) ----
@@ -215,7 +215,7 @@ def update_folder(actor: ActorContext, folder_id: UUID, changes: dict, meta: Com
             node = parent
             while node is not None:  # 순환 금지
                 if node.id == f.id:
-                    raise ValidationFailedError(fields={"parent_id": "자기 자신이나 하위 폴더 아래로 옮길 수 없습니다."})
+                    raise ValidationFailedError(fields={"parent_id": "자기 자신이나 하위 폴더 아래로 옮길 수 없어요."})
                 node = node.parent
             f.parent = parent
         if "display_order" in changes:

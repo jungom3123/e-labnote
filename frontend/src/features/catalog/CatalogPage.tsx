@@ -68,8 +68,8 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
 
   return (
     <main className="page">
-      <PageHead title="실험·원료 등록하기" coach="실험과 원료·로트를 등록합니다." />
-      <p>원료·로트·배합·문서의 출처 관계만 관리합니다. 재고 수량·보관 위치는 다루지 않습니다.</p>
+      <PageHead title="실험·원료 등록하기" coach="실험과 원료·로트를 등록해요." />
+      <p>원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요.</p>
 
       <ExperimentsPanel canWrite={canWrite} />
 
@@ -95,7 +95,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
       )}
       {formulations.length > 0 && (
         <Panel title="옛 자료실 배합">
-          <p>배합표로 옮겨지지 않은 이전 기록입니다. 읽기 전용이며, 새 배합은 프로젝트의 배합표에서 만드세요.</p>
+          <p>배합표로 옮겨지지 않은 이전 기록이에요. 읽기 전용이며, 새 배합은 프로젝트의 배합표에서 만드세요.</p>
           <ul>
             {formulations.map((f) => <li key={f.id}>{f.code} · {f.name} · {f.latest_version ? `버전 ${f.latest_version}` : "버전 없음"}</li>)}
           </ul>

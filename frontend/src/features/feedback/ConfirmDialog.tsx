@@ -44,7 +44,7 @@ export function ConfirmDialog(props: {
         <p id={id}>{props.title}</p>
         {props.detail && <p className="caption">{props.detail}</p>}
         {props.reason && (
-          <label>{props.reason.label} <input className="wide" value={reason} maxLength={props.reason.maxLength} onChange={(e) => setReason(e.target.value)} /></label>
+          <label>{props.reason.label} <input className="wide" aria-required="true" value={reason} maxLength={props.reason.maxLength} onChange={(e) => setReason(e.target.value)} /></label>
         )}
       </div>
       <div className="modal-foot">

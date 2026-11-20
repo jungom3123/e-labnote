@@ -140,7 +140,7 @@ button.hint:hover:not(:disabled) { background: none; color: var(--c-point); }
 .hint-wrap { display: inline-flex; }
 .tooltip.hint-tip { pointer-events: auto; }
 .tooltip.hint-tip::before { content: ""; position: absolute; inset: -8px; } /* 버튼과 설명 사이 틈을 메워 포인터가 건너가도 닫히지 않는다 */
-.tooltip.hint-tip:not([hidden]) { display: block; position: fixed; left: 0; top: 0; transform: none; white-space: normal; width: max-content; max-width: min(280px, 80vw); }
+.tooltip.hint-tip:not([hidden]) { display: block; position: fixed; left: 0; top: 0; transform: none; white-space: pre-line; width: max-content; max-width: min(280px, 80vw); }
 
 table { display: block; overflow-x: auto; max-width: 100%; border-collapse: collapse; font-size: var(--font-label); line-height: var(--line-label); }
 th, td { text-align: left; padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--c-line); vertical-align: top; }
@@ -618,7 +618,6 @@ html:has(dialog.coach[open]) [data-coach] { scroll-margin: 0; } /* 사용 방법
 .chip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 .combo { position: relative; }
 .combo-list { list-style: none; margin: 0; padding: 0; position: absolute; z-index: 10; left: 0; right: 0; background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
-.combo-list.inline { position: static; border: 0; } /* 원료 검색: 칸 아래에 펼쳐지는 목록 */
 :is(.combo-list, .listbox) [role="option"] { cursor: pointer; }
 :is(.combo-list, .listbox) [role="option"][aria-disabled="true"] { cursor: default; }
 :is(.combo-list, .listbox) [role="option"][aria-selected="true"] { background: var(--c-point-tint); }
@@ -660,3 +659,35 @@ dialog.modal.image-pick[open] { display: flex; flex-direction: column; }
 .image-pick figure { margin: 0; display: grid; gap: var(--space-xs); justify-items: start; }
 .image-pick figcaption { font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
 .image-pick img { display: block; width: 240px; height: auto; border: 1px solid var(--c-line); }
+
+/* T47 안내 자리: 입력칸 아래에 늘 한 줄을 비워 둔다. 안내가 떠도 아래 내용이 밀리지 않는다 */
+.field-msg { display: flex; align-items: center; gap: var(--space-xs); min-height: 24px; margin: 0; font-size: var(--font-label); line-height: var(--line-label); color: var(--c-danger); }
+.field-msg .icon-button { width: 24px; height: 24px; min-height: 24px; }
+/* 한 줄 양식(.field-row) 안: 아래쪽 선 정렬(A-125)을 지키려고, 자리는 줄이 비워 두고 안내는 그 위에 띄운다 */
+.field-row:has(.field-msg) { row-gap: calc(24px + var(--space-md)); padding-bottom: 24px; }
+.field-row .field-msg { position: absolute; top: 100%; left: 0; white-space: nowrap; }
+.field-row .field:has(> .field-msg) { position: relative; }
+@media (max-width: 767px) {
+  .field-msg.action { min-height: 44px; }
+  .field-msg .icon-button { width: 44px; height: 44px; min-height: 44px; }
+}
+
+/* T47 필수 칸: 라벨 글 뒤 빨간 *. 낭독기에는 읽히지 않고(대체 글이 빈 값) 필수 여부는 required·aria-required가 말한다 */
+label:has(> :is([data-required], [required], [aria-required="true"])) { grid-template-columns: auto 1fr; }
+label:has(> :is([data-required], [required], [aria-required="true"])) > :is(input, select, textarea) { grid-column: 1 / -1; }
+label:has(> :is([data-required], [required], [aria-required="true"]))::after { content: "*" / ""; grid-row: 1; grid-column: 2; justify-self: start; color: var(--c-danger); }
+.field:has(:is([data-required], [required], [aria-required="true"])) .label-row > label::after { content: "*" / ""; margin-left: var(--space-xs); color: var(--c-danger); }
+
+/* T47 저장된 행 잠금: 글자처럼 보이고, 풀리면 입력칸 테두리가 나타난다. 칸 너비·여백은 두 상태가 같다 */
+tr.locked input { border-color: transparent; background: none; }
+/* 행 끝의 수정·저장·취소·복사: 한 줄에 가운데 맞춤 */
+.row-actions { display: inline-flex; align-items: center; gap: var(--space-xs); }
+
+/* T47 알림 팝오버: 머리줄 아래 오른쪽에 붙는 면. 그림자 대신 1px 테두리 */
+.notification-popover { position: absolute; top: 100%; right: var(--space-xl); width: min(100vw - 32px, 560px); max-height: 80vh; overflow-y: auto; padding: var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: 0 0 var(--radius) var(--radius); }
+@media (prefers-reduced-motion: no-preference) { .notification-popover { transform-origin: top right; animation: zoom-in 150ms ease-out; } }
+@media (max-width: 640px) { .notification-popover { left: 0; right: 0; width: auto; } }
+.notification-popover .check-list > li { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--space-md); }
+.notification-popover .check-list time { grid-column: 1; padding-left: calc(18px + var(--space-sm)); }
+.notification-popover .check-list .icon-button { grid-column: 2; grid-row: 1 / span 2; }
+.notification-popover-foot { display: flex; justify-content: flex-end; margin-top: var(--space-md); }

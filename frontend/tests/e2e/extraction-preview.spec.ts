@@ -24,7 +24,7 @@ test("첨부 텍스트의 추출 결과를 확인하고 고른 줄만 출처와 
   await dialog.getByRole("checkbox", { name: /점도 1200 cP/ }).check();
   await dialog.getByRole("checkbox", { name: /온도 25 C/ }).check();
   await expect(dialog.getByRole("button", { name: "본문에 넣기" })).toBeDisabled(); // 확인 전에는 넣을 수 없다
-  await dialog.getByRole("checkbox", { name: "고른 부분을 원문과 비교해 확인했습니다" }).check();
+  await dialog.getByRole("checkbox", { name: "고른 부분을 원문과 비교해 확인했어요" }).check();
   await dialog.getByRole("button", { name: "본문에 넣기" }).click();
   await expect(dialog).toHaveCount(0);
 

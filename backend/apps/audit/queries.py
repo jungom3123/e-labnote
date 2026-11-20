@@ -38,7 +38,7 @@ def list_events(actor: ActorContext, filters: dict) -> list:
         try:
             pid = UUID(str(filters["project_id"]))
         except ValueError:
-            raise ValidationFailedError(fields={"project_id": "ID 형식이 올바르지 않습니다."})
+            raise ValidationFailedError(fields={"project_id": "ID 형식이 올바르지 않아요."})
         authorize(actor, "audit.read", ResourceRef("project", pid))
         qs = qs.filter(resource_id__in=_project_resource_ids(pid))
     else:
@@ -49,7 +49,7 @@ def list_events(actor: ActorContext, filters: dict) -> list:
         try:
             qs = qs.filter(at__lt=dt.datetime.fromisoformat(filters["before"]))
         except ValueError:
-            raise ValidationFailedError(fields={"before": "ISO 8601 시각이어야 합니다."})
+            raise ValidationFailedError(fields={"before": "ISO 8601 시각이어야 해요."})
     from apps.assets.services import hidden_versions
     from apps.catalog.experiments import visible
     from apps.catalog.models import Experiment

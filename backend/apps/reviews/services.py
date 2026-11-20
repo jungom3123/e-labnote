@@ -58,26 +58,26 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
         raise NotFoundError()
     rev, note = review.note_revision, review.note_revision.note
     if actor.user_id in (note.author_user_id, note.responsible_user_id, rev.submitted_by_id):
-        raise PermissionDeniedError("자기 기록은 검토할 수 없습니다.")
+        raise PermissionDeniedError("자기 기록은 검토할 수 없어요.")
     if data.decision not in ("APPROVE", "RETURN"):
         raise ValidationFailedError(fields={"decision": "APPROVE 또는 RETURN"})
     reason = (data.reason or "").strip()
     if data.decision == "RETURN" and not reason:
         raise ValidationFailedError(fields={"reason": "반려 사유를 입력하세요."})
     if str(data.target_revision_id) != str(rev.id):
-        raise StateConflictError("검토 대상 버전이 바뀌었습니다. 다시 열어 확인하세요.")
+        raise StateConflictError("검토 대상 버전이 바뀌었어요. 다시 열어 확인하세요.")
     if note.project_id and note.project.status == "ARCHIVED":
-        raise StateConflictError("보관된 프로젝트의 검토는 처리할 수 없습니다.")
+        raise StateConflictError("보관된 프로젝트의 검토는 처리할 수 없어요.")
     reviewer = User.objects.get(id=actor.user_id)
 
     def apply():
         locked = ReviewRequest.objects.select_for_update().get(id=review.id)
         if locked.status != "OPEN" or locked.row_version != data.expected_review_version:
-            raise StateConflictError("이미 처리됐거나 다시 열어야 하는 검토 요청입니다.")
+            raise StateConflictError("이미 처리됐거나 다시 열어야 하는 검토 요청이에요.")
         new_status = "APPROVED" if data.decision == "APPROVE" else "RETURNED"
         if ReviewRequest.objects.filter(id=locked.id, status="OPEN", row_version=locked.row_version).update(
             status=new_status, row_version=locked.row_version + 1, decided_at=timezone.now()) != 1:
-            raise StateConflictError("이미 처리된 검토 요청입니다.")
+            raise StateConflictError("이미 처리된 검토 요청이에요.")
         ReviewDecision.objects.create(review_request=locked, decision=data.decision, reason=reason, actor=reviewer)
         if data.decision == "APPROVE":
             moved = Note.objects.filter(id=note.id, workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id).update(
@@ -86,7 +86,7 @@ def decide_review(actor: ActorContext, review_id, data: ReviewDecisionInput, met
             moved = Note.objects.filter(id=note.id, workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id).update(
                 workflow_state="RETURNED")
         if moved != 1:
-            raise StateConflictError("보고서 상태가 바뀌었습니다.")
+            raise StateConflictError("보고서 상태가 바뀌었어요.")
         notify(note.responsible_user_id, f"REVIEW_{new_status}", rev.id)
         index_revision(rev)
         action = "review.approved" if data.decision == "APPROVE" else "review.returned"

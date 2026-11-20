@@ -14,7 +14,7 @@ type UserRow = {
 
 type RolesView = { policy_version: string; users: UserRow[] };
 
-const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙습니다(예: HGD-261111-1). 바꿔도 이미 만든 보고서 번호는 그대로입니다.";
+const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙어요(예: HGD-261111-1). 바꿔도 이미 만든 보고서 번호는 그대로예요.";
 
 const errorText = showError;
 
@@ -62,7 +62,7 @@ export function PermissionsPage() {
     try {
       await api.post(`/users/${u.id}/deactivate`, { reason }, newRequestKey());
       await load();
-      setMessage("비활성화했습니다.");
+      setMessage("비활성화했어요.");
     } catch (e) {
       setError(errorText(e)); // 마지막 Manager 보호(409) 등 서버 문구 그대로
     } finally {
@@ -73,20 +73,20 @@ export function PermissionsPage() {
   async function created(login: string) {
     setError("");
     await load();
-    setMessage(`${login} 계정을 만들었습니다.`);
+    setMessage(`${login} 계정을 만들었어요.`);
   }
 
   return (
     <main className="page">
-      <PageHead title="사용자·권한 설정하기" coach="계정과 역할을 설정합니다."
-        meta={<Hint text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 보고서 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다." />} />
+      <PageHead title="사용자·권한 설정하기" coach="계정과 역할을 설정해요."
+        meta={<Hint kind="info" text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 보고서 작성을 맡아요. 열람은 로그인한 모두에게 열려 있어요." />} />
       <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
       <section className="panel">
         <h2>사용자</h2>
         {view?.users.map((u) => (
           <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}
             onIssue={() => issueLink(u.id)} onDeactivate={(r) => deactivate(u, r)} link={resetLink?.userId === u.id ? resetLink.link : null}
-            onSaved={async () => { setError(""); await load(); setMessage("저장했습니다."); }}
+            onSaved={async () => { setError(""); await load(); setMessage("저장했어요."); }}
             onConflict={async (text) => { setMessage(""); await load(); setError(text); }} />
         ))}
       </section>
@@ -119,7 +119,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
       // 마지막 Manager 보호 등 서버 문구는 그대로, epoch 충돌은 다시 읽은 뒤 안내한다
       const epochConflict = e instanceof ApiError && e.code === "STATE_CONFLICT" && !e.message.includes("Manager");
 
-      await onConflict(epochConflict ? "다른 관리자가 먼저 변경했습니다. 최신 내용을 다시 불러왔으니 확인 후 저장하세요." : errorText(e));
+      await onConflict(epochConflict ? "다른 관리자가 먼저 변경했어요. 최신 내용을 다시 불러왔으니 확인 후 저장하세요." : errorText(e));
     }
   }
 
@@ -141,7 +141,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
       {!off && (
         <>
           <label>
-            변경 사유 <input aria-label={`${name} 변경 사유`} data-required value={reason} onChange={(e) => setReason(e.target.value)} />
+            변경 사유 <input aria-label={`${name} 변경 사유`} data-required aria-required="true" value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <div className="actions">
             <div className="group"><button type="button" className="danger" aria-label={`${name} 비활성화`} onClick={() => setAsking(true)} disabled={deactivating}>비활성화</button></div>
@@ -152,7 +152,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
       )}
       {link && <ResetLinkBox link={link} />}
       {asking && (
-        <ConfirmDialog title={`${name}(${user.login_name}) 계정을 비활성화할까요?`} detail="이 사용자는 더 이상 로그인할 수 없습니다. 과거 기록은 그대로 남습니다."
+        <ConfirmDialog title={`${name}(${user.login_name}) 계정을 비활성화할까요?`} detail="이 사용자는 더 이상 로그인할 수 없어요. 과거 기록은 그대로 남아요."
           confirmLabel="비활성화" reason={{ label: "비활성화 사유" }} onConfirm={onDeactivate} onClose={() => setAsking(false)} />
       )}
     </section>
@@ -202,7 +202,7 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
       </form>
       {link && (
         <>
-          <small>초기 암호 설정 링크입니다. 본인에게 직접 전달하세요.</small>
+          <small>초기 암호 설정 링크예요. 본인에게 직접 전달하세요.</small>
           <ResetLinkBox link={link} />
         </>
       )}

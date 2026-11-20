@@ -105,7 +105,7 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
 
     if (r.closed) {
       forget(r.closed.key);
-      flash(`탭이 ${MAX_TABS}개를 넘어 ‘${r.closed.title}’ 탭을 닫았습니다.`);
+      flash(`탭이 ${MAX_TABS}개를 넘어 ‘${r.closed.title}’ 탭을 닫았어요.`);
     }
   }, [hash]);
 
@@ -157,12 +157,12 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
 
     const dirty = dirtyOf.current.has(key) ? dirtyOf.current.get(key) : inputSeen.current.has(key);
 
-    if (dirty && !window.confirm(`‘${tab.title}’ 탭에 저장하지 않은 입력이 있습니다. 새로 고치면 사라집니다. 새로 고칠까요?`)) return;
+    if (dirty && !window.confirm(`‘${tab.title}’ 탭에 저장하지 않은 입력이 있어요. 새로 고치면 사라져요. 새로 고칠까요?`)) return;
 
     inputSeen.current.delete(key);
     dirtyOf.current.delete(key);
     setNonce((n) => ({ ...n, [key]: (n[key] ?? 0) + 1 }));
-    flash(`‘${tab.title}’ 탭을 새로 고쳤습니다.`);
+    flash(`‘${tab.title}’ 탭을 새로 고쳤어요.`);
   };
 
   const apiFor = (key: string): TabApi => {

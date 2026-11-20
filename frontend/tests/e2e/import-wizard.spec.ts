@@ -8,7 +8,7 @@ const PASTE = [
   "2026-03-20\tF 5\t3.804\t16.449 (건조 30분)\t\tDispers 655",
 ].join("\n");
 
-// T16 / AT-071·AT-072·AT-057: 붙여넣기 이관 → 행 (+) → 노트에 행·열 선택 삽입
+// T16 / AT-071·AT-072·AT-057: 붙여넣기 이관 → 행 추가 → 노트에 행·열 선택 삽입
 test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고른 행·열만 노트 표로 불러온다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await createProject(page, { code: "TBL1", name: "배합표", formulation_format: "F" });
@@ -19,24 +19,26 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   await openScreen(page, "배합표");
   await page.getByLabel("프로젝트").selectOption({ label: "TBL1 · 배합표" });
   await page.getByLabel("붙여넣을 표").fill(PASTE);
-  await page.getByRole("group", { name: "붙여넣기 단위" }).getByRole("button", { name: "g" }).click();
+  await page.getByLabel("단위").selectOption("g"); // 표 단위는 한 번만 고르고 붙여넣기에서 다시 묻지 않는다
   await page.getByRole("button", { name: "미리보기" }).click();
   const preview = page.getByRole("region", { name: "붙여넣기 미리보기" });
   await expect(preview.getByLabel("배합번호 열")).toHaveValue("1"); // 날짜 열이 맨 앞이어도 번호 열을 찾는다
   await expect(preview).toContainText("LFP: 건조 30분");
   await expect(preview).toContainText("오류 행 0개");
   await preview.getByRole("button", { name: "등록" }).click();
-  await expect(page.locator("main").getByRole("status")).toContainText("2개 행을 등록했습니다");
+  await expect(page.locator("main").getByRole("status")).toContainText("2개 행을 등록했어요");
 
   const grid = page.getByRole("table", { name: "배합표" });
   await expect(grid.getByLabel("F 1 5% PVA")).toHaveValue("0");
   await expect(grid.getByLabel("F 5 비고")).toHaveValue("LFP: 건조 30분");
 
-  await page.getByRole("button", { name: "행 (+)" }).click();
+  await page.getByRole("button", { name: "행 추가" }).click();
+  await page.getByRole("button", { name: "저장", exact: true }).click(); // 값이 빈 새 행은 번호만 있는 행이 된다
   await expect(grid.getByRole("rowheader", { name: "TBL1-A-001" })).toBeVisible();
+  await grid.getByRole("button", { name: "TBL1-A-001 수정" }).click();
   await grid.getByLabel("TBL1-A-001 NMP").fill("4.1");
-  await grid.getByRole("row", { name: /TBL1-A-001/ }).getByRole("button", { name: "저장" }).click();
-  await expect(page.locator("main").getByRole("status")).toContainText("TBL1-A-001 저장했습니다");
+  await grid.getByRole("button", { name: "TBL1-A-001 저장" }).click();
+  await expect(page.locator("main").getByRole("status")).toContainText("TBL1-A-001 저장했어요");
 
   // 노트에 불러오기
   const card = await newReport(page);

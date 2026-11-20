@@ -48,7 +48,7 @@ def _db_card():
         query_ms = round(statistics.median(samples), 1)
         metrics = {"query_ms": query_ms, "samples": len(samples)}
         if query_ms > DB_SLOW_MS:
-            return _card("db", "DB", "WARN", f"DB 응답이 느립니다({query_ms} ms)", metrics=metrics)
+            return _card("db", "DB", "WARN", f"DB 응답이 느려요({query_ms} ms)", metrics=metrics)
         return _card("db", "DB", "OK", f"{connection.vendor} 연결 정상", metrics=metrics)
     except Exception as e:  # noqa: BLE001
         return _card("db", "DB", "FAILED", "DB 연결 실패", {"error": type(e).__name__})
@@ -84,16 +84,16 @@ def _worker_card():
               "failed": counts.get("FAILED", 0), "oldest_waiting": oldest.isoformat() if oldest else None}
     hb = WorkerHeartbeat.objects.filter(id=1).first()
     if hb is None:
-        return _card("worker", "작업 처리", "UNCHECKED", "작업 처리기 실행 기록이 없습니다.", detail)
+        return _card("worker", "작업 처리", "UNCHECKED", "작업 처리기 실행 기록이 없어요.", detail)
     detail["last_seen"] = hb.last_seen.isoformat()
     now = timezone.now()
     metrics = {k: detail[k] for k in ("queued", "running", "retry_wait", "failed")}
     metrics["oldest_waiting_seconds"] = int((now - oldest).total_seconds()) if oldest else None
     metrics["heartbeat_age_seconds"] = int((now - hb.last_seen).total_seconds())
     if now - hb.last_seen > HEARTBEAT_STALE:
-        return _card("worker", "작업 처리", "WARN", "작업 처리기 응답이 없습니다(대기 작업이 없어도 정상으로 보지 않음).", detail, metrics)
+        return _card("worker", "작업 처리", "WARN", "작업 처리기 응답이 없어요(대기 작업이 없어도 정상으로 보지 않음).", detail, metrics)
     if oldest and now - oldest > QUEUE_STALE:
-        return _card("worker", "작업 처리", "WARN", "오래 기다리는 작업이 있습니다.", detail, metrics)
+        return _card("worker", "작업 처리", "WARN", "오래 기다리는 작업이 있어요.", detail, metrics)
     if detail["failed"]:
         return _card("worker", "작업 처리", "WARN", f"실패한 작업 {detail['failed']}건", detail, metrics)
     return _card("worker", "작업 처리", "OK", "작업 처리기 정상", detail, metrics)
@@ -134,7 +134,7 @@ def _capacity_card():
 def _backup_card():
     latest = BackupSet.objects.order_by("-started_at").first()
     if latest is None:
-        return _card("backup", "백업", "UNCHECKED", "유효한 백업 세트가 없습니다.")
+        return _card("backup", "백업", "UNCHECKED", "유효한 백업 세트가 없어요.")
     valid = BackupSet.objects.filter(status="SUCCESS").order_by("-snapshot_at").first()
     detail = {"latest_attempt": {"id": str(latest.id), "status": latest.status, "started_at": latest.started_at.isoformat(),
                                  "missing": latest.missing_count},
@@ -145,25 +145,25 @@ def _backup_card():
                "last_duration_seconds": int((latest.finished_at - latest.started_at).total_seconds()) if latest.finished_at else None,
                "last_asset_count": latest.asset_count}
     if valid is None:
-        return _card("backup", "백업", "WARN", "성공한(완전한) 백업 세트가 없습니다.", detail, metrics)
+        return _card("backup", "백업", "WARN", "성공한(완전한) 백업 세트가 없어요.", detail, metrics)
     if latest.status != "SUCCESS":
-        return _card("backup", "백업", "WARN", f"최근 백업 시도가 {latest.status}입니다.", detail, metrics)
+        return _card("backup", "백업", "WARN", f"최근 백업 시도가 {latest.status}예요.", detail, metrics)
     if now - valid.snapshot_at > RPO:
-        return _card("backup", "백업", "WARN", "마지막 유효 스냅샷이 RPO 24시간을 넘었습니다.", detail, metrics)
+        return _card("backup", "백업", "WARN", "마지막 유효 스냅샷이 RPO 24시간을 넘었어요.", detail, metrics)
     return _card("backup", "백업", "OK", "최근 유효 백업 세트 있음", detail, metrics)
 
 
 def _drill_card():
     latest = RestoreDrill.objects.order_by("-recorded_at").first()
     if latest is None:
-        return _card("restore_drill", "복구 시험", "UNCHECKED", "복구 시험을 한 적이 없습니다.")
+        return _card("restore_drill", "복구 시험", "UNCHECKED", "복구 시험을 한 적이 없어요.")
     detail = {"id": str(latest.id), "backup_set": latest.backup_set_ref, "recorded_at": latest.recorded_at.isoformat(),
               "duration_seconds": latest.duration_seconds,
               "failed_checks": [c["name"] for c in latest.evidence.get("checks", []) if not c.get("ok")]}
     days = (timezone.now() - latest.recorded_at).days
     metrics = {"days_since": days, "cycle_days": DRILL_CYCLE_DAYS, "duration_seconds": latest.duration_seconds}
     if latest.status != "SUCCESS":
-        return _card("restore_drill", "복구 시험", "FAILED", "최근 복구 시험이 실패했습니다.", detail, metrics)
+        return _card("restore_drill", "복구 시험", "FAILED", "최근 복구 시험이 실패했어요.", detail, metrics)
     if days > DRILL_CYCLE_DAYS:
         return _card("restore_drill", "복구 시험", "WARN", f"복구 시험 후 {days}일 지남(분기 1회 기준)", detail, metrics)
     return _card("restore_drill", "복구 시험", "OK", "최근 복구 시험 통과", detail, metrics)
@@ -181,12 +181,12 @@ def _security_card():
         "scan_engine": "external" if settings.ASSET_SCAN_COMMAND else "structural-v1(외부 악성코드 검사기 미연결)",
     }
     status = "WARN" if not settings.ASSET_SCAN_COMMAND else "OK"
-    return _card("security", "보안·운영", status, "건수만 표시합니다(프로젝트명·본문 미노출).", detail)
+    return _card("security", "보안·운영", status, "건수만 표시해요(프로젝트명·본문 미노출).", detail)
 
 
 def _clock_card():
     return _card("clock", "서버 시간", "UNCHECKED",
-                 "시간 동기화 확인 수단이 설정되지 않았습니다. 서버 시각은 외부 시점인증이 아닙니다.",
+                 "시간 동기화 확인 수단이 설정되지 않았어요. 서버 시각은 외부 시점인증이 아니에요.",
                  {"server_time_utc": timezone.now().isoformat()})
 
 
@@ -234,7 +234,7 @@ def retry_job(actor: ActorContext, job_id, meta: CommandMeta) -> None:
         raise NotFoundError()
     if BackgroundJob.objects.filter(id=job_id, status="FAILED").update(status="QUEUED", attempts=0, run_after=timezone.now(),
                                                                        lease_until=None) != 1:
-        raise StateConflictError("실패한 작업만 다시 시도할 수 있습니다.")
+        raise StateConflictError("실패한 작업만 다시 시도할 수 있어요.")
     append_event(actor, "operations.job_retried", ResourceRef("job", job_id), meta)
 
 
@@ -299,7 +299,7 @@ def request_backup(actor: ActorContext, target, meta: CommandMeta) -> dict:
     if not isinstance(target, str) or target not in {t["root"] for t in backup_targets()}:  # 신뢰 경계: 임의 경로 금지
         raise ValidationFailedError(fields={"target": "서버가 제시한 저장 위치 중에서 고르세요."})
     if _backup_jobs().filter(status__in=["QUEUED", "RUNNING"]).exists():
-        raise StateConflictError("이미 백업이 진행 중입니다.")
+        raise StateConflictError("이미 백업이 진행 중이에요.")
     location = Path(target) / "ELN-backup" / timezone.now().strftime("%Y%m%dT%H%M%SZ")
     # shortcut: 두 Manager가 동시에 누르면 위 검사를 둘 다 통과해 작업 2건이 생길 수 있다(단일 worker라 순차 실행, 손상 없음).
     job = enqueue("backup.create", {"location": str(location), "target": target, "requested_by": str(actor.user_id)},

@@ -39,7 +39,7 @@ def to_doc(body) -> dict:
 
 
 def _fail():
-    raise ValidationFailedError(fields={"body_json": "지원하지 않는 본문 형식입니다(제목·목록·첨자·표·표 서식만 가능)."})
+    raise ValidationFailedError(fields={"body_json": "지원하지 않는 본문 형식이에요(제목·목록·첨자·표·표 서식만 가능)."})
 
 
 def _span(v) -> bool:

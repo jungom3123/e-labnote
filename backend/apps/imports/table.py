@@ -93,9 +93,9 @@ def parse_table(text: str, fmt, project_code: str, number_column=None) -> dict:
                     remarks.append(f"{c['name']}: {m[2].strip()}")
         error = ""
         if not code:
-            error = "배합번호가 비어 있습니다."
+            error = "배합번호가 비어 있어요."
         elif code_key(code) in seen:
-            error = "붙여넣기 안에서 겹치는 배합번호입니다."
+            error = "붙여넣기 안에서 겹치는 배합번호예요."
         seen.add(code_key(code))
         out.append({"line": line, "code": code, "cells": cells, "remark": "; ".join(remarks), "error": error})
     return {
@@ -111,7 +111,7 @@ def _mark_existing(preview: dict, project) -> dict:
                    .values_list("code_key", flat=True))
     for r in preview["rows"]:
         if not r["error"] and code_key(r["code"]) in existing:
-            r["error"] = "이미 배합표에 있는 배합번호입니다."
+            r["error"] = "이미 배합표에 있는 배합번호예요."
     return preview
 
 
@@ -146,7 +146,7 @@ def _table_of(actor, target, meta):
         project = _project_write(actor, target)
         table = _tables(project).first()
         if table is None:  # 코드 없는 기본 표를 새로 만들지 않는다(표 코드 필수, T29)
-            raise StateConflictError("배합표가 없습니다. 먼저 표 코드를 정해 배합표를 만드세요.")
+            raise StateConflictError("배합표가 없어요. 먼저 표 코드를 정해 배합표를 만드세요.")
     _require_table_owner(actor, table)
     return project, table
 
@@ -285,6 +285,14 @@ def _tables(project):
     return FormulationTable.objects.filter(project=project).order_by("table_position", "name")
 
 
+def _guide(project, table) -> tuple:
+    """표가 없으면 (1, 3, \"\")."""
+    if not table:
+        return 1, 3, ""
+    serial, width, prefix, _ = _next_number(project, table)
+    return serial, width, prefix
+
+
 def get_table(actor: ActorContext, target) -> dict:
     """target = 배합표 ID 또는 프로젝트 ID(= 기본 표). 기본 표가 없으면 table_id=null의 빈 표."""
     table = _find_table(target)
@@ -299,6 +307,7 @@ def get_table(actor: ActorContext, target) -> dict:
         "position": table.table_position if table else 1, "format": issue_format(project),
         "unit": table.table_unit if table else "", "columns": _columns_view(table) if table else [],
         "rows": [row_view(f, _latest(f)) for f in formulations],
+        **dict(zip(("next_serial", "serial_width", "number_prefix"), _guide(project, table))),
     }
 
 
@@ -317,17 +326,17 @@ def _table_fields(data: dict) -> tuple:
     if not name or len(name) > 200:
         raise ValidationFailedError(fields={"name": "배합표 이름(200자 이내)을 입력하세요."})
     if len(role) > 50:
-        raise ValidationFailedError(fields={"role": "역할은 50자 이내입니다."})
+        raise ValidationFailedError(fields={"role": "역할은 50자 이내예요."})
     code = unicodedata.normalize("NFC", str(data.get("code") or "").strip())
     if not re.fullmatch(r"[A-Za-z0-9가-힣]{1,10}", code):  # 영문·숫자·한글 음절만(하이픈·공백 불가), 1~10자
-        raise ValidationFailedError(fields={"code": "표 코드는 영문·숫자·한글 1~10자입니다(하이픈·공백 불가)."})
+        raise ValidationFailedError(fields={"code": "표 코드는 영문·숫자·한글 1~10자예요(하이픈·공백 불가)."})
     return name, role, code
 
 
 def _new_table(project, name, role, code) -> FormulationTable:
     """프로젝트 잠금 안에서 부른다. 표 코드는 프로젝트 안에서 대소문자 구분 없이 유일하다."""
     if code.casefold() in table_codes_taken(project):
-        raise ValidationFailedError(fields={"code": "이 프로젝트에 이미 있는 표 코드입니다."})
+        raise ValidationFailedError(fields={"code": "이 프로젝트에 이미 있는 표 코드예요."})
     last = _tables(project).order_by("-table_position").values_list("table_position", flat=True).first() or 0
     return FormulationTable.objects.create(project=project, name=name, table_role=role, table_code=code,
                                            table_position=last + 1)
@@ -353,17 +362,17 @@ def update_table(actor: ActorContext, target, data: dict, meta: CommandMeta) -> 
     if table is None:
         raise NotFoundError()
     if "code" in data:
-        raise ValidationFailedError(fields={"code": "표 코드는 바꿀 수 없습니다."})
+        raise ValidationFailedError(fields={"code": "표 코드는 바꿀 수 없어요."})
     _project_write(actor, table.project_id)
     _require_table_owner(actor, table)
     if "name" in data:
         table.name = str(data["name"] or "").strip()
         if len(table.name) > 200:
-            raise ValidationFailedError(fields={"name": "배합표 이름은 200자 이내입니다."})
+            raise ValidationFailedError(fields={"name": "배합표 이름은 200자 이내예요."})
     if "role" in data:
         table.table_role = str(data["role"] or "").strip()
         if len(table.table_role) > 50:
-            raise ValidationFailedError(fields={"role": "역할은 50자 이내입니다."})
+            raise ValidationFailedError(fields={"role": "역할은 50자 이내예요."})
     with transaction.atomic():
         table.save(update_fields=["name", "table_role"])
         append_event(actor, "formulation_table.updated", ResourceRef("formulation_table", table.id), meta, after_ref=table.name)
@@ -417,13 +426,13 @@ def add_column(actor: ActorContext, target, data: dict, meta: CommandMeta) -> di
     else:
         name, kind = str(data.get("name") or "").strip(), data.get("kind", "NUMBER")
         if not name or len(name) > 100 or kind not in KINDS:
-            raise ValidationFailedError(fields={"name": "열 이름(100자 이내)과 종류(숫자/글자)를 확인하세요."})
+            raise ValidationFailedError(fields={"name": "열 이름(100자 이내)과 단위를 확인하세요."})
     mid = str(material.id) if material else None
 
     def apply():
         tbl = _locked(project, table)
         if mid and any(c.get("material_id") == mid for c in tbl.table_columns):
-            raise ValidationFailedError(fields={"material_id": f"이미 이 배합표에 있는 원료입니다: {name}"})
+            raise ValidationFailedError(fields={"material_id": f"이미 이 배합표에 있는 원료예요: {name}"})
         tbl.table_columns.append({"id": f"c{uuid.uuid4().hex[:8]}", "name": name, "kind": kind, "material_id": mid})
         tbl.save(update_fields=["table_columns"])
         append_event(actor, "formulation_table.column_added", ResourceRef("project", project.id), meta,
@@ -446,7 +455,7 @@ def set_unit(actor: ActorContext, target, data: dict, meta: CommandMeta) -> dict
 def _clean_cells(columns_by_id: dict, raw: dict) -> dict:
     """저장·발급 공통 셀 검증: 없는 열 422, 숫자 열 숫자 검사(`-`·빈값 = 0), 글자 열 300자."""
     if set(raw) - set(columns_by_id):
-        raise ValidationFailedError(fields={"cells": "배합표에 없는 열입니다."})
+        raise ValidationFailedError(fields={"cells": "배합표에 없는 열이에요."})
     cells, errors = {}, {}
     for cid, col in columns_by_id.items():
         value = str(raw.get(cid) or "").strip()
@@ -473,7 +482,7 @@ def save_row(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta)
     f = get_or_404(Formulation, formulation_id, "formulation_id")
     table = f.table
     if table is None:
-        raise ValidationFailedError(fields={"formulation_id": "프로젝트 배합표의 행이 아닙니다."})
+        raise ValidationFailedError(fields={"formulation_id": "프로젝트 배합표의 행이 아니에요."})
     _project_write(actor, table.project_id)
     _require_table_owner(actor, table)
     raw = data.get("cells") if isinstance(data.get("cells"), dict) else {}
@@ -488,7 +497,7 @@ def save_row(actor: ActorContext, formulation_id, data: dict, meta: CommandMeta)
         Formulation.objects.select_for_update().get(id=f.id)
         latest = _latest(f)
         if (latest.version_no if latest else None) != expected:
-            raise StateConflictError("다른 사람이 먼저 이 배합을 고쳤습니다. 최신 값을 확인하세요.")
+            raise StateConflictError("다른 사람이 먼저 이 배합을 고쳤어요. 최신 값을 확인하세요.")
         same = latest and latest.frozen_metadata.get("cells") == cells and latest.frozen_metadata.get("remark") == remark \
             and latest.frozen_metadata.get("unit") == unit
         if same:
@@ -515,28 +524,47 @@ def _positive_int(value, field):
     return int(value)
 
 
+def _next_number(project, tbl, requested=None) -> tuple:
+    """(일련번호, 자릿수, 번호 앞글자, 배합번호). issue_formulation의 apply(잠금 안)와 get_table(잠금 없이, 안내용)이 같이 쓴다."""
+    if tbl.table_code:  # 새 표: `약어-표코드-NNN`, 일련번호는 표마다 001부터(프로젝트 범위 유일성은 register_legacy_code가 검사)
+        fmt, prefix = "PROJECT_SERIAL", f"{project.code}-{tbl.table_code}"
+        codes = list(Formulation.objects.filter(table=tbl).order_by("seq").values_list("code", flat=True))
+    else:
+        fmt, prefix, codes = issue_format(project), project.code, project_codes(project)
+    # 형식 3 프로젝트: 기존 일련번호와 겹치지 않게 최댓값 다음부터
+    legacy = {p[1] for p in (parse("PROJECT_EXP", project.code, c) for c in codes) if p} \
+        if project.formulation_format == "PROJECT_EXP" else frozenset()
+    serial, width = next_serial(fmt, prefix, codes, requested, legacy)
+    code = render(fmt, prefix, "", serial, width)
+    while requested is None and Formulation.objects.filter(  # 프로젝트 어딘가에 이미 있으면 빈 번호까지 올린다
+            table__project=project, code_key=code_key(code)).exists():
+        serial += 1
+        code = render(fmt, prefix, "", serial, width)
+    return serial, width, render(fmt, prefix, "", 0, 1)[:-1], code
+
+
 def issue_formulation(actor: ActorContext, target, data: dict, meta: CommandMeta) -> dict:
     """빈 행 입력의 서버 쪽: 프로젝트 안 다음 번호를 중복 없이 발급하고, 값이 있으면 버전 1까지 한 트랜잭션에 만든다(A-63)."""
     project, table = _table_of(actor, target, meta)
     if "experiment_code" in data:
-        raise ValidationFailedError(fields={"experiment_code": "실험번호는 실험 페이지에서 붙입니다(A-49)."})
+        raise ValidationFailedError(fields={"experiment_code": "실험번호는 실험 페이지에서 붙여요(A-49)."})
     requested = _positive_int(data.get("serial"), "serial")
     copy_from = data.get("copy_from") or None
     has_cells = data.get("cells") is not None
     if copy_from and has_cells:
-        raise ValidationFailedError(fields={"copy_from": "값 입력과 복사는 함께 보낼 수 없습니다."})
+        raise ValidationFailedError(fields={"copy_from": "값 입력과 복사는 함께 보낼 수 없어요."})
     if has_cells and not isinstance(data["cells"], dict):
-        raise ValidationFailedError(fields={"cells": "셀 값 형식이 올바르지 않습니다."})
+        raise ValidationFailedError(fields={"cells": "셀 값 형식이 올바르지 않아요."})
     columns_by_id = {c["id"]: c for c in table.table_columns}
     source = src_version = cells = None
     remark = ""
     if copy_from:
         source = get_or_404(Formulation, copy_from, "copy_from")
         if source.table_id != table.id:
-            raise ValidationFailedError(fields={"copy_from": "원료 열과 값은 같은 배합표 안에서만 복사합니다."})
+            raise ValidationFailedError(fields={"copy_from": "원료 열과 값은 같은 배합표 안에서만 복사해요."})
         src_version = _latest(source)
         if src_version is None:
-            raise ValidationFailedError(fields={"copy_from": "복사할 값이 없습니다(번호만 있는 배합)."})
+            raise ValidationFailedError(fields={"copy_from": "복사할 값이 없어요(번호만 있는 배합)."})
         cells, remark = src_version.frozen_metadata.get("cells", {}), src_version.frozen_metadata.get("remark", "")
     elif has_cells:
         cells, remark = _clean_cells(columns_by_id, data["cells"]), str(data.get("remark") or "").strip()[:300]
@@ -545,20 +573,7 @@ def issue_formulation(actor: ActorContext, target, data: dict, meta: CommandMeta
 
     def apply():
         tbl = _locked(project, table)
-        if tbl.table_code:  # 새 표: `약어-표코드-NNN`, 일련번호는 표마다 001부터(프로젝트 범위 유일성은 register_legacy_code가 검사)
-            fmt, prefix = "PROJECT_SERIAL", f"{project.code}-{tbl.table_code}"
-            codes = list(Formulation.objects.filter(table=tbl).order_by("seq").values_list("code", flat=True))
-        else:
-            fmt, prefix, codes = issue_format(project), project.code, project_codes(project)
-        # 형식 3 프로젝트: 기존 일련번호와 겹치지 않게 최댓값 다음부터
-        legacy = {p[1] for p in (parse("PROJECT_EXP", project.code, c) for c in codes) if p} \
-            if project.formulation_format == "PROJECT_EXP" else frozenset()
-        serial, width = next_serial(fmt, prefix, codes, requested, legacy)
-        code = render(fmt, prefix, "", serial, width)
-        while requested is None and Formulation.objects.filter(  # 프로젝트 어딘가에 이미 있으면 빈 번호까지 올린다
-                table__project=project, code_key=code_key(code)).exists():
-            serial += 1
-            code = render(fmt, prefix, "", serial, width)
+        serial, width, prefix, code = _next_number(project, tbl, requested)
         f = register_legacy_code(project.id, code, tbl)
         append_event(actor, "formulation.issued", ResourceRef("formulation", f.id), meta,
                      before_ref=source.code if source else "", after_ref=code)

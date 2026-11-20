@@ -53,13 +53,13 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
   await page.getByRole("checkbox", { name: `${numbers[0]} 링크 선택` }).check();
   await page.getByRole("checkbox", { name: `${numbers[1]} 링크 선택` }).check();
   await page.getByRole("button", { name: "선택한 보고서 링크 복사" }).click();
-  await expect(page.getByText("보고서 2개 링크를 복사했습니다.")).toBeVisible();
+  await expect(page.getByText("보고서 2개 링크를 복사했어요.")).toBeVisible();
   const links = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/); // Windows 클립보드는 CRLF
   expect(links.sort()).toEqual(ids.map((id) => `${new URL(page.url()).origin}/#/notes/${id}`).sort());
 
   // T36(A-89): 선택한 여러 노트를 텍스트·이미지로 한 번에 복사
   await page.getByRole("button", { name: "텍스트 복사" }).click();
-  await expect(page.getByText("보고서 2개를 복사했습니다.")).toBeVisible();
+  await expect(page.getByText("보고서 2개를 복사했어요.")).toBeVisible();
   const multi = await page.evaluate(() => navigator.clipboard.readText());
   expect(multi).toContain(`${numbers[0]} v1 · 클립보드 첫 노트`);
   expect(multi).toContain(`${numbers[1]} v1 · 클립보드 둘째 노트`);
@@ -78,13 +78,13 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
   const [b1, b2] = await Promise.all(["이 버전 링크 복사", "현재 보고서 링크 복사"].map((name) => page.getByRole("button", { name }).boundingBox()));
   expect(b2!.x - (b1!.x + b1!.width)).toBeGreaterThanOrEqual(8);
   await page.getByRole("button", { name: "이 버전 링크 복사" }).click();
-  await expect(toast).toHaveText("이 버전 링크를 복사했습니다.");
+  await expect(toast).toHaveText("이 버전 링크를 복사했어요.");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/#/notes/${ids[0]}/revisions/${revId}`);
   await page.getByRole("button", { name: "현재 보고서 링크 복사" }).click();
-  await expect(toast).toHaveText("현재 보고서 링크를 복사했습니다.");
+  await expect(toast).toHaveText("현재 보고서 링크를 복사했어요.");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/#/notes/${ids[0]}`);
   await page.getByRole("button", { name: "텍스트 복사" }).click();
-  await expect(toast).toHaveText("텍스트를 복사했습니다.");
+  await expect(toast).toHaveText("텍스트를 복사했어요.");
   await expect(page.locator("main").getByRole("status")).toHaveCount(0);
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain(`${numbers[0]} v1 · 클립보드 첫 노트`);
@@ -93,7 +93,7 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
 
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/notes/clipboard")) posts.push(r.url()); });
   await page.getByRole("button", { name: "이미지 복사" }).click(); // 표 하나 → 창 없이 바로
-  await expect(toast).toHaveText("이미지를 복사했습니다.");
+  await expect(toast).toHaveText("이미지를 복사했어요.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(posts).toHaveLength(1);
   const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types));
@@ -105,7 +105,7 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await page.getByRole("checkbox", { name: `${numbers[0]} 링크 선택` }).check();
   await page.getByRole("button", { name: "선택한 보고서 링크 복사" }).click();
-  await expect(toast).toHaveText(/^보고서 \d개 링크를 복사했습니다\.$/); // 탭이 앞서 고른 체크를 기억한다
+  await expect(toast).toHaveText(/^보고서 \d개 링크를 복사했어요\.$/); // 탭이 앞서 고른 체크를 기억한다
 
   // 서버: 개정본을 지정하면서 노트가 둘이면 422, 중복 ID도 422
   const both = await apiCall(page, "POST", "/notes/clipboard", { note_ids: ids, format: "TEXT", revision_id: "00000000-0000-4000-8000-000000000000" });
@@ -142,14 +142,14 @@ test("이미지 복사는 표와 첨부 이미지 중 하나를 고르고, 하�
   // 없음: 창 없이 안내만, 서버 호출 없음
   await page.goto(`/#/notes/${none}`);
   await page.getByRole("button", { name: "이미지 복사" }).click();
-  await expect(toast).toHaveText("복사할 표나 이미지가 없습니다.");
+  await expect(toast).toHaveText("복사할 표나 이미지가 없어요.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(posts).toHaveLength(0);
 
   // 하나: 창 없이 PNG
   await page.goto(`/#/notes/${one}`);
   await page.getByRole("button", { name: "이미지 복사" }).click();
-  await expect(toast).toHaveText("이미지를 복사했습니다.");
+  await expect(toast).toHaveText("이미지를 복사했어요.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types))).toContain("image/png");
   expect(posts).toHaveLength(1);
@@ -180,7 +180,7 @@ test("이미지 복사는 표와 첨부 이미지 중 하나를 고르고, 하�
   await dialog.getByRole("radio", { name: "표 2" }).check();
   await dialog.getByRole("button", { name: "복사", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(toast).toHaveText("이미지를 복사했습니다.");
+  await expect(toast).toHaveText("이미지를 복사했어요.");
   expect(posts).toHaveLength(2);
   expect(await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types))).toContain("image/png");
 

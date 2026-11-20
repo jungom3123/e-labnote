@@ -345,3 +345,41 @@ def test_copy_table_copies_columns_and_latest_values_with_new_numbers(world):
     assert len(t().get_table(w, src)["rows"]) == 2 and FormulationTable.objects.get(id=out["table_id"]).table_position == 2
     with pytest.raises(ValidationFailedError):
         t().copy_table(w, src, {"name": "또", "code": "c"}, meta())  # 코드 중복(대소문자 무시)
+
+
+# ---- AT-191 ----
+
+def guide(world, target):
+    r = t().get_table(actor_for(world.writer), target)
+    return r["number_prefix"], r["next_serial"], r["serial_width"]
+
+
+def test_number_guide_fields_and_one_request_serial_cells_remark(world):
+    from apps.catalog.models import Formulation, FormulationVersion
+    from apps.core.errors import ValidationFailedError
+
+    w = actor_for(world.writer)
+    assert guide(world, world.project) == ("", 1, 3)  # 표가 없는 프로젝트
+    u = new_table(world, "상도", "상도", "U")
+    assert guide(world, u["id"]) == ("P1-U-", 1, 3)
+    issue(world, u["id"], serial=20)
+    assert guide(world, u["id"]) == ("P1-U-", 21, 3)
+    nxt = guide(world, u["id"])[1]
+    assert issue(world, u["id"])["code"] == f"P1-U-{nxt:03d}"
+    a = t().add_column(w, u["id"], {"name": "NMP", "kind": "NUMBER"}, meta())
+    t().set_unit(w, u["id"], {"unit": "g"}, meta())
+    r = issue(world, u["id"], serial=7, cells={a["id"]: "5"}, remark="메모")
+    assert (r["code"], r["version_no"]) == ("P1-U-007", 1)
+    row = next(x for x in t().get_table(w, u["id"])["rows"] if x["code"] == "P1-U-007")
+    assert row["cells"] == {a["id"]: "5"} and row["remark"] == "메모"
+    rows, versions = Formulation.objects.count(), FormulationVersion.objects.count()
+    with pytest.raises(ValidationFailedError) as e:
+        issue(world, u["id"], serial=7, cells={a["id"]: "6"})
+    assert "serial" in e.value.fields
+    assert (Formulation.objects.count(), FormulationVersion.objects.count()) == (rows, versions)
+
+
+@pytest.mark.parametrize("fmt,prefix", [("F", "F"), ("HASH", "# ")])
+def test_number_guide_prefix_for_legacy_formats(world, fmt, prefix):
+    setup_format(world, fmt)
+    assert guide(world, world.project)[0] == prefix

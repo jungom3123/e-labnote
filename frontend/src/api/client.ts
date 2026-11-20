@@ -33,7 +33,7 @@ async function request<T>(method: string, path: string, body?: JsonBody, extra: 
 
   if (!res.ok) {
     const e = json?.error;
-    throw new ApiError(res.status, e?.code ?? "UNKNOWN", e?.message ?? "요청을 처리할 수 없습니다.", e?.fields);
+    throw new ApiError(res.status, e?.code ?? "UNKNOWN", e?.message ?? "요청을 처리할 수 없어요.", e?.fields);
   }
 
   // SAFETY: 응답 모양은 서버 API 계약(api-and-permissions.md)이 정하고, 호출부의 T가 그 계약을 옮긴 것이다.
@@ -65,7 +65,7 @@ export const api = {
 
     if (!res.ok) {
       const e = (await res.json().catch(() => null))?.error;
-      throw new ApiError(res.status, e?.code ?? "UNKNOWN", e?.message ?? "요청을 처리할 수 없습니다.", e?.fields);
+      throw new ApiError(res.status, e?.code ?? "UNKNOWN", e?.message ?? "요청을 처리할 수 없어요.", e?.fields);
     }
 
     return res.blob();
@@ -81,7 +81,7 @@ export const api = {
 
     if (!res.ok) {
       const e = (await res.json().catch(() => null))?.error;
-      throw new ApiError(res.status, e?.code ?? "UNKNOWN", e?.message ?? "업로드에 실패했습니다.", e?.fields);
+      throw new ApiError(res.status, e?.code ?? "UNKNOWN", e?.message ?? "업로드에 실패했어요.", e?.fields);
     }
   },
 };

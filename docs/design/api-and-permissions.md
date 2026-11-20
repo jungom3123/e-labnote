@@ -248,7 +248,7 @@ T32(2026-11-11)부터 옛 키 `primary_experiment_state`·`primary_experiment_id
 | GET / POST | /projects/{id}/formulation-tables | 배합표 목록(`position` 순, 로그인) / 생성 `{name, role, code}`(Author, 프로젝트 ACTIVE, 409 그 밖). 이름 유일성 없음. ~~수정·삭제 끝점 없음(O-29).~~ `code`는 영문자·숫자 1~10자 필수, 프로젝트 안 대소문자 무시 중복·형식 오류 422, 이후 불변(A-65·D-35). T29 |
 | PATCH | /formulation-tables/{tid} | 이름·역할 수정 `{name?, role?}`(빈 값으로 비우기 허용, `code`가 오면 422). 배합표 소유자만(`catalog.manage`, A-67·D-35 ④). 감사 `formulation_table.updated`. **DELETE 끝점 없음** |
 | POST | /formulation-tables/{tid}/copy | 표 복사 `{code, name?, role?}`: 새 표(호출자 소유), 열 구성과 행 최신 값 복사, 번호 `{약어}-{새코드}-001`부터, `source.copied_from`. Author(A-66·D-35 ⑤). 감사 `formulation_table.copied` |
-| GET | /formulation-tables/{tid} | 배합표(열 `material_id` 포함·단위·행 최신 버전·`owner_id`·`format`=발급 형식). 로그인 사용자. T29 |
+| GET | /formulation-tables/{tid} | 배합표(열 `material_id` 포함·단위·행 최신 버전·`owner_id`·`format`=발급 형식). **T47(D-63)**: 새 행 안내 `number_prefix`(번호 앞글자)·`next_serial`(서버가 다음에 줄 일련번호)·`serial_width`(0 채움 자릿수)를 더한다(프로젝트 기본 표 별칭 응답도 같다). 로그인 사용자. T29 |
 | GET | /projects/{id}/formulation-table | 기본 표(`table_position` 최솟값). 표가 없으면 `table_id` null. 로그인 사용자 |
 | POST | /formulation-tables/{tid}/columns | 원료 열 `{material_id}`(NUMBER, 이름 스냅샷, 같은 표 중복 422) 또는 이름 열 `{name, kind}`. 권한 notes.create(Author). T29 |
 | PUT | /formulation-tables/{tid}/unit | 단위 % / g. 권한 notes.create(Author). T29 |

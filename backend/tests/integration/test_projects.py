@@ -212,4 +212,4 @@ def test_project_code_is_upper_letters_and_digits(admin):
     for bad in ["P-1", "가나", "A B", "A_1"]:
         with pytest.raises(ValidationFailedError) as e:
             svc().create_project(actor_for(admin), inp(code=bad, name=bad), meta())
-        assert e.value.fields == {"code": "프로젝트 코드는 영문 대문자와 숫자만 쓸 수 있습니다."}
+        assert e.value.fields == {"code": "프로젝트 코드는 영문 대문자와 숫자만 쓸 수 있어요."}

@@ -69,13 +69,13 @@ def test_text_kind_is_created_and_validated(world):
     assert i and ms().list_items(w)[0]["kind"] == "TEXT"
     with pytest.raises(ValidationFailedError) as e:
         ms().create_item(w, {"name": "g2", "unit": "", "kind": "TEXT", "grade_options": ["a", "b"]}, meta())
-    assert e.value.fields == {"grade_options": "글자 항목에는 등급 선택지를 넣지 않습니다."}
+    assert e.value.fields == {"grade_options": "글자 항목에는 등급 선택지를 넣지 않아요."}
     with pytest.raises(ValidationFailedError) as e:
         ms().create_item(w, {"name": "g3", "unit": "", "kind": "X"}, meta())
-    assert e.value.fields == {"kind": "NUMBER, GRADE 또는 TEXT여야 합니다."}
+    assert e.value.fields == {"kind": "NUMBER, GRADE 또는 TEXT여야 해요."}
     with pytest.raises(ValidationFailedError) as e:
         ms().update_item(w, i, {"kind": "NUMBER"}, meta())
-    assert e.value.fields == {"kind": "종류는 바꿀 수 없습니다."}
+    assert e.value.fields == {"kind": "종류는 바꿀 수 없어요."}
 
 
 def test_result_check_constraint_and_item_not_null(fx):
@@ -163,13 +163,13 @@ def test_columns_validation(fx):
             cols(fx, version, **kw)
         return e.value.fields
 
-    assert bad(extra=["00000000-0000-0000-0000-000000000000"]) == {"extra_item_ids": "존재하지 않는 항목이 있습니다."}
-    assert bad(extra=[fx.gard, fx.gard]) == {"extra_item_ids": "같은 항목이 두 번 들어 있습니다."}
+    assert bad(extra=["00000000-0000-0000-0000-000000000000"]) == {"extra_item_ids": "존재하지 않는 항목이 있어요."}
+    assert bad(extra=[fx.gard, fx.gard]) == {"extra_item_ids": "같은 항목이 두 번 들어 있어요."}
     off = ms().create_item(fx.w, {"name": "끔", "unit": "", "kind": "TEXT"}, meta())
     ms().update_item(fx.w, off, {"active": False}, meta())
-    assert bad(extra=[str(off)]) == {"extra_item_ids": "사용 중지된 항목은 넣을 수 없습니다."}
+    assert bad(extra=[str(off)]) == {"extra_item_ids": "사용 중지된 항목은 넣을 수 없어요."}
     many = [str(ms().create_item(fx.w, {"name": f"항목{n}", "unit": "", "kind": "TEXT"}, meta())) for n in range(39)]
-    assert bad(extra=many) == {"columns": "결과 열은 40개까지입니다."}  # 템플릿 2 + 39
+    assert bad(extra=many) == {"columns": "결과 열은 40개까지예요."}  # 템플릿 2 + 39
     assert len(cols(fx, 0, extra=many[:38])["result_table"]["columns"]) == 40
     with pytest.raises(NotFoundError):
         cols(fx, 1, "00000000-0000-0000-0000-000000000000")
@@ -178,7 +178,7 @@ def test_columns_validation(fx):
     off_t = ms().create_template(fx.w, {"name": "끔템플릿"}, meta())
     off_v = ms().create_template_version(fx.w, off_t, {"item_ids": [fx.gard]}, meta()).id
     ms().retire_template(fx.w, off_t, meta())
-    assert bad(1, template_version_id=str(off_v)) == {"template_version_id": "사용 중지된 측정 템플릿입니다."}
+    assert bad(1, template_version_id=str(off_v)) == {"template_version_id": "사용 중지된 측정 템플릿이에요."}
     ms().retire_template(fx.w, fx.tpl, meta())  # 이미 고른 템플릿이 중지돼도 유지·재저장은 허용
     assert cols(fx, 1, extra=[fx.gard])["row_version"] == 2
 
@@ -188,7 +188,7 @@ def test_too_many_extra_items_is_422_before_any_lookup(fx):
 
     with pytest.raises(ValidationFailedError) as e:
         cols(fx, 0, extra=["not-a-uuid"] * 41)  # 파싱·조회 전에 개수만 본다
-    assert e.value.fields == {"columns": "결과 열은 40개까지입니다."}
+    assert e.value.fields == {"columns": "결과 열은 40개까지예요."}
 
 
 def test_copy_and_load_drop_inactive_template_and_items(fx, world):
@@ -214,10 +214,10 @@ def test_removing_a_column_with_values_is_refused_until_cleared(fx):
     cells(fx, 1, (0, fx.visc, "10"), (1, fx.gard, "Z6"))
     with pytest.raises(ValidationFailedError) as e:
         cols(fx, 2, extra=[])
-    assert e.value.fields == {"columns": "값이 들어 있는 열은 뺄 수 없습니다: Gardner (단위 없음)"}
+    assert e.value.fields == {"columns": "값이 들어 있는 열은 뺄 수 없어요: Gardner (단위 없음)"}
     with pytest.raises(ValidationFailedError) as e:
         cols(fx, 2, None, extra=[fx.gard])
-    assert e.value.fields == {"columns": "값이 들어 있는 열은 뺄 수 없습니다: 점도 (cP)"}
+    assert e.value.fields == {"columns": "값이 들어 있는 열은 뺄 수 없어요: 점도 (cP)"}
     cells(fx, 2, (1, fx.gard, None))
     assert len(cols(fx, 3, extra=[])["result_table"]["columns"]) == 2
 
@@ -317,8 +317,8 @@ def test_save_cells_validation_and_atomicity(fx):
         return e.value.fields
 
     assert bad(1, [(0, fx.visc, "1" * 51)]) == {"cells.0": "50자 이내로 입력하세요."}
-    assert bad(1, [(0, fx.visc, "1"), (1, fx.gard, "x")]) == {"cells.1": "이 실험의 결과 열이 아닙니다."}
-    assert bad(1, [(0, fx.visc, "1"), (0, fx.visc, "2")]) == {"cells": "같은 칸이 두 번 들어 있습니다."}  # 아무것도 저장 안 됨
+    assert bad(1, [(0, fx.visc, "1"), (1, fx.gard, "x")]) == {"cells.1": "이 실험의 결과 열이 아니에요."}
+    assert bad(1, [(0, fx.visc, "1"), (0, fx.visc, "2")]) == {"cells": "같은 칸이 두 번 들어 있어요."}  # 아무것도 저장 안 됨
     assert bad(1, data={"cells": []}) == {"cells": "1~200개를 보내세요."}
     assert bad(1, data={"cells": [{"run_id": fx.runs[0], "item_id": fx.visc, "value": 5}]}) == {"cells.0": "글자로 입력하세요."}
     assert not MeasurementResult.objects.exists() and view(fx.world.writer, fx.eid)["row_version"] == 1
@@ -362,7 +362,7 @@ def test_old_endpoint_guard_and_unknown_item_is_422(fx):
     n = MeasurementItem.objects.count()
     with pytest.raises(ValidationFailedError) as e:
         cat.record_measurement(fx.w, {"sample_id": str(s), "metric_name": "모르는", "value": "2", "unit": "zz", "value_status": "MEASURED"}, meta())
-    assert e.value.fields == {"metric_name": "측정 항목에 없는 이름·단위입니다. 측정 템플릿 화면에서 항목을 먼저 만드세요."}
+    assert e.value.fields == {"metric_name": "측정 항목에 없는 이름·단위예요. 측정 템플릿 화면에서 항목을 먼저 만드세요."}
     assert MeasurementItem.objects.count() == n  # 마스터에 자동으로 만들지 않는다
     mid = cat.record_measurement(fx.w, {"sample_id": str(s), "metric_name": "점 도", "value": "2", "unit": " cp ", "value_status": "MEASURED"}, meta())
     assert str(MeasurementResult.objects.get(id=mid).item_id) == fx.visc

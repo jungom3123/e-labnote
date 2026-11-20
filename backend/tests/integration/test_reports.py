@@ -120,7 +120,7 @@ def test_initials_on_user_create_and_update(world):
         assert e.value.fields == {"initials": "영문 대문자 2~5자로 입력하세요."}
     with pytest.raises(ValidationFailedError) as e:
         acc.create_user(a, "dup", "중복", meta(), "Hgd")
-    assert e.value.fields == {"initials": "이미 사용 중인 이니셜입니다."}
+    assert e.value.fields == {"initials": "이미 사용 중인 이니셜이에요."}
 
     uid = r2.resource_id
     acc.set_initials(a, uid, "hkd", meta("이름 정정"))
@@ -131,7 +131,7 @@ def test_initials_on_user_create_and_update(world):
     assert len(audit("user.initials_changed")) == 1  # 같은 값은 감사기록 없음
     with pytest.raises(ValidationFailedError) as e:
         acc.set_initials(a, uid, "", meta())
-    assert e.value.fields == {"initials": "이니셜은 비울 수 없습니다."}
+    assert e.value.fields == {"initials": "이니셜은 비울 수 없어요."}
     with pytest.raises(ValidationFailedError):  # 비활성 계정의 이니셜도 유일 검사에 든다
         User.objects.filter(id=r.resource_id).update(is_active=False)
         acc.set_initials(a, uid, "HGD", meta())
@@ -270,7 +270,7 @@ def test_no_initials_blocks_creation_only(world):
     n = Note.objects.count()
     with pytest.raises(ValidationFailedError) as e:
         create(world.writer)
-    assert e.value.fields == {"initials": "이니셜이 없어 보고서 번호를 만들 수 없습니다. Manager에게 이니셜 지정을 요청하세요."}
+    assert e.value.fields == {"initials": "이니셜이 없어 보고서 번호를 만들 수 없어요. Manager에게 이니셜 지정을 요청하세요."}
     assert Note.objects.count() == n and not ReportCounter.objects.filter(initials="").exists()
     cur = fresh(world.writer, v)
     assert submit(world, cur).version == 1  # 이미 있는 초안의 제출은 이니셜과 무관
@@ -285,11 +285,11 @@ def test_save_empty_no_experiments_and_old_keys(world):
     assert draft(world.writer, v)["experiments_state"] == "NONE"
     with pytest.raises(ValidationFailedError) as e:
         save(world.writer, fresh(world.writer, v), {"primary_experiment_state": "NONE"})
-    assert e.value.fields == {"primary_experiment_state": "수정할 수 없는 항목입니다."}
+    assert e.value.fields == {"primary_experiment_state": "수정할 수 없는 항목이에요."}
     # 결과 상태 칸은 없앴다(A-123): 보내면 거부, 초안에도 없다
     with pytest.raises(ValidationFailedError) as e:
         save(world.writer, fresh(world.writer, v), {"result_status": "DONE"})
-    assert e.value.fields == {"result_status": "수정할 수 없는 항목입니다."}
+    assert e.value.fields == {"result_status": "수정할 수 없는 항목이에요."}
     assert "result_status" not in draft(world.writer, v)
 
 
@@ -356,7 +356,7 @@ def test_add_excerpt_across_projects_and_visibility(world, make_user):
     assert {x["project_code"] for x in d["experiments"]} == {"P1", "Q2"} and d["experiments_state"] == "INCLUDED"
     with pytest.raises(ValidationFailedError) as e:
         excerpt(world.writer, v, mine, ["purpose"])
-    assert e.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있습니다."}
+    assert e.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있어요."}
     stranger = make_user("stranger")
     theirs = exp(stranger, world.project, submit=False)
     import uuid
@@ -391,7 +391,7 @@ def test_add_excerpt_inserts_at_position_and_text_is_plain_body(world):
     for bad in (-1, True):
         with pytest.raises(ValidationFailedError) as e:
             excerpt(world.writer, fresh(world.writer, v), eid, ["purpose"], insert_at=bad)
-        assert e.value.fields == {"insert_at": "본문 범위를 벗어났습니다."}
+        assert e.value.fields == {"insert_at": "본문 범위를 벗어났어요."}
 
 
 def test_empty_parts_links_only_and_clears_no_experiments(world):
@@ -415,13 +415,13 @@ def test_excerpt_validation_errors(world):
     e1, e2 = exp(world.writer, world.project), exp(world.writer, world.project)
     runs2 = add_runs(e2)
     v = create(world.writer)
-    for parts, fields in ((["bogus"], {"parts": "모르는 항목입니다."}), (["purpose", "purpose"], {"parts": "같은 항목이 두 번 들어 있습니다."})):
+    for parts, fields in ((["bogus"], {"parts": "모르는 항목이에요."}), (["purpose", "purpose"], {"parts": "같은 항목이 두 번 들어 있어요."})):
         with pytest.raises(ValidationFailedError) as e:
             excerpt(world.writer, v, e1, parts)
         assert e.value.fields == fields
     with pytest.raises(ValidationFailedError) as e:
         excerpt(world.writer, v, e1, ["results"], run_ids=runs2[:1])  # 남의 실험 행
-    assert e.value.fields == {"run_ids": "이 실험의 행이 아닙니다."}
+    assert e.value.fields == {"run_ids": "이 실험의 행이 아니에요."}
 
 
 def test_excerpt_too_large_changes_nothing(world, monkeypatch):
@@ -552,7 +552,7 @@ def test_defense_check_rejects_unsubmitted_experiment(world):
     NoteExperiment.objects.create(note_id=v.note_id, experiment_id=mine, added_by_id=world.writer.id)
     with pytest.raises(ValidationFailedError) as e:
         submit(world, v)
-    assert e.value.fields["experiments"].startswith("제출되지 않은 실험이 들어 있습니다: ")
+    assert e.value.fields["experiments"].startswith("제출되지 않은 실험이 들어 있어요: ")
 
 
 def test_report_name_pure():
@@ -695,7 +695,7 @@ def test_insert_at_clamps_above_length_and_is_ignored_for_empty_parts(world):
     v = excerpt(world.writer, fresh(world.writer, v), eid, [], insert_at=-5)  # 목록에만 넣기는 위치를 보지 않는다
     with pytest.raises(ValidationFailedError) as e:
         excerpt(world.writer, fresh(world.writer, v), eid, ["method"], insert_at=-1)
-    assert e.value.fields == {"insert_at": "본문 범위를 벗어났습니다."}
+    assert e.value.fields == {"insert_at": "본문 범위를 벗어났어요."}
 
 
 def test_excerpt_replay_after_submit_and_removal_blocked_after_submit(world):

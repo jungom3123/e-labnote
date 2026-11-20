@@ -29,7 +29,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
 
     const t = setTimeout(() => listExperiments({ projectId: filterProject, q: q.trim(), mine }).then(
       (r) => { if (live) { setRows(r); setListError(""); } },
-      () => { if (live) { setRows([]); setListError("실험 목록을 불러오지 못했습니다."); } },
+      () => { if (live) { setRows([]); setListError("실험 목록을 불러오지 못했어요."); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -75,7 +75,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
               <td>{x.status === "DRAFT" ? "초안" : "제출됨"}</td><td>{x.run_count}</td>
             </tr>
           ))}
-          {rows.length === 0 && !listError && <tr><td colSpan={6}>실험이 없습니다.</td></tr>}
+          {rows.length === 0 && !listError && <tr><td colSpan={6}>실험이 없어요.</td></tr>}
         </tbody>
       </table>
       {canWrite && (
@@ -89,8 +89,8 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
             </select>
           </label>
           <label>실험일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required /></label>
-          <label>제목(선택) <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} /></label>
-          <ExperimentCombobox label="이전 실험에서 불러오기(선택)" onPick={setSource} />
+          <label>제목 <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} /></label>
+          <ExperimentCombobox label="이전 실험에서 불러오기" onPick={setSource} />
           <LoadingButton type="submit" className="primary" busy={busy} disabled={!projectId}>만들기</LoadingButton>
           {error && <span role="alert">{error}</span>}
         </form>

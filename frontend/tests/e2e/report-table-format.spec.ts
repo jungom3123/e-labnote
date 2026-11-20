@@ -116,7 +116,7 @@ async function formatFlow(page: Page, card: Locator, top: string, low: string) {
   await expect(body.locator('[rowspan="2"]')).toHaveCount(1);
   await expect(body.locator('[rowspan="2"]')).toHaveText(top);
   await expect(body).not.toContainText(low);
-  await expect(tools.locator(".tool-status")).toHaveText("왼쪽 위 칸의 값만 남겼습니다. 되돌리려면 Ctrl+Z.");
+  await expect(tools.locator(".tool-status")).toHaveText("왼쪽 위 칸의 값만 남겼어요. 되돌리려면 Ctrl+Z.");
 
   // Ctrl+Z 한 번에 병합 전으로, 안내는 사라진다
   await page.keyboard.press("Control+z");

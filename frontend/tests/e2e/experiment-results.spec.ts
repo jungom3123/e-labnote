@@ -88,7 +88,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
 
   // 값이 든 열은 뺄 수 없다 → 값을 비우면 뺄 수 있다
   await section.getByRole("button", { name: "Gardner 열 빼기" }).click();
-  await expect(page.getByRole("alert")).toContainText("값이 들어 있는 열은 뺄 수 없습니다: Gardner (단위 없음)");
+  await expect(page.getByRole("alert")).toContainText("값이 들어 있는 열은 뺄 수 없어요: Gardner (단위 없음)");
   await cell(1, "Gardner").fill("");
   await page.keyboard.press("Tab");
   await expect(status(page)).toHaveText("저장됨");
@@ -109,14 +109,14 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
 
   const confirm = page.getByRole("dialog", { name: "No.2 행을 삭제할까요?" });
 
-  await expect(confirm).toContainText("결과 2개가 함께 지워집니다.");
+  await expect(confirm).toContainText("결과 2개가 함께 지워져요.");
   await confirm.getByRole("button", { name: "삭제" }).click();
   await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toHaveCount(0);
 
   // 제출 뒤 다른 사용자: 글자로만 보이고 입력 없음
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
+  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
 
   const other = await (await browser.newContext()).newPage();
 

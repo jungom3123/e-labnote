@@ -222,8 +222,8 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       }>
         <a href="#/daily" className="button">목록으로</a>
         <button className="danger" onClick={() => setDeleting(true)}>삭제</button>
-        <LoadingButton data-coach="지금까지 쓴 내용을 저장합니다." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"} className="tonal">임시 저장</LoadingButton>
-        <LoadingButton data-coach="다 썼으면 검토자에게 제출합니다." onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
+        <LoadingButton data-coach="지금까지 쓴 내용을 저장해요." onClick={async () => { await queue.current?.flush(); }} disabled={status === "saving" || status === "conflict"} className="tonal">임시 저장</LoadingButton>
+        <LoadingButton data-coach="다 썼으면 검토자에게 제출해요." onClick={openSubmit} disabled={status === "saving" || status === "conflict"} className="primary">제출</LoadingButton>
       </PageHead>
       <div className="panel form-groups">
       {draft.latest_finalized_revision_no && (
@@ -231,20 +231,20 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       )}
       {recovery && (
         <div role="region" aria-label="복구 안내" className="notice warn">
-          서버에 저장되지 않은 입력이 이 탭에 남아 있습니다(백업 아님).{" "}
+          서버에 저장되지 않은 입력이 이 탭에 남아 있어요(백업 아님).{" "}
           <button onClick={applyRecovery}>복구</button> <button onClick={dropRecovery}>버리기</button>
         </div>
       )}
       {status === "conflict" && (
         <div role="region" aria-label="충돌 안내" className="notice danger">
-          다른 곳에서 먼저 저장했습니다. 내 입력은 지우지 않았습니다.{" "}
-          <button aria-describedby="hint-note-reload" onClick={reloadFromServer}>서버 최신본 열기</button> <Hint id="hint-note-reload" text="내 입력은 복구 안내로 보관됩니다." />
+          다른 곳에서 먼저 저장했어요. 내 입력은 지우지 않았어요.{" "}
+          <button aria-describedby="hint-note-reload" onClick={reloadFromServer}>서버 최신본 열기</button> <Hint kind="info" id="hint-note-reload" text="내 입력은 복구 안내로 보관돼요." />
         </div>
       )}
-      <label data-step="제목" data-coach="보고서 제목을 씁니다.">제목 <input data-required value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} className="wide" /></label>
+      <label data-step="제목" data-coach="보고서 제목을 써요.">제목 <input data-required aria-required="true" value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} className="wide" /></label>
       <IncludedExperiments draft={draft} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
         onNoExperiments={(noExperiments) => edit({ noExperiments })} onAdd={() => setExcerpting(true)} onRemove={removeIncluded} />
-      <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약합니다.">결과 요약 <textarea data-required value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} className="wide" /></label>
+      <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약해요.">결과 요약 <textarea data-required aria-required="true" value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} className="wide" /></label>
       <div data-step="본문">
         <span className="field-label">본문</span>
         <RichBody value={form.body} cursorRef={cursor} onImportTable={() => setImporting(true)} importDisabled={status === "saving" || status === "conflict"} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
@@ -323,7 +323,7 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
         {error && <p role="alert">{error}</p>}
       </div>
       {amending && (
-        <ConfirmDialog title="확정된 보고서를 정정할까요?" detail="새 개정본으로 고칩니다." tone="primary" confirmLabel="정정 시작" reason={{ label: "정정 사유" }}
+        <ConfirmDialog title="확정된 보고서를 정정할까요?" detail="새 개정본으로 고쳐요." tone="primary" confirmLabel="정정 시작" reason={{ label: "정정 사유" }}
           onConfirm={(reason) => run(() => startAmendment(draft.note_id, draft.latest_finalized_revision_id!, reason))} onClose={() => setAmending(false)} />
       )}
     </article>

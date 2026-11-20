@@ -77,7 +77,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
 
   return (
     <main className="page">
-      <PageHead title="프로젝트 관리하기" coach="프로젝트와 담당자를 관리합니다." />
+      <PageHead title="프로젝트 관리하기" coach="프로젝트와 담당자를 관리해요." />
       <section className="panel" data-step="프로젝트">
         <h2>프로젝트</h2>
         <nav aria-label="프로젝트 폴더" className="stack">
@@ -112,9 +112,9 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
           <label>
             프로젝트 코드
             <input data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
-              aria-invalid={codeBad || undefined} aria-describedby={codeBad ? "project-code-error" : undefined} />
+              aria-invalid={codeBad || undefined} aria-describedby="project-code-error" />
           </label>
-          {codeBad && <p id="project-code-error" className="field-error">영문 대문자와 숫자만 쓸 수 있습니다.</p>}
+          <p id="project-code-error" className="field-msg" aria-live="polite">{codeBad ? "영문 대문자와 숫자만 쓸 수 있어요." : ""}</p>
           <label>
             생성 위치
             <select name="folder_id" defaultValue="">
@@ -162,7 +162,7 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
           onClick={() => run(() => api.patch(`/projects/${project.id}`, { formulation_format: format, expected_row_version: project.row_version }, newRequestKey()))}>
           형식 저장
         </button>
-        <small>첫 배합번호를 발급한 뒤에는 바꿀 수 없습니다.</small>
+        <small>첫 배합번호를 발급한 뒤에는 바꿀 수 없어요.</small>
       </div>
       <Handover projectId={project.id} />
       {isManager && !project.is_common && (
@@ -218,8 +218,8 @@ function Handover({ projectId }: { projectId: string | null }) {
   return (
     <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} className={projectId ? "stack" : "panel"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
       {projectId ? <h3>담당 인계</h3> : <h2>프로젝트 없는 보고서 담당 인계</h2>}
-      <p><Hint text="작성 중인 보고서를 다른 Author에게 넘깁니다. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않습니다." /></p>
-      {view.notes.length === 0 && <p>작성 중인 보고서가 없습니다.</p>}
+      <p><Hint text="작성 중인 보고서를 다른 Author에게 넘겨요. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않아요." /></p>
+      {view.notes.length === 0 && <p>작성 중인 보고서가 없어요.</p>}
       {view.notes.map((n) => (
         <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} className="field-row">
           <p>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</p>

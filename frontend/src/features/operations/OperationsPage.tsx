@@ -54,14 +54,14 @@ const REFRESH_MS = 30_000;
 const MAX_SAMPLES = 20;
 
 const HELP = new Map(Object.entries({
-  db: "서버가 DB에 가장 단순한 질문을 던져 답을 받기까지 걸린 시간. 작을수록 좋습니다.",
+  db: "서버가 DB에 가장 단순한 질문을 던져 답을 받기까지 걸린 시간. 작을수록 좋아요.",
   storage: "원본 파일을 보관하는 폴더에 작은 파일을 쓰고 읽는 데 걸린 시간.",
-  worker: "서버가 뒤에서 처리하는 일(파일 검사·백업)의 줄. 기다리는 일이 오래 쌓이면 경고합니다.",
-  capacity: "디스크가 얼마나 찼는지. 85%를 넘으면 백업·업로드가 실패할 수 있습니다.",
-  backup: "마지막으로 성공한 백업 이후 지난 시간. 24시간(하루) 안에 다시 백업해야 합니다.",
-  restore_drill: "백업으로 실제 복구가 되는지 시험한 뒤 지난 날짜. 분기(90일)에 한 번은 해야 합니다.",
-  security: "격리된 파일·검사 실패 파일·최근 7일 권한 변경 건수. 0이 정상입니다.",
-  clock: "서버 시계는 외부 시점인증이 아닙니다. 참고용입니다.",
+  worker: "서버가 뒤에서 처리하는 일(파일 검사·백업)의 줄. 기다리는 일이 오래 쌓이면 경고해요.",
+  capacity: "디스크가 얼마나 찼는지. 85%를 넘으면 백업·업로드가 실패할 수 있어요.",
+  backup: "마지막으로 성공한 백업 이후 지난 시간. 24시간(하루) 안에 다시 백업해야 해요.",
+  restore_drill: "백업으로 실제 복구가 되는지 시험한 뒤 지난 날짜. 분기(90일)에 한 번은 해야 해요.",
+  security: "격리된 파일·검사 실패 파일·최근 7일 권한 변경 건수. 0이 정상이에요.",
+  clock: "서버 시계는 외부 시점인증이 아니에요. 참고용이에요.",
 }));
 
 const VOLUME_NAME = new Map(Object.entries({ assets: "원본 파일", db: "DB 파일", backup: "백업 폴더" }));
@@ -306,7 +306,7 @@ export function OperationsPage() {
 
   return (
     <main className="page">
-      <PageHead title="서버·백업 관리하기" coach="서버 상태와 백업을 관리합니다." />
+      <PageHead title="서버·백업 관리하기" coach="서버 상태와 백업을 관리해요." />
       <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version}{dash.maintenance && " · 점검 중"}</p>
       <section className="panel" data-section="상태">
         <h2>상태</h2>
@@ -351,7 +351,7 @@ export function OperationsPage() {
               </label>
             ) : (
               <p>
-                사용할 수 있는 저장 위치가 없습니다. 외장 하드를 연결한 뒤 ‘새로 고침’을 누르세요.{" "}
+                사용할 수 있는 저장 위치가 없어요. 외장 하드를 연결한 뒤 ‘새로 고침’을 누르세요.{" "}
                 <IconButton label="새로 고침" icon={<LauncherIcon id="refresh" />} onClick={refreshTargets} />
               </p>
             )}
@@ -371,10 +371,10 @@ export function OperationsPage() {
                   {b.missing_count > 0 && ` · 누락 ${b.missing_count}건`}{b.error_code && ` · ${b.error_code}`}
                 </li>
               ))}
-              {backups.sets.length === 0 && <li>백업 세트가 없습니다.</li>}
+              {backups.sets.length === 0 && <li>백업 세트가 없어요.</li>}
             </ul>
             {askOff && (
-              <ConfirmDialog title="점검 모드를 끌까요?" detail="백업이 진행 중일 수 있습니다." confirmLabel="점검 모드 끄기"
+              <ConfirmDialog title="점검 모드를 끌까요?" detail="백업이 진행 중일 수 있어요." confirmLabel="점검 모드 끄기"
                 onConfirm={maintenanceOff} onClose={() => setAskOff(false)} />
             )}
           </section>
@@ -382,7 +382,7 @@ export function OperationsPage() {
       })()}
       <section aria-label="작업 목록" className="panel" data-section="대기·실패 작업">
         <h2>대기·실패 작업</h2>
-        {jobs.length === 0 && <p>대기·실패 작업이 없습니다.</p>}
+        {jobs.length === 0 && <p>대기·실패 작업이 없어요.</p>}
         <ul>
           {jobs.map((j) => (
             <li key={j.id}>
@@ -395,7 +395,7 @@ export function OperationsPage() {
         </ul>
       </section>
       <p>
-        백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행합니다.
+        백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행해요.
       </p>
       {error && <p role="alert">{error}</p>}
     </main>

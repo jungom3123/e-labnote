@@ -147,14 +147,14 @@ def set_preferences(actor: ActorContext, changes: dict, meta) -> dict:
     from apps.core.contracts import ResourceRef
 
     if not isinstance(changes, dict) or set(changes) - set(PREF_FIELDS):
-        raise ValidationFailedError(fields={"preferences": "알 수 없는 설정입니다."})
+        raise ValidationFailedError(fields={"preferences": "알 수 없는 설정이에요."})
     errors = {}
     muted = changes.get("muted_kinds", None)
     if "muted_kinds" in changes and (not isinstance(muted, list) or set(muted) - MUTABLE_KINDS):
-        errors["muted_kinds"] = "검토 요청 알림은 끌 수 없습니다. 승인·반려 알림만 끌 수 있습니다."
+        errors["muted_kinds"] = "검토 요청 알림은 끌 수 없어요. 승인·반려 알림만 끌 수 있어요."
     for f in ("auto_read_processed", "show_unread_badge"):
         if f in changes and not isinstance(changes[f], bool):
-            errors[f] = "켜기/끄기 값이어야 합니다."
+            errors[f] = "켜기/끄기 값이어야 해요."
     if "hide_read_after_days" in changes and changes["hide_read_after_days"] not in HIDE_DAYS:
         errors["hide_read_after_days"] = "숨기지 않음·7·30·90일 중에서 고르세요."
     if "grouping" in changes and changes["grouping"] not in GROUPINGS:

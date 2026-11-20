@@ -27,20 +27,20 @@ def _owner(template: Template):
 
 def _validate_schema(schema) -> list:
     if not isinstance(schema, list):
-        raise ValidationFailedError(fields={"field_schema": "목록이어야 합니다."})
+        raise ValidationFailedError(fields={"field_schema": "목록이어야 해요."})
     seen, out = set(), []
     for i, f in enumerate(schema):
         f = f if isinstance(f, dict) else {}
         key, label, ftype = f.get("key"), str(f.get("label") or "").strip(), f.get("type")
         if not isinstance(key, str) or not KEY_RE.match(key) or key in seen:
-            raise ValidationFailedError(fields={f"field_schema.{i}.key": "영문 소문자·숫자·밑줄의 고유 키가 필요합니다."})
+            raise ValidationFailedError(fields={f"field_schema.{i}.key": "영문 소문자·숫자·밑줄의 고유 키가 필요해요."})
         if not label or ftype not in FIELD_TYPES:
             raise ValidationFailedError(fields={f"field_schema.{i}": "이름과 형식(text/number/date/select)을 확인하세요."})
         item = {"key": key, "label": label, "type": ftype}
         if ftype == "select":
             options = f.get("options")
             if not isinstance(options, list) or not options:
-                raise ValidationFailedError(fields={f"field_schema.{i}.options": "선택지가 필요합니다."})
+                raise ValidationFailedError(fields={f"field_schema.{i}.options": "선택지가 필요해요."})
             item["options"] = [str(o) for o in options]
         seen.add(key)
         out.append(item)
@@ -84,7 +84,7 @@ def create_template_version(actor: ActorContext, template_id, data: dict, meta: 
     def apply():
         locked = Template.objects.select_for_update().get(id=t.id)
         if not locked.active:
-            raise StateConflictError("사용 중지된 템플릿입니다.")
+            raise StateConflictError("사용 중지된 템플릿이에요.")
         no = (locked.versions.order_by("-version_no").values_list("version_no", flat=True).first() or 0) + 1
         v = TemplateVersion.objects.create(template=locked, version_no=no, field_schema=schema, initial_body=body, created_by_id=actor.user_id)
         append_event(actor, "template.version_created", ResourceRef("template_version", v.id), meta)
@@ -117,12 +117,12 @@ def set_default_template(actor: ActorContext, template_id, meta: CommandMeta) ->
         with transaction.atomic():
             locked = Template.objects.select_for_update().get(id=t.id)
             if not locked.active:  # 잠근 뒤에 확인한다(그 사이 사용 중지될 수 있다)
-                raise StateConflictError("사용 중지된 템플릿은 기본으로 지정할 수 없습니다.")
+                raise StateConflictError("사용 중지된 템플릿은 기본으로 지정할 수 없어요.")
             Template.objects.filter(is_default=True).update(is_default=False)
             Template.objects.filter(id=t.id).update(is_default=True)
             append_event(actor, "template.default_set", ResourceRef("template", t.id), meta)
     except IntegrityError:  # 두 Manager가 동시에 지정하면 연구실 유일 제약이 막는다 — 500이 아니라 409
-        raise StateConflictError("다른 사용자가 동시에 기본 템플릿을 바꿨습니다. 다시 시도하세요.")
+        raise StateConflictError("다른 사용자가 동시에 기본 템플릿을 바꿨어요. 다시 시도하세요.")
 
 
 def list_templates(actor: ActorContext) -> list:
@@ -141,7 +141,7 @@ def version_for_new_note(actor: ActorContext, version_id) -> dict:
     v = _get(TemplateVersion, version_id, "template_version_id")
     authorize(actor, "catalog.read", SYSTEM)
     if not v.template.active:
-        raise StateConflictError("사용 중지된 템플릿은 새 보고서에 선택할 수 없습니다.")
+        raise StateConflictError("사용 중지된 템플릿은 새 보고서에 선택할 수 없어요.")
     return {"id": str(v.id), "template_id": str(v.template_id), "version_no": v.version_no,
             "schema_version": v.schema_version,
             "field_schema": copy.deepcopy(v.field_schema), "initial_body": copy.deepcopy(v.initial_body)}

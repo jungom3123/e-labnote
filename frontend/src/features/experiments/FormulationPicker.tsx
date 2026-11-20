@@ -62,7 +62,7 @@ export function FormulationPicker({ tables, picked, setPicked }: { tables: Table
             </li>
           );
         })}
-        {rows.length === 0 && <li>배합이 없습니다.</li>}
+        {rows.length === 0 && <li>배합이 없어요.</li>}
       </ul>
     </div>
   );

@@ -80,16 +80,16 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
 
   return (
     <main className="page reports">
-      <PageHead title="내 보고서" coach="보고서 목록입니다." />
+      <PageHead title="내 보고서" coach="보고서 목록이에요." />
       {canWrite && (
         <div className="fab-dock">
-          <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작합니다." data-coach-last onClick={add}><LauncherIcon id="plus" /></LoadingButton>
+          <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작해요." data-coach-last onClick={add}><LauncherIcon id="plus" /></LoadingButton>
         </div>
       )}
       <section className="panel" data-section="찾기">
         <h2>찾기</h2>
         <div className="field-row">
-        <label data-coach="제목·번호·본문으로 찾습니다.">검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
+        <label data-coach="제목·번호·본문으로 찾아요.">검색 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
         <label>
           작성자
           <select value={authorId} onChange={(e) => setAuthorId(e.target.value)}>
@@ -107,7 +107,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       {error && <p role="alert">{error}</p>}
       <section className="panel" data-section="보고서">
         <h2>보고서</h2>
-      {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
+      {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없어요." : "보고서가 없어요. ‘새 보고서’로 시작하세요."}</p>}
       {rows && rows.length > 0 && (
         <table aria-label="보고서">
           <thead>

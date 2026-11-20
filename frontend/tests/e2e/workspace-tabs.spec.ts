@@ -38,14 +38,14 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   await expect(page.locator("main")).toHaveCount(1);
 
   await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "TAB1 · 탭 시험" });
-  await page.getByLabel("원료가 아닌 열 이름").fill("점도"); // 새 행 칸은 떠나면 저장되므로 저장되지 않는 칸을 쓴다
+  await page.getByLabel("붙여넣을 표").fill("점도"); // 저장되지 않는 입력칸(붙여넣을 표)
 
   await openScreen(page, "프로젝트");
   await expect(tablist(page).getByRole("tab")).toHaveCount(2);
   await expect(page.locator("main")).toHaveCount(1); // 숨은 탭은 문서에 없다
 
   await tab(page, "배합표").click();
-  await expect(page.getByLabel("원료가 아닌 열 이름")).toHaveValue("점도");
+  await expect(page.getByLabel("붙여넣을 표")).toHaveValue("점도");
   await expect(page.getByRole("combobox", { name: "프로젝트" })).toHaveValue(pid);
 
   // 홈 아이콘 → 홈에는 탭 줄 없음 → 같은 타일은 같은 탭
@@ -53,7 +53,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   await expect(tablist(page)).toHaveCount(0);
   await page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "배합표" }).click();
   await expect(tablist(page).getByRole("tab")).toHaveCount(2);
-  await expect(page.getByLabel("원료가 아닌 열 이름")).toHaveValue("점도");
+  await expect(page.getByLabel("붙여넣을 표")).toHaveValue("점도");
 
   // 자동 다시 읽기 없음, 새로 고침은 그 탭만
   await tab(page, "프로젝트").click();
@@ -64,7 +64,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   await tab(page, "배합표").click();
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
   await page.getByRole("button", { name: "프로젝트 새로 고침" }).click(); // 숨은 탭
-  await expect(page.getByRole("status").filter({ hasText: "탭을 새로 고쳤습니다." })).toHaveText("‘프로젝트’ 탭을 새로 고쳤습니다.");
+  await expect(page.getByRole("status").filter({ hasText: "탭을 새로 고쳤어요." })).toHaveText("‘프로젝트’ 탭을 새로 고쳤어요.");
   expect(dialogs).toHaveLength(0);
   expect(await hashOf(page)).toBe("#/formulations"); // 숨은 탭을 새로 고쳐도 옮겨 가지 않는다
   await tab(page, "프로젝트").click();
@@ -74,8 +74,8 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   await tab(page, "배합표").click();
   await page.getByRole("button", { name: "배합표 새로 고침" }).click();
   expect(dialogs).toHaveLength(1);
-  expect(dialogs[0]).toContain("저장하지 않은 입력이 있습니다");
-  await expect(page.getByLabel("원료가 아닌 열 이름")).toHaveValue("점도");
+  expect(dialogs[0]).toContain("저장하지 않은 입력이 있어요");
+  await expect(page.getByLabel("붙여넣을 표")).toHaveValue("점도");
   page.removeAllListeners("dialog");
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.accept(); });
   await page.getByRole("button", { name: "배합표 새로 고침" }).click();
@@ -97,7 +97,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   // 닫은 탭을 다시 열면 처음 상태
   await page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "배합표" }).click();
   await expect(page.getByRole("combobox", { name: "프로젝트" })).toHaveValue("");
-  await expect(page.getByLabel("원료가 아닌 열 이름")).toHaveCount(0);
+  await expect(page.getByLabel("붙여넣을 표")).toHaveCount(0);
 });
 
 test("탭은 8개까지이고 넘으면 보이지 않는 가장 오래된 탭을 닫고 알린다", async ({ page }) => {
@@ -107,7 +107,7 @@ test("탭은 8개까지이고 넘으면 보이지 않는 가장 오래된 탭을
   for (const h of hashes) await go(page, h);
 
   await expect(tablist(page).getByRole("tab")).toHaveCount(8);
-  await expect(page.getByRole("status").filter({ hasText: "탭이 8개를 넘어" })).toContainText("‘내 보고서’ 탭을 닫았습니다.");
+  await expect(page.getByRole("status").filter({ hasText: "탭이 8개를 넘어" })).toContainText("‘내 보고서’ 탭을 닫았어요.");
   await expect(tab(page, "변경 이력")).toHaveAttribute("aria-selected", "true");
   await expect(tab(page, "보고서")).toHaveCount(0);
 });
@@ -146,7 +146,7 @@ test("탭 목록은 키보드로 열고 새로 고치고 닫는다", async ({ pa
 
   // R로 새로 고침, 포커스는 탭에 남는다. Ctrl+R은 가로채지 않는다(여기서는 R만)
   await page.keyboard.press("KeyR");
-  await expect(page.getByRole("status").filter({ hasText: "탭을 새로 고쳤습니다." })).toHaveText("‘프로젝트’ 탭을 새로 고쳤습니다.");
+  await expect(page.getByRole("status").filter({ hasText: "탭을 새로 고쳤어요." })).toHaveText("‘프로젝트’ 탭을 새로 고쳤어요.");
   await expect(tab(page, "프로젝트")).toBeFocused();
 
   // Delete로 닫고 포커스는 오른쪽 이웃 탭
@@ -334,7 +334,7 @@ test("보고서 탭의 새로 고침은 저장되지 않은 입력이 있을 때
   await title.fill("저장된 제목");
   await expect(card.getByRole("status")).toHaveText("서버 저장 완료", { timeout: 8000 });
   await page.getByRole("button", { name: `${name} 새로 고침` }).click();
-  await expect(page.getByRole("status").filter({ hasText: "탭을 새로 고쳤습니다." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "탭을 새로 고쳤어요." })).toBeVisible();
   expect(dialogs).toHaveLength(0);
   await expect(page.getByRole("article", { name: /^보고서 / }).getByLabel("제목", { exact: true })).toHaveValue("저장된 제목");
 
@@ -342,7 +342,7 @@ test("보고서 탭의 새로 고침은 저장되지 않은 입력이 있을 때
   await page.getByRole("article", { name: /^보고서 / }).getByLabel("제목", { exact: true }).fill("저장 안 된 제목");
   await page.getByRole("button", { name: `${name} 새로 고침` }).click();
   expect(dialogs).toHaveLength(1);
-  expect(dialogs[0]).toContain("저장하지 않은 입력이 있습니다");
+  expect(dialogs[0]).toContain("저장하지 않은 입력이 있어요");
   await expect(page.getByRole("article", { name: /^보고서 / }).getByLabel("제목", { exact: true })).toHaveValue("저장 안 된 제목");
 });
 

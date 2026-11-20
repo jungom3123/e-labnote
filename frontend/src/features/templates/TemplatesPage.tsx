@@ -46,10 +46,10 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
 
   return (
     <main className="page">
-      <PageHead title="템플릿" coach="보고서 틀과 측정 항목을 만들고 고칩니다." />
+      <PageHead title="템플릿" coach="보고서 틀과 측정 항목을 만들고 고쳐요." />
       <section aria-label="보고서 템플릿" className="panel" data-step="보고서 템플릿">
         <h2>보고서 템플릿</h2>
-        <p>새 보고서에 미리 채울 본문과 입력 칸입니다. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로입니다.</p>
+        <p>새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요.</p>
         <ul aria-label="보고서 템플릿 목록">
           {templates.map((t) => (
             <li key={t.id}>
@@ -76,7 +76,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
           ))}
         </ul>
         <div className="field-row">
-          <label>새 보고서 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label>새 보고서 템플릿 이름 <input data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
           <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
             보고서 템플릿 만들기
           </LoadingButton>

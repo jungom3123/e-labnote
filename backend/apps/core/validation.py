@@ -50,14 +50,14 @@ def date_or_none(value, field):
     try:
         return dt.date.fromisoformat(str(value))
     except ValueError:
-        raise ValidationFailedError(fields={field: "YYYY-MM-DD 형식이어야 합니다."})
+        raise ValidationFailedError(fields={field: "YYYY-MM-DD 형식이어야 해요."})
 
 
 def uuid_of(value, field) -> UUID:
     try:
         return UUID(str(value))
     except ValueError:
-        raise ValidationFailedError(fields={field: "ID가 올바르지 않습니다."})
+        raise ValidationFailedError(fields={field: "ID가 올바르지 않아요."})
 
 
 def get_or_404(model, pk, field):

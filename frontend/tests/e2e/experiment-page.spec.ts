@@ -33,7 +33,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
 
   await expect(page).toHaveURL(/#\/experiments\//);
   await expect(page.getByRole("heading", { name: "[XPG1-T260401]" })).toBeVisible();
-  await expect(page.getByText("초안 · 나만 볼 수 있습니다")).toBeVisible();
+  await expect(page.getByText("초안 · 나만 볼 수 있어요")).toBeVisible();
 
   await page.getByLabel("목적").fill("도막 접착력 확인");
   await page.keyboard.press("Tab");
@@ -50,11 +50,14 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
   const entry = page.getByRole("combobox", { name: "배합번호 입력" });
   await entry.fill("XPG1-U-0");
   await expect(page.getByRole("listbox", { name: "배합 제안" })).toContainText("XPG1-U-001");
+  await entry.fill("ZZZ-없음"); // 일치하는 것이 없으면 목록 밖 안내 자리에 알린다(AT-195)
+  await expect(page.getByText("일치하는 배합이 없어요.")).toBeVisible();
+  await expect(entry).toHaveAttribute("aria-invalid", "true");
   await entry.fill("XPG1-U-001~003, XPG1-U-009");
   await page.getByRole("button", { name: "넣기" }).click();
   await expect(page.getByRole("rowheader", { name: /^No\.3(\s|$)/ })).toBeVisible();
-  await expect(page.getByRole("alert", { name: "넣지 못한 번호" })).toContainText("XPG1-U-009 — 없는 배합번호입니다.");
-  await expect(page.getByRole("status", { name: "빈 칸 경고" })).toContainText("배합이 빈 칸이 3개 있습니다");
+  await expect(page.getByRole("alert", { name: "넣지 못한 번호" })).toContainText("XPG1-U-009 — 없는 배합번호예요.");
+  await expect(page.getByRole("status", { name: "빈 칸 경고" })).toContainText("배합이 빈 칸이 3개 있어요");
 
   await page.getByLabel("넣을 칸").selectOption({ label: "하도" });
   await page.getByLabel("배합표(숫자만 입력할 때)").selectOption({ label: "하도" });
@@ -75,7 +78,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
   const form2 = page.getByRole("form", { name: "새 실험" });
   await form2.getByRole("combobox", { name: "프로젝트", exact: true }).selectOption({ label: "XPG1 · 실험 시험" });
   await form2.getByLabel("실험일").fill("2026-04-01");
-  await form2.getByRole("combobox", { name: "이전 실험에서 불러오기(선택)" }).fill("T260401");
+  await form2.getByRole("combobox", { name: "이전 실험에서 불러오기" }).fill("T260401");
   await page.getByRole("option", { name: /T260401/ }).click();
   await form2.getByRole("button", { name: "만들기" }).click();
 
@@ -83,7 +86,7 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
   await expect(page.getByLabel("목적")).toHaveValue("도막 접착력 확인");
   await expect(page.getByLabel("칸 1 이름")).toHaveValue("상도");
   await expect(page.getByLabel("칸 2 이름")).toHaveValue("하도");
-  await expect(page.getByText("행이 없습니다")).toBeVisible();
+  await expect(page.getByText("행이 없어요")).toBeVisible();
 });
 
 // T30 / AT-110: 초안은 작성자만, 제출 뒤 전원 열람(작성자만 수정), 키보드만으로 집어 놓기, 초안 폐기
@@ -98,15 +101,15 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await openScreen(other, "실험·원료");
   await expect(other.getByRole("table", { name: "실험 목록" })).not.toContainText(exp.code);
   await other.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
-  await expect(other.getByText("찾을 수 없습니다")).toBeVisible();
+  await expect(other.getByText("찾을 수 없어요")).toBeVisible();
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
+  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
 
   await other.reload();
-  await expect(other.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
+  await expect(other.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
   await expect(other.getByLabel("목적")).toHaveAttribute("readonly", "");
   await expect(other.getByRole("button", { name: "넣기" })).toHaveCount(0);
   await expect(other.getByRole("button", { name: /^제출/ })).toHaveCount(0);
@@ -126,7 +129,7 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await page.keyboard.press("Space");
   await page.getByRole("button", { name: "상도 칸에 놓기" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status", { name: "배합 넣기 결과" })).toHaveText("2개를 상도 칸에 넣었습니다.");
+  await expect(page.getByRole("status", { name: "배합 넣기 결과" })).toHaveText("2개를 상도 칸에 넣었어요.");
   await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toBeVisible();
 
   await list.focus();

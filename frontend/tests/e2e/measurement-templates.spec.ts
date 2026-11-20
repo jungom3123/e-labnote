@@ -17,7 +17,7 @@ test("측정 항목·측정 템플릿을 만들고 버전을 쌓은 뒤 사용 �
 
   await name.fill(" 점 도 ");
   await panel.getByLabel("단위", { exact: true }).fill(" cp ");
-  await expect(panel.getByRole("status")).toContainText("같은 이름과 단위의 항목이 이미 있습니다: 점도 (cP)");
+  await expect(panel.getByRole("status")).toContainText("같은 이름과 단위의 항목이 이미 있어요: 점도 (cP)");
   await expect(panel.getByRole("button", { name: "측정 항목 추가" })).toBeDisabled();
 
   // 단위가 다르면 다른 항목이다(O-26)

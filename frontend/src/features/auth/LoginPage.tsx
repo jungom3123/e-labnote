@@ -18,7 +18,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
     try {
       onLogin(await login(String(form.get("login_name")), String(form.get("password")), form.get("review_only") === "on"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.");
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없어요.");
     } finally {
       setBusy(false);
     }
@@ -36,7 +36,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
       await api.post("/auth/password-reset/request", { login_name: String(form.get("login_name")) });
       setSent(true);
     } catch (err) {
-      if (!(err instanceof ApiError)) setError("서버에 연결할 수 없습니다.");
+      if (!(err instanceof ApiError)) setError("서버에 연결할 수 없어요.");
       else if (err.status === 429) setError(err.message);
       else setSent(true);
     } finally {
@@ -58,7 +58,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
           로그인 아이디
           <input name="login_name" autoComplete="username" required className="wide" />
         </label>
-        {sent && <p role="status">요청을 보냈습니다. 관리자가 재설정 링크를 전달할 때까지 기다리세요.</p>}
+        {sent && <p role="status">요청을 보냈어요. 관리자가 재설정 링크를 전달할 때까지 기다리세요.</p>}
         {error && <p role="alert">{error}</p>}
         <LoadingButton type="submit" className="primary" busy={busy}>재설정 요청</LoadingButton>
         <button type="button" onClick={() => switchView(false)}>로그인으로 돌아가기</button>

@@ -50,13 +50,13 @@ def test_unknown_id_rejected(make_user):
 
 def test_duplicates_rejected(make_user):
     a = make_user("a")
-    assert rejected(a, {"order": ["daily", "daily"], "hidden": []}) == {"order": "같은 화면이 두 번 있습니다: daily"}
-    assert rejected(a, {"order": [], "hidden": ["search", "search"]}) == {"hidden": "같은 화면이 두 번 있습니다: search"}
+    assert rejected(a, {"order": ["daily", "daily"], "hidden": []}) == {"order": "같은 화면이 두 번 있어요: daily"}
+    assert rejected(a, {"order": [], "hidden": ["search", "search"]}) == {"hidden": "같은 화면이 두 번 있어요: search"}
 
 
 def test_non_list_and_extra_keys_rejected(make_user):
     a = make_user("a")
-    assert rejected(a, {"order": "daily", "hidden": []}) == {"order": "화면 ID 목록이어야 합니다."}
+    assert rejected(a, {"order": "daily", "hidden": []}) == {"order": "화면 ID 목록이어야 해요."}
     assert rejected(a, {"order": [], "hidden": [], "foo": 1}) == {"body": "알 수 없는 항목: foo"}
     assert "order" in rejected(a, {})
     assert "hidden" in rejected(a, {})

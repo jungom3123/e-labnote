@@ -31,7 +31,7 @@ test("내 보고서의 새 보고서 버튼은 목록이 짧아도 화면 오른
 
   // 목록 길이는 다른 시험이 만든 보고서 수에 달렸다: 없는 이름으로 걸러 목록을 비운다
   await page.getByPlaceholder("제목·번호·본문").fill("없는-보고서-zzqx");
-  await expect(page.getByText("조건에 맞는 보고서가 없습니다.")).toBeVisible();
+  await expect(page.getByText("조건에 맞는 보고서가 없어요.")).toBeVisible();
   await expectCorner(fab, { x: 0, y: 0, width: 1280, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(1);
   await page.getByPlaceholder("제목·번호·본문").fill("");
@@ -96,7 +96,7 @@ test("좌우 분할에서는 자기 칸의 오른쪽 아래에 머문다", async
 
   // 목록을 비워 짧게 만들면 칸이 2px라도 스크롤하지 않는다(칸 너비 767px 이하 공식)
   await right.getByPlaceholder("제목·번호·본문").fill("없는-보고서-zzqx");
-  await expect(right.getByText("조건에 맞는 보고서가 없습니다.")).toBeVisible();
+  await expect(right.getByText("조건에 맞는 보고서가 없어요.")).toBeVisible();
   expect(await right.evaluate((el) => { const p = el.closest(".pane") as HTMLElement; return p.scrollHeight - p.clientHeight; })).toBeLessThanOrEqual(0);
 
   const pane = (await right.boundingBox())!;

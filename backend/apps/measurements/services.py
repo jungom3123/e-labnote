@@ -27,7 +27,7 @@ def _item_view(i: MeasurementItem) -> dict:
 
 
 def _dup_error(existing: MeasurementItem):
-    return ValidationFailedError(fields={"name": f"같은 이름과 단위의 항목이 이미 있습니다: {existing.name} ({existing.unit or '단위 없음'})"})
+    return ValidationFailedError(fields={"name": f"같은 이름과 단위의 항목이 이미 있어요: {existing.name} ({existing.unit or '단위 없음'})"})
 
 
 def _item_key(name, unit) -> str:
@@ -42,7 +42,7 @@ def _item_key(name, unit) -> str:
 def _check_unit(kind, raw) -> str:
     unit = text(raw, "unit", required=False, max_len=30)
     if kind == "NUMBER" and not unit:
-        raise ValidationFailedError(fields={"unit": "숫자 항목에는 단위가 필요합니다."})
+        raise ValidationFailedError(fields={"unit": "숫자 항목에는 단위가 필요해요."})
     return unit
 
 
@@ -50,7 +50,7 @@ def _check_grades(kind, raw) -> list:
     raw = [] if raw is None else raw
     if kind != "GRADE":
         if raw:
-            raise ValidationFailedError(fields={"grade_options": "숫자 항목에는 등급 선택지를 넣지 않습니다." if kind == "NUMBER" else "글자 항목에는 등급 선택지를 넣지 않습니다."})
+            raise ValidationFailedError(fields={"grade_options": "숫자 항목에는 등급 선택지를 넣지 않아요." if kind == "NUMBER" else "글자 항목에는 등급 선택지를 넣지 않아요."})
         return []
     good = (isinstance(raw, list) and len(raw) >= 2 and all(isinstance(g, str) and 1 <= len(g.strip()) <= 50 for g in raw)
             and len({g.strip() for g in raw}) == len(raw))
@@ -75,7 +75,7 @@ def create_item(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
     name = text(data.get("name"), "name", max_len=200)
     kind = data.get("kind")
     if kind not in KINDS:
-        raise ValidationFailedError(fields={"kind": "NUMBER, GRADE 또는 TEXT여야 합니다."})
+        raise ValidationFailedError(fields={"kind": "NUMBER, GRADE 또는 TEXT여야 해요."})
     unit, grades = _check_unit(kind, data.get("unit")), _check_grades(kind, data.get("grade_options"))
     key = _item_key(name, unit)
 
@@ -99,9 +99,9 @@ def update_item(actor: ActorContext, item_id, data: dict, meta: CommandMeta) -> 
     item = _get(MeasurementItem, item_id, "item_id")
     authorize(actor, "measurements.manage", SYSTEM, owner_id=item.created_by_id)
     if "kind" in data:
-        raise ValidationFailedError(fields={"kind": "종류는 바꿀 수 없습니다."})
+        raise ValidationFailedError(fields={"kind": "종류는 바꿀 수 없어요."})
     if not data or set(data) - {"name", "unit", "grade_options", "active"}:
-        raise ValidationFailedError(fields={"body": "바꿀 필드가 없습니다."})
+        raise ValidationFailedError(fields={"body": "바꿀 필드가 없어요."})
     patch = {}
     if "name" in data:
         patch["name"] = text(data["name"], "name", max_len=200)
@@ -115,7 +115,7 @@ def update_item(actor: ActorContext, item_id, data: dict, meta: CommandMeta) -> 
         patch["grade_options"] = _check_grades(item.kind, data["grade_options"])
     if "active" in data:
         if not isinstance(data["active"], bool):
-            raise ValidationFailedError(fields={"active": "true 또는 false여야 합니다."})
+            raise ValidationFailedError(fields={"active": "true 또는 false여야 해요."})
         patch["active"] = data["active"]
 
     def apply():
@@ -150,7 +150,7 @@ def create_template(actor: ActorContext, data: dict, meta: CommandMeta) -> UUID:
 
 
 def _validate_item_ids(raw) -> list:
-    bad = ValidationFailedError(fields={"item_ids": "존재하지 않는 항목이 있습니다."})
+    bad = ValidationFailedError(fields={"item_ids": "존재하지 않는 항목이 있어요."})
     if not isinstance(raw, list) or not raw:
         raise ValidationFailedError(fields={"item_ids": "항목을 하나 이상 고르세요."})
     ids = []
@@ -160,12 +160,12 @@ def _validate_item_ids(raw) -> list:
         except ValueError:
             raise bad
     if len(set(ids)) != len(ids):
-        raise ValidationFailedError(fields={"item_ids": "같은 항목이 두 번 들어 있습니다."})
+        raise ValidationFailedError(fields={"item_ids": "같은 항목이 두 번 들어 있어요."})
     found = list(MeasurementItem.objects.filter(id__in=ids))
     if len(found) != len(ids):
         raise bad
     if not all(i.active for i in found):
-        raise ValidationFailedError(fields={"item_ids": "사용 중지된 항목은 넣을 수 없습니다."})
+        raise ValidationFailedError(fields={"item_ids": "사용 중지된 항목은 넣을 수 없어요."})
     return ids
 
 
@@ -177,7 +177,7 @@ def create_template_version(actor: ActorContext, template_id, data: dict, meta: 
     def apply():
         locked = MeasurementTemplate.objects.select_for_update().get(id=t.id)
         if not locked.active:
-            raise StateConflictError("사용 중지된 측정 템플릿입니다.")
+            raise StateConflictError("사용 중지된 측정 템플릿이에요.")
         no = (locked.versions.order_by("-version_no").values_list("version_no", flat=True).first() or 0) + 1
         v = MeasurementTemplateVersion.objects.create(template=locked, version_no=no, item_ids=ids, created_by_id=actor.user_id)
         append_event(actor, "measurement_template.version_created", ResourceRef("measurement_template_version", v.id), meta)

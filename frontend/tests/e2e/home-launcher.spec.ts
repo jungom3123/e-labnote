@@ -33,12 +33,12 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   const write = phoneGrid.getByRole("link", { name: "내 보고서", exact: true });
   await expect(write).toHaveAttribute("aria-disabled", "true");
   await write.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
-  await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.")).toBeVisible();
+  await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면이에요.")).toBeVisible();
   await expect(phone).toHaveURL(/\/(#\/)?$/);
   await expect(phone.getByRole("button", { name: "화면 설정" })).toHaveCount(0);
 
   await phone.goto("/#/daily");
-  await expect(phone.getByText("이 화면은 검토 전용 모드에서 열 수 없습니다.")).toBeVisible();
+  await expect(phone.getByText("이 화면은 검토 전용 모드에서 열 수 없어요.")).toBeVisible();
   // 검토 전용 안내는 머리줄 안에 있어 사이드바 높이 계산(--header-h)에 들어간다
   await expect(phone.locator(".app-header").getByRole("status", { name: "세션 모드" })).toBeVisible();
 });
@@ -47,7 +47,7 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
 test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내가 잠깐 뜬다", async ({ page }) => {
   await loginAs(page, E2E_MEMBER); // 관리 권한이 없는 사용자
   const grid = page.getByRole("navigation", { name: "모든 화면" });
-  const toast = page.getByText("접근 권한이 없는 화면입니다.");
+  const toast = page.getByText("접근 권한이 없는 화면이에요.");
 
   await expect(grid.getByRole("link")).toHaveCount(12);
   const admin = grid.getByRole("link", { name: "사용자·권한" });
@@ -85,8 +85,8 @@ test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다
   await phone.route("**/api/v1/me/capabilities", (r) => r.fulfill(noGrants));
   await loginAs(phone, E2E_MEMBER);
   const grid = phone.getByRole("navigation", { name: "모든 화면" });
-  const mode = phone.getByText("검토 전용 모드에서는 열 수 없는 화면입니다.");
-  const denied = phone.getByText("접근 권한이 없는 화면입니다.");
+  const mode = phone.getByText("검토 전용 모드에서는 열 수 없는 화면이에요.");
+  const denied = phone.getByText("접근 권한이 없는 화면이에요.");
 
   await expect(grid.getByRole("link", { name: "검토하기" })).toHaveAttribute("aria-disabled", "true");
   await grid.getByRole("link", { name: "내 보고서", exact: true }).click({ force: true });
@@ -115,7 +115,7 @@ test("흐린 타일 안내는 권한 다시 읽기가 느려도 바로 뜬다", 
 
   await expect(analytics).toHaveAttribute("aria-disabled", "true");
   await analytics.click({ force: true });
-  await expect(page.getByText("접근 권한이 없는 화면입니다.")).toBeVisible({ timeout: 1000 });
+  await expect(page.getByText("접근 권한이 없는 화면이에요.")).toBeVisible({ timeout: 1000 });
 });
 
 test("권한을 못 읽으면 권한이 필요한 아이콘을 흐리게 보인다", async ({ page }) => {
@@ -138,7 +138,7 @@ test("흐린 아이콘을 누르면 권한을 다시 읽고 이제 쓸 수 있�
   await page.unroute("**/api/v1/me/capabilities");
   await analytics.click({ force: true });
   await expect(page).toHaveURL(/#\/operations$/);
-  await expect(page.getByText("접근 권한이 없는 화면입니다.")).toHaveCount(0);
+  await expect(page.getByText("접근 권한이 없는 화면이에요.")).toHaveCount(0);
 });
 
 // AT-085: 최근 알림 5건, 안 읽은 항목 굵게, 누르면 대상 개정본으로.
@@ -179,7 +179,7 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
 
   await member.route("**/api/v1/notifications", (r) => r.fulfill({ status: 500, json: { error: { code: "X", message: "x" } } }));
   await member.goto("/#/");
-  await expect(panel.getByRole("alert")).toHaveText("알림을 불러오지 못했습니다.");
+  await expect(panel.getByRole("alert")).toHaveText("알림을 불러오지 못했어요.");
   await member.unroute("**/api/v1/notifications");
   await panel.getByRole("button", { name: "다시 시도" }).click();
   await expect(panel.getByRole("alert")).toHaveCount(0);
@@ -266,7 +266,7 @@ test("상단 줄 아이콘 버튼은 이름·44px·툴팁을 갖는다", async (
 
   const home = page.getByRole("link", { name: "홈", exact: true });
   const all = page.getByRole("button", { name: "모든 화면" });
-  const bell = page.getByRole("link", { name: "알림", exact: true });
+  const bell = page.getByRole("button", { name: "알림", exact: true });
 
   for (const target of [home, all, bell]) {
     const box = (await target.boundingBox())!;
@@ -285,17 +285,18 @@ test("상단 줄 아이콘 버튼은 이름·44px·툴팁을 갖는다", async (
   const title = (await page.locator(".app-header .screen-title").boundingBox())!;
   expect((await bell.boundingBox())!.x).toBeGreaterThan(title.x + 200);
 
-  await expect(bell).not.toHaveAttribute("aria-current", "page");
+  // 알림 아이콘은 화면을 옮기지 않고 알림 팝오버를 연다(A-148)
+  await expect(bell).toHaveAttribute("aria-expanded", "false");
   await bell.click();
-  await expect(page).toHaveURL(/#\/notifications$/);
-  await expect(bell).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/#\/search$/);
+  await expect(bell).toHaveAttribute("aria-expanded", "true");
 });
 
 test("상단 줄 종에 안 읽은 알림 수가 보이고 설명으로 읽힌다", async ({ page }) => {
   await page.route("**/api/v1/notifications/summary", (r) => r.fulfill({ json: { data: { unread: 3, show_badge: true } } }));
   await loginAs(page, E2E_USER);
   await page.goto("/#/search");
-  const bell = page.getByRole("link", { name: "알림", exact: true });
+  const bell = page.getByRole("button", { name: "알림", exact: true });
   await expect(bell.getByLabel("안 읽은 알림 3건")).toBeVisible();
   await expect(bell).toHaveAccessibleDescription(/안 읽은 알림 3건/);
 
@@ -441,7 +442,7 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
     await page.mouse.up();
     await expect(tiles(edit)).toHaveText(["측정 결과", ...LABELS.filter((l) => l !== "측정 결과")]);
-    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 1번째로 옮겼습니다");
+    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 1번째로 옮겼어요");
     // 끌기가 끝난 뒤에 생기는 클릭이 타일을 집지 않는다
     await expect(edit.getByRole("button", { name: "측정 결과" })).toHaveAttribute("aria-pressed", "false");
 
@@ -468,7 +469,7 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
 
     await edit.getByRole("button", { name: "완료" }).click();
     expect((await put).postDataJSON().hidden).toEqual([]);
-    await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했습니다." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했어요." })).toBeVisible();
     await expect(edit).toHaveCount(0);
     await expect(page.getByRole("button", { name: "화면 설정" })).toBeFocused();
 
@@ -510,7 +511,7 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "true");
     await pick("보고서 찾기").click();
     await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
-    await expect(edit.getByRole("status")).toHaveText("변경 이력을(를) 2번째로 옮겼습니다");
+    await expect(edit.getByRole("status")).toHaveText("변경 이력을(를) 2번째로 옮겼어요");
     await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "false");
 
     // 키보드: Space로 집고 화살표로 옮기고 Space로 놓는다
@@ -518,7 +519,7 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     await page.keyboard.press("Space");
     await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("ArrowLeft");
-    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 9번째로 옮겼습니다");
+    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 9번째로 옮겼어요");
     await expect(pick("측정 결과")).toBeFocused();
     await page.keyboard.press("Space");
     await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "false");
@@ -621,7 +622,7 @@ test("편집 모드에서 흐린 타일을 누르면 안내 없이 집는다", a
   await expect(admin).toHaveClass(/dimmed/);
   await admin.click();
   await expect(admin).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("접근 권한이 없는 화면입니다.")).toHaveCount(0);
+  await expect(page.getByText("접근 권한이 없는 화면이에요.")).toHaveCount(0);
   await edit.getByRole("button", { name: "취소" }).click();
   await expect(edit).toHaveCount(0);
 });
@@ -679,7 +680,7 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     await expect(grid.getByLabel("안 읽은 알림 3건")).toBeVisible(); // 끄기 전에는 배지가 있다
     await badge.uncheck();
     await dialog.getByRole("button", { name: "설정 저장" }).click();
-    await expect(dialog.getByRole("status").filter({ hasText: "알림 설정을 저장했습니다." })).toBeVisible();
+    await expect(dialog.getByRole("status").filter({ hasText: "알림 설정을 저장했어요." })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(open).toBeFocused();
@@ -688,7 +689,7 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     await page.getByRole("button", { name: "설정", exact: true }).click();
     await expect(page.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" })).not.toBeChecked();
     await expect(page.getByRole("button", { name: "설정 저장" })).toHaveClass(/primary/);
-    await expect(page.getByRole("link", { name: "알림", exact: true }).getByLabel(/안 읽은 알림/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "알림", exact: true }).getByLabel(/안 읽은 알림/)).toHaveCount(0);
   } finally {
     // 공유 시험 계정의 배치·알림 설정을 되돌린다
     await restoreDefaults(page);
@@ -714,7 +715,7 @@ test("편집 모드는 모르는 ID를 건너뛰고 저장한다", async ({ page
 
     await expect(tiles(edit)).toHaveCount(12);
     await edit.getByRole("button", { name: "완료" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했습니다." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했어요." })).toBeVisible();
   } finally {
     await restoreDefaults(page);
   }
@@ -722,7 +723,7 @@ test("편집 모드는 모르는 ID를 건너뛰고 저장한다", async ({ page
 
 test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순서를 유지한다", async ({ page }) => {
   await page.route("**/api/v1/me/home-layout", (r) => r.request().method() === "PUT"
-    ? r.fulfill({ status: 422, json: { error: { code: "VALIDATION_FAILED", message: "홈 배치가 올바르지 않습니다.", fields: { order: "알 수 없는 화면 xyz" } } } })
+    ? r.fulfill({ status: 422, json: { error: { code: "VALIDATION_FAILED", message: "홈 배치가 올바르지 않아요.", fields: { order: "알 수 없는 화면 xyz" } } } })
     : r.continue());
   await loginAs(page, E2E_USER);
 
@@ -731,7 +732,7 @@ test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순�
   await edit.getByRole("button", { name: "프로젝트" }).click();
   await edit.getByRole("button", { name: "내 보고서", exact: true }).click();
   await edit.getByRole("button", { name: "완료" }).click();
-  await expect(edit.getByRole("alert")).toHaveText("홈 배치가 올바르지 않습니다. 알 수 없는 화면 xyz");
+  await expect(edit.getByRole("alert")).toHaveText("홈 배치가 올바르지 않아요. 알 수 없는 화면 xyz");
   await expect(edit.getByRole("button", { name: "완료" })).toBeFocused();
   await expect(tiles(edit).first()).toHaveText("프로젝트");
 
@@ -739,7 +740,7 @@ test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순�
   await page.unroute("**/api/v1/me/home-layout");
   await page.route("**/api/v1/me/home-layout", (r) => r.request().method() === "PUT" ? r.abort() : r.continue());
   await edit.getByRole("button", { name: "완료" }).click();
-  await expect(page.getByRole("alert")).toContainText("서버에 연결하지 못했습니다."); // 네트워크 실패는 배너(T39)
+  await expect(page.getByRole("alert")).toContainText("서버에 연결하지 못했어요."); // 네트워크 실패는 배너(T39)
   await expect(edit.getByRole("button", { name: "완료" })).toBeFocused(); // 입력칸 오류가 없어도 포커스는 [완료]로
   await expect(edit).toBeVisible();
 });
@@ -749,7 +750,7 @@ test("layout load failure", async ({ page }) => {
   await page.route("**/api/v1/me/home-layout", (r) => r.abort());
   await loginAs(page, E2E_USER);
 
-  await expect(page.getByText("화면 설정을 불러오지 못해 기본 배치로 보여 줍니다.")).toBeVisible();
+  await expect(page.getByText("화면 설정을 불러오지 못해 기본 배치로 보여 줘요.")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link")).toHaveCount(12);
   await page.getByRole("button", { name: "화면 설정" }).click();
   await expect(page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 순서 변경" })).toBeDisabled();

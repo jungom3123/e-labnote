@@ -65,7 +65,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
         <ItemPicker taken={rt.columns.map((c) => c.item_id)} onCreated={() => undefined}
           onPick={(i) => { setAdding(false); onColumns((cur) => ({ template_version_id: cur.template?.version_id ?? null, extra_item_ids: [...new Set([...extraOf(cur), i.id])] })); }} />
       )}
-      {exp.runs.length === 0 ? <p>배합을 넣으면 행(No.)이 생깁니다.</p> : rt.columns.length === 0 ? <p>측정 템플릿을 고르거나 열을 추가하세요.</p> : (
+      {exp.runs.length === 0 ? <p>배합을 넣으면 행(No.)이 생겨요.</p> : rt.columns.length === 0 ? <p>측정 템플릿을 고르거나 열을 추가하세요.</p> : (
         <div className="scroll-x">
           <table aria-label="결과 표">
             <thead>
