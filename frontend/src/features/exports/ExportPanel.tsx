@@ -63,8 +63,8 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
 
   return (
     <>
-      <IconButton label="내보내기" icon={<LauncherIcon id="download" />} popup="dialog" onClick={() => { setHistory(false); dialog.current?.showModal(); }} />
-      <dialog ref={dialog} className="modal" aria-label="내보내기" onClose={() => { run.current += 1; }} onMouseDown={(e) => { downOnBackdrop.current = e.target === dialog.current; }} onClick={(e) => { if (downOnBackdrop.current && e.target === dialog.current) dialog.current?.close(); }}>
+      <IconButton label="내려받기" icon={<LauncherIcon id="download" />} popup="dialog" onClick={() => { setHistory(false); dialog.current?.showModal(); }} />
+      <dialog ref={dialog} className="modal" aria-label="내려받기" onClose={() => { run.current += 1; }} onMouseDown={(e) => { downOnBackdrop.current = e.target === dialog.current; }} onClick={(e) => { if (downOnBackdrop.current && e.target === dialog.current) dialog.current?.close(); }}>
         <div className="modal-body">
           <label><input type="checkbox" autoFocus checked={history} onChange={(e) => setHistory(e.target.checked)} /> 모든 개정본을 함께</label>
         </div>

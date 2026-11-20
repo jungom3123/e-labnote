@@ -137,3 +137,71 @@ def test_lost_access_hides_system_target_id(make_user):
     PermissionGrant.objects.filter(user=ex).delete()
     item = next(n for n in list_notifications(actor_for(ex)) if n["kind"] == "PASSWORD_RESET_REQUESTED")
     assert item["accessible"] is False and item["target_id"] is None and item["subject"] is None
+
+
+# ---- T46-a / AT-185: 완료된 알림 정리(A-139, D-56) ----
+
+def test_list_item_carries_screen_fields(world):
+    submit(world, complete_draft(world))
+    n = items(world.reviewer)[0]
+    assert {"id", "kind", "created_at", "read", "accessible", "target_type", "target_id", "note_id", "title",
+            "display_number", "revision_no", "state", "group"} <= set(n)
+    assert "T" in n["created_at"] and n["target_type"] == "note_revision" and n["target_id"] and n["note_id"] and n["title"]
+
+
+def test_clear_read_hides_only_read_own_items(world):
+    from apps.notifications.services import clear_read, mark_read_many, unread_summary
+
+    a, b = complete_draft(world), complete_draft(world)
+    submit(world, a)
+    submit(world, b)
+    rv = actor_for(world.reviewer)
+    mark_read_many(rv, [items(world.reviewer)[0]["id"]])
+    other = len(items(world.writer))
+    assert clear_read(rv) == 1
+    left = items(world.reviewer)
+    assert len(left) == 1 and left[0]["read"] is False
+    assert unread_summary(rv)["unread"] == 1
+    assert clear_read(rv) == 0  # 다시 불러도 안전
+    assert len(items(world.writer)) == other  # 남의 알림은 그대로
+
+
+def test_clear_read_respects_auto_read_processed(world):
+    from apps.notifications.services import clear_read, set_preferences
+
+    v = complete_draft(world)
+    first = submit(world, v)
+    decide(world, open_review(first.id).id, first.id, decision="RETURN", reason="보완")
+    rv = actor_for(world.reviewer)
+    set_preferences(rv, {"auto_read_processed": False}, meta())
+    assert clear_read(rv) == 0 and len(items(world.reviewer)) == 1
+    set_preferences(rv, {"auto_read_processed": True}, meta())
+    assert clear_read(rv) == 1 and items(world.reviewer) == []
+
+
+def test_cleared_backup_notice_is_not_recreated_same_day(api, make_user):
+    from apps.notifications.models import Notification
+    from apps.notifications.services import clear_read, mark_read_many
+    from apps.operations.services import notify_backup_due
+
+    admin, _ = system_world(make_user, api)
+    ad = actor_for(admin)
+    mark_read_many(ad, None)
+    clear_read(ad)
+    notify_backup_due()
+    assert not [n for n in items(admin) if n["kind"] == "BACKUP_DUE"]
+    assert Notification.objects.get(recipient=admin, kind="BACKUP_DUE").cleared_at is not None
+
+
+def test_clear_endpoint(world):
+    from tests.security.test_mobile_mode import IPHONE, mobile_login
+
+    submit(world, complete_draft(world))
+    r, _ = mobile_login("reviewer", ua=IPHONE)  # 검토 전용 세션에서도 허용
+    r.post("/api/v1/notifications/read", {})
+    res = r.post("/api/v1/notifications/clear", {})
+    assert res.status_code == 200 and res.json()["data"] == {"cleared": 1}
+    assert r.post("/api/v1/notifications/clear", {}).json()["data"] == {"cleared": 0}
+    assert r.get("/api/v1/notifications").json()["data"] == []
+    assert r.get("/api/v1/notifications/summary").json()["data"]["unread"] == 0
+    assert r.get("/api/v1/notifications/clear").status_code == 405

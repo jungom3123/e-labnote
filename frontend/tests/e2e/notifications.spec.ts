@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
-// AT-081 (A-33): 알림 설정 — 배지, 보기 방식, 검토 요청은 끌 수 없음.
-test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 요청 알림은 끌 수 없다", async ({ browser }) => {
+// AT-081 (A-33): 알림 설정 — 배지, 검토 요청은 끌 수 없음. 보기 방식은 없다(A-138).
+test("알림 설정으로 메뉴 배지를 바꾸고, 검토 요청 알림은 끌 수 없다", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
   await loginAs(writer, E2E_USER);
   const m = (await apiCall(writer, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
@@ -28,21 +28,21 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
 
   // 취소하면 바꾼 값이 남지 않고, 닫히면 설정 버튼으로 포커스가 돌아온다
   await gear.click();
-  const before = await dialog.getByLabel("보기 방식").inputValue();
-
-  await dialog.getByLabel("보기 방식").selectOption(before === "TIME" ? "NOTE" : "TIME");
+  await expect(dialog.getByLabel("보기 방식")).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" }).uncheck();
   await dialog.getByRole("button", { name: "취소" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(gear).toBeFocused();
   await gear.click();
-  await expect(dialog.getByLabel("보기 방식")).toHaveValue(before);
+  await expect(dialog.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" })).toBeChecked();
 
-  await expect(member.getByRole("checkbox", { name: "검토 요청 알림(끌 수 없음)" })).toBeDisabled();
-  await member.getByLabel("보기 방식").selectOption("TIME");
+  await expect(member.getByRole("checkbox", { name: "검토 요청(끌 수 없음)" })).toBeDisabled();
+  await expect(member.getByRole("checkbox", { name: "승인", exact: true })).toBeVisible();
+  await expect(member.getByRole("checkbox", { name: "반려", exact: true })).toBeVisible();
   await member.getByRole("checkbox", { name: "메뉴에 안 읽은 알림 수 표시" }).uncheck();
   await member.getByRole("button", { name: "설정 저장" }).click();
   await expect(member.getByText("알림 설정을 저장했습니다.")).toBeVisible();
-  await expect(member.getByRole("region", { name: "시간순 알림" })).toContainText(`${c.draft.display_number} · 검토 요청`);
+  await expect(member.getByRole("region", { name: "보고서", exact: true })).toContainText(`검토 요청 · ${c.draft.display_number}`);
 
   await openScreen(member, "보고서 찾기"); // 다른 화면으로 가면 배지를 다시 읽는다
   await expect(member.getByRole("link", { name: "알림", exact: true })).toBeVisible();
@@ -52,22 +52,15 @@ test("알림 설정으로 메뉴 배지와 보기 방식을 바꾸고, 검토 �
   expect(muted.status).toBe(422);
 });
 
-test("알림이 0건이고 시간순이어도 화면이 그려진다", async ({ browser }) => {
+test("알림이 0건이어도 화면이 그려진다", async ({ browser }) => {
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
-  const prefs = (await apiCall(member, "GET", "/notifications/preferences")).json.data;
-  const set = await apiCall(member, "PUT", "/notifications/preferences", { ...prefs, grouping: "TIME" });
-  expect(set.status).toBe(200);
 
-  try {
-    await member.route(/\/api\/v1\/notifications(\?.*)?$/, (r) => r.request().method() === "GET" ? r.fulfill({ json: { data: [] } }) : r.continue());
-    await openScreen(member, "알림");
-    await expect(member.getByRole("button", { name: "설정", exact: true })).toBeVisible(); // 설정(시간순)을 읽은 뒤에 그려진 상태를 본다
-    await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
-    await expect(member.getByText("알림이 없습니다.")).toBeVisible();
-  } finally {
-    await apiCall(member, "PUT", "/notifications/preferences", { ...prefs, grouping: prefs.grouping });
-  }
+  await member.route(/\/api\/v1\/notifications(\?.*)?$/, (r) => r.request().method() === "GET" ? r.fulfill({ json: { data: [] } }) : r.continue());
+  await openScreen(member, "알림");
+  await expect(member.getByRole("button", { name: "설정", exact: true })).toBeVisible(); // 설정을 읽은 뒤에 그려진 상태를 본다
+  await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
+  await expect(member.getByText("알림이 없습니다.")).toBeVisible();
 });
 
 test("암호 재설정 요청 알림에서 바로 링크를 발급한다", async ({ browser }) => {
@@ -109,10 +102,10 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   const member = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await loginAs(member, E2E_MEMBER);
 
-  // 앞선 시험이 바꿔 둔 설정(시간순·배지 끔)을 기본으로 되돌린다
+  // 앞선 시험이 바꿔 둔 설정(배지 끔)을 기본으로 되돌린다
   const prefs = (await apiCall(member, "GET", "/notifications/preferences")).json.data;
 
-  await apiCall(member, "PUT", "/notifications/preferences", { ...prefs, grouping: "NOTE", show_unread_badge: true, auto_read_processed: false });
+  await apiCall(member, "PUT", "/notifications/preferences", { ...prefs, show_unread_badge: true, auto_read_processed: false });
   await openScreen(member, "알림");
 
   const headBadge = member.locator("main.page .page-head").getByLabel(/안 읽은 알림 \d+건/);
@@ -131,35 +124,85 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   await expect(member.getByText("안내", { exact: true })).toHaveCount(0);
   expect(await member.locator("main.page section ul").first().evaluate((e) => getComputedStyle(e).listStyleType)).toBe("none");
 
-  // 이 묶음 읽음: 묶음 제목과 같은 줄, 제목보다 오른쪽
-  const group = member.getByRole("region", { name: /알림$/ }).first();
-  const box = async (l: ReturnType<typeof group.locator>) => (await l.boundingBox())!;
-  const h = await box(group.getByRole("heading", { level: 2 }));
-  const b = await box(group.getByRole("button", { name: "이 묶음 읽음" }));
+  // AT-183: 보고서 구역의 h2는 `보고서` 하나, 줄 글에 종류·번호·제목·버전, 시각 형식
+  const group = member.getByRole("region", { name: "보고서", exact: true });
+  const itemA = group.getByRole("listitem").filter({ hasText: "알림 화면 A" });
+
+  await expect(group.getByRole("heading", { level: 2 })).toHaveText("보고서");
+  await expect(itemA).toContainText(/검토 요청 · .+ · 알림 화면 A · v1/);
+  await expect(itemA.locator("time")).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  expect(await itemA.locator("time").getAttribute("datetime")).toBeTruthy();
+
+  // 이 묶음 읽음: 구역 제목과 같은 줄, 제목보다 오른쪽
+  const h = (await group.getByRole("heading", { level: 2 }).boundingBox())!;
+  const b = (await group.getByRole("button", { name: "이 묶음 읽음" }).boundingBox())!;
 
   expect(b.y < h.y + h.height && h.y < b.y + b.height).toBe(true);
   expect(b.x).toBeGreaterThan(h.x + h.width);
 
-  // 항목 체크 → 체크됨·비활성·취소선, 두 배지가 같이 1 줄어든다
-  const item = group.getByRole("listitem").first();
-  const check = item.getByRole("checkbox");
+  // AT-184: 바로가기 아이콘 — 주소, 이름 = 툴팁, 누르면 안 읽은 수는 그대로
+  const open = itemA.getByRole("link", { name: "보고서로 이동" });
+
+  await expect(open).toHaveAttribute("href", /^#\/notes\/[^/]+\/revisions\/[^/]+$/);
+  await open.hover();
+  await expect(open.getByRole("tooltip")).toHaveText("보고서로 이동");
+  expect(await open.locator("svg").innerHTML()).toContain("M14 4h6v6");
+  await open.click();
+  await expect(member.getByRole("heading", { name: "알림 보기" })).toHaveCount(0);
+  await openScreen(member, "알림");
+  await expect(headBadge).toHaveText(new RegExp(`^\\s*${before}$`));
+
+  // 접근할 수 없는 알림에는 바로가기가 없다
+  const NOTIFICATIONS = /\/api\/v1\/notifications(\?.*)?$/;
+
+  await member.route(NOTIFICATIONS, async (r) => {
+    if (r.request().method() !== "GET") return r.continue();
+    const data = (await (await r.fetch()).json()).data.map((n: object) => ({ ...n, accessible: false, note_id: null, target_id: null, title: null, display_number: null, revision_no: null }));
+
+    await r.fulfill({ json: { data } });
+  });
+  await member.reload();
+  await expect(member.getByRole("checkbox").first()).toBeVisible();
+  await expect(member.getByRole("link", { name: /로 이동$/ })).toHaveCount(0);
+  await member.unroute(NOTIFICATIONS);
+  await member.reload();
+
+  // 항목 체크 → 완료 구역으로 옮겨 체크됨·비활성·취소선, 두 배지가 같이 1 줄어든다
+  const check = member.getByRole("region", { name: "보고서", exact: true }).getByRole("checkbox").first();
 
   await expect(check).not.toBeChecked();
-  await check.click(); // 서버 값에 묶인 체크라 응답 뒤에 체크된다
-  await expect(check).toBeChecked();
-  await expect(check).toBeDisabled();
-  expect(await item.locator(".check-text").evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("line-through");
+  await check.click(); // 서버 값에 묶인 체크라 응답 뒤에 옮겨 간다
+  const done = member.getByRole("region", { name: "완료", exact: true });
+  const doneItem = done.getByRole("listitem").first();
+
+  await expect(doneItem.getByRole("checkbox")).toBeChecked();
+  await expect(doneItem.getByRole("checkbox")).toBeDisabled();
+  expect(await doneItem.locator(".check-text").evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("line-through");
   await expect(headBadge).toHaveText(new RegExp(`^\\s*${before - 1}$`));
   await expect(bellBadge).toHaveText(new RegExp(`^\\s*${before - 1}$`));
+  expect(await member.locator("main.page section").last().getAttribute("aria-label")).toBe("완료"); // 맨 아래 구역
 
-  // 이 묶음 읽음은 그 묶음만 읽음으로 바꾼다(첫 묶음은 이미 다 읽음이라 단추가 없다)
-  await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
-  const second = member.getByRole("region", { name: /알림$/ }).nth(1);
+  // AT-186: 완료된 알림 정리 — 모두 읽음보다 왼쪽, 취소는 그대로, 정리하면 구역·버튼이 사라지고 새로고침해도 없다
+  const clear = member.getByRole("button", { name: "완료된 알림 정리" });
+  const readAll = member.getByRole("button", { name: "모두 읽음" });
 
-  await expect(second.getByRole("checkbox", { checked: false })).toHaveCount(1);
-  await second.getByRole("button", { name: "이 묶음 읽음" }).click();
-  await expect(second.getByRole("checkbox", { checked: false })).toHaveCount(0);
+  expect((await clear.boundingBox())!.x).toBeLessThan((await readAll.boundingBox())!.x);
+  await clear.click();
+  const confirm = member.getByRole("dialog", { name: /^완료된 알림 \d+건을 정리할까요\?$/ });
 
-  if (before === 2) await expect(headBadge).toHaveCount(0);
-  else await expect(headBadge).toHaveText(new RegExp(`^\\s*${before - 2}$`));
+  await confirm.getByRole("button", { name: "취소" }).click();
+  await expect(done).toBeVisible();
+  await clear.click();
+  await confirm.getByRole("button", { name: "정리" }).click();
+  await expect(member.locator(".toast")).toHaveText(/^알림 \d+건을 정리했습니다\.$/);
+  await expect(done).toHaveCount(0);
+  await expect(clear).toHaveCount(0);
+  await member.reload();
+  await expect(member.getByRole("region", { name: "완료", exact: true })).toHaveCount(0);
+  await expect(headBadge).toHaveText(new RegExp(`^\\s*${before - 1}$`)); // 안 읽은 알림은 그대로
+
+  // 이 묶음 읽음은 그 구역만 읽음으로 바꾼다
+  await member.getByRole("region", { name: "보고서", exact: true }).getByRole("button", { name: "이 묶음 읽음" }).click();
+  await expect(member.getByRole("region", { name: "보고서", exact: true })).toHaveCount(0);
+  await expect(member.getByRole("region", { name: "완료", exact: true })).toBeVisible();
 });

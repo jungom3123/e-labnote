@@ -14,6 +14,7 @@ class Notification(models.Model):
     target_id = models.UUIDField()
     dedup_key = models.CharField(max_length=200, unique=True)
     read_at = models.DateTimeField(null=True)
+    cleared_at = models.DateTimeField(null=True)  # 사용자가 정리한 시각(A-139). 행·dedup_key는 남겨 같은 알림이 다시 생기지 않게 한다
     created_at = models.DateTimeField(auto_now_add=True)
 
 

@@ -29,12 +29,47 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
 
   // 작성자: 이력 화면
   await writer.goto(`/#/notes/${noteId}`);
-  await expect(writer.getByRole("heading", { name: `${created.draft.display_number} 기록` })).toBeVisible();
-  const list = writer.getByRole("list", { name: "개정본 목록" });
-  await expect(list).toContainText("v1 · 반려");
-  await expect(list).toContainText("v2 · 승인");
+  await expect(writer.getByRole("heading", { level: 1, name: created.draft.display_number, exact: true })).toBeVisible();
+  const list = writer.getByRole("list", { name: "개정본" });
+  await expect(list).toContainText("점도 측정_V1 · 반려");
+  await expect(list).toContainText("점도 측정_V2 · 승인");
   const current = writer.getByRole("region", { name: "선택한 개정본" });
   await expect(current).toContainText("1250 cP");
+
+  // AT-187(A-141): 개정본은 라디오(버튼·글머리 없음), 날짜 앞에 `제출` 없음, 선택한 개정본 h2는 이름, 공유는 따로
+  await expect(list.getByRole("button")).toHaveCount(0);
+  await expect(list.getByRole("radio")).toHaveCount(2);
+  await expect(list.getByRole("radio").nth(1)).toBeChecked();
+  await expect(list).toHaveCSS("list-style-type", "none");
+  await expect(list).not.toContainText("제출");
+  await expect(current.getByRole("heading", { level: 2, name: "점도 측정_V2", exact: true })).toBeVisible();
+  const share = writer.getByRole("region", { name: "공유" });
+  await expect(share.getByRole("heading", { level: 2, name: "공유" })).toBeVisible();
+
+  for (const name of ["이 버전 링크 복사", "현재 보고서 링크 복사", "텍스트 복사", "이미지 복사"]) {
+    await expect(share.getByRole("button", { name })).toHaveCount(1);
+    await expect(current.getByRole("button", { name })).toHaveCount(0);
+  }
+
+  const [cb, sb, mb] = [await current.boundingBox(), await share.boundingBox(), await writer.getByRole("region", { name: "의견", exact: true }).boundingBox()];
+  expect(sb!.y).toBeGreaterThanOrEqual(cb!.y + cb!.height - 1);
+  expect(mb!.y).toBeGreaterThanOrEqual(sb!.y + sb!.height - 1);
+  await expect(writer.getByRole("button", { name: "내려받기" })).toBeVisible();
+  await expect(writer.getByRole("button", { name: "내보내기" })).toHaveCount(0);
+  await list.getByRole("radio").nth(0).click();
+  await expect(current.getByRole("heading", { level: 2, name: "점도 측정_V1", exact: true })).toBeVisible();
+  await list.getByRole("radio").nth(1).click();
+  await expect(current).toContainText("1250 cP");
+  // 개정본 고르기는 저장할 입력이 아니다: 탭 새로 고침이 묻지 않는다
+  const asked: string[] = [];
+  const onDialog = (d: { message: () => string; dismiss: () => Promise<void> }) => { asked.push(d.message()); void d.dismiss(); };
+
+  writer.on("dialog", onDialog);
+  await writer.getByRole("button", { name: /새로 고침$/ }).filter({ visible: true }).last().click();
+  await expect(writer.getByRole("status").filter({ hasText: "탭을 새로 고쳤습니다." })).toBeVisible();
+  writer.off("dialog", onDialog);
+  expect(asked).toEqual([]);
+  await expect(list.getByRole("radio").nth(1)).toBeChecked();
   // T36(A-101): 새 개정본은 서명 대신 검토 결정(승인자·시각)을 보인다
   await expect(current.getByRole("list", { name: "검토 결정" })).toContainText("승인 · 시험구성원");
   await expect(current).not.toContainText("내부 확인 서명");

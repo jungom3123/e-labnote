@@ -648,3 +648,15 @@ option { color: var(--c-text); }
 .check-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); margin: 0; min-height: 44px; }
 .check-list .check-label { color: var(--c-text); font-size: var(--font-body); line-height: var(--line-body); }
 .check-list .read .check-text { text-decoration: line-through; color: var(--c-text-sub); }
+
+/* 알림 줄의 생긴 시각 */
+.check-list time { font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); white-space: nowrap; }
+
+/* 이미지 복사 고르기 창: 선택지는 세로, 축소 그림은 모두 같은 폭 */
+dialog.modal.image-pick { max-height: calc(100vh - 32px); }
+dialog.modal.image-pick[open] { display: flex; flex-direction: column; }
+.image-pick .modal-body { overflow-y: auto; }
+.image-pick label { display: flex; align-items: flex-start; gap: var(--space-md); }
+.image-pick figure { margin: 0; display: grid; gap: var(--space-xs); justify-items: start; }
+.image-pick figcaption { font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
+.image-pick img { display: block; width: 240px; height: auto; border: 1px solid var(--c-line); }

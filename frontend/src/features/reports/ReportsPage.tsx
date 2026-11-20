@@ -105,11 +105,11 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </div>
       </section>
       {error && <p role="alert">{error}</p>}
-      <section className="panel" data-section="보고서 목록">
-        <h2>보고서 목록</h2>
+      <section className="panel" data-section="보고서">
+        <h2>보고서</h2>
       {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없습니다." : "보고서가 없습니다. ‘새 보고서’로 시작하세요."}</p>}
       {rows && rows.length > 0 && (
-        <table aria-label="보고서 목록">
+        <table aria-label="보고서">
           <thead>
             <tr><th>번호</th><th>이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th><th>작업</th></tr>
           </thead>

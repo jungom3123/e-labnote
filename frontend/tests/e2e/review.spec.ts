@@ -30,6 +30,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const reviewerPage = await (await browser.newContext()).newPage();
   await loginAs(reviewerPage, E2E_MEMBER);
   await openScreen(reviewerPage, "검토하기");
+  await expect(reviewerPage.getByRole("button", { name: `${no} · 점도 측정 결과_V1`, exact: true })).toBeVisible(); // AT-190: 제목은 한 번
   await reviewerPage.getByRole("button", { name: new RegExp(`${no} .*V1`) }).click();
   const review = reviewerPage.getByRole("region", { name: "검토 대상" });
   await expect(review).toContainText("점도 측정 결과");
@@ -43,11 +44,10 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const finalCard = writerPage.getByRole("article", { name: `보고서 ${no}` });
   await expect(finalCard).toContainText("확정 v1");
   await openScreen(writerPage, "알림");
-  const group = writerPage.getByRole("region", { name: `${no} 알림` });
-  await expect(group).toContainText(`${no} · 점도 측정 결과`);
-  await expect(group).toContainText("승인 · v1");
+  const group = writerPage.getByRole("region", { name: "보고서", exact: true });
+  await expect(group).toContainText(`승인 · ${no} · 점도 측정 결과 · v1`);
   await group.getByRole("button", { name: "이 묶음 읽음" }).click();
-  await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
+  await expect(writerPage.getByRole("region", { name: "완료", exact: true })).toContainText(`승인 · ${no} · 점도 측정 결과 · v1`);
   await openScreen(writerPage, "내 보고서");
   await writerPage.getByRole("link", { name: `${no} 정정` }).click();
   await finalCard.getByRole("button", { name: "정정", exact: true }).click();

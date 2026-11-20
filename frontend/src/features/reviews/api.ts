@@ -34,7 +34,7 @@ export type Snapshot = {
   experiment_none_reason?: string | null;
   primary_formulation?: { code: string; version_no: number } | null;
   formulation_none_reason?: string | null;
-  attachments: { filename: string; sha256: string; caption: string }[];
+  attachments: { asset_id?: string; asset_version_id?: string; filename: string; sha256: string; caption: string }[];
   author: { display_name: string };
   submitted_by: { display_name: string };
   handed_over: boolean;

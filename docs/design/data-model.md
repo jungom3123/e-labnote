@@ -207,7 +207,7 @@ snapshot_json에는 본문·필수 필드·당시 코드와 표시명·템플릿
 | ~~InternalAttestation~~ | ~~id, note_revision_id, content_hash, actor_id, actor_name_snapshot, kind, statement_version, auth_event_id, occurred_at~~ | **A-105(2026-11-13)로 삭제**(마이그레이션 `reviews/0002_delete_internalattestation`). 실제 옛 데이터가 없어 테이블과 읽는 코드(개정본 `attestations`, 내보내기 옛 서명 블록, 이력 화면 옛 서명)를 지웠다. ~~AUTHOR_SUBMIT/REVIEW_APPROVE. 사용자·해시·시각·의사표시 연결. 외부 인증 토큰 없음. **T36(A-101): 읽기 전용 보존** — 새 행이 생기지 않고(제출·승인 모두 서명 없음), 옛 행은 이력·내보내기·백업 지문에서 그대로 읽힌다(`ImmutableModel`, 수정·삭제 거부)~~ |
 | Comment | id, note_id, target_revision_id, author_id, latest_comment_revision_id, withdrawn_at | 특정 개정본에 대한 의견인지 전체 노트 후속 의견인지 표시 |
 | CommentRevision | id, comment_id, version_no, text, actor_id, at | 원문 수정·철회 전 내용을 보존 |
-| Notification | id, recipient_id, kind, target_type, target_id, dedup_key, read_at, created_at | OPEN 검토 요청 등과 연결. 목록 반환 전 대상 권한 검사 |
+| Notification | id, recipient_id, kind, target_type, target_id, dedup_key, read_at, cleared_at, created_at | OPEN 검토 요청 등과 연결. 목록 반환 전 대상 권한 검사 |
 
 **T36 이후 "누가·언제 승인했나"의 출처**는 불변 `ReviewDecision`이다. 개정본 응답·내보내기의 `decisions`는 그 개정본 검토 요청의 `ReviewDecision`을 `at` 순으로 보이며, `ReviewDecision`에는 이름 스냅샷이 없어 `actor_name`은 **지금** 표시명이다~~(옛 서명의 `actor_name_snapshot`은 당시 이름)~~(A-105: 옛 서명 테이블 삭제). 제출자·제출 시각은 `NoteRevision.submitted_by`·`submitted_at`·스냅샷의 표시명이다.
 

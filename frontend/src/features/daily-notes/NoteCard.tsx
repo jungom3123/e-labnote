@@ -314,7 +314,7 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
         </>
       }>
         <a href="#/daily" className="button">목록으로</a>
-        <a href={`#/notes/${draft.note_id}`} className="button">기록 보기</a>
+        <a href={`#/notes/${draft.note_id}`} className="button">보고서 보기</a>
         {draft.workflow_state === "RETURNED" && <LoadingButton className="primary" onClick={() => run(() => resumeReturned(draft.note_id))}>다시 작성</LoadingButton>}
         {draft.workflow_state === "FINALIZED" && draft.latest_finalized_revision_id && <button className="primary" onClick={() => setAmending(true)}>정정</button>}
       </PageHead>

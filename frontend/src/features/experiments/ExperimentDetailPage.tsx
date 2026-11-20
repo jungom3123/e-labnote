@@ -306,7 +306,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
           </>
         )}
       </PageHead>
-      <p>{exp.project_code} · 실험일 {exp.work_date ?? "—"} · 작성자 {exp.owner.display_name} · {draft ? "초안 · 나만 볼 수 있습니다" : "제출됨 · 모두 볼 수 있습니다"}</p>
+      <p>{exp.project_code} · 실험일 {exp.work_date ?? "—"} · {exp.owner.display_name} · {draft ? "초안 · 나만 볼 수 있습니다" : "제출됨 · 모두 볼 수 있습니다"}</p>
       {err && (
         <p role="alert">{err} {conflict && <button type="button" onClick={() => load(true)}>다시 불러오기</button>}</p>
       )}

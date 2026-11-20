@@ -23,14 +23,14 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보�
   await detail.getByLabel("폴더").selectOption({ label: "미분류" });
   await detail.getByRole("button", { name: "폴더 이동" }).click();
   await expect(tree.getByRole("group", { name: "미분류" }).getByRole("button", { name: /E2E001/ })).toBeVisible();
-  await expect(detail).toContainText("코드 E2E001");
+  await expect(detail).toContainText("E2E001");
 
   await detail.getByRole("button", { name: "보관" }).click();
   const archive = page.getByRole("dialog", { name: /프로젝트를 보관할까요/ });
 
   await archive.getByLabel("상태 변경 사유").fill("과제 보관");
   await archive.getByRole("button", { name: "보관" }).click();
-  await expect(detail).toContainText("상태 보관");
+  await expect(detail).toContainText("보관");
   await expect(detail.getByRole("button", { name: "종료" })).toHaveCount(0);
 });
 

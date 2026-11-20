@@ -5,7 +5,7 @@ import { LoadingButton } from "../feedback/LoadingButton";
 
 export type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
 
-const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인 알림"], ["REVIEW_RETURNED", "반려 알림"]];
+const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인"], ["REVIEW_RETURNED", "반려"]];
 
 /** 알림 설정 본문. 알림 화면의 설정 창(onCancel 있음: 아래 줄에 취소 + 주요 저장)과 홈의 화면 설정 창(보통 저장 버튼)이 같이 쓴다. */
 export function NotificationSettings({ prefs, onSaved, onCancel }: { prefs: Prefs; onSaved: (p: Prefs) => void; onCancel?: () => void }) {
@@ -30,7 +30,7 @@ export function NotificationSettings({ prefs, onSaved, onCancel }: { prefs: Pref
     <>
       <fieldset>
         <legend>받을 알림</legend>
-        <label className="wide"><input type="checkbox" checked disabled /> 검토 요청 알림(끌 수 없음)</label>
+        <label className="wide"><input type="checkbox" checked disabled /> 검토 요청(끌 수 없음)</label>
         {MUTABLE.map(([kind, label]) => (
           <label key={kind} style={{ display: "block" }}>
             <input type="checkbox" checked={!draft.muted_kinds.includes(kind)}
@@ -45,12 +45,6 @@ export function NotificationSettings({ prefs, onSaved, onCancel }: { prefs: Pref
         읽은 알림 숨기기
         <select value={draft.hide_read_after_days ?? ""} onChange={(e) => set({ hide_read_after_days: e.target.value ? Number(e.target.value) : null })}>
           <option value="">숨기지 않음</option><option value="7">7일 뒤</option><option value="30">30일 뒤</option><option value="90">90일 뒤</option>
-        </select>
-      </label>
-      <label>
-        보기 방식
-        <select value={draft.grouping} onChange={(e) => /* SAFETY: 선택지는 Prefs["grouping"] 값(NOTE·TIME)뿐이다. */ set({ grouping: e.target.value as Prefs["grouping"] })}>
-          <option value="NOTE">보고서별 묶음</option><option value="TIME">시간순</option>
         </select>
       </label>
       <label className="wide">

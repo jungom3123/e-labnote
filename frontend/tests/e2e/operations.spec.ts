@@ -36,7 +36,7 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
 test("백업 기한 알림이 운영 권한자에게 보인다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "알림");
-  const group = page.getByRole("region", { name: "시스템 알림" });
+  const group = page.getByRole("region", { name: "시스템", exact: true });
   await expect(group).toContainText("백업할 때가 됐습니다");
   const link = group.getByRole("link", { name: "서버·백업 관리하기로 이동" });
 

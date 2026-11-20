@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { copyLinks, copyNotes, noteUrl } from "../clipboard/copy";
 import { listProjects, Project } from "../projects/api";
-import { showError } from "../feedback/feedback";
+import { banner, showError, snackbar } from "../feedback/feedback";
 import { PageHead } from "../nav/PageHead";
 
 type Item = {
@@ -111,24 +111,22 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
 
 // 여러 노트의 링크를 한 번에 복사한다(모바일 포함). 링크는 접근권한을 주지 않는다.
 function LinkCopyBar({ items, picked, reviewOnly }: { items: Item[]; picked: Set<string>; reviewOnly: boolean }) {
-  const [done, setDone] = useState("");
   const [fail, setFail] = useState("");
   const ids = [...new Set(items.filter((i) => i.note_id && picked.has(i.note_id)).map((i) => i.note_id!))];
 
   return (
     <div className="actions">
       <div className="group">
-      <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`보고서 ${ids.length}개 링크를 복사했습니다.`))}>
+      <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => snackbar(`보고서 ${ids.length}개 링크를 복사했습니다.`), () => banner("복사하지 못했습니다."))}>
         선택한 보고서 링크 복사
       </button>
       {!reviewOnly && (["TEXT", "IMAGE"] as const).map((f) => (
         <button key={f} disabled={!ids.length || ids.length > 20} title={ids.length > 20 ? "한 번에 20개까지 복사할 수 있습니다." : undefined}
-          onClick={() => { setDone(""); setFail(""); copyNotes(ids, f).then((r) => setDone(`보고서 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(showError(e))); }}>
+          onClick={() => { setFail(""); copyNotes(ids, f).then((r) => snackbar(`보고서 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(showError(e))); }}>
           {f === "TEXT" ? "텍스트 복사" : "이미지 복사"}
         </button>
       ))}
       </div>
-      {done && <span aria-live="polite">{done}</span>}
       {fail && <span role="alert">{fail}</span>}
     </div>
   );

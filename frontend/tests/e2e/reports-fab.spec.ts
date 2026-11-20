@@ -59,8 +59,8 @@ async function expectLastRowClear(page: import("@playwright/test").Page, fab: Lo
   await expect.poll(() => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1)).toBe(true);
 
   const f = (await fab.boundingBox())!;
-  const cell = (await page.locator("table[aria-label='보고서 목록'] tbody tr:last-child td:last-child").boundingBox())!;
-  const row = (await page.locator("table[aria-label='보고서 목록'] tbody tr:last-child").boundingBox())!;
+  const cell = (await page.locator("table[aria-label='보고서'] tbody tr:last-child td:last-child").boundingBox())!;
+  const row = (await page.locator("table[aria-label='보고서'] tbody tr:last-child").boundingBox())!;
 
   expect(row.y + row.height).toBeLessThanOrEqual(f.y + 0.5);
   expect(cell.y + cell.height).toBeLessThanOrEqual(f.y + 0.5);
@@ -76,7 +76,7 @@ for (const [w, h] of [[1280, 500], [375, 812]]) {
 
     const fab = page.getByRole("button", { name: "새 보고서", exact: true });
 
-    await expect(page.locator("table[aria-label='보고서 목록'] tbody tr").nth(11)).toBeVisible();
+    await expect(page.locator("table[aria-label='보고서'] tbody tr").nth(11)).toBeVisible();
     await expectCorner(fab, { x: 0, y: 0, width: w, height: h });
     await page.mouse.wheel(0, 300);
     await expectCorner(fab, { x: 0, y: 0, width: w, height: h });

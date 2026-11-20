@@ -190,7 +190,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(page.getByRole("article")).toContainText("제출됨 · v2 검토 대기");
 
   await page.goto(`/#/notes/${new URL(page.url()).hash.split("/")[2]}`);
-  const list = page.getByRole("list", { name: "개정본 목록" });
+  const list = page.getByRole("list", { name: "개정본" });
 
   await expect(list).toContainText("코팅 점도 정리_V1");
   await expect(list).toContainText("코팅 점도 정리_V2");

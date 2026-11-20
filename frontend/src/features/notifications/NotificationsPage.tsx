@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { NotificationSettings, type Prefs } from "./NotificationSettings";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { showError, snackbar } from "../feedback/feedback";
 import { UnreadBadge } from "../home/LauncherGrid";
 import { LauncherIcon } from "../home/icons";
@@ -11,20 +12,23 @@ import { PageHead } from "../nav/PageHead";
 type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; title: string | null; display_number: string | null;
   revision_no: number | null; created_at: string; state: string; group: string;
-  target_type: string; target_id: string | null; subject: string | null;
+  target_type: string; target_id: string | null; note_id: string | null; subject: string | null;
 };
 
 export const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려", BACKUP_DUE: "백업할 때가 됐습니다", PASSWORD_RESET_REQUESTED: "암호 재설정 요청" }));
 const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", UNKNOWN: "" })); // 정보가 없는 INFO는 배지를 그리지 않는다
 
+const TIME = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }); // YYYY-MM-DD HH:mm
+
 /** 읽음 처리가 끝나면 알린다: 상단 종 아이콘의 안 읽은 수를 다시 읽는다. */
 export const NOTIFICATIONS_CHANGED = "eln:notifications-changed";
 
-/** 앱 내 알림: 노트별 묶음 또는 시간순, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
+/** 앱 내 알림: 시스템·보고서·완료 구역, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
 export function NotificationsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [settings, setSettings] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [pending, setPending] = useState(new Set<string>()); // 읽음 요청 중인 알림: 두 번 누름 방지
   // 목록이 바뀌는 모든 길(읽음·설정 저장·링크 발급)에서 상단 종 숫자도 다시 읽게 한다
   const reload = () => api.get<Item[]>("/notifications").then(setItems, () => setItems([])).then(() => { window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)); });
@@ -41,40 +45,43 @@ export function NotificationsPage() {
     });
   };
 
-  const groups = new Map<string, Item[]>();
-
-  if (prefs?.grouping === "TIME") { if (items.length) groups.set("time", items); } // 빈 목록은 묶음이 없다(head가 undefined가 됨)
-  else for (const n of items) groups.set(n.group, [...(groups.get(n.group) ?? []), n]);
   const unread = items.filter((n) => !n.read).length;
+  const done = items.filter((n) => n.read);
+  const sections: { name: string; list: Item[]; markable: boolean }[] = [
+    { name: "시스템", list: items.filter((n) => !n.read && n.target_type !== "note_revision"), markable: true },
+    { name: "보고서", list: items.filter((n) => !n.read && n.target_type === "note_revision"), markable: true },
+    { name: "완료", list: done, markable: false },
+  ];
 
   return (
     <main className="page">
       <PageHead title="알림 보기" coach="받은 알림을 모아 봅니다." meta={<UnreadBadge badge={{ unread, show_badge: true }} />}>
+        {done.length > 0 && <div className="group"><button className="danger" data-coach="읽은 알림을 목록에서 영구히 정리합니다." onClick={() => setClearing(true)}>완료된 알림 정리</button></div>}
         {unread > 0 && <div className="group"><button data-coach="안 읽은 알림을 한 번에 읽음으로 바꿉니다." onClick={() => markRead()}>모두 읽음</button></div>}
         {prefs && <IconButton label="설정" icon={<LauncherIcon id="settings" />} popup="dialog" onClick={() => setSettings(true)} />}
       </PageHead>
       <div className="sections" data-section="알림 목록">
-        {[...groups.entries()].map(([key, list]) => {
-          const head = list[0];
+        {sections.filter((x) => x.list.length > 0).map(({ name, list, markable }) => {
           const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
-          const byTime = key === "time";
-          const system = head.group === "system";
-          const name = byTime ? "시간순 알림" : system ? "시스템 알림" : head.accessible ? `${head.display_number} 알림` : "접근할 수 없는 기록 알림";
 
           return (
-            <section key={key} aria-label={name} className="panel">
-              {byTime
-                ? <h2 className="sr-only">시간순 알림</h2>
-                : (
-                  <div className="panel-head">
-                    <h2>{system ? "시스템 알림" : head.accessible ? `${head.display_number} · ${head.title}` : "접근할 수 없는 기록"}</h2>
-                    {unreadIds.length > 0 && <button onClick={() => markRead(unreadIds)}>이 묶음 읽음</button>}
-                  </div>
-                )}
+            <section key={name} aria-label={name} className="panel">
+              <div className="panel-head">
+                <h2>{name}</h2>
+                {markable && unreadIds.length > 0 && <button onClick={() => markRead(unreadIds)}>이 묶음 읽음</button>}
+              </div>
               <ul className="check-list">
                 {list.map((n) => {
-                  const text = `${byTime && n.target_type === "note_revision" ? (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ") : ""}${KIND.get(n.kind) ?? n.kind}${n.subject ? ` · ${n.subject}` : ""}${n.revision_no ? ` · v${n.revision_no}` : ""}`;
+                  const report = n.target_type === "note_revision";
+                  const kind = KIND.get(n.kind) ?? n.kind;
+                  const text = report
+                    ? (n.accessible ? `${kind} · ${n.display_number} · ${n.title} · v${n.revision_no}` : `${kind} · 접근할 수 없는 기록`)
+                    : `${kind}${n.subject ? ` · ${n.subject}` : ""}`;
                   const state = STATE.get(n.state);
+                  const href = !n.accessible ? null
+                    : report && n.note_id && n.target_id ? { to: `#/notes/${n.note_id}/revisions/${n.target_id}`, label: "보고서로 이동" }
+                    : n.kind === "BACKUP_DUE" ? { to: "#/operations", label: "서버·백업 관리하기로 이동" }
+                    : n.kind === "PASSWORD_RESET_REQUESTED" ? { to: "#/permissions", label: "사용자·권한 설정하기로 이동" } : null;
 
                   return (
                     <li key={n.id} className={n.read ? "read" : undefined}>
@@ -82,8 +89,9 @@ export function NotificationsPage() {
                         <input type="checkbox" aria-label={`${text} 읽음`} checked={n.read} disabled={n.read || pending.has(n.id)} onChange={() => markRead([n.id])} />
                         <span className={n.read ? "check-text" : "check-text unread"}>{text}</span>
                       </label>
+                      <time dateTime={n.created_at}>{TIME.format(new Date(n.created_at))}</time>
                       {state && <span className={n.state === "ACTION_NEEDED" ? "badge info" : "badge"}>{state}</span>}
-                      {n.kind === "BACKUP_DUE" && <IconButton label="서버·백업 관리하기로 이동" href="#/operations" icon={<LauncherIcon id="operations" />} />}
+                      {href && <IconButton label={href.label} href={href.to} icon={<LauncherIcon id="open" />} />}
                       {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} onDone={reload} />}
                     </li>
                   );
@@ -95,6 +103,19 @@ export function NotificationsPage() {
         {items.length === 0 && <p>알림이 없습니다.</p>}
       </div>
       {settings && prefs && <SettingsDialog prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); snackbar("알림 설정을 저장했습니다."); }} onClose={() => setSettings(false)} />}
+      {clearing && (
+        <ConfirmDialog title={`완료된 알림 ${done.length}건을 정리할까요?`} detail="정리한 알림은 다시 볼 수 없습니다." confirmLabel="정리" onClose={() => setClearing(false)}
+          onConfirm={async () => {
+            try {
+              const r = await api.post<{ cleared: number }>("/notifications/clear", {}, newRequestKey());
+
+              await reload();
+              snackbar(`알림 ${r.cleared}건을 정리했습니다.`);
+            } catch (e) {
+              showError(e);
+            }
+          }} />
+      )}
     </main>
   );
 }

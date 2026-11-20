@@ -111,10 +111,10 @@ test("서버·백업 화면의 구역 목차가 누르기·스크롤을 따라�
   await expect(side.getByRole("button", { name: "상태" })).toHaveAttribute("aria-current", "true");
 
   const first: [string, string][] = [
-    ["#/daily", "찾기"], ["#/search", "검색 조건"], ["#/reviews", "검토 요청 목록"], ["#/notifications", "알림 목록"],
-    ["#/projects", "프로젝트 목록"], ["#/formulations", "프로젝트·배합표 고르기"], ["#/analytics", "저장한 표"], ["#/catalog", "실험 찾기"],
+    ["#/daily", "찾기"], ["#/search", "검색 조건"], ["#/reviews", "검토 요청"], ["#/notifications", "알림 목록"],
+    ["#/projects", "프로젝트"], ["#/formulations", "프로젝트·배합표 고르기"], ["#/analytics", "저장한 표"], ["#/catalog", "실험 찾기"],
     ["#/templates", "보고서 템플릿"], ["#/permissions", "계정 추가"], ["#/audit", "감사 범위"], ["#/operations", "상태"],
-    [`#/reports/${noteId}`, "제목"], [`#/experiments/${exp.id}`, "제목"], [`#/notes/${noteId}`, "개정본 목록"],
+    [`#/reports/${noteId}`, "제목"], [`#/experiments/${exp.id}`, "제목"], [`#/notes/${noteId}`, "개정본"],
   ];
 
   await go(page, "#/");

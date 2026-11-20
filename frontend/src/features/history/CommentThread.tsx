@@ -12,7 +12,7 @@ type CommentRow = {
 };
 
 const initials = (name: string) => name.slice(0, 2);
-const kst = (iso: string) => `${new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" })} (KST)`;
+const kst = (iso: string) => new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" });
 
 /** 노트 의견: 오래된 것부터 쌓이는 SNS식 스레드. 맨 아래에 입력칸(A-111). */
 export function CommentThread({ noteId, userId, userName, revisions }: { noteId: string; userId: string; userName: string; revisions: Revision[] }) {
