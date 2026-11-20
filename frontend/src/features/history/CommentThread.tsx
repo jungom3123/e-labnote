@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { useRun } from "../feedback/useRun";
 import { Hint } from "../nav/Hint";
 import type { Revision } from "../reviews/api";
 import { relativeTime } from "./relativeTime";
@@ -24,10 +25,10 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [historyOf, setHistoryOf] = useState<{ id: string; rows: { version: number; text: string }[] } | null>(null);
-  const [error, setError] = useState("");
   const list = useRef<HTMLOListElement>(null);
 
   const reload = () => api.get<CommentRow[]>(`/notes/${noteId}/comments`).then((rows) => { setItems(rows); setFailed(false); }, (e) => { setFailed(true); showError(e); });
+  const { run, error } = useRun(reload);
   useEffect(() => {
     reload();
   }, [noteId]);
@@ -38,21 +39,6 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
     sent.current = false;
     list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
   }, [items]);
-
-  async function run<T>(fn: () => Promise<T>) {
-    setError("");
-
-    try {
-      await fn();
-      await reload();
-
-      return true;
-    } catch (e) {
-      setError(showError(e));
-
-      return false;
-    }
-  }
 
   const now = new Date();
 

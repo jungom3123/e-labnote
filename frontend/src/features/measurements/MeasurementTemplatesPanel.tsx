@@ -6,31 +6,24 @@ import {
 import type { JsonBody } from "../../api/client";
 import { ItemPicker } from "./ItemPicker";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { useRun } from "../feedback/useRun";
 import { IconButton } from "../nav/IconButton";
 import { LauncherIcon } from "../home/icons";
 import { useSuggestions } from "../search/useSuggestions";
 
 const searchAll = (q: string) => searchItems(q, true); // 사용 중지된 항목도: 같은 이름을 다시 만들지 않게
 
-type Run = (fn: () => Promise<void>) => Promise<void>;
+type Run = ReturnType<typeof useRun>["run"];
 
 type Busy = { busy: boolean };
 
 export function MeasurementTemplatesPanel({ canWrite = true }: { canWrite?: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const reload = () => Promise.all([listItems().then(setItems), listTemplates().then(setTemplates)]);
+  const { run, busy, error, setError } = useRun(reload);
   useEffect(() => { reload().catch((e) => setError(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error))); }, []);
-
-  const run: Run = async (fn) => {
-    setError("");
-    setBusy(true);
-
-    try { await fn(); await reload(); } catch (e) { setError(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error)); } finally { setBusy(false); }
-  };
 
   return (
     <>
