@@ -86,7 +86,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   // 홈 그리드와 "모든 화면" 팝오버가 같은 배치를 쓰도록 한 번만 읽는다
   const layout = useHomeLayout();
   const [settings, setSettings] = useState(false);
-  const [tour, setTour] = useState<HTMLElement[] | null>(null); // 사용 방법이 도는 범위
+  const [tour, setTour] = useState<HTMLElement | null>(null); // 사용 방법이 도는 범위
   const [launcherEdit, setLauncherEdit] = useState(false); // 설정에서 홈 편집 모드를 요청했다
   const [editing, setEditing] = useState(false); // 홈이 편집 모드다
   const menuAfterRoute = useRef(false); // 서랍에서 탭을 골랐다: 화면이 바뀐 뒤 새로 그려진 ☰으로 포커스를 돌린다
@@ -212,8 +212,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   // 창·사용 방법이 닫히면 포커스를 연 버튼으로 돌린다. 좁은 화면에서는 서랍이 닫혀 있어 ☰으로 간다
   const refocus = (foot: "help" | "settings") => setTimeout(() => document.querySelector<HTMLElement>(ws.narrow ? '.app-header [aria-label="메뉴"]' : `#tab-sidebar [data-foot="${foot}"]`)?.focus(), 0);
 
-  // 범위: 사이드바(좁은 화면에서는 닫힌 서랍이라 뺀다) + 초점 칸, 홈이면 홈 본문
-  const startTour = () => setTour([ws.narrow ? null : document.getElementById("tab-sidebar"), home ? document.querySelector<HTMLElement>("main.page.home") : document.getElementById(`pane-${ws.split ? ws.ws.focus : 0}`)].filter((e): e is HTMLElement => !!e));
+  // 범위: 초점 칸, 홈이면 홈 본문. 사이드바는 설명하지 않는다
+  const startTour = () => setTour(home ? document.querySelector<HTMLElement>("main.page.home") : document.getElementById(`pane-${ws.split ? ws.ws.focus : 0}`));
 
   const reorder = () => {
     setSettings(false);
@@ -231,7 +231,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
       <div className="app-frame">
         {!ws.narrow && bar()}
         <div className="app-main">
-          {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
+          {/* 화면에서는 안내를 머리줄 안에 둬 머리줄 높이(--header-h)에 들어가게 한다 */}
           {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} block={block} onBlocked={onBlocked} menu={drawer} tools={<ViewTools w={ws} />}>{notice}</TopBar>}
           {home && notice}
           {home && <HomePage reviewOnly={reviewOnly} badge={badge} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} editRequested={launcherEdit} onEditStarted={() => { setLauncherEdit(false); setEditing(true); }} onEditEnded={() => { setEditing(false); refocus("settings"); }} />}

@@ -255,6 +255,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
 
   for (const hash of hashes) {
     await go(page, hash);
+    await expect(page.locator("#pane-0 [data-coach]:visible, main.page.home [data-coach]:visible").first(), hash).toBeVisible(); // 다 읽기 전 화면에는 대상이 없다
     await help(page).click();
     await expect(coach(page), hash).toBeVisible();
     expect(await walk(page), hash).toBeGreaterThanOrEqual(1);
@@ -270,12 +271,11 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await expect(page.locator("#pane-1")).toHaveAttribute("data-focus", "");
 
   const visible = await page.locator("#pane-1 [data-coach]").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).length);
-  const sidebar = await side(page).locator("[data-coach]").count(); // 사이드바 세 곳
 
-  expect(sidebar).toBe(3);
+  expect(await side(page).locator("[data-coach]").count()).toBe(0); // 사이드바는 설명하지 않는다
   await help(page).click();
-  await expect(progress(coach(page))).toHaveText(new RegExp(`^1 / ${sidebar + visible}$`));
-  expect(await walk(page)).toBe(sidebar + visible); // 초점 칸(오른쪽)의 것만
+  await expect(progress(coach(page))).toHaveText(new RegExp(`^1 / ${visible}$`));
+  expect(await walk(page)).toBe(visible); // 초점 칸(오른쪽)의 것만
   await expect(help(page)).toBeFocused();
 
   // 칸 배율(zoom)이 있어도 구멍이 대상에 맞는다
@@ -332,17 +332,6 @@ test("사용 방법: 사라진 대상은 건너뛰고 화면이 바뀌면 닫힌
   await expect(help(page)).toBeFocused();
 });
 
-// T48: 사이드바 단계에 있을 때 화면이 바뀌어도 닫힌다(사이드바는 화면이 바뀌어도 남는다)
-test("사용 방법: 사이드바 단계에서 화면을 옮기면 닫힌다", async ({ page }) => {
-  await loginAs(page, E2E_USER);
-  await go(page, "#/daily");
-  await help(page).click();
-  await expect(coach(page).locator(".coach-tip")).toHaveText("열어 둔 화면이에요. 누르면 그 화면으로 가요.");
-  await go(page, "#/projects");
-  await expect(coach(page)).toHaveCount(0);
-  await expect(help(page)).toBeFocused();
-});
-
 test("사용 방법: 375px 서랍에서 시작해도 마지막 단계까지 화면 안에서 간다", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await loginAs(page, E2E_USER);
@@ -352,7 +341,6 @@ test("사용 방법: 375px 서랍에서 시작해도 마지막 단계까지 화�
   const c = coach(page);
 
   await expect(c).toBeVisible();
-  await expect(c.locator(".coach-tip")).not.toHaveText("열어 둔 화면이에요. 누르면 그 화면으로 가요."); // 서랍은 닫혀 있어 사이드바 단계는 없다
 
   const tip = (await c.locator(".coach-tip").boundingBox())!;
 
@@ -360,29 +348,6 @@ test("사용 방법: 375px 서랍에서 시작해도 마지막 단계까지 화�
   expect(tip.x + tip.width).toBeLessThanOrEqual(375);
   await walk(page);
   await expect(menu(page)).toBeFocused();
-});
-
-// T48: 첫 단계는 사이드바 세 곳(열린 화면·계정·설정), 그다음이 칸
-test("사용 방법: 사이드바 세 단계 뒤에 초점 칸 단계가 이어진다", async ({ page }) => {
-  await loginAs(page, E2E_USER);
-  await go(page, "#/daily");
-  await help(page).click();
-
-  const c = coach(page);
-  const tip = c.locator(".coach-tip");
-
-  await expect(tip).toHaveText("열어 둔 화면이에요. 누르면 그 화면으로 가요.");
-  await page.keyboard.press("ArrowRight");
-  await expect(tip).toHaveText("내 계정이에요. 여기서 로그아웃해요.");
-  await page.keyboard.press("ArrowRight");
-  await expect(tip).toHaveText("홈 아이콘 순서와 알림을 바꿔요.");
-  await page.keyboard.press("ArrowRight");
-
-  const text = await tip.innerText();
-
-  expect(await page.locator("#pane-0").locator(`[data-coach="${text}"]`).count()).toBeGreaterThan(0);
-  await stepTo(page, "새 보고서를 시작해요.");
-  await expect(c.getByRole("button", { name: "마침" })).toBeVisible();
 });
 
 test("사용 방법: 화면 크기만 한 큰 대상에서도 설명 글이 화면 안에 있고 어둡게 칠해진다", async ({ page }) => {

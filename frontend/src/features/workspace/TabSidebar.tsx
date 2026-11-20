@@ -106,7 +106,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
           </button>
         )}
       </div>
-      <div id="tab-sidebar-list" className="tab-sidebar-list" data-coach="열어 둔 화면이에요. 누르면 그 화면으로 가요.">
+      <div id="tab-sidebar-list" className="tab-sidebar-list">
         <p id={help} className="sr-only">Delete로 탭을 닫고 R로 새로 고쳐요</p>
         {tabs.length === 0 && <p className="tab-sidebar-empty">열린 화면이 없어요</p>}
         {tabs.length > 0 && (
@@ -135,7 +135,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
         )}
       </div>
       <div className="tab-sidebar-foot">
-        <div className="foot-account" data-coach="내 계정이에요. 여기서 로그아웃해요.">
+        <div className="foot-account">
           <span className="foot-avatar" aria-hidden="true">{[...me.display_name][0]}</span>
           <span className="foot-name">{me.display_name}님</span>
           <button type="button" className="text foot-logout" tabIndex={folded ? -1 : undefined} onClick={onLogout}>로그아웃</button>
@@ -145,7 +145,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
           <span className="foot-label">사용 방법</span>
         </button>
         {!reviewOnly && (
-          <button type="button" className="foot-row" data-foot="settings" aria-haspopup="dialog" disabled={settingsDisabled} title={folded ? "설정" : undefined} data-coach="홈 아이콘 순서와 알림을 바꿔요." onClick={afterClose(onSettings)}>
+          <button type="button" className="foot-row" data-foot="settings" aria-haspopup="dialog" disabled={settingsDisabled} title={folded ? "설정" : undefined} onClick={afterClose(onSettings)}>
             <LauncherIcon id="settings" />
             <span className="foot-label">설정</span>
           </button>
