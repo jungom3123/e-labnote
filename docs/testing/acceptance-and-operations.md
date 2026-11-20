@@ -216,6 +216,7 @@
 | AT-198 | P2 | NFR-006 | 필수 표시 (A-151) (T47) | `getByRole("textbox", { name: "프로젝트 이름", exact: true })`가 찾아짐(이름에 `*` 없음); 그 라벨의 `::after` `content`가 `*`를 담고 색 = 위험색, `*`의 왼쪽이 라벨 글의 오른쪽 뒤·같은 줄; 선택 칸(`생성 위치`, 표 창의 `역할`)의 라벨에는 `::after` 없음; 필수 칸마다 `required` 또는 `aria-required="true"`가 있음(프로젝트 이름·코드, 표 창의 `배합표 이름`·`표 약어`, 보고서 `제목`·`결과 요약`, 사유가 있는 확인 창의 사유, 제출 창의 검토자, 배합표의 `단위`); `frontend/src` 전체에 `(필수)`·`(선택)` 글자 0곳; 실험 만들기 양식의 라벨이 `제목`·`이전 실험에서 불러오기` | 통과 2026-11-20 · e2e `tooltip-required.spec.ts`, `experiment-page.spec.ts` |
 | AT-199 | P2 | NFR-006 | 화면 문장 말투 (A-150) (T47) | `frontend/src/**/*.{ts,tsx}`(시험 파일 제외)의 문자열·JSX 글에 `습니다`·`입니다`·`합니다`·`됩니다`·`십시오`가 0곳(주석 제외); 7.1의 e2e가 바꾼 글로 통과 | 통과 2026-11-20 · vitest `src/design/tone.test.ts`, e2e 전체 |
 | AT-200 | P2 | NFR-006 | 서버 문장 말투 (A-150) (T47) | `backend/apps/**/*.py`의 문자열에 같은 끝말이 0곳(주석·docstring·`migrations/`·`exports/packager.py`·`seed_synthetic.py` 제외); 5장 "두 사람이 같은 글" 표의 아홉 문장이 글자 그대로; 7.2의 pytest가 바꾼 글로 통과 | 통과 2026-11-20 · pytest `tests/integration/test_tone.py`, 전체 |
+| AT-201 | P2 | NFR-006 | 로그인 화면·실험 목록·화면 설정 창 정리 (A-152) | 로그인 화면에 체크박스 0개, `로그인 아이디`·`암호` 라벨 뒤 `*` 없음(암호 재설정 화면도); `암호를 잊었어요`가 `로그인`과 같은 줄 오른쪽, 오른쪽 끝이 입력칸과 1 px 안; 실험·원료 화면에 `내 실험만` 0개; 화면 설정 창의 `설정 저장`이 `닫기`와 같은 줄 오른쪽 끝(선택칸 오른쪽 선과 1 px 안), 주요 버튼 | 통과 2026-11-20 · e2e `login.spec.ts`, `field-message.spec.ts`, `home-launcher.spec.ts` |
 
 **A-105(2026-11-13):** AT-092·AT-097·AT-100·AT-107·AT-111·AT-117의 `ops/restore/test_upgrade.sh`·2B(백업 복원 변환) 확인 부분은 시험과 변환이 지워져 해당 없다. 나머지 확인은 그대로다.
 

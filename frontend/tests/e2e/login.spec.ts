@@ -53,3 +53,27 @@ test("한글 화면은 앱이 제공하는 Pretendard 서체로 그린다", asyn
 
   expect(loaded).toBe(true);
 });
+
+// A-152: 검토 전용 체크박스와 필수 `*`가 없고, 암호를 잊었어요는 로그인 버튼 줄 오른쪽(입력칸 오른쪽 끝에 맞춤)
+test("로그인 화면: 체크박스·필수 표시 없음, 암호를 잊었어요는 로그인 오른쪽", async ({ page }) => {
+  await page.goto("/");
+  const star = (name: string) => page.locator("label").filter({ has: page.getByLabel(name, { exact: true }) })
+    .evaluate((el) => getComputedStyle(el, "::after").content);
+
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  expect(await star("로그인 아이디")).toBe("none");
+  expect(await star("암호")).toBe("none");
+
+  const [input, login, forgot] = [
+    await page.getByLabel("암호", { exact: true }).boundingBox(),
+    await page.getByRole("button", { name: "로그인" }).boundingBox(),
+    await page.getByRole("button", { name: "암호를 잊었어요" }).boundingBox(),
+  ];
+
+  expect(Math.abs(forgot!.x + forgot!.width - (input!.x + input!.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(forgot!.y + forgot!.height / 2 - (login!.y + login!.height / 2))).toBeLessThanOrEqual(1);
+  expect(forgot!.x).toBeGreaterThan(login!.x + login!.width);
+
+  await page.getByRole("button", { name: "암호를 잊었어요" }).click();
+  expect(await star("로그인 아이디")).toBe("none");
+});

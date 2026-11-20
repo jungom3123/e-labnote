@@ -45,14 +45,12 @@ export type LinkBody = { slot_id: string; text?: string; table_id?: string; form
 
 const e = (id: string) => `/experiments/${id}`;
 
-export const listExperiments = (o: { projectId?: string; q?: string; mine?: boolean }) => {
+export const listExperiments = (o: { projectId?: string; q?: string }) => {
   const p = new URLSearchParams();
 
   if (o.projectId) p.set("project_id", o.projectId);
 
   if (o.q) p.set("q", o.q);
-
-  if (o.mine) p.set("mine", "1");
 
   return api.get<ExperimentSummary[]>(`/experiments?${p}`);
 };

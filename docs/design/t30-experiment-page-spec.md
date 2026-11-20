@@ -370,7 +370,7 @@ DELETE /experiments/{eid}/attachments/{aid}   → 200 ExperimentView (연결만 
 
 ### 7.2 `ExperimentsPanel.tsx` (목록 + 새 실험)
 
-`<section aria-label="실험">`. 필터: `프로젝트`(전체/선택), `내 실험만` 체크박스, `실험 검색` 입력. 표: 번호(`PAM · T260401`, 상세 링크) · 제목 · 실험일 · 작성자 · 상태(`초안` / `제출됨`) · 차시 수. `새 실험` 폼(Author에게만 보임, 서버가 다시 검사): `프로젝트`(필수) · `실험일`(date, 기본 오늘) · `제목(선택)` · `이전 실험에서 불러오기(선택)`(`ExperimentCombobox`) · `만들기` → 201이면 `#/experiments/{id}`로 이동. 요청키는 `features/measurements/api.ts`의 `useSubmitKey`(시도 하나당 키 하나).
+`<section aria-label="실험">`. 필터: `프로젝트`(전체/선택), ~~`내 실험만` 체크박스~~(A-152로 삭제, 2026-11-20), `실험 검색` 입력. 표: 번호(`PAM · T260401`, 상세 링크) · 제목 · 실험일 · 작성자 · 상태(`초안` / `제출됨`) · 차시 수. `새 실험` 폼(Author에게만 보임, 서버가 다시 검사): `프로젝트`(필수) · `실험일`(date, 기본 오늘) · `제목(선택)` · `이전 실험에서 불러오기(선택)`(`ExperimentCombobox`) · `만들기` → 201이면 `#/experiments/{id}`로 이동. 요청키는 `features/measurements/api.ts`의 `useSubmitKey`(시도 하나당 키 하나).
 
 `ExperimentCombobox.tsx`: `MaterialCombobox`와 같은 WAI-ARIA 콤보박스(200 ms 디바운스, 늦은 응답 버림, ↑↓·Enter·Esc), 데이터는 `GET /experiments?q=`, 항목 표시 `PAM · T260401 · 제목`.
 

@@ -16,7 +16,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
     setError("");
 
     try {
-      onLogin(await login(String(form.get("login_name")), String(form.get("password")), form.get("review_only") === "on"));
+      onLogin(await login(String(form.get("login_name")), String(form.get("password"))));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없어요.");
     } finally {
@@ -77,10 +77,11 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
         암호
         <input name="password" type="password" autoComplete="current-password" required className="wide" />
       </label>
-      <label><input type="checkbox" name="review_only" /> 검토 전용으로 로그인(모바일·공용 기기)</label>
       {error && <p role="alert">{error}</p>}
-      <LoadingButton type="submit" className="primary" busy={busy}>로그인</LoadingButton>
-      <button type="button" className="text" onClick={() => switchView(true)}>암호를 잊었어요</button>
+      <div className="auth-actions">
+        <LoadingButton type="submit" className="primary" busy={busy}>로그인</LoadingButton>
+        <button type="button" className="text" onClick={() => switchView(true)}>암호를 잊었어요</button>
+      </div>
     </form>
   );
 }

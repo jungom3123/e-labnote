@@ -12,7 +12,7 @@ export async function loadMe(): Promise<Me | null> {
   }
 }
 
-export const login = (login_name: string, password: string, reviewOnly = false) =>
-  api.post<Me>("/auth/login", { login_name, password, mode: reviewOnly ? "REVIEW_ONLY" : undefined });
+export const login = (login_name: string, password: string) =>
+  api.post<Me>("/auth/login", { login_name, password });
 
 export const logout = () => api.post<void>("/auth/logout");

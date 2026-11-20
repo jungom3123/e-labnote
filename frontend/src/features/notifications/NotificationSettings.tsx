@@ -7,8 +7,8 @@ export type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_
 
 const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인"], ["REVIEW_RETURNED", "반려"]];
 
-/** 알림 설정 본문. 알림 화면의 설정 창(onCancel 있음: 아래 줄에 취소 + 주요 저장)과 홈의 화면 설정 창(보통 저장 버튼)이 같이 쓴다. */
-export function NotificationSettings({ prefs, onSaved, onCancel }: { prefs: Prefs; onSaved: (p: Prefs) => void; onCancel?: () => void }) {
+/** 알림 설정 본문. 알림 화면의 설정 창(onCancel: 아래 줄에 취소 + 주요 저장)과 홈의 화면 설정 창(onClose: 맨 아래 줄에 닫기 + 주요 저장, A-152)이 같이 쓴다. */
+export function NotificationSettings({ prefs, onSaved, onCancel, onClose }: { prefs: Prefs; onSaved: (p: Prefs) => void; onCancel?: () => void; onClose?: () => void }) {
   const [draft, setDraft] = useState(prefs);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -51,9 +51,14 @@ export function NotificationSettings({ prefs, onSaved, onCancel }: { prefs: Pref
         <input type="checkbox" checked={draft.show_unread_badge} onChange={(e) => set({ show_unread_badge: e.target.checked })} /> 메뉴에 안 읽은 알림 수 표시
       </label>
       <small className="caption">숨긴 알림도 기록은 지우지 않아요. 이메일·메신저로는 보내지 않아요.</small>
-      {!onCancel && <LoadingButton onClick={save}>설정 저장</LoadingButton>}
       {done && <p role="status">{done}</p>}
       {error && <p role="alert">{error}</p>}
+      {onClose && (
+        <div className="settings-actions split">
+          <button type="button" onClick={onClose}>닫기</button>
+          <LoadingButton className="primary" onClick={save}>설정 저장</LoadingButton>
+        </div>
+      )}
     </>
   );
 

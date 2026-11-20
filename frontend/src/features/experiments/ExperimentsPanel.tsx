@@ -11,7 +11,6 @@ const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seo
 export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [filterProject, setFilterProject] = useState("");
-  const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<ExperimentSummary[]>([]);
   const [listError, setListError] = useState("");
@@ -27,13 +26,13 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   useEffect(() => {
     let live = true; // 늦게 온 옛 응답이 새 필터의 결과를 덮지 않게
 
-    const t = setTimeout(() => listExperiments({ projectId: filterProject, q: q.trim(), mine }).then(
+    const t = setTimeout(() => listExperiments({ projectId: filterProject, q: q.trim() }).then(
       (r) => { if (live) { setRows(r); setListError(""); } },
       () => { if (live) { setRows([]); setListError("실험 목록을 불러오지 못했어요."); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
-  }, [filterProject, q, mine]);
+  }, [filterProject, q]);
 
   async function create(ev: FormEvent) {
     ev.preventDefault();
@@ -61,7 +60,6 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
-        <label className="check-label"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> 내 실험만</label>
         <label>실험 검색 <input value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       {listError && <p role="alert">{listError}</p>}

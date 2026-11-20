@@ -60,6 +60,7 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
 
   // 새 실험 양식의 이전 실험 검색
   await openScreen(page, "실험·원료");
+  await expect(page.getByRole("checkbox", { name: "내 실험만" })).toHaveCount(0); // A-152
   const form = page.getByRole("form", { name: "새 실험" });
   const search = form.getByRole("combobox", { name: "이전 실험에서 불러오기" });
   const make = form.getByRole("button", { name: "만들기" });
