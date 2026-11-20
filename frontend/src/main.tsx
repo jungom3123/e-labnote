@@ -1,4 +1,5 @@
 import { StrictMode, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
@@ -23,7 +24,9 @@ import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
+import { CoachMarks } from "./features/coach/CoachMarks";
 import { HomePage } from "./features/home/HomePage";
+import { ScreenSettingsDialog } from "./features/home/ScreenSettingsDialog";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
 import { screenTitle, TopBar } from "./features/nav/TopBar";
@@ -86,6 +89,9 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const [badge, setBadge] = useState<{ unread: number; show_badge: boolean } | null>(null);
   // 홈 그리드와 "모든 화면" 팝오버가 같은 배치를 쓰도록 한 번만 읽는다
   const layout = useHomeLayout();
+  const [settings, setSettings] = useState(false);
+  const [tour, setTour] = useState<HTMLElement[] | null>(null); // 사용 방법이 도는 범위
+  const [launcherEdit, setLauncherEdit] = useState(false); // 설정에서 홈 편집 모드를 요청했다
 
   // 4초 안내(흐린 타일·탭 한도·탭 새로 고침이 같이 쓴다) = 스낵바
   const flash = snackbar;
@@ -197,20 +203,39 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     </p>
   );
 
-  const drawer = ws.narrow && <SidebarDrawer>{(close) => <TabSidebar w={ws} onClose={close} />}</SidebarDrawer>;
+  // 창·사용 방법이 닫히면 포커스를 연 버튼으로 돌린다. 좁은 화면에서는 서랍이 닫혀 있어 ☰으로 간다
+  const refocus = (foot: "help" | "settings") => setTimeout(() => document.querySelector<HTMLElement>(ws.narrow ? '.app-header [aria-label="메뉴"]' : `#tab-sidebar [data-foot="${foot}"]`)?.focus(), 0);
+
+  // 범위: 사이드바(좁은 화면에서는 닫힌 서랍이라 뺀다) + 초점 칸, 홈이면 홈 본문
+  const startTour = () => setTour([ws.narrow ? null : document.getElementById("tab-sidebar"), home ? document.querySelector<HTMLElement>("main.page.home") : document.getElementById(`pane-${ws.split ? ws.ws.focus : 0}`)].filter((e): e is HTMLElement => !!e));
+
+  const reorder = () => {
+    setSettings(false);
+    setLauncherEdit(true);
+
+    if (!home) location.hash = "#/";
+  };
+
+  const closeSettings = () => { setSettings(false); refocus("settings"); };
+  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading} onHelp={startTour} onSettings={() => setSettings(true)} onLogout={onLogout} onClose={onClose} />;
+  const drawer = ws.narrow && <SidebarDrawer>{(close) => bar(close)}</SidebarDrawer>;
 
   return (
     <>
       <div className="app-frame">
-        {!ws.narrow && <TabSidebar w={ws} />}
+        {!ws.narrow && bar()}
         <div className="app-main">
           {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
-          {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked} menu={drawer} tools={<ViewTools w={ws} />}>{notice}</TopBar>}
+          {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} block={block} onBlocked={onBlocked} menu={drawer} tools={<ViewTools w={ws} />}>{notice}</TopBar>}
           {home && notice}
-          {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} />}
+          {home && <HomePage reviewOnly={reviewOnly} badge={badge} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} editRequested={launcherEdit} onEditStarted={() => setLauncherEdit(false)} onEditEnded={() => refocus("settings")} />}
           <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />
         </div>
       </div>
+      {settings && !reviewOnly && (
+        <ScreenSettingsDialog failed={layout.failed} onReorder={reorder} onClose={closeSettings} />
+      )}
+      {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); refocus("help"); }} />, document.body)}
       <Snackbar />
     </>
   );

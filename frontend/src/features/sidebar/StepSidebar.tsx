@@ -1,6 +1,4 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { createPortal } from "react-dom";
-import { CoachMarks } from "../coach/CoachMarks";
 import { LauncherIcon } from "../home/icons";
 import { currentIndex, isDone } from "./steps";
 
@@ -46,8 +44,6 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
   const [spied, setSpied] = useState<number | null>(null);
   const pin = useRef<{ i: number; top: number } | null>(null); // 누른 구역: 화면 끝이라 선에 못 닿아도 화면이 더 움직이기 전까지 현재로 둔다
   const nav = useRef<HTMLElement>(null);
-  const help = useRef<HTMLButtonElement>(null);
-  const [tour, setTour] = useState<HTMLElement | null>(null); // 코치마크 범위 = 이 칸(.shell)
   const listId = useId();
   const fold = useSyncExternalStore(subscribe, () => folded);
   const current = currentIndex(focused, spied);
@@ -135,9 +131,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
       const [nr, cr] = [n.getBoundingClientRect(), cur.getBoundingClientRect()];
       const scale = nr.width / n.clientWidth; // 칸 배율(zoom)이 있으면 화면 px과 칸 안 px이 다르다
 
-      const hr = help.current ? help.current.getBoundingClientRect().width : 0; // 오른쪽 끝에 붙박이인 사용 방법 버튼이 가리지 않게
-
-      n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - (nr.right - hr))) / scale;
+      n.scrollLeft += (cr.left < nr.left ? cr.left - nr.left : Math.max(0, cr.right - nr.right)) / scale;
     };
 
     const ro = new ResizeObserver(fit);
@@ -194,11 +188,6 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
           })}
         </ol>
       )}
-      <button ref={help} type="button" className="coach-start" aria-haspopup="dialog" onClick={() => setTour(nav.current!.closest<HTMLElement>(".shell"))}>
-        <LauncherIcon id="help" />
-        <span className="coach-label">사용 방법</span>
-      </button>
-      {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); (help.current?.isConnected ? help.current : document.querySelector<HTMLElement>(".coach-start"))?.focus(); }} />, document.body)}
     </nav>
   );
 }

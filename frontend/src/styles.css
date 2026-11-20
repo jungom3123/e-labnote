@@ -189,7 +189,6 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
   .all-screens { transform-origin: top left; animation: zoom-in 150ms ease-out; }
 }
 @keyframes zoom-in { from { transform: scale(0.9); opacity: 0; } }
-.app-header .user { margin-left: auto; color: var(--c-text-sub); font-size: var(--font-label); }
 .app-header .signal { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--font-label); font-weight: 600; color: var(--c-text-sub); }
 .signal .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-point); }
 .signal.warn .dot { background: transparent; border: 2px solid var(--c-danger); } /* 주의 = 빈 원 */
@@ -350,12 +349,6 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 @media (max-width: 640px) {
   .app-header { padding: var(--space-md) var(--space-lg); }
   .all-screens { left: 0; right: 0; width: auto; }
-  .app-header .user { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* 머리줄은 화면 제목 길이와 상관없이 늘 두 줄: 이동·제목·알림 / 이름·로그아웃·연결 신호 */
-  .app-header::after { content: ""; flex-basis: 100%; order: 1; }
-  .app-header > :is(.user, button:not(.icon-button), .signal) { order: 2; }
-  .app-header > .notice { order: 3; }
-  .app-header .user { margin-left: 0; max-width: none; flex: 1 1 0; min-width: 0; }
   .recent > a { display: inline-flex; align-items: center; min-height: 44px; } /* 최근 알림 `모두 보기` */
   .page { padding: var(--space-lg); }
   .fab-dock { margin-right: calc(var(--space-xl) - var(--space-lg)); } /* 쪽 안쪽 여백 16px → 버튼은 가장자리에서 24px */
@@ -522,7 +515,6 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 
 /* 홈(SC-14): 머리줄 + 2열(런처 | 최근 알림), 767px 이하 1열 */
 .home-head .home-date { font-size: var(--font-body); line-height: var(--line-body); font-weight: 600; }
-.home-head .home-name { color: var(--c-text-sub); font-size: var(--font-label); }
 .home-head .home-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
 .page.home { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-xl); align-items: start; }
 .home-launcher { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
@@ -585,11 +577,18 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .tab-item .tab-act { flex: none; width: 28px; min-width: 28px; padding: 0; display: inline-grid; place-items: center; }
 .tab-item .tab-act .launcher-icon { width: 16px; height: 16px; }
 /* 접힌 띠: 아이콘만 남기고 글자는 화면 밖(낭독기는 그대로 읽는다) */
-.tab-sidebar[data-folded] :is(.tab-sidebar-title, .tab-sidebar-count, .tab-title, .tab-item small, .tab-act, .tab-sidebar-empty) { position: absolute; width: 0; height: 0; margin: 0; padding: 0; overflow: hidden; white-space: nowrap; }
+.tab-sidebar[data-folded] :is(.tab-sidebar-title, .tab-sidebar-count, .tab-title, .tab-item small, .tab-act, .tab-sidebar-empty, .foot-name, .foot-logout, .foot-label) { position: absolute; width: 0; height: 0; margin: 0; padding: 0; overflow: hidden; white-space: nowrap; }
 .tab-sidebar[data-folded] .tab-sidebar-head { padding-left: 0; justify-content: center; }
 .tab-sidebar[data-folded] .sidebar-toggle { margin-left: 0; }
 .tab-sidebar[data-folded] .tab-item { justify-content: center; }
 .tab-sidebar[data-folded] .tab-item button[role="tab"] { justify-content: center; padding: 0; }
+.tab-sidebar-foot { flex: none; border-top: 1px solid var(--c-line); }
+.foot-account, .tab-sidebar-foot .foot-row { display: flex; align-items: center; gap: var(--space-md); width: 100%; height: 44px; padding: 0 var(--space-md); border-left: 2px solid transparent; }
+.foot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-text-sub); font-size: var(--font-label); }
+.foot-avatar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c-point); color: var(--c-bg); font-size: var(--font-label); font-weight: 600; }
+.tab-sidebar-foot .foot-row { min-height: 44px; border-top: 0; border-right: 0; border-bottom: 0; border-radius: 0; background: transparent; text-align: left; font-weight: 400; }
+.tab-sidebar-foot .foot-row .launcher-icon { flex: none; width: 20px; height: 20px; }
+.tab-sidebar[data-folded] .foot-account, .tab-sidebar[data-folded] .foot-row { justify-content: center; padding: 0; }
 .drawer-anchor { display: contents; }
 dialog.drawer { inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; width: min(280px, 85vw); max-width: none; height: 100dvh; max-height: none; background: var(--c-bg); color: var(--c-text); }
 dialog.drawer[open] { display: flex; }
@@ -618,10 +617,6 @@ dialog.drawer .tab-sidebar { position: static; width: 100%; height: 100%; border
 body[data-dragging] { user-select: none; cursor: grabbing; }
 
 /* ---- 사용 방법 코치마크(T42, D-47): 화면 전체를 덮는 투명한 창. 어둡게 하는 배경은 CoachMarks가 SVG 마스크(구멍 뚫린 사각형)로 그린다. 전환 없음 ---- */
-.coach-start { display: flex; align-items: center; gap: var(--space-md); margin: auto var(--space-md) var(--space-md); flex: none; }
-.coach-start svg { width: 24px; height: 24px; flex: none; }
-.step-sidebar[data-folded] .coach-start { margin: auto auto var(--space-md); padding: 0; width: 40px; justify-content: center; }
-.step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 dialog.coach { inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: transparent; color: var(--c-text); overflow: visible; }
 dialog.coach .coach-shade { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 dialog.coach::backdrop { background: transparent; }
@@ -631,10 +626,6 @@ dialog.coach::backdrop { background: transparent; }
 .coach-controls[data-corner^="t"] { bottom: auto; top: 24px; }
 .coach-count { font-size: var(--font-label); font-weight: 600; color: var(--c-text-sub); min-width: 3.5em; text-align: center; }
 h1[data-coach] { width: fit-content; max-width: 100%; }
-@container (max-width: 767px) {
-  .coach-start, .step-sidebar[data-folded] .coach-start { position: sticky; right: 0; margin: 0 0 0 auto; width: 44px; min-height: 44px; padding: 0; justify-content: center; border: 0; border-left: 1px solid var(--c-line); border-radius: 0; }
-  .coach-label, .step-sidebar[data-folded] .coach-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
 html:has(dialog.coach[open]) [data-coach] { scroll-margin: 0; } /* 사용 방법 중에는 붙박이 머리줄 여백 없이 대상을 정확히 가운데로 */
 
 /* T44 공통 클래스(A-130): 인라인 스타일을 대신한다 */

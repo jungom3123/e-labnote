@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { E2E_USER } from "./e2e-user";
+import { devices, expect, type Page, test } from "@playwright/test";
+import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { loginAs, newReport } from "./helpers";
 
 const side = (page: Page) => page.getByRole("complementary", { name: "사이드바" });
@@ -161,4 +161,127 @@ test("375px에서는 ☰ 서랍으로 탭을 고른다", async ({ page }) => {
 
   await page.goto("/#/");
   await expect(page.locator(".app-header").getByRole("button", { name: "메뉴" })).toBeVisible();
+});
+
+// AT-204
+test("사이드바 아래는 계정·사용 방법·설정 순서이고 설정은 화면 설정 창을 연다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  for (const hash of ["#/", "#/formulations"]) {
+    await go(page, hash);
+
+    // 이름과 로그아웃은 한 줄, 그 아래에 사용 방법, 설정 순서
+    const [name, logout, help, settings] = await Promise.all([side(page).getByText(`${E2E_USER.display}님`), side(page).getByRole("button", { name: "로그아웃" }), side(page).getByRole("button", { name: "사용 방법" }), side(page).getByRole("button", { name: "설정" })].map(async (l) => (await l.boundingBox())!));
+
+    expect(Math.abs(name.y + name.height / 2 - (logout.y + logout.height / 2)), hash).toBeLessThan(2);
+    expect(name.x, hash).toBeLessThan(logout.x);
+    expect(help.y, hash).toBeGreaterThan(logout.y + logout.height - 1);
+    expect(settings.y, hash).toBeGreaterThan(help.y + help.height - 1);
+    await expect(side(page).getByRole("button", { name: "사용 방법" })).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(side(page).getByRole("button", { name: "설정" })).toHaveAttribute("aria-haspopup", "dialog");
+
+    const head = page.locator(".app-header");
+
+    for (const name of ["로그아웃", "사용 방법", "화면 설정"]) await expect(head.getByRole("button", { name }), `${hash} ${name}`).toHaveCount(0);
+  }
+
+  const settings = side(page).getByRole("button", { name: "설정", exact: true });
+
+  await settings.click();
+  await expect(page.getByRole("dialog", { name: "화면 설정" })).toBeVisible();
+  await page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "닫기" }).click();
+  await expect(page.getByRole("dialog", { name: "화면 설정" })).toHaveCount(0);
+  await expect(settings).toBeFocused();
+});
+
+test("설정의 순서 변경은 다른 화면에서도 홈 편집 모드를 연다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/formulations");
+  await side(page).getByRole("button", { name: "설정" }).click();
+  await page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 순서 변경" }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/");
+
+  const edit = page.getByRole("region", { name: "홈 아이콘 순서 변경" });
+
+  await expect(edit).toBeVisible();
+  await edit.getByRole("button", { name: "취소" }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(side(page).getByRole("button", { name: "설정" })).toBeFocused();
+});
+
+test("홈에서도 설정의 순서 변경이 편집 모드를 연다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/");
+  await side(page).getByRole("button", { name: "설정" }).click();
+  await page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 순서 변경" }).click();
+  await expect(page.getByRole("region", { name: "홈 아이콘 순서 변경" })).toBeVisible();
+});
+
+test("검토 전용 세션에는 설정이 없다", async ({ browser }) => {
+  const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
+
+  await loginAs(phone, E2E_MEMBER);
+  await phone.getByRole("button", { name: "메뉴" }).click();
+
+  const drawer = phone.getByRole("dialog", { name: "메뉴" });
+
+  await expect(drawer.getByRole("button", { name: "로그아웃" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "사용 방법" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "설정" })).toHaveCount(0);
+});
+
+test("휴대폰 서랍의 사용 방법·설정은 서랍을 닫고 연다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await go(page, "#/formulations");
+
+  const menu = page.locator(".app-header").getByRole("button", { name: "메뉴" });
+  const drawer = page.getByRole("dialog", { name: "메뉴" });
+  const coach = page.getByRole("dialog", { name: "사용 방법" });
+
+  await menu.click();
+  await drawer.getByRole("button", { name: "사용 방법" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(coach).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(coach).toHaveCount(0);
+  await expect(menu).toBeFocused();
+
+  await menu.click();
+  await drawer.getByRole("button", { name: "설정" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "화면 설정" })).toBeVisible();
+  await page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "닫기" }).click();
+  await expect(menu).toBeFocused();
+});
+
+test("홈에서 서랍의 탭을 고르면 포커스가 메뉴 버튼으로 돌아온다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/formulations");
+  await go(page, "#/");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "메뉴" }).click();
+  await page.getByRole("dialog", { name: "메뉴" }).getByRole("tab", { name: "배합표" }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/formulations");
+  await expect(page.locator(".app-header").getByRole("button", { name: "메뉴" })).toBeFocused();
+});
+
+test("[ 키는 열린 창이 있으면 접지 않고 메뉴 닫기는 포커스를 메뉴로 돌린다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/formulations");
+  await side(page).getByRole("button", { name: "설정" }).click();
+  await expect(page.getByRole("dialog", { name: "화면 설정" })).toBeVisible();
+  await page.keyboard.press("[");
+  expect(Math.abs((await width(page)) - 240)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  const menu = page.locator(".app-header").getByRole("button", { name: "메뉴" });
+  const drawer = page.getByRole("dialog", { name: "메뉴" });
+
+  await menu.click();
+  await drawer.getByRole("button", { name: "메뉴 닫기" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(menu).toBeFocused();
 });

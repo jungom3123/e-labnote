@@ -6,16 +6,16 @@ const alive = (el: HTMLElement) => el.isConnected && el.getClientRects().length 
 
 /**
  * 사용 방법: 화면 전체를 덮는 투명한 `<dialog>` 안 SVG 마스크로 대상 모양(둥근 사각형)만 남기고 어둡게 한다(D-47).
- * 대상 요소는 건드리지 않는다. 칸 배율(zoom) 밖에서 그리도록 호출하는 쪽이 document.body 포털로 둔다.
+ * root는 돌 범위(사이드바·초점 칸)이고 이 순서대로 [data-coach]를 모은다. 대상 요소는 건드리지 않는다. 칸 배율(zoom) 밖에서 그리도록 호출하는 쪽이 document.body 포털로 둔다.
  */
-export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () => void }) {
+export function CoachMarks({ root, onClose }: { root: HTMLElement[]; onClose: () => void }) {
   const tipId = useId();
   const maskId = `${tipId.replace(/:/g, "")}-mask`;
   const dlg = useRef<HTMLDialogElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const controls = useRef<HTMLDivElement>(null);
-  const [list] = useState(() => coachLastOrder([...root.querySelectorAll<HTMLElement>("[data-coach]")].filter(alive), (e) => e.hasAttribute("data-coach-last")));
+  const [list] = useState(() => coachLastOrder(root.flatMap((r) => [...r.querySelectorAll<HTMLElement>("[data-coach]")]).filter(alive), (e) => e.hasAttribute("data-coach-last")));
   const [i, setI] = useState(0);
   const [spot, setSpot] = useState<Spot | null>(null);
 
@@ -41,7 +41,7 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () =
     if (!el) return dlg.current?.close();
 
     const place = () => {
-      if (!root.isConnected) return dlg.current?.close(); // 탭이 숨겨지거나 화면이 바뀜
+      if (!root.every((r) => r.isConnected)) return dlg.current?.close(); // 탭이 숨겨지거나 화면이 바뀜
 
       if (!alive(el)) return step(1);
 
@@ -84,7 +84,7 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement; onClose: () =
     const ro = new ResizeObserver(later); // 스크롤·창 크기 없이 배치만 바뀌는 경우(늦게 온 목록, 펼침)
 
     ro.observe(el);
-    ro.observe(root);
+    root.forEach((r) => ro.observe(r));
     document.addEventListener("scroll", later, true);
     document.addEventListener("keydown", key);
     addEventListener("resize", later);

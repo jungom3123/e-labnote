@@ -1,17 +1,23 @@
 import { useEffect, useId, type KeyboardEvent } from "react";
+import type { Me } from "../auth/session";
 import { LauncherIcon } from "../home/icons";
 import { toggleSidebar, useSidebarFolded } from "./sidebarState";
 import { MAX_TABS, tabDomId } from "./state";
 import { tabIcon } from "./tabIcon";
 import { SIDE, type WorkspaceApi } from "./Workspace";
 
-const TYPING = 'input, textarea, select, [contenteditable="true"]';
+const TYPING = "input, textarea, select";
+
+type Props = {
+  w: WorkspaceApi; me: Me; reviewOnly: boolean; settingsDisabled: boolean;
+  onHelp: () => void; onSettings: () => void; onLogout: () => void; onClose?: () => void;
+};
 
 /**
- * 왼쪽 사이드바: 열린 화면 탭을 세로로 한 줄씩(WAI-ARIA Tabs, 수동 활성화).
- * onClose가 있으면 휴대폰 서랍 안의 모습이다(접힘 무시, 탭을 누르면 서랍을 닫는다).
+ * 왼쪽 사이드바: 열린 화면 탭을 세로로 한 줄씩(WAI-ARIA Tabs, 수동 활성화), 아래에 계정·사용 방법·설정.
+ * onClose가 있으면 휴대폰 서랍 안의 모습이다(접힘 무시, 탭을 누르거나 사용 방법·설정을 누르면 서랍을 먼저 닫는다).
  */
-export function TabSidebar({ w, onClose }: { w: WorkspaceApi; onClose?: () => void }) {
+export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSettings, onLogout, onClose }: Props) {
   const help = useId();
   const drawer = !!onClose;
   const storedFold = useSidebarFolded();
@@ -29,7 +35,9 @@ export function TabSidebar({ w, onClose }: { w: WorkspaceApi; onClose?: () => vo
     if (drawer) return;
 
     const on = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "[" || e.ctrlKey || e.altKey || e.metaKey || (e.target instanceof Element && e.target.closest(TYPING)) || document.querySelector("dialog[open]")) return;
+      const t = e.target;
+
+      if (e.key !== "[" || e.repeat || e.ctrlKey || e.altKey || e.metaKey || (t instanceof Element && t.closest(TYPING)) || (t instanceof HTMLElement && t.isContentEditable) || document.querySelector('dialog[open], [role="dialog"]')) return;
 
       e.preventDefault();
       toggleSidebar();
@@ -39,6 +47,8 @@ export function TabSidebar({ w, onClose }: { w: WorkspaceApi; onClose?: () => vo
 
     return () => document.removeEventListener("keydown", on);
   }, [drawer]);
+
+  const afterClose = (f: () => void) => () => { onClose?.(); f(); };
 
   function focusTab(key: string | undefined) {
     const el = key ? document.querySelector<HTMLElement>(`[role=tab][id="${tabDomId(key)}"]`) : null;
@@ -94,7 +104,7 @@ export function TabSidebar({ w, onClose }: { w: WorkspaceApi; onClose?: () => vo
           </button>
         )}
       </div>
-      <div id="tab-sidebar-list" className="tab-sidebar-list">
+      <div id="tab-sidebar-list" className="tab-sidebar-list" data-coach="열어 둔 화면이에요. 누르면 그 화면으로 가요.">
         <p id={help} className="sr-only">Delete로 탭을 닫고 R로 새로 고쳐요</p>
         {tabs.length === 0 && <p className="tab-sidebar-empty">열린 화면이 없어요</p>}
         {tabs.length > 0 && (
@@ -120,6 +130,23 @@ export function TabSidebar({ w, onClose }: { w: WorkspaceApi; onClose?: () => vo
               );
             })}
           </div>
+        )}
+      </div>
+      <div className="tab-sidebar-foot">
+        <div className="foot-account" data-coach="내 계정이에요. 여기서 로그아웃해요.">
+          <span className="foot-avatar" aria-hidden="true">{[...me.display_name][0]}</span>
+          <span className="foot-name">{me.display_name}님</span>
+          <button type="button" className="text foot-logout" onClick={onLogout}>로그아웃</button>
+        </div>
+        <button type="button" className="foot-row" data-foot="help" aria-haspopup="dialog" title={folded ? "사용 방법" : undefined} onClick={afterClose(onHelp)}>
+          <LauncherIcon id="help" />
+          <span className="foot-label">사용 방법</span>
+        </button>
+        {!reviewOnly && (
+          <button type="button" className="foot-row" data-foot="settings" aria-haspopup="dialog" disabled={settingsDisabled} title={folded ? "설정" : undefined} data-coach="홈 아이콘 순서와 알림을 바꿔요." onClick={afterClose(onSettings)}>
+            <LauncherIcon id="settings" />
+            <span className="foot-label">설정</span>
+          </button>
         )}
       </div>
     </aside>

@@ -6,7 +6,7 @@ export async function loginAs(page: Page, user: { login: string; password: strin
   await page.getByLabel("로그인 아이디").fill(user.login);
   await page.getByLabel("암호").fill(user.password);
   await page.getByRole("button", { name: "로그인" }).click();
-  await page.getByRole("button", { name: "로그아웃" }).waitFor();
+  await page.locator(".app-header").waitFor();
 }
 
 /** 화면 밖 준비 작업: 같은 세션·CSRF로 API를 호출한다. */

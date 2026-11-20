@@ -284,8 +284,8 @@ test("좌우 분할을 하면 펴 둔 사이드바가 접힌다", async ({ page 
   await expect(nav(page).getByRole("button", { name: "사이드바 펴기" })).toHaveAttribute("aria-expanded", "false");
 });
 
-// 사이드바는 머리줄 아래 화면 높이를 다 채운다: 짧은 화면에서도 경계선이 끝까지 가고 사용 방법은 왼쪽 맨 아래
-test("사이드바가 화면 높이를 채우고 사용 방법은 왼쪽 아래에 있다", async ({ page }) => {
+// 사이드바는 머리줄 아래 화면 높이를 다 채운다: 짧은 화면에서도 경계선이 끝까지 간다(사용 방법은 탭 사이드바로 옮겼다, T48)
+test("사이드바가 화면 높이를 채운다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await loginAs(page, E2E_USER);
   await go(page, "#/search");
@@ -294,15 +294,10 @@ test("사이드바가 화면 높이를 채우고 사용 방법은 왼쪽 아래�
     if (open) await nav(page).getByRole("button", { name: "사이드바 펴기" }).click();
 
     const side = (await nav(page).boundingBox())!;
-    const help = (await nav(page).getByRole("button", { name: "사용 방법" }).boundingBox())!;
-    const lastItem = (await nav(page).locator(".step-item").last().boundingBox())!;
     const line = (await page.locator(".shell-body").boundingBox())!;
 
     expect(side.y + side.height, `open=${open}`).toBeGreaterThan(799);
     expect(line.y + line.height, `open=${open}`).toBeGreaterThan(799); // 본문 왼쪽 경계선도 끝까지
-    expect(help.x - side.x, `open=${open}`).toBeLessThan(16);
-    expect(help.y + help.height, `open=${open}`).toBeGreaterThan(800 - 32);
-    expect(help.y - (lastItem.y + lastItem.height), `open=${open}`).toBeGreaterThan(100);
   }
 });
 

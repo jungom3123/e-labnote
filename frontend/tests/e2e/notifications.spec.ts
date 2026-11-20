@@ -23,7 +23,7 @@ test("알림 설정으로 메뉴 배지를 바꾸고, 검토 요청 알림은 �
   await openScreen(member, "알림");
 
   await expect(member.getByRole("listitem").first()).toBeVisible(); // 목록을 읽은 뒤에 저장한다(저장 뒤 재조회와 겹치지 않게)
-  const gear = member.getByRole("button", { name: "설정", exact: true });
+  const gear = member.getByRole("main").getByRole("button", { name: "설정", exact: true });
   const dialog = member.getByRole("dialog", { name: "알림 설정" });
 
   // 취소하면 바꾼 값이 남지 않고, 닫히면 설정 버튼으로 포커스가 돌아온다
@@ -58,7 +58,7 @@ test("알림이 0건이어도 화면이 그려진다", async ({ browser }) => {
 
   await member.route(/\/api\/v1\/notifications(\?.*)?$/, (r) => r.request().method() === "GET" ? r.fulfill({ json: { data: [] } }) : r.continue());
   await openScreen(member, "알림");
-  await expect(member.getByRole("button", { name: "설정", exact: true })).toBeVisible(); // 설정을 읽은 뒤에 그려진 상태를 본다
+  await expect(member.getByRole("main").getByRole("button", { name: "설정", exact: true })).toBeVisible(); // 설정을 읽은 뒤에 그려진 상태를 본다
   await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
   await expect(member.getByText("알림이 없어요.")).toBeVisible();
 });

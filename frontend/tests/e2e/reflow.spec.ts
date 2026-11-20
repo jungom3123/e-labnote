@@ -15,7 +15,7 @@ for (const { name, width, zoom } of [
 
     for (const route of ROUTES) {
       await page.goto(`/${route}`);
-      await page.getByRole("button", { name: "로그아웃" }).waitFor();
+      await page.locator(".app-header").waitFor();
       await page.waitForTimeout(300);
 
       const overflow = await page.evaluate((z) => {
