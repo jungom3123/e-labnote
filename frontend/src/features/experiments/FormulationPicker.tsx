@@ -41,7 +41,7 @@ export function FormulationPicker({ tables, picked, setPicked }: { tables: Table
   }
 
   return (
-    <div>
+    <div className="stack">
       <h3>배합 고르기</h3>
       <label>배합표 선택
         <select value={tid ?? ""} onChange={(e) => setTableId(e.target.value)}>
@@ -50,19 +50,19 @@ export function FormulationPicker({ tables, picked, setPicked }: { tables: Table
       </label>
       <small className="caption"> ↑↓로 이동, Space로 집기/내려놓기, Esc로 모두 내려놓기. 집은 뒤 칸 머리글의 "놓기" 버튼을 누르세요. (집은 배합 {picked.length}개)</small>
       <ul role="listbox" aria-multiselectable="true" aria-label="배합 목록" tabIndex={0} aria-activedescendant={rows[active] ? `${id}-${active}` : undefined}
-        onKeyDown={onKeyDown} style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 200, overflow: "auto" }}>
+        onKeyDown={onKeyDown} className="listbox">
         {rows.map((r, i) => {
           const on = picked.some((p) => p.id === r.formulation_id);
 
           return (
             <li key={r.formulation_id} id={`${id}-${i}`} role="option" aria-selected={on} aria-disabled={!r.version_id || undefined}
-              style={{ cursor: r.version_id ? "pointer" : "default", fontWeight: on ? 700 : 400, outline: i === active ? "1px dotted currentColor" : undefined, background: on ? "var(--c-point-tint)" : undefined }}
+              data-active={i === active || undefined}
               onClick={() => { setActive(i); toggle(r); }}>
               {on ? "✓ " : ""}{r.code}{!r.version_id && " (값 없음)"}
             </li>
           );
         })}
-        {rows.length === 0 && <li>배합이 없습니다.</li>}
+        {rows.length === 0 && <li>배합이 없어요.</li>}
       </ul>
     </div>
   );

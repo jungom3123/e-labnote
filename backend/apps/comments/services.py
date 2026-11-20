@@ -42,7 +42,7 @@ def add_comment(actor: ActorContext, note_id, data: CommentInput, meta: CommandM
     note = _visible_note(actor, note_id)
     authorize(actor, "comments.write", _project_ref(note))
     if note.project_id and note.project.status == "ARCHIVED":
-        raise StateConflictError("보관된 프로젝트에는 의견을 쓸 수 없습니다.")
+        raise StateConflictError("보관된 프로젝트에는 의견을 쓸 수 없어요.")
     text = _text(data.text)
     target = None
     if data.target_revision_id:
@@ -64,9 +64,9 @@ def _own_comment(actor, comment_id) -> Comment:
     if c is None or not _can_see(actor, c.note):
         raise NotFoundError()
     if c.author_id != actor.user_id:
-        raise PermissionDeniedError("본인 의견만 바꿀 수 있습니다.")
+        raise PermissionDeniedError("본인 의견만 바꿀 수 있어요.")
     if c.withdrawn_at:
-        raise StateConflictError("철회된 의견입니다.")
+        raise StateConflictError("철회된 의견이에요.")
     return c
 
 
@@ -77,10 +77,10 @@ def revise_comment(actor: ActorContext, comment_id, text, expected_version: int,
     def apply():
         locked = Comment.objects.select_for_update().get(id=c.id)
         if locked.latest_version != expected_version or locked.withdrawn_at:
-            raise StateConflictError("의견이 그 사이 바뀌었습니다.")
+            raise StateConflictError("의견이 그 사이 바뀌었어요.")
         new = expected_version + 1
         if Comment.objects.filter(id=c.id, latest_version=expected_version).update(latest_version=new) != 1:
-            raise StateConflictError("의견이 그 사이 바뀌었습니다.")
+            raise StateConflictError("의견이 그 사이 바뀌었어요.")
         CommentRevision.objects.create(comment=locked, version_no=new, text=text, actor_id=actor.user_id)
         append_event(actor, "comment.revised", ResourceRef("comment", c.id), meta, after_ref=f"version:{new}")
         return c.id, new

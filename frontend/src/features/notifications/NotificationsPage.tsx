@@ -1,84 +1,114 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { NotificationSettings, type Prefs } from "./NotificationSettings";
-import { showError } from "../feedback/feedback";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { showError, snackbar } from "../feedback/feedback";
+import { UnreadBadge } from "../home/LauncherGrid";
+import { LauncherIcon } from "../home/icons";
+import { IconButton } from "../nav/IconButton";
+import { NOTIFICATIONS_CHANGED, NotificationLine, type Item } from "./NotificationLine";
+import { PageHead } from "../nav/PageHead";
 
-type Item = {
-  id: string; kind: string; read: boolean; accessible: boolean; title: string | null; display_number: string | null;
-  revision_no: number | null; created_at: string; state: string; group: string;
-  target_type: string; target_id: string | null; subject: string | null;
-};
+const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", UNKNOWN: "" })); // 정보가 없는 INFO는 배지를 그리지 않는다
 
-export const KIND = new Map(Object.entries({ REVIEW_REQUESTED: "검토 요청", REVIEW_APPROVED: "승인", REVIEW_RETURNED: "반려", BACKUP_DUE: "백업할 때가 됐습니다", PASSWORD_RESET_REQUESTED: "암호 재설정 요청" }));
-const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", INFO: "안내", UNKNOWN: "" }));
-
-/** 앱 내 알림: 노트별 묶음 또는 시간순, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
+/** 앱 내 알림: 시스템·보고서·완료 구역, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
 export function NotificationsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
-  const reload = () => api.get<Item[]>("/notifications").then(setItems, () => setItems([]));
+  const [settings, setSettings] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [pending, setPending] = useState(new Set<string>()); // 읽음 요청 중인 알림: 두 번 누름 방지
+  const [links, setLinks] = useState<Record<string, ResetLink>>({}); // 발급한 재설정 링크: 알림이 완료 구역으로 옮겨 가도 남는다
+  // 목록이 바뀌는 모든 길(읽음·설정 저장·링크 발급)에서 상단 종 숫자도 다시 읽게 한다
+  const load = () => api.get<Item[]>("/notifications").then(setItems, () => setItems([]));
+  const reload = () => load().then(() => { window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED, { detail: "page" })); });
   useEffect(() => {
     void reload();
     api.get<Prefs>("/notifications/preferences").then(setPrefs, () => setPrefs(null));
   }, []);
-  const markRead = (ids?: string[]) => api.post("/notifications/read", ids ? { ids } : {}, newRequestKey()).then(reload);
 
-  const groups = new Map<string, Item[]>();
+  // 상단 알림 팝오버에서 읽음 처리하면 목록만 다시 읽는다(자기가 낸 이벤트에는 반응하지 않는다)
+  useEffect(() => {
+    const onChange = (e: Event) => { if (e instanceof CustomEvent && e.detail === "popover") void load(); };
 
-  if (prefs?.grouping === "TIME") { if (items.length) groups.set("time", items); } // 빈 목록은 묶음이 없다(head가 undefined가 됨)
-  else for (const n of items) groups.set(n.group, [...(groups.get(n.group) ?? []), n]);
+    window.addEventListener(NOTIFICATIONS_CHANGED, onChange);
+
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, onChange);
+  }, []);
+
+  const markRead = (ids?: string[]) => {
+    if (ids) setPending((s) => new Set([...s, ...ids]));
+
+    return api.post("/notifications/read", ids ? { ids } : {}, newRequestKey()).then(reload, (e) => { showError(e); }).finally(() => {
+      if (ids) setPending((s) => new Set([...s].filter((id) => !ids.includes(id))));
+    });
+  };
+
   const unread = items.filter((n) => !n.read).length;
+  const done = items.filter((n) => n.read);
+  const sections: { name: string; list: Item[]; markable: boolean }[] = [
+    { name: "시스템", list: items.filter((n) => !n.read && n.target_type !== "note_revision"), markable: true },
+    { name: "보고서", list: items.filter((n) => !n.read && n.target_type === "note_revision"), markable: true },
+    { name: "완료", list: done, markable: false },
+  ];
 
   return (
     <main className="page">
-      <h1 data-coach="받은 알림을 모아 봅니다.">알림 보기</h1>
-      <p>
-        안 읽은 알림 {unread}건{" "}
-        {unread > 0 && <button data-coach="안 읽은 알림을 한 번에 읽음으로 바꿉니다." onClick={() => markRead()}>모두 읽음</button>}
-      </p>
-      {prefs && (
-        <details className="panel" data-section="알림 설정">
-          <summary>알림 설정</summary>
-          <NotificationSettings primary prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); }} />
-        </details>
-      )}
-      <div data-section="알림 목록" style={{ display: "grid", gap: "var(--space-lg)" }}>
-        {[...groups.entries()].map(([key, list]) => {
-          const head = list[0];
+      <PageHead title="알림 보기" coach="받은 알림을 모아 봐요." meta={<UnreadBadge badge={{ unread, show_badge: true }} />}>
+        {done.length > 0 && <div className="group"><button className="danger" data-coach="읽은 알림을 목록에서 영구히 정리해요." onClick={() => setClearing(true)}>완료된 알림 정리</button></div>}
+        {unread > 0 && <div className="group"><button data-coach="안 읽은 알림을 한 번에 읽음으로 바꿔요." onClick={() => markRead()}>모두 읽음</button></div>}
+        {prefs && <IconButton label="설정" icon={<LauncherIcon id="settings" />} popup="dialog" onClick={() => setSettings(true)} />}
+      </PageHead>
+      <div className="sections" data-section="알림 목록">
+        {sections.filter((x) => x.list.length > 0).map(({ name, list, markable }) => {
           const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
-          const byTime = key === "time";
-          const system = head.group === "system";
-          const name = byTime ? "시간순 알림" : system ? "시스템 알림" : head.accessible ? `${head.display_number} 알림` : "접근할 수 없는 기록 알림";
 
           return (
-            <section key={key} aria-label={name} className="panel">
-              {!byTime && <><strong>{system ? "시스템 알림" : head.accessible ? `${head.display_number} · ${head.title}` : "접근할 수 없는 기록"}</strong>{" "}</>}
-              <small>알림 {list.length}건{unreadIds.length ? ` · 안 읽음 ${unreadIds.length}건` : ""}</small>{" "}
-              {unreadIds.length > 0 && <button onClick={() => markRead(unreadIds)}>이 묶음 읽음</button>}
-              <ul>
-                {list.map((n) => (
-                  <li key={n.id} style={{ fontWeight: n.read ? "normal" : "bold" }}>
-                    {byTime && n.target_type === "note_revision" && (n.accessible ? `${n.display_number} · ` : "접근할 수 없는 기록 · ")}
-                    {KIND.get(n.kind) ?? n.kind}{n.subject ? ` · ${n.subject}` : ""}{n.revision_no ? ` · v${n.revision_no}` : ""}
-                    {STATE.get(n.state) && <span className="badge"> {STATE.get(n.state)}</span>}
-                    {n.kind === "BACKUP_DUE" && <> <a href="#/operations">서버·백업 관리하기로</a></>}
-                    {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} onDone={reload} />}
-                  </li>
-                ))}
+            <section key={name} aria-label={name} className="panel">
+              <div className="panel-head">
+                <h2>{name}</h2>
+                {markable && unreadIds.length > 0 && <button onClick={() => markRead(unreadIds)}>이 묶음 읽음</button>}
+              </div>
+              <ul className="check-list">
+                {list.map((n) => {
+                  const state = STATE.get(n.state);
+
+                  return (
+                    <li key={n.id} className={n.read ? "read" : undefined}>
+                      <NotificationLine n={n} busy={pending.has(n.id)} onRead={() => markRead([n.id])}>
+                        {state && <span className={n.state === "ACTION_NEEDED" ? "badge info" : "badge"}>{state}</span>}
+                      </NotificationLine>
+                      {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} link={links[n.id] ?? null} onLink={(l) => setLinks((m) => ({ ...m, [n.id]: l }))} onDone={reload} />}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           );
         })}
-        {items.length === 0 && <p>알림이 없습니다.</p>}
+        {items.length === 0 && <p>알림이 없어요.</p>}
       </div>
+      {settings && prefs && <SettingsDialog prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); snackbar("알림 설정을 저장했어요."); }} onClose={() => setSettings(false)} />}
+      {clearing && (
+        <ConfirmDialog title={`완료된 알림 ${done.length}건을 정리할까요?`} detail="정리한 알림은 다시 볼 수 없어요." confirmLabel="정리" onClose={() => setClearing(false)}
+          onConfirm={async () => {
+            try {
+              const r = await api.post<{ cleared: number }>("/notifications/clear", {}, newRequestKey());
+
+              await reload();
+              snackbar(`알림 ${r.cleared}건을 정리했어요.`);
+            } catch (e) {
+              showError(e);
+            }
+          }} />
+      )}
     </main>
   );
 }
 
 /** 재설정 요청 알림에서 바로 일회용 링크를 발급한다. 링크는 발급한 이 화면에만 한 번 보이고 알림 목록을 다시 읽어도 유지한다. */
-function ResetRequest({ n, onDone }: { n: Item; onDone: () => void }) {
-  const [link, setLink] = useState<ResetLink | null>(null);
+function ResetRequest({ n, link, onLink, onDone }: { n: Item; link: ResetLink | null; onLink: (l: ResetLink) => void; onDone: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -87,7 +117,7 @@ function ResetRequest({ n, onDone }: { n: Item; onDone: () => void }) {
     setBusy(true);
 
     try {
-      setLink(await issueResetLink(n.target_id!));
+      onLink(await issueResetLink(n.target_id!));
       onDone();
     } catch (e) {
       setError(showError(e));
@@ -97,10 +127,23 @@ function ResetRequest({ n, onDone }: { n: Item; onDone: () => void }) {
   }
 
   return (
-    <div style={{ marginTop: 8, display: "grid", gap: 8, fontWeight: "normal" }}>
+    <div className="stack">
       {!link && n.state === "ACTION_NEEDED" && <div><button type="button" onClick={issue} disabled={busy}>링크 발급</button></div>}
       {link && <ResetLinkBox link={link} />}
       {error && <p role="alert">{error}</p>}
     </div>
+  );
+}
+
+/** 알림 설정 창: 열 때마다 저장된 값에서 다시 시작한다(열 때만 그린다). */
+function SettingsDialog({ prefs, onSaved, onClose }: { prefs: Prefs; onSaved: (p: Prefs) => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
+
+  return (
+    <dialog ref={dialog} className="modal" aria-label="알림 설정" onClose={onClose}>
+      <NotificationSettings prefs={prefs} onCancel={() => dialog.current?.close()} onSaved={(p) => { onSaved(p); dialog.current?.close(); }} />
+    </dialog>
   );
 }

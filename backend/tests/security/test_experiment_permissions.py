@@ -133,7 +133,7 @@ def test_note_link_and_submit_guards(cast, make_user):
     mine = notes.create_note(w, DraftCreateInput(work_date=dt.date(2026, 10, 18)), meta())
     with pytest.raises(ValidationFailedError) as err:
         add_excerpt(w, mine.note_id, {**body}, meta())
-    assert err.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있습니다."}
+    assert err.value.fields == {"experiment_id": "제출한 실험만 넣을 수 있어요."}
     ex().submit_experiment(w, cast.eid, 0, meta())
     v = complete_draft(cast.world, experiments=[cast.eid])
     assert submit(cast.world, v).version == 1
@@ -204,7 +204,7 @@ def test_api_discard_and_submit_shapes(api, world):
     assert a.post("/api/v1/experiments", {"project_id": str(world.project)}, key="x").status_code == 403  # 비로그인
     a.login("writer")
     res = a.post("/api/v1/experiments", {"project_id": str(world.project), "work_date": "2026-04-01"}, key="c1")
-    assert res.status_code == 201 and res.json()["data"]["code"] == "P-1-T260401"
+    assert res.status_code == 201 and res.json()["data"]["code"] == "P1-T260401"
     eid = res.json()["data"]["id"]
     assert a.post(f"/api/v1/experiments/{eid}/discard", {}, key="d0").status_code == 422
     res = a.post(f"/api/v1/experiments/{eid}/discard", {"reason": "잘못 만듦"}, key="d1")

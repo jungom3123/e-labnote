@@ -17,7 +17,7 @@ REVIEW_ONLY_WRITE_PATHS = re.compile(
     r"|reviews/[0-9a-f-]+/decisions"
     r"|notes/[0-9a-f-]+/comments"
     r"|comments/[0-9a-f-]+/(revisions|withdraw)"
-    r"|notifications/([0-9a-f-]+/)?read"
+    r"|notifications/(([0-9a-f-]+/)?read|clear)"
     r")$"
 )
 MOBILE_UA = re.compile(r"iPhone|iPad|iPod|Android|Mobile", re.I)
@@ -26,7 +26,7 @@ MOBILE_UA = re.compile(r"iPhone|iPad|iPod|Android|Mobile", re.I)
 class ModeRestrictedError(PermissionDeniedError):
     """권한 거부의 한 종류 — 거부를 '불가'로 처리하는 곳(허용 동작 계산 등)에서도 같이 잡힌다."""
 
-    status, code, message = 403, "MODE_RESTRICTED", "검토 전용(모바일) 세션에서는 할 수 없는 작업입니다. PC 작업 모드로 다시 로그인하세요."
+    status, code, message = 403, "MODE_RESTRICTED", "검토 전용(모바일) 세션에서는 할 수 없는 작업이에요. PC 작업 모드로 다시 로그인하세요."
 
 
 def enforce_session_mode(actor: ActorContext, action: str) -> None:

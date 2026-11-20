@@ -31,9 +31,9 @@ describe("showError", () => {
 
   it("네트워크 실패와 그 밖의 예외", () => {
     expect(showError(new TypeError("Failed to fetch"))).toBe("");
-    expect(getState().banner).toBe("서버에 연결하지 못했습니다.");
+    expect(getState().banner).toBe("서버에 연결하지 못했어요.");
     expect(showError(new Error("boom"))).toBe("");
-    expect(getState().banner).toBe("문제가 생겼습니다.");
+    expect(getState().banner).toBe("문제가 생겼어요.");
   });
 });
 
@@ -48,9 +48,9 @@ describe("banner·snackbar·celebrate", () => {
   });
 
   it("스낵바·완료 화면을 올리고 내린다", () => {
-    snackbar("저장되었습니다");
+    snackbar("저장됐어요");
     celebrate("[보고서 제출]을 완료했어요 !");
-    expect(getState().snack).toBe("저장되었습니다");
+    expect(getState().snack).toBe("저장됐어요");
     expect(getState().celebrate).toBe("[보고서 제출]을 완료했어요 !");
     dismiss("snack");
     dismiss("celebrate");

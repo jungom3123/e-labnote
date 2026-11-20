@@ -49,5 +49,69 @@ function render(lines: string[]): Promise<Blob> {
   ctx.textBaseline = "top";
   wrapped.forEach((l, i) => ctx.fillText(l, pad, pad + i * lineHeight));
 
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했습니다."))), "image/png"));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했어요."))), "image/png"));
 }
+
+const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("이미지를 만들지 못했어요."))), "image/png"));
+
+const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+  const img = new Image();
+
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error("이미지를 읽지 못했어요."));
+  img.src = src;
+});
+
+// 계산된 스타일을 복제본에 인라인으로 옮긴다(SVG 안에서는 페이지 CSS가 적용되지 않는다)
+function inlineStyles(from: Element, to: Element) {
+  const cs = getComputedStyle(from);
+
+  // SAFETY: from·to는 같은 구조의 복제 쌍이라 둘 다 요소다. HTML 표 요소는 모두 HTMLElement.
+  (to as HTMLElement).style.cssText = Array.from(cs).map((p) => `${p}:${cs.getPropertyValue(p)}`).join(";");
+  [...from.children].forEach((c, i) => inlineStyles(c, to.children[i]));
+}
+
+/** 화면에 그려진 요소(본문 표)를 PNG로: 스타일을 인라인으로 옮긴 복제본 → SVG foreignObject → 캔버스(흰 바탕, 2배). 표는 Chromium에서만 확인했다. */
+export async function elementToPng(el: HTMLElement): Promise<Blob> {
+  // 표는 display:block이라 상자가 줄 너비다: 칸이 차지한 크기(tbody)로 자른다
+  const box = (el instanceof HTMLTableElement ? el.tBodies[0] : null) ?? el;
+  const { width, height } = box.getBoundingClientRect();
+  const w = Math.ceil(width) + 1, h = Math.ceil(height) + 1, scale = 2; // +1: 겹친 테두리의 바깥 반쪽
+  // SAFETY: HTMLElement의 cloneNode는 같은 종류의 요소를 돌려준다.
+  const clone = el.cloneNode(true) as HTMLElement;
+
+  inlineStyles(el, clone);
+  clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  clone.style.margin = "0";
+  clone.style.width = `${w}px`;
+  clone.style.height = `${h}px`;
+  clone.style.overflow = "visible"; // 화면의 가로 넘김(overflow-x: auto) 스크롤바가 그림에 그려지지 않게
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(clone)}</foreignObject></svg>`;
+  const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+  const canvas = document.createElement("canvas");
+
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  return toPng(canvas);
+}
+
+/** 같은 출처의 그림 주소(첨부 미리보기)를 PNG로: Image → 캔버스 */
+export async function imageUrlToPng(url: string): Promise<Blob> {
+  const img = await loadImage(url);
+  const canvas = document.createElement("canvas");
+
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  canvas.getContext("2d")!.drawImage(img, 0, 0);
+
+  return toPng(canvas);
+}
+
+/** PNG 한 장을 클립보드에 쓴다 */
+export const copyPng = (png: Blob) => navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);

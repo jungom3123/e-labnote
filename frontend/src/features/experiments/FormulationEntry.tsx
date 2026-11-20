@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { showError } from "../feedback/feedback";
 import type { TableSummary } from "../formulation-table/api";
 import { FormulationHit, searchFormulations, Slot, Unresolved } from "./api";
 
@@ -26,6 +27,7 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
   const [found, setFound] = useState<FormulationHit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [done, setDone] = useState(""); // 검색이 끝난 검색어: 바뀌면 일치 없음 안내가 사라진다
   const slot = slots.find((s) => s.id === slotId) ?? slots[0];
   const table = tables.find((t) => t.id === tableId) ?? tables[0];
   const { head, tail } = split(text);
@@ -40,8 +42,8 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
     let live = true; // 늦게 온 옛 응답 버림
 
     const t = setTimeout(() => searchFormulations(projectId, tail).then(
-      (r) => { if (live) { setFound(r); setOpen(true); setActive(-1); } },
-      () => { if (live) { setFound([]); setOpen(true); } },
+      (r) => { if (live) { setFound(r); setDone(tail); setOpen(true); setActive(-1); } },
+      (e) => { if (live) { setFound([]); setOpen(false); showError(e); } }, // 검색 실패는 '일치 없음'이 아니다
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -78,10 +80,11 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
     }
   }
 
-  const show = open && tail !== "";
+  const show = open && tail !== "" && found.length > 0;
+  const none = tail !== "" && done === tail && found.length === 0;
 
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+    <div className="field-row">
       {slots.length > 1 && (
         <label>넣을 칸
           <select value={slot?.id} onChange={(e) => setSlotId(e.target.value)}>
@@ -94,9 +97,9 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
           {tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
-      <div style={{ position: "relative" }}>
+      <div className="combo">
         <label>배합번호 입력
-          <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`} placeholder="PAM-U-001, PAM-U-003~005"
+          <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`} aria-invalid={none || undefined} aria-describedby={`${id}-msg`} placeholder="PAM-U-001, PAM-U-003~005"
             aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={text}
             onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} onBlur={() => setOpen(false)}
             onPaste={(e) => { // 입력 칸이 줄바꿈을 공백으로 바꾸므로 구분자로 먼저 바꿔 넣는다
@@ -105,22 +108,21 @@ export function FormulationEntry({ projectId, slots, tables, unresolved, onSubmi
               if (SEP.test(t) && t.includes("\n")) { e.preventDefault(); setText(text + t.trim().replace(/\r?\n/g, ", ")); }
             }} />
         </label>
-        <ul role="listbox" id={`${id}-list`} aria-label="배합 제안" hidden={!show} style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", zIndex: 10, left: 0, right: 0, background: "var(--c-bg)", border: "1px solid var(--c-control)" }}>
+        <ul role="listbox" id={`${id}-list`} aria-label="배합 제안" hidden={!show} className="combo-list">
           {found.map((h, i) => (
             <li key={h.formulation_id} role="option" id={`${id}-${i}`} aria-selected={i === active} aria-disabled={!h.latest_version_id || undefined}
-              style={{ cursor: h.latest_version_id ? "pointer" : "default", background: i === active ? "var(--c-point-tint)" : undefined }}
               onMouseDown={(e) => { e.preventDefault(); pick(h); }}>
               {h.code} · {h.table_name}{!h.latest_version_id && " (값 없음)"}
             </li>
           ))}
-          {found.length === 0 && <li>일치하는 배합이 없습니다.</li>}
         </ul>
+        <p id={`${id}-msg`} className="field-msg" aria-live="polite">{none ? "일치하는 배합이 없어요." : ""}</p>
       </div>
       <button type="button" disabled={sending || !text.trim()} onClick={go}>넣기</button>
       {unresolved.length > 0 && (
-        <ul role="alert" aria-label="넣지 못한 번호" style={{ flexBasis: "100%", display: "flex", gap: 6, flexWrap: "wrap", listStyle: "none", padding: 0, margin: 0 }}>
+        <ul role="alert" aria-label="넣지 못한 번호" className="chip-list">
           {unresolved.map((u, i) => (
-            <li key={`${u.text}-${i}`} style={{ border: "1px solid var(--c-danger)", borderRadius: 4, padding: "2px 8px" }}>{u.text} — {u.message}</li>
+            <li key={`${u.text}-${i}`} className="badge danger">{u.text} — {u.message}</li>
           ))}
         </ul>
       )}

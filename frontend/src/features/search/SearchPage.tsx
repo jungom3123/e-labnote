@@ -2,7 +2,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { copyLinks, copyNotes, noteUrl } from "../clipboard/copy";
 import { listProjects, Project } from "../projects/api";
-import { showError } from "../feedback/feedback";
+import { banner, showError, snackbar } from "../feedback/feedback";
+import { PageHead } from "../nav/PageHead";
 
 type Item = {
   kind: "NOTE" | "DRAFT" | "ASSET";
@@ -62,8 +63,10 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
 
   return (
     <main className="page">
-      <h1 data-coach="보고서를 찾는 화면입니다.">보고서 찾기</h1>
-      <form onSubmit={run} data-section="검색 조건" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+      <PageHead title="보고서 찾기" coach="보고서를 찾는 화면이에요." />
+      <section className="panel" data-section="검색 조건">
+      <h2>검색 조건</h2>
+      <form onSubmit={run} className="field-row">
         <label data-coach="찾을 말을 쓰고 Enter를 누르세요.">검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
         <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>
         <label>프로젝트
@@ -72,12 +75,14 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
-        <label><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> 과거 버전 포함</label>
+        <label className="check-label"><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> 과거 버전 포함</label>
         <button type="submit" className="primary">검색</button>
       </form>
+      </section>
       {error && <p role="alert">{error}</p>}
       {result && (
-        <section aria-label="검색 결과" data-section="검색 결과">
+        <section aria-label="검색 결과" className="panel" data-section="검색 결과">
+          <h2>검색 결과</h2>
           <p role="status">총 {result.total}건</p>
           <LinkCopyBar items={result.items} picked={picked} reviewOnly={reviewOnly} />
           <ol>
@@ -106,24 +111,22 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
 
 // 여러 노트의 링크를 한 번에 복사한다(모바일 포함). 링크는 접근권한을 주지 않는다.
 function LinkCopyBar({ items, picked, reviewOnly }: { items: Item[]; picked: Set<string>; reviewOnly: boolean }) {
-  const [done, setDone] = useState("");
   const [fail, setFail] = useState("");
   const ids = [...new Set(items.filter((i) => i.note_id && picked.has(i.note_id)).map((i) => i.note_id!))];
 
   return (
     <div className="actions">
       <div className="group">
-      <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => setDone(`보고서 ${ids.length}개 링크를 복사했습니다.`))}>
+      <button disabled={!ids.length} onClick={() => copyLinks(ids.map((id) => noteUrl(id))).then(() => snackbar(`보고서 ${ids.length}개 링크를 복사했어요.`), () => banner("복사하지 못했어요."))}>
         선택한 보고서 링크 복사
       </button>
       {!reviewOnly && (["TEXT", "IMAGE"] as const).map((f) => (
-        <button key={f} disabled={!ids.length || ids.length > 20} title={ids.length > 20 ? "한 번에 20개까지 복사할 수 있습니다." : undefined}
-          onClick={() => { setDone(""); setFail(""); copyNotes(ids, f).then((r) => setDone(`보고서 ${r.copied}개를 복사했습니다${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(showError(e))); }}>
+        <button key={f} disabled={!ids.length || ids.length > 20} title={ids.length > 20 ? "한 번에 20개까지 복사할 수 있어요." : undefined}
+          onClick={() => { setFail(""); copyNotes(ids, f).then((r) => snackbar(`보고서 ${r.copied}개를 복사했어요${r.skipped ? `(볼 수 없는 ${r.skipped}개 제외)` : ""}.`), (e) => setFail(showError(e))); }}>
           {f === "TEXT" ? "텍스트 복사" : "이미지 복사"}
         </button>
       ))}
       </div>
-      {done && <span aria-live="polite">{done}</span>}
       {fail && <span role="alert">{fail}</span>}
     </div>
   );

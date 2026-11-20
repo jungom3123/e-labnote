@@ -26,7 +26,7 @@ def test_other_users_drafts_never_leak_anywhere(fx, make_user):
     f = fx.f
     make_user("author2")
     make_user("appr", approver=True)
-    eid, rid = exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "5"), (0, fx.look, "우수")], submit=False)
+    eid, rid = exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "5"), (0, fx.look, "우수")], submit=False)
     d = D([f["U1"]], [fx.visc], [rid[0]], [])
     mine = pivot(login("writer"), D([f["U1"]], [fx.visc]))
     assert mine["rows"][0]["experiment_status"] == "DRAFT" and mine["summary"][fx.visc]["count"] == 1
@@ -37,7 +37,7 @@ def test_other_users_drafts_never_leak_anywhere(fx, make_user):
             assert p["rows"] == [] and p["excluded"] == [] and p["summary"] == {} and p["available_items"] == []
             assert p["formulations"][0]["row_count"] == 0
         csv = a.post("/api/v1/comparisons/pivot.csv", D([f["U1"]], [fx.visc])).content.decode("utf-8-sig")
-        assert "P-1-T2604" not in csv and len(csv.splitlines()) == 5  # 머리 + 요약 네 줄
+        assert "P1-T2604" not in csv and len(csv.splitlines()) == 5  # 머리 + 요약 네 줄
     # 제출 뒤에는 다른 Author·Approver에게도 나온다
     ex().submit_experiment(actor_for(fx.world.writer), eid, view(fx.world.writer, eid)["row_version"], meta())
     for name in ("author2", "appr"):
@@ -48,7 +48,7 @@ def test_other_users_drafts_never_leak_anywhere(fx, make_user):
 def test_voided_experiment_is_hidden_even_from_its_creator(fx):
     from apps.catalog.models import Experiment
 
-    eid, _ = exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "5")], submit=False)
+    eid, _ = exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "5")], submit=False)
     Experiment.objects.filter(id=eid).update(status="VOID")
     assert pivot(login("writer"), D([fx.f["U1"]], [fx.visc]))["rows"] == []
 
@@ -56,7 +56,7 @@ def test_voided_experiment_is_hidden_even_from_its_creator(fx):
 def test_saved_comparison_shows_viewers_own_scope_and_everyones_manual_rows(fx, make_user):
     f = fx.f
     make_user("author2")
-    exp(fx, "2026-04-01", ["P-1-U-001"], [(0, fx.visc, "5")], submit=False)
+    exp(fx, "2026-04-01", ["P1-U-001"], [(0, fx.visc, "5")], submit=False)
     w = login("writer")
     c = w.post("/api/v1/comparisons", {"name": "내 표", **D([f["U1"]], [fx.visc], [], [{"label": "경쟁사", "cells": {fx.visc: "9"}}])}, key="k").json()["data"]
     o = login("author2")

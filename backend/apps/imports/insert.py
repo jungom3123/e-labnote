@@ -71,20 +71,20 @@ def insert_table(actor: ActorContext, note_id, data: dict, meta: CommandMeta) ->
     authorize(actor, "notes.read", ResourceRef("project", source.id))  # 고른 값만 대상 노트에 공개한다
     table = FormulationTable.objects.filter(project=source).order_by("table_position", "name").first()
     if table is None:
-        raise ValidationFailedError(fields={"source_project_id": "이 프로젝트에는 배합표가 없습니다."})
+        raise ValidationFailedError(fields={"source_project_id": "이 프로젝트에는 배합표가 없어요."})
     version_ids, column_ids = _ids(data.get("version_ids"), "version_ids"), _ids(data.get("column_ids"), "column_ids")
     versions = list(FormulationVersion.objects.filter(id__in=_uuids(version_ids), formulation__table=table)
                     .select_related("formulation").order_by("formulation__seq"))
     if len(versions) != len(version_ids):
-        raise ValidationFailedError(fields={"version_ids": "배합표에 없는 배합 버전이 있습니다."})
+        raise ValidationFailedError(fields={"version_ids": "배합표에 없는 배합 버전이 있어요."})
     by_id = {c["id"]: c for c in table.table_columns}
     if set(column_ids) - set(by_id):
-        raise ValidationFailedError(fields={"column_ids": "배합표에 없는 열이 있습니다."})
+        raise ValidationFailedError(fields={"column_ids": "배합표에 없는 열이 있어요."})
     columns = [c for c in table.table_columns if c["id"] in column_ids]  # 배합표 열 순서
     include_remark = data.get("include_remark") is True
     expected = data.get("expected_draft_version")
     if not isinstance(expected, int) or isinstance(expected, bool):
-        raise ValidationFailedError(fields={"expected_draft_version": "초안 버전이 필요합니다."})
+        raise ValidationFailedError(fields={"expected_draft_version": "초안 버전이 필요해요."})
     node = build_table(columns, versions, include_remark)
 
     def apply():
@@ -94,7 +94,7 @@ def insert_table(actor: ActorContext, note_id, data: dict, meta: CommandMeta) ->
         doc = body_doc.to_doc(d.body_json)
         doc = {**doc, "content": [*doc.get("content", []), node]}
         if len(json.dumps(doc, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
-            raise ValidationFailedError(fields={"body_json": "본문이 너무 커집니다. 고른 행·열을 줄이세요."})
+            raise ValidationFailedError(fields={"body_json": "본문이 너무 커져요. 고른 행·열을 줄이세요."})
         d.body_json, d.body_schema_version = body_doc.validate(doc), body_doc.SCHEMA_VERSION
         _commit_version(actor, note, d, expected, meta)
         rec = NoteTableInsert.objects.create(

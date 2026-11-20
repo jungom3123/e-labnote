@@ -33,7 +33,7 @@ def _snippet(text: str, q: str, width: int = 60) -> str:
 def search_records(actor: ActorContext, query: SearchQuery) -> SearchPage:
     q = (query.q or "").strip()
     if len(q) > 200:
-        raise ValidationFailedError(fields={"q": "검색어가 너무 깁니다."})
+        raise ValidationFailedError(fields={"q": "검색어가 너무 길어요."})
     qs = visible_documents(actor)
     if not query.include_history:
         qs = qs.filter(is_latest=True)
@@ -43,7 +43,7 @@ def search_records(actor: ActorContext, query: SearchQuery) -> SearchPage:
         qs = qs.filter(author_id=query.author_id)
     if query.state:
         if query.state not in STATES:
-            raise ValidationFailedError(fields={"state": "알 수 없는 상태입니다."})
+            raise ValidationFailedError(fields={"state": "알 수 없는 상태예요."})
         qs = qs.filter(state=query.state)
     if query.kind:
         qs = qs.filter(kind=query.kind)

@@ -15,6 +15,7 @@ import { TemplatesPage } from "./features/templates/TemplatesPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { ReportEditPage } from "./features/reports/ReportEditPage";
 import { clearAllRecovery } from "./features/daily-notes/recoveryStore";
+import { NOTIFICATIONS_CHANGED } from "./features/notifications/NotificationLine";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { ReviewInbox } from "./features/reviews/ReviewInbox";
 import { AuditPage } from "./features/history/AuditPage";
@@ -112,8 +113,13 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
   useEffect(() => { loadCaps(); }, [hash]);
   useEffect(() => {
-    // 화면을 옮길 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
-    api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
+    // 화면을 옮길 때마다, 알림 화면에서 읽음 처리를 할 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
+    const load = () => api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
+
+    load();
+    window.addEventListener(NOTIFICATIONS_CHANGED, load);
+
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, load);
   }, [hash]);
 
   const reviewOnly = me.mode === "REVIEW_ONLY";
@@ -129,7 +135,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     const why = block(i);
     const n = ++noticeSeq.current;
 
-    snackbar(why === "mode" ? "검토 전용 모드에서는 열 수 없는 화면입니다." : "접근 권한이 없는 화면입니다.");
+    snackbar(why === "mode" ? "검토 전용 모드에서는 열 수 없는 화면이에요." : "접근 권한이 없는 화면이에요.");
 
     if (why !== "permission" || blockOf(i, reviewOnly, rolesOf(await loadCaps())) || n !== noticeSeq.current) return;
 
@@ -142,7 +148,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === h && !i.review) || h.startsWith("#/experiments/") || h.startsWith("#/reports/"));
     const author = rolesOf(caps).author;
 
-    if (blocked) return <main className="page"><p>이 화면은 검토 전용 모드에서 열 수 없습니다.</p></main>;
+    if (blocked) return <main className="page"><p>이 화면은 검토 전용 모드에서 열 수 없어요.</p></main>;
 
     if (h === "#/reviews") return <ReviewInbox />;
 
@@ -185,7 +191,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
   const notice = reviewOnly && (
     <p role="status" aria-label="세션 모드" className="notice info">
-      검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있습니다. 기기 종류를 강제로 통제하는 기능은 아닙니다.
+      검토 전용 모드 · 열람·검색·검토·의견만 가능하며 작성·수정·내려받기·내보내기는 막혀 있어요. 기기 종류를 강제로 통제하는 기능은 아니에요.
     </p>
   );
 

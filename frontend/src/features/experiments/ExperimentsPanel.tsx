@@ -11,7 +11,6 @@ const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seo
 export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [filterProject, setFilterProject] = useState("");
-  const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<ExperimentSummary[]>([]);
   const [listError, setListError] = useState("");
@@ -27,13 +26,13 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   useEffect(() => {
     let live = true; // 늦게 온 옛 응답이 새 필터의 결과를 덮지 않게
 
-    const t = setTimeout(() => listExperiments({ projectId: filterProject, q: q.trim(), mine }).then(
+    const t = setTimeout(() => listExperiments({ projectId: filterProject, q: q.trim() }).then(
       (r) => { if (live) { setRows(r); setListError(""); } },
-      () => { if (live) { setRows([]); setListError("실험 목록을 불러오지 못했습니다."); } },
+      () => { if (live) { setRows([]); setListError("실험 목록을 불러오지 못했어요."); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
-  }, [filterProject, q, mine]);
+  }, [filterProject, q]);
 
   async function create(ev: FormEvent) {
     ev.preventDefault();
@@ -54,14 +53,13 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   return (
     <section aria-label="실험" className="panel">
       <h2>실험</h2>
-      <div data-step="실험 찾기" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+      <div data-step="실험 찾기" className="field-row">
         <label>프로젝트 필터
           <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
             <option value="">전체</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
-        <label><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> 내 실험만</label>
         <label>실험 검색 <input value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       {listError && <p role="alert">{listError}</p>}
@@ -75,11 +73,13 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
               <td>{x.status === "DRAFT" ? "초안" : "제출됨"}</td><td>{x.run_count}</td>
             </tr>
           ))}
-          {rows.length === 0 && !listError && <tr><td colSpan={6}>실험이 없습니다.</td></tr>}
+          {rows.length === 0 && !listError && <tr><td colSpan={6}>실험이 없어요.</td></tr>}
         </tbody>
       </table>
       {canWrite && (
-        <form onSubmit={create} aria-label="새 실험" data-step="새 실험" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <>
+        <h3>새 실험</h3>
+        <form onSubmit={create} aria-label="새 실험" data-step="새 실험" className="field-row">
           <label>프로젝트
             <select data-required value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
               <option value="">선택</option>
@@ -87,11 +87,12 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
             </select>
           </label>
           <label>실험일 <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required /></label>
-          <label>제목(선택) <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} /></label>
-          <ExperimentCombobox label="이전 실험에서 불러오기(선택)" onPick={setSource} />
+          <label>제목 <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} /></label>
+          <ExperimentCombobox label="이전 실험에서 불러오기" onPick={setSource} />
           <LoadingButton type="submit" className="primary" busy={busy} disabled={!projectId}>만들기</LoadingButton>
           {error && <span role="alert">{error}</span>}
         </form>
+        </>
       )}
     </section>
   );

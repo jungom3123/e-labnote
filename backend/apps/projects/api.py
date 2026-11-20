@@ -17,7 +17,7 @@ def optional_uuid(value, field):
     try:
         return UUID(str(value))
     except ValueError:
-        raise DomainError(fields={field: "ID 형식이 올바르지 않습니다."})
+        raise DomainError(fields={field: "ID 형식이 올바르지 않아요."})
 
 
 @api_view(["GET", "POST"])

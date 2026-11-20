@@ -6,6 +6,8 @@ import {
 import type { JsonBody } from "../../api/client";
 import { ItemPicker } from "./ItemPicker";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { IconButton } from "../nav/IconButton";
+import { LauncherIcon } from "../home/icons";
 
 type Run = (fn: () => Promise<void>) => Promise<void>;
 
@@ -28,13 +30,11 @@ export function MeasurementTemplatesPanel({ canWrite = true }: { canWrite?: bool
   };
 
   return (
-    <section aria-label="측정 템플릿" className="panel">
-      <h2>측정 템플릿</h2>
-      <p>측정 템플릿은 항목 목록을 묶은 것이며 고치면 새 버전이 됩니다. 항목은 연구실 공통입니다.</p>
+    <>
       <ItemList items={items} canWrite={canWrite} run={run} />
       <TemplateList templates={templates} canWrite={canWrite} run={run} busy={busy} />
       {error && <p role="alert">{error}</p>}
-    </section>
+    </>
   );
 }
 
@@ -42,8 +42,9 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
-    <div data-step="측정 항목">
-      <h3>측정 항목</h3>
+    <section aria-label="측정 항목" className="panel" data-step="측정 항목">
+      <h2>측정 항목</h2>
+      <p>실험 결과 표의 열 하나예요(이름·단위·종류). 연구실 공통으로 써요.</p>
       <ul aria-label="측정 항목 목록">
         {items.map((i) => (
           <li key={i.id}>
@@ -55,7 +56,7 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
         ))}
       </ul>
       {canWrite && <ItemCreate run={run} />}
-    </div>
+    </section>
   );
 }
 
@@ -80,8 +81,10 @@ function ItemEditor({ item, run, onDone }: { item: Item; run: Run; onDone: () =>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       {item.kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
       <label><input type="checkbox" checked={!active} onChange={(e) => setActive(!e.target.checked)} /> 사용 중지</label>
-      <LoadingButton className="primary" onClick={save}>저장</LoadingButton>
-      <button onClick={onDone}>취소</button>
+      <div className="actions">
+        <button onClick={onDone}>취소</button>
+        <LoadingButton className="primary" onClick={save}>저장</LoadingButton>
+      </div>
     </section>
   );
 }
@@ -116,8 +119,8 @@ function ItemCreate({ run }: { run: Run }) {
   const body: NewItem = { name: name.trim(), unit: unit.trim(), kind, grade_options: kind === "GRADE" ? splitOptions(opts) : [] };
 
   return (
-    <div>
-      <label>새 측정 항목 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
+    <div className="field-row">
+      <label>새 측정 항목 이름 <input data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       <label>종류
         <select value={kind} onChange={(e) => setKind(asKind(e.target.value))}>
@@ -125,11 +128,11 @@ function ItemCreate({ run }: { run: Run }) {
         </select>
       </label>
       {kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
-      {dup && <p role="status">같은 이름과 단위의 항목이 이미 있습니다: {dup.name} ({dup.unit || "단위 없음"})</p>}
+      {dup && <p role="status">같은 이름과 단위의 항목이 이미 있어요: {dup.name} ({dup.unit || "단위 없음"})</p>}
       {!dup && near.length > 0 && <p role="status">비슷한 항목: {near.map(itemLabel).join(", ")}</p>}
-      <LoadingButton className="primary" disabled={!key || !!dup}
+      <LoadingButton disabled={!key || !!dup}
         onClick={() => run(async () => { await createItem(body, submit.keyFor(JSON.stringify(body))); submit.done(); setName(""); setUnit(""); setOpts(""); })}>
-        측정 항목 만들기
+        측정 항목 추가
       </LoadingButton>
     </div>
   );
@@ -154,8 +157,9 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
   const toggle = async (id: string) => setOpen(open?.id === id ? null : await getTemplate(id));
 
   return (
-    <div data-step="측정 템플릿">
-      <h3>측정 템플릿 목록</h3>
+    <section aria-label="측정 템플릿" className="panel" data-step="측정 템플릿">
+      <h2>측정 템플릿</h2>
+      <p>측정 항목을 순서대로 묶은 세트예요. 실험 결과 표의 열 구성이 되고, 고치면 새 버전이 돼요.</p>
       <ul aria-label="측정 템플릿 목록">
         {templates.map((t) => (
           <li key={t.id}>
@@ -176,14 +180,14 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
         ))}
       </ul>
       {canWrite && (
-        <div>
-          <label>새 측정 템플릿 이름 <input data-required value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <LoadingButton className="primary" busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
+        <div className="field-row">
+          <label>새 측정 템플릿 이름 <input data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <LoadingButton busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
             측정 템플릿 만들기
           </LoadingButton>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -217,19 +221,21 @@ function VersionEditor({ id, run, busy, onDone }: { id: string; run: Run; onDone
         {rows.map((r, i) => (
           <li key={r.id}>
             {r.name}{!r.active && " · 사용 중지"}{" "}
-            <button disabled={i === 0} onClick={() => move(i, -1)}>위로</button>
-            <button disabled={i === rows.length - 1} onClick={() => move(i, 1)}>아래로</button>
+            <IconButton label="위로" icon={<LauncherIcon id="up" />} disabled={i === 0} onClick={() => move(i, -1)} />
+            <IconButton label="아래로" icon={<LauncherIcon id="down" />} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
             <button onClick={() => setRows(rows.filter((x) => x.id !== r.id))}>제거</button>
           </li>
         ))}
       </ol>
-      {retired.length > 0 && <p role="status">사용 중지된 항목은 제거해야 저장할 수 있습니다: {retired.map((r) => r.name).join(", ")}</p>}
+      {retired.length > 0 && <p role="status">사용 중지된 항목은 제거해야 저장할 수 있어요: {retired.map((r) => r.name).join(", ")}</p>}
       <ItemPicker taken={ids} onPick={(i) => setRows([...rows, i])} onCreated={() => run(async () => undefined)} />
-      <LoadingButton className="primary" disabled={busy || retired.length > 0}
-        onClick={() => run(async () => { await addVersion(id, ids, submit.keyFor(ids.join(","))); submit.done(); onDone(); })}>
-        버전 저장
-      </LoadingButton>
-      <button onClick={onDone}>취소</button>
+      <div className="actions">
+        <button onClick={onDone}>취소</button>
+        <LoadingButton className="primary" disabled={busy || retired.length > 0}
+          onClick={() => run(async () => { await addVersion(id, ids, submit.keyFor(ids.join(","))); submit.done(); onDone(); })}>
+          버전 저장
+        </LoadingButton>
+      </div>
     </section>
   );
 }

@@ -7,7 +7,7 @@ import { IconButton } from "../nav/IconButton";
 
 type ExportJob = { id: string; status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED"; complete?: boolean; error_code: string };
 
-const FAIL = new Map(Object.entries({ PERMISSION_REVOKED: "권한이 회수되어 만들지 못했습니다." }));
+const FAIL = new Map(Object.entries({ PERMISSION_REVOKED: "권한이 회수되어 만들지 못했어요." }));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** 노트·프로젝트 내보내기: 아이콘 버튼 → 창 → 저장 → 자동 내려받기. 원본 첨부는 항상 담는다(A-118). */
@@ -43,13 +43,13 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
 
       dialog.current?.close();
 
-      if (job.status === "FAILED") return banner(FAIL.get(job.error_code) ?? "내보내기를 만들지 못했습니다.");
+      if (job.status === "FAILED") return banner(FAIL.get(job.error_code) ?? "내보내기를 만들지 못했어요.");
 
       const a = document.createElement("a");
       a.href = `/api/v1/exports/${id}/download`;
       a.download = "";
       a.click();
-      snackbar(job.complete === false ? "저장되었습니다. 일부 항목은 빠졌습니다." : "저장되었습니다");
+      snackbar(job.complete === false ? "저장됐어요. 일부 항목은 빠졌어요." : "저장됐어요");
     } catch (e) {
       if (run.current !== mine) return;
 
@@ -63,8 +63,8 @@ export function ExportPanel({ scopeType, scopeId }: { scopeType: "NOTE" | "PROJE
 
   return (
     <>
-      <IconButton label="내보내기" icon={<LauncherIcon id="download" />} popup="dialog" onClick={() => { setHistory(false); dialog.current?.showModal(); }} />
-      <dialog ref={dialog} className="modal" aria-label="내보내기" onClose={() => { run.current += 1; }} onMouseDown={(e) => { downOnBackdrop.current = e.target === dialog.current; }} onClick={(e) => { if (downOnBackdrop.current && e.target === dialog.current) dialog.current?.close(); }}>
+      <IconButton label="내려받기" icon={<LauncherIcon id="download" />} popup="dialog" onClick={() => { setHistory(false); dialog.current?.showModal(); }} />
+      <dialog ref={dialog} className="modal" aria-label="내려받기" onClose={() => { run.current += 1; }} onMouseDown={(e) => { downOnBackdrop.current = e.target === dialog.current; }} onClick={(e) => { if (downOnBackdrop.current && e.target === dialog.current) dialog.current?.close(); }}>
         <div className="modal-body">
           <label><input type="checkbox" autoFocus checked={history} onChange={(e) => setHistory(e.target.checked)} /> 모든 개정본을 함께</label>
         </div>

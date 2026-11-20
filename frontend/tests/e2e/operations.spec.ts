@@ -10,7 +10,7 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await expect(page.getByRole("region", { name: "작업 처리" })).toContainText("✔ 정상");
   await expect(page.getByRole("region", { name: "백업", exact: true })).toContainText("? 미점검");
   await expect(page.getByRole("region", { name: "복구 시험" })).toContainText("? 미점검");
-  await expect(page.getByRole("region", { name: "서버 시간" })).toContainText("외부 시점인증이 아닙니다");
+  await expect(page.getByRole("region", { name: "서버 시간" })).toContainText("외부 시점인증이 아니에요");
   await expect(page.getByRole("status", { name: "전체 상태" })).not.toContainText("정상");
 
   // 숫자·설명 (metrics 필드는 백엔드 구현에 의존)
@@ -20,15 +20,15 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await expect(page.getByRole("region", { name: "복구 시험" })).toContainText("기록 없음");
   await expect(page.locator(".status-card")).toHaveCount(8);
   await expect(page.locator(".status-card small.help")).toHaveCount(8);
-  await expect(page.locator("main hr")).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "백업 실행" })).not.toHaveClass(/panel/);
+  await expect(page.locator("main hr")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "백업 실행" })).toHaveClass(/panel/);
 
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
   const ops = member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
   await expect(ops).toHaveAttribute("aria-disabled", "true");
   await ops.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
-  await expect(member.getByText("접근 권한이 없는 화면입니다.")).toBeVisible();
+  await expect(member.getByText("접근 권한이 없는 화면이에요.")).toBeVisible();
   await expect(member).toHaveURL(/\/(#\/)?$/);
 });
 
@@ -36,9 +36,15 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
 test("백업 기한 알림이 운영 권한자에게 보인다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "알림");
-  const group = page.getByRole("region", { name: "시스템 알림" });
-  await expect(group).toContainText("백업할 때가 됐습니다");
-  await expect(group.getByRole("link", { name: "서버·백업 관리하기로" })).toBeVisible();
+  const group = page.getByRole("region", { name: "시스템", exact: true });
+  await expect(group).toContainText("백업할 때가 됐어요");
+  const link = group.getByRole("link", { name: "서버·백업 관리하기로 이동" });
+
+  await expect(link).toBeVisible();
+  await link.hover();
+  await expect(link.getByRole("tooltip")).toBeVisible(); // 마우스를 올리면 툴팁이 실제로 보인다
+  await expect(link.getByRole("tooltip")).toHaveText("서버·백업 관리하기로 이동"); // 툴팁 글자 = 이름
+  await expect(group.getByText("안내", { exact: true })).toHaveCount(0); // 백업 알림(INFO)에 정보 없는 배지를 그리지 않는다(A-134)
 });
 
 test("백업 저장 위치를 고르고 백업을 누르면 서버가 끝까지 수행하고 결과가 표시된다", async ({ page }) => {

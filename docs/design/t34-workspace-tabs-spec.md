@@ -1,6 +1,6 @@
 # T34 탭·분할·배율 + 배합 끌어다 놓기 구현 명세
 
-> 설계 제안(확정 결정 A-96~A-99 반영, 구현 2026-11-11·편차는 12장, 구현 모델 D-40, 남은 결정 필요 없음, 11장) · 갱신: 2026-11-17 · 관련: [기획안 구현 계획 §4 T34·§5](../plans/sketch-pages-plan.md), [결정 기록 A-40·A-44·A-45·A-46·A-50·A-76·A-96~A-99·D-36·D-40](../decisions/decision-log.md), [홈 런처 설계 §2·§5](home-launcher-spec.md), [T30 명세 §6.6](t30-experiment-page-spec.md), [T29 명세](t29-formulation-page-spec.md), [PRD FR-027·FR-029·FR-030·FR-033](../product/prd.md), [추적표](../plans/traceability.md)
+> 설계 제안(확정 결정 A-96~A-99 반영, 구현 2026-11-11·편차는 12장, 구현 모델 D-40, 남은 결정 필요 없음, 11장) · 갱신: 2026-11-19 · 관련: [기획안 구현 계획 §4 T34·§5](../plans/sketch-pages-plan.md), [결정 기록 A-40·A-44·A-45·A-46·A-50·A-76·A-96~A-99·D-36·D-40](../decisions/decision-log.md), [홈 런처 설계 §2·§5](home-launcher-spec.md), [T30 명세 §6.6](t30-experiment-page-spec.md), [T29 명세](t29-formulation-page-spec.md), [PRD FR-027·FR-029·FR-030·FR-033](../product/prd.md), [추적표](../plans/traceability.md)
 
 > **T38(A-107, 2026-11-17):** 선택 탭 표시가 눌림(`pressed` 그림자)에서 아래 2px 포인트 막대 + 포인트 글자로 바뀌었다. 칸 안의 사이드바 띠는 T41에서 더한다.
 
@@ -53,7 +53,7 @@ A와 B가 같이 만지는 파일은 없다. B가 A에서 쓰는 것은 `Workspa
 |---|---|---|
 | 런처 화면 `#/daily`·`#/search`·`#/templates`·`#/reviews`·`#/notifications`·`#/projects`·`#/catalog`·`#/formulations`·`#/analytics`·`#/permissions`·`#/audit`·`#/operations` (`registry.ts`의 `LAUNCHER` 주소 전부) | 주소 그대로 | 레지스트리 라벨(`screenTitle`) |
 | `#/experiments/{id}` | `#/experiments/{id}` | `실험` → 읽히면 실험번호(`PAM-T260401`) |
-| `#/reports/{id}` | `#/reports/{id}` | `보고서` → 읽히면 보고서 번호 |
+| `#/reports/{id}` | `#/reports/{id}` | `보고서 작성`(A-123: 번호를 쓰지 않는다) |
 | `#/notes/{id}`, `#/notes/{id}/revisions/{rid}` | `#/notes/{id}`(개정본을 옮겨도 **같은 탭**, 탭의 주소만 바뀐다) | `노트 열람` → 읽히면 노트 번호 |
 | `#/`(홈), 빈 해시, `#/reset-password…`, 그 밖의 모르는 해시 | 탭 아님 | — |
 

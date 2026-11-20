@@ -71,13 +71,13 @@ def clipboard_content(actor: ActorContext, data: dict, meta: CommandMeta) -> dic
     if fmt not in FORMATS:
         raise ValidationFailedError(fields={"format": "TEXT 또는 IMAGE"})
     if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_NOTES:
-        raise ValidationFailedError(fields={"note_ids": f"한 번에 1~{MAX_NOTES}개까지 복사할 수 있습니다."})
+        raise ValidationFailedError(fields={"note_ids": f"한 번에 1~{MAX_NOTES}개까지 복사할 수 있어요."})
     ids = [uuid_of(i, "note_ids") for i in ids]  # 감사기록을 쓰기 전에 모든 ID를 검사·정규화한다(대소문자만 다른 중복도 같은 ID)
     if len(set(ids)) != len(ids):
-        raise ValidationFailedError(fields={"note_ids": f"한 번에 1~{MAX_NOTES}개까지 복사할 수 있습니다(중복 불가)."})
+        raise ValidationFailedError(fields={"note_ids": f"한 번에 1~{MAX_NOTES}개까지 복사할 수 있어요(중복 불가)."})
     revision_id = data.get("revision_id")
     if revision_id and len(ids) > 1:
-        raise ValidationFailedError(fields={"revision_id": "개정본 지정은 보고서 하나일 때만 됩니다."})
+        raise ValidationFailedError(fields={"revision_id": "개정본 지정은 보고서 하나일 때만 돼요."})
     revision_id = uuid_of(revision_id, "revision_id") if revision_id else None
     items, skipped = [], []
     for nid in ids:

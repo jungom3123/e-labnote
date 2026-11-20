@@ -26,7 +26,7 @@ const status = (page: Page) => page.getByRole("status", { name: "저장 상태" 
 // T31 / AT-115: 템플릿 고르기 → 열 추가(새 TEXT 항목) → 셀 입력(원문 유지·한계·집계 제외) → 열 빼기 거부 → 차시 삭제 확인 → 제출 뒤 읽기 전용
 test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 열과 차시를 지운다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "XRT-1", name: "결과 표 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "XRT1", name: "결과 표 시험" })).json.data.id;
   await makeTable(page, pid, "상도", "U", 2);
 
   const visc = await makeItem(page, { name: "RT점도", unit: "cP", kind: "NUMBER", grade_options: [] });
@@ -37,7 +37,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "결과 입력" })).json.data;
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
-  await page.getByRole("combobox", { name: "배합번호 입력" }).fill("XRT-1-U-001~002");
+  await page.getByRole("combobox", { name: "배합번호 입력" }).fill("XRT1-U-001~002");
   await page.getByRole("button", { name: "넣기" }).click();
   await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ }).first()).toBeVisible();
 
@@ -88,7 +88,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
 
   // 값이 든 열은 뺄 수 없다 → 값을 비우면 뺄 수 있다
   await section.getByRole("button", { name: "Gardner 열 빼기" }).click();
-  await expect(page.getByRole("alert")).toContainText("값이 들어 있는 열은 뺄 수 없습니다: Gardner (단위 없음)");
+  await expect(page.getByRole("alert")).toContainText("값이 들어 있는 열은 뺄 수 없어요: Gardner (단위 없음)");
   await cell(1, "Gardner").fill("");
   await page.keyboard.press("Tab");
   await expect(status(page)).toHaveText("저장됨");
@@ -107,16 +107,16 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   // 차시 삭제: 결과 개수 확인 문구 → 삭제
   await page.getByRole("button", { name: "No.2 삭제" }).click();
 
-  const confirm = page.getByRole("group", { name: "No.2 삭제 확인" });
+  const confirm = page.getByRole("dialog", { name: "No.2 행을 삭제할까요?" });
 
-  await expect(confirm).toContainText("결과 2개가 함께 지워집니다.");
+  await expect(confirm).toContainText("결과 2개가 함께 지워져요.");
   await confirm.getByRole("button", { name: "삭제" }).click();
   await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toHaveCount(0);
 
   // 제출 뒤 다른 사용자: 글자로만 보이고 입력 없음
   await page.getByRole("button", { name: "제출", exact: true }).click();
-  await page.getByRole("group", { name: "제출 확인" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있습니다")).toBeVisible();
+  await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
+  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
 
   const other = await (await browser.newContext()).newPage();
 

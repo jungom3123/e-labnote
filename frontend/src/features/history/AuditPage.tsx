@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
 import { showError } from "../feedback/feedback";
+import { PageHead } from "../nav/PageHead";
 
 type Event = { id: string; at: string; actor_name: string | null; action: string; resource_type: string; resource_id: string; reason: string };
 
@@ -25,28 +26,34 @@ export function AuditPage() {
 
   return (
     <main className="page">
-      <h1 data-coach="누가 무엇을 바꿨는지 봅니다.">변경 이력 보기</h1>
-      <label data-section="감사 범위" data-coach="볼 범위를 고릅니다.">감사 범위
-        <select value={scope} onChange={(e) => setScope(e.target.value)}>
-          <option value="">시스템 전체</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-        </select>
-      </label>
+      <PageHead title="변경 이력 보기" coach="누가 무엇을 바꿨는지 봐요." />
+      <section className="panel" data-section="감사 범위">
+        <h2>감사 범위</h2>
+        <label data-coach="볼 범위를 골라요.">대상
+          <select value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="">시스템 전체</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+          </select>
+        </label>
+      </section>
       {error && <p role="alert">{error}</p>}
-      <table aria-label="감사 이벤트" data-section="기록">
-        <thead><tr><th>시각(KST)</th><th>행위자</th><th>동작</th><th>대상</th><th>사유</th></tr></thead>
-        <tbody>
-          {events.map((e) => (
-            <tr key={e.id}>
-              <td>{new Date(e.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
-              <td>{e.actor_name ?? "(로그인 전)"}</td>
-              <td>{e.action}</td>
-              <td>{e.resource_type}:{e.resource_id.slice(0, 8)}</td>
-              <td>{e.reason}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <section className="panel" data-section="기록">
+        <h2>기록</h2>
+        <table aria-label="감사 이벤트">
+          <thead><tr><th>시각</th><th>행위자</th><th>동작</th><th>대상</th><th>사유</th></tr></thead>
+          <tbody>
+            {events.map((e) => (
+              <tr key={e.id}>
+                <td>{new Date(e.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
+                <td>{e.actor_name ?? "(로그인 전)"}</td>
+                <td>{e.action}</td>
+                <td>{e.resource_type}:{e.resource_id.slice(0, 8)}</td>
+                <td>{e.reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </main>
   );
 }

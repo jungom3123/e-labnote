@@ -10,24 +10,27 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보�
   await page.getByLabel("새 폴더 이름").fill("분석팀");
   await page.getByRole("button", { name: "폴더 추가" }).click();
 
-  await page.getByLabel("프로젝트 코드").fill("E2E-001");
+  await page.getByLabel("프로젝트 코드").fill("E2E001");
   await page.getByLabel("프로젝트 이름").fill("시험 프로젝트");
   await page.getByLabel("생성 위치").selectOption({ label: "분석팀" });
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
 
   const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
-  await expect(tree.getByRole("group", { name: "분석팀" }).getByRole("button", { name: /E2E-001/ })).toBeVisible();
+  await expect(tree.getByRole("group", { name: "분석팀" }).getByRole("button", { name: /E2E001/ })).toBeVisible();
 
-  await tree.getByRole("button", { name: /E2E-001/ }).click();
+  await tree.getByRole("button", { name: /E2E001/ }).click();
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
   await detail.getByLabel("폴더").selectOption({ label: "미분류" });
   await detail.getByRole("button", { name: "폴더 이동" }).click();
-  await expect(tree.getByRole("group", { name: "미분류" }).getByRole("button", { name: /E2E-001/ })).toBeVisible();
-  await expect(detail).toContainText("코드 E2E-001");
+  await expect(tree.getByRole("group", { name: "미분류" }).getByRole("button", { name: /E2E001/ })).toBeVisible();
+  await expect(detail).toContainText("E2E001");
 
-  await detail.getByLabel("상태 변경 사유").fill("과제 보관");
   await detail.getByRole("button", { name: "보관" }).click();
-  await expect(detail).toContainText("상태 보관");
+  const archive = page.getByRole("dialog", { name: /프로젝트를 보관할까요/ });
+
+  await archive.getByLabel("상태 변경 사유").fill("과제 보관");
+  await archive.getByRole("button", { name: "보관" }).click();
+  await expect(detail).toContainText("보관");
   await expect(detail.getByRole("button", { name: "종료" })).toHaveCount(0);
 });
 
@@ -62,13 +65,13 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
   await setRoles(admin, E2E_MEMBER.login, { manager: false, approver: true });
   await loginAs(page, E2E_MEMBER);
   await openScreen(page, "프로젝트");
-  await page.getByLabel("프로젝트 코드").fill("OPEN-1");
+  await page.getByLabel("프로젝트 코드").fill("OPEN1");
   await page.getByLabel("프로젝트 이름").fill("누구나 생성");
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
   const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
-  await tree.getByRole("button", { name: /OPEN-1/ }).click();
+  await tree.getByRole("button", { name: /OPEN1/ }).click();
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
-  await expect(detail.getByLabel("상태 변경 사유")).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: /^(보관|복원)$/ })).toHaveCount(0);
 
   const caps = (await apiCall(page, "GET", "/me/capabilities")).json.data;
   expect(caps.roles).toEqual({ manager: false, approver: true, author: false });
@@ -76,4 +79,31 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
 
   await setRoles(admin, E2E_MEMBER.login, { author: true }); // 이후 spec을 위해 Author로 복원
   expect((await apiCall(page, "POST", "/notes", { work_date: "2026-05-02" })).status).toBe(201);
+});
+
+// A-127: 이름 먼저·코드 다음, 코드는 영문 대문자·숫자만(소문자는 자동 대문자, 그 밖의 글자는 경고·빨간 칸), 배합번호 형식의 '기본'은 펼친 목록에서만
+test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영문 대문자·숫자만 받는다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await openScreen(page, "프로젝트");
+  const form = page.locator('[data-step="새 프로젝트"]');
+
+  await expect(form.locator("label")).toContainText([/^프로젝트 이름/, /^프로젝트 코드/]);
+
+  const code = form.getByLabel("프로젝트 코드");
+  await code.pressSequentially("ab12");
+  await expect(code).toHaveValue("AB12");
+  await expect(code).not.toHaveAttribute("aria-invalid", "true");
+
+  await code.pressSequentially("-가 ");
+  await expect(code).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByText("영문 대문자와 숫자만 쓸 수 있어요.")).toBeVisible();
+  expect(await code.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(168, 50, 42)");
+  await expect(form.getByRole("button", { name: "프로젝트 생성" })).toBeDisabled();
+
+  await code.fill("AB12");
+  await expect(code).not.toHaveAttribute("aria-invalid", "true");
+
+  const format = form.getByLabel("배합번호 형식");
+  await expect(format.locator("option:checked")).toHaveText("약어-일련번호");
+  await expect(format.locator('optgroup[label="기본"] > option')).toHaveText(["약어-일련번호"]);
 });

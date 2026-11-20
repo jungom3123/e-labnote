@@ -45,12 +45,12 @@ export function SubmitDialog({ draft, onDone, onCancel, onExperimentsError }: { 
       <strong>{draft.display_number} · 작업 버전 {draft.draft_version}</strong>
       <label>
         검토자
-        <select value={reviewerId} onChange={(e) => setReviewerId(e.target.value)}>
+        <select aria-required="true" value={reviewerId} onChange={(e) => setReviewerId(e.target.value)}>
           <option value="">선택</option>
           {reviewers.map((r) => <option key={r.id} value={r.id}>{r.display_name} ({r.login_name})</option>)}
         </select>
       </label>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="actions">
         <LoadingButton className="primary" onClick={submit} disabled={!reviewerId}>제출</LoadingButton>
         <button onClick={onCancel} disabled={busy}>취소</button>
       </div>

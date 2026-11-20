@@ -6,7 +6,7 @@ const rowVersion = async (page: Page, id: string): Promise<number> => (await api
 
 /** 제출한 실험 하나(차시 2 × 측정 열 2 = 값 4개: 10.7·11.2·20.1·21.3)를 API로 만든다. */
 async function experimentWithResults(page: Page) {
-  const code = `XTF-${Date.now() % 10_000_000}`;
+  const code = `XTF${Date.now() % 10_000_000}`;
   const pid = (await createProject(page, { code, name: "표 서식 시험" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "표 서식 실험" })).json.data;
 
@@ -38,12 +38,15 @@ async function experimentWithResults(page: Page) {
 
 /** 보고서 초안에 그 실험의 결과 표를 발췌해 넣는다. */
 async function excerptResults(page: Page, card: Locator, code: string) {
-  await card.getByRole("region", { name: "포함한 실험" }).getByRole("button", { name: "실험 넣기" }).click();
+  await card.getByRole("region", { name: "포함한 실험" }).getByRole("button", { name: "실험 불러오기" }).click();
   const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
 
   await dialog.getByRole("combobox", { name: "실험 검색" }).fill(code);
   await dialog.getByRole("option", { name: new RegExp(code) }).click();
+  await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("checkbox", { name: "결과 표" }).check();
+  await dialog.getByRole("button", { name: "다음" }).click();
+  await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("button", { name: "본문에 넣기" }).click();
   await expect(dialog).toHaveCount(0);
 }
@@ -113,7 +116,7 @@ async function formatFlow(page: Page, card: Locator, top: string, low: string) {
   await expect(body.locator('[rowspan="2"]')).toHaveCount(1);
   await expect(body.locator('[rowspan="2"]')).toHaveText(top);
   await expect(body).not.toContainText(low);
-  await expect(tools.locator(".tool-status")).toHaveText("왼쪽 위 칸의 값만 남겼습니다. 되돌리려면 Ctrl+Z.");
+  await expect(tools.locator(".tool-status")).toHaveText("왼쪽 위 칸의 값만 남겼어요. 되돌리려면 Ctrl+Z.");
 
   // Ctrl+Z 한 번에 병합 전으로, 안내는 사라진다
   await page.keyboard.press("Control+z");

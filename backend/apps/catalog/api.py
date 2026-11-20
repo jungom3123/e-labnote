@@ -96,7 +96,7 @@ def experiment_links(request, eid):
 def experiment_run(request, eid, rid):
     raw = request.query_params.get("expected_row_version", "")
     if not raw.lstrip("-").isdigit():
-        raise DomainError("expected_row_version가 필요합니다.")
+        raise DomainError("expected_row_version가 필요해요.")
     return ok(x.delete_run(actor_of(request), eid, rid, int(raw), command_meta(request)))
 
 

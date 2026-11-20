@@ -248,7 +248,7 @@ T32(2026-11-11)부터 옛 키 `primary_experiment_state`·`primary_experiment_id
 | GET / POST | /projects/{id}/formulation-tables | 배합표 목록(`position` 순, 로그인) / 생성 `{name, role, code}`(Author, 프로젝트 ACTIVE, 409 그 밖). 이름 유일성 없음. ~~수정·삭제 끝점 없음(O-29).~~ `code`는 영문자·숫자 1~10자 필수, 프로젝트 안 대소문자 무시 중복·형식 오류 422, 이후 불변(A-65·D-35). T29 |
 | PATCH | /formulation-tables/{tid} | 이름·역할 수정 `{name?, role?}`(빈 값으로 비우기 허용, `code`가 오면 422). 배합표 소유자만(`catalog.manage`, A-67·D-35 ④). 감사 `formulation_table.updated`. **DELETE 끝점 없음** |
 | POST | /formulation-tables/{tid}/copy | 표 복사 `{code, name?, role?}`: 새 표(호출자 소유), 열 구성과 행 최신 값 복사, 번호 `{약어}-{새코드}-001`부터, `source.copied_from`. Author(A-66·D-35 ⑤). 감사 `formulation_table.copied` |
-| GET | /formulation-tables/{tid} | 배합표(열 `material_id` 포함·단위·행 최신 버전·`owner_id`·`format`=발급 형식). 로그인 사용자. T29 |
+| GET | /formulation-tables/{tid} | 배합표(열 `material_id` 포함·단위·행 최신 버전·`owner_id`·`format`=발급 형식). **T47(D-63)**: 새 행 안내 `number_prefix`(번호 앞글자)·`next_serial`(서버가 다음에 줄 일련번호)·`serial_width`(0 채움 자릿수)를 더한다(프로젝트 기본 표 별칭 응답도 같다). 로그인 사용자. T29 |
 | GET | /projects/{id}/formulation-table | 기본 표(`table_position` 최솟값). 표가 없으면 `table_id` null. 로그인 사용자 |
 | POST | /formulation-tables/{tid}/columns | 원료 열 `{material_id}`(NUMBER, 이름 스냅샷, 같은 표 중복 422) 또는 이름 열 `{name, kind}`. 권한 notes.create(Author). T29 |
 | PUT | /formulation-tables/{tid}/unit | 단위 % / g. 권한 notes.create(Author). T29 |
@@ -263,6 +263,7 @@ T32(2026-11-11)부터 옛 키 `primary_experiment_state`·`primary_experiment_id
 | GET·PUT | /notifications/preferences | 사용자별 알림 설정(A-33). 검토 요청은 끌 수 없음(422) |
 | GET | /notifications/summary | 메뉴 배지용 안 읽은 수·표시 여부 |
 | POST | /notifications/read | 내 알림 여러 건(`ids`) 또는 전부 읽음. 응답 알림에는 `state`·`group` 포함 |
+| POST | /notifications/clear | 읽은(완료된) 내 알림을 목록·안 읽은 수에서 영구히 뺀다(A-139). 본문 `{}`, 응답 `{ cleared }`, 반복 안전, 감사기록 없음, 검토 전용 세션 허용 |
 | POST | /notes/{id}/copies | 새 실험 복제·같은 실험 후속(`mode`, `items`, `work_date`). 원본 열람 + notes.create(Author). T32: 새 노트는 프로젝트 없이 복제한 사람의 새 번호(이니셜 없으면 422), `items`의 `formulation`은 422·`experiments`는 포함 목록만 복사(`excerpts []`) |
 | POST | /comparisons/pivot | **T33(2026-11-11, A-90·A-92·A-93, D-39)** 비교 표 피벗. 본문 `Definition` `{formulation_ids, item_ids, excluded_run_ids, manual_rows}`(네 키 필수, 빈 목록 허용, 한도 50·40·500·20) → 200 `{formulations, columns, rows, manual_rows, summary, excluded, available_items, truncated}`. 실험 행은 `experiments.visible(actor)`(제출됨 + 내 초안)의 T31 표용 시료 결과만. 쓰기가 아니므로 요청키·감사 없음. `catalog.read`(로그인), POST라 검토 전용 세션 403 `MODE_RESTRICTED`. 옛 `GET /analytics/metrics`·`/analytics/measurements`는 **삭제**(404) |
 | POST | /comparisons/pivot.csv | 같은 본문 → `text/csv` UTF-8 BOM, `attachment; filename="comparison-{yyyymmdd}.csv"`, `no-store`, 수식 주입 방지(A-94). 요청키 없음. `exports.create`(로그인), 감사 `comparison.exported` |

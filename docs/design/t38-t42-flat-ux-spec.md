@@ -402,7 +402,7 @@ PageShell  (main.tsx가 홈과 각 탭 화면을 감싼다 — Workspace.tsx는 
 
 | 화면 | 파일 | 단계 |
 |---|---|---|
-| 보고서 편집 `#/reports/{id}` | `daily-notes/NoteCard.tsx`, `reports/IncludedExperiments.tsx` | 제목(★ 제목) → 결과 상태 → 포함한 실험 → 결과 요약(★ 결과 요약) → 본문 → (첨부) → 제출(머리의 `.actions`). 잠긴 보고서(`LockedCard`)는 단계 없이 `data-section="보고서"` 하나 |
+| 보고서 편집 `#/reports/{id}` | `daily-notes/NoteCard.tsx`, `reports/IncludedExperiments.tsx` | 제목(★ 제목) → 포함한 실험 → 결과 요약(★ 결과 요약) → 본문 → (첨부) → 제출(머리의 `.actions`). 잠긴 보고서(`LockedCard`)는 단계 없이 `data-section="보고서"` 하나 |
 | 실험 `#/experiments/{id}` | `experiments/ExperimentDetailPage.tsx`, `ResultTable.tsx`, `AttachmentsArea.tsx` | 제목 → 목적 → 방법 및 조건 → 고찰 및 결론 → 배합 → 결과 데이터 → 첨부 → 제출(초안일 때). 필수 없음(FR-030 빈칸 허용) — 체크 표시가 생기지 않는다 |
 | 실험·원료 `#/catalog` | `catalog/CatalogPage.tsx`, `experiments/ExperimentsPanel.tsx`, `assets/AssetsPanel.tsx` | 실험 찾기 → 새 실험(★ 프로젝트) → 등록 구역들(`CatalogPage`의 `title`마다 하나) → 원본 파일 |
 | 배합표 `#/formulations` | `formulation-table/FormulationTablePage.tsx` | 프로젝트·배합표 고르기 → (새 배합표: ★ 이름 ★ 표 약어) → 배합 구성 → 기존 시트 붙여넣기 |

@@ -105,7 +105,7 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
 
     if (r.closed) {
       forget(r.closed.key);
-      flash(`탭이 ${MAX_TABS}개를 넘어 ‘${r.closed.title}’ 탭을 닫았습니다.`);
+      flash(`탭이 ${MAX_TABS}개를 넘어 ‘${r.closed.title}’ 탭을 닫았어요.`);
     }
   }, [hash]);
 
@@ -129,7 +129,8 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
       h.className = "tab-host";
 
       // shortcut: 입력 이벤트가 있었으면 미저장으로 본다. 저장된 화면에서도 묻는다는 불만이 나오면 그 화면에 setDirty 한 줄
-      const seen = () => { if (!dirtyOf.current.has(key)) inputSeen.current.add(key); };
+      // 보기만 바꾸는 칸(`data-view-only` 안: 개정본 고르기 등)은 저장할 입력이 아니다
+      const seen = (e: Event) => { if (!dirtyOf.current.has(key) && !(e.target instanceof Element && e.target.closest("[data-view-only]"))) inputSeen.current.add(key); };
 
       h.addEventListener("input", seen);
       h.addEventListener("change", seen);
@@ -156,12 +157,12 @@ export function useWorkspace(userId: string, hash: string, titleOf: (hash: strin
 
     const dirty = dirtyOf.current.has(key) ? dirtyOf.current.get(key) : inputSeen.current.has(key);
 
-    if (dirty && !window.confirm(`‘${tab.title}’ 탭에 저장하지 않은 입력이 있습니다. 새로 고치면 사라집니다. 새로 고칠까요?`)) return;
+    if (dirty && !window.confirm(`‘${tab.title}’ 탭에 저장하지 않은 입력이 있어요. 새로 고치면 사라져요. 새로 고칠까요?`)) return;
 
     inputSeen.current.delete(key);
     dirtyOf.current.delete(key);
     setNonce((n) => ({ ...n, [key]: (n[key] ?? 0) + 1 }));
-    flash(`‘${tab.title}’ 탭을 새로 고쳤습니다.`);
+    flash(`‘${tab.title}’ 탭을 새로 고쳤어요.`);
   };
 
   const apiFor = (key: string): TabApi => {

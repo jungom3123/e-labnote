@@ -34,14 +34,14 @@ EXPORT_REF = ResourceRef("comparison", UUID(int=0))  # 내보내기는 대상 ID
 def _ids(data, key, limit, noun, label):
     raw = data.get(key)
     if raw is None:
-        raise ValidationFailedError(fields={key: "필수입니다."})
+        raise ValidationFailedError(fields={key: "필수예요."})
     if not isinstance(raw, list):
-        raise ValidationFailedError(fields={key: "목록이어야 합니다."})
+        raise ValidationFailedError(fields={key: "목록이어야 해요."})
     if len(raw) > limit:
-        raise ValidationFailedError(fields={key: f"{label}은 {limit}개까지입니다."})
+        raise ValidationFailedError(fields={key: f"{label}은 {limit}개까지예요."})
     ids = [str(uuid_of(v, key)) for v in raw]
     if len(set(ids)) != len(ids):
-        raise ValidationFailedError(fields={key: f"같은 {noun}이 두 번 들어 있습니다."})
+        raise ValidationFailedError(fields={key: f"같은 {noun}이 두 번 들어 있어요."})
     return ids
 
 
@@ -51,18 +51,18 @@ def clean(data: dict) -> dict:
     iids = _ids(data, "item_ids", MAX_ITEMS, "항목", "항목")
     xids = _ids(data, "excluded_run_ids", MAX_EXCLUDED, "행", "뺀 행")
     if Formulation.objects.filter(id__in=fids).count() != len(fids):
-        raise ValidationFailedError(fields={"formulation_ids": "존재하지 않는 배합이 있습니다."})
+        raise ValidationFailedError(fields={"formulation_ids": "존재하지 않는 배합이 있어요."})
     items = {str(i.id): i for i in MeasurementItem.objects.filter(id__in=iids)}
     if len(items) != len(iids):
-        raise ValidationFailedError(fields={"item_ids": "존재하지 않는 항목이 있습니다."})
+        raise ValidationFailedError(fields={"item_ids": "존재하지 않는 항목이 있어요."})
 
     raw = data.get("manual_rows")
     if raw is None:
-        raise ValidationFailedError(fields={"manual_rows": "필수입니다."})
+        raise ValidationFailedError(fields={"manual_rows": "필수예요."})
     if not isinstance(raw, list):
-        raise ValidationFailedError(fields={"manual_rows": "목록이어야 합니다."})
+        raise ValidationFailedError(fields={"manual_rows": "목록이어야 해요."})
     if len(raw) > MAX_MANUAL:
-        raise ValidationFailedError(fields={"manual_rows": f"직접 입력 행은 {MAX_MANUAL}개까지입니다."})
+        raise ValidationFailedError(fields={"manual_rows": f"직접 입력 행은 {MAX_MANUAL}개까지예요."})
     rows = []
     for n, r in enumerate(raw):
         r = r if isinstance(r, dict) else {}
@@ -73,7 +73,7 @@ def clean(data: dict) -> dict:
         raw_cells = r.get("cells", {})
         field = f"manual_rows.{n}.cells"
         if not isinstance(raw_cells, dict):
-            raise ValidationFailedError(fields={field: "객체여야 합니다."})
+            raise ValidationFailedError(fields={field: "객체여야 해요."})
         cells = {}
         for k, v in raw_cells.items():
             try:
@@ -81,7 +81,7 @@ def clean(data: dict) -> dict:
             except ValueError:
                 k = None
             if k not in items:  # UUID 형식이 아닌 키도 같은 문구
-                raise ValidationFailedError(fields={field: "표에 없는 항목입니다."})
+                raise ValidationFailedError(fields={field: "표에 없는 항목이에요."})
             if v is not None and not isinstance(v, str):
                 raise ValidationFailedError(fields={field: "글자로 입력하세요."})
             v = (v or "").strip()

@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { showError } from "../feedback/feedback";
 import { ApiError } from "../../api/client";
 import { searchFormulations, type FormulationHit } from "../experiments/api";
 import { ItemPicker } from "../measurements/ItemPicker";
 import { errorText, useSubmitKey } from "../measurements/api";
 import { listProjects, type Project } from "../projects/api";
 import { Hint } from "../nav/Hint";
+import { PageHead } from "../nav/PageHead";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { useTab } from "../workspace/Workspace";
 import {
   createComparison, deleteComparison, downloadCsv, getComparison, getPivot, listComparisons, updateComparison,
@@ -71,6 +74,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   const [snapshot, setSnapshot] = useState("");
   const [conflict, setConflict] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [discarding, setDiscarding] = useState<string | null>(null); // 저장 안 한 변경을 두고 다른 표를 열려는 표 ID(빈 글자 = 새 표)
   const submit = useSubmitKey();
   const loadSeq = useRef(0); // 늦게 온 불러오기 응답 버림
 
@@ -119,8 +123,8 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
     setLoaded(null); setName(""); setSnapshot(""); setConflict(false); setAlert(""); setConfirm(""); setPivot(null); setAsking(false);
   }
 
-  async function load(id: string) {
-    if (dirty && !window.confirm("저장하지 않은 변경이 있습니다. 버리고 다른 표를 열까요?")) return;
+  async function load(id: string, force = false) {
+    if (dirty && !force) return setDiscarding(id);
 
     const seq = ++loadSeq.current;
 
@@ -163,7 +167,6 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
 
     try {
       await deleteComparison(loaded.id);
-      setAsking(false);
       reset();
       refresh();
     } catch (e) {
@@ -197,7 +200,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   function addFormulation(id: string, code: string) {
     if (formulationIds.includes(id)) return;
 
-    if (formulationIds.length >= MAX_FORMULATIONS) return setAlert("배합은 50개까지입니다.");
+    if (formulationIds.length >= MAX_FORMULATIONS) return setAlert("배합은 50개까지예요.");
 
     setLabels((l) => ({ ...l, [id]: code }));
     setFormulationIds([...formulationIds, id]);
@@ -206,7 +209,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   function addItems(c: { id: string; label: string }[]) {
     const fresh = c.filter((x) => !itemIds.includes(x.id));
 
-    if (itemIds.length + fresh.length > MAX_ITEMS) return setAlert("항목은 40개까지입니다.");
+    if (itemIds.length + fresh.length > MAX_ITEMS) return setAlert("항목은 40개까지예요.");
 
     setLabels((l) => ({ ...l, ...Object.fromEntries(fresh.map((x) => [x.id, x.label])) }));
     setItemIds([...itemIds, ...fresh.map((x) => x.id)]);
@@ -223,40 +226,40 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   const available = (pivot?.available_items ?? []).filter((c) => !itemIds.includes(c.item_id));
   const valueCount = (id: string) => manual.filter((m) => m.cells[id]?.trim()).length;
   const columns: PivotColumn[] = pivot?.columns ?? [];
+  const itemAsk = confirm.startsWith("item:") ? confirm.slice(5) : "";
+  const rowIdx = confirm.startsWith("row:") ? Number(confirm.slice(4)) : -1;
+  const rowAsk = manual[rowIdx];
   // 서버가 돌려준 직접 입력 행은 마지막으로 보낸(manualSent) 이름 있는 행과 같은 순서다
   const shownOf = (i: number) => (manualSent[i]?.label.trim() ? pivot?.manual_rows[manualSent.slice(0, i).filter((m) => m.label.trim()).length] : undefined);
 
   return (
     <main className="page">
-      <h1 data-coach="배합별 측정 결과를 나란히 비교합니다.">측정 결과 비교</h1>
+      <PageHead title="측정 결과 비교" coach="배합별 측정 결과를 나란히 비교해요.">
+        {canWrite && loaded && own && <div className="group"><button type="button" className="danger" onClick={() => setAsking(true)}>삭제</button></div>}
+        {((canWrite && loaded) || live) && (
+          <div className="group">
+            {canWrite && loaded && <button type="button" disabled={!name.trim() || unnamed} onClick={() => save(true)}>다른 이름으로 저장</button>}
+            {live && <button type="button" onClick={download}>CSV 내려받기</button>}
+          </div>
+        )}
+        {canWrite && own && <div className="group"><LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton></div>}
+      </PageHead>
 
       <section aria-label="저장한 표" className="panel" data-step="저장한 표">
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <h2>저장한 표</h2>
+        <div className="field-row">
           <label>저장한 표
             <select value={loaded?.id ?? ""} onChange={(e) => load(e.target.value)}>
               <option value="">(새 표)</option>
               {list.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.owner.display_name}</option>)}
             </select>
           </label>
-          {canWrite && (
-            <>
-              <label>표 이름 <input data-required value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>
-              {own && <LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton>}
-              {loaded && <button type="button" disabled={!name.trim() || unnamed} onClick={() => save(true)}>다른 이름으로 저장</button>}
-              {loaded && own && <button type="button" onClick={() => setAsking(true)}>삭제</button>}
-            </>
-          )}
+          {canWrite && <label>표 이름 <input data-required aria-required="true" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>}
         </div>
         {loaded && !own && <p>{loaded.owner.display_name}님의 표 · 고치려면 ‘다른 이름으로 저장’</p>}
-        {canWrite && dirty && <p role="status">저장하지 않은 변경이 있습니다</p>}
-        {asking && (
-          <div role="group" aria-label="삭제 확인">
-            <p>저장한 표와 직접 입력한 행이 지워집니다. 실험 결과는 그대로입니다.</p>
-            <button type="button" onClick={remove}>삭제</button> <button type="button" onClick={() => setAsking(false)}>취소</button>
-          </div>
-        )}
+        {canWrite && dirty && <p role="status">저장하지 않은 변경이 있어요</p>}
         {conflict && (
-          <p role="alert">다른 창에서 먼저 고쳤습니다. {loaded && <button type="button" onClick={() => load(loaded.id)}>다시 불러오기</button>}</p>
+          <p role="alert">다른 창에서 먼저 고쳤어요. {loaded && <button type="button" onClick={() => load(loaded.id)}>다시 불러오기</button>}</p>
         )}
       </section>
       {alert && <p role="alert">{alert}</p>}
@@ -264,7 +267,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       <section aria-label="비교할 배합" className="panel" data-step="배합">
         <h2>배합</h2>
         <FormulationAdder taken={formulationIds} onPick={addFormulation} />
-        <ul aria-label="넣은 배합" style={{ listStyle: "none", padding: 0, display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <ul aria-label="넣은 배합" className="chip-list">
           {formulationIds.map((id) => {
             const code = labels[id] ?? "배합";
 
@@ -280,7 +283,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         <ItemPicker canCreate={false} taken={itemIds} onCreated={() => undefined} onPick={(i) => addItems([{ id: i.id, label: head(i) }])} />
         {available.length > 0 && (
           <>
-            <ul aria-label="값이 있는 항목" style={{ listStyle: "none", padding: 0, display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <ul aria-label="값이 있는 항목" className="chip-list">
               {available.map((c) => (
                 <li key={c.item_id}><button type="button" onClick={() => addItems([{ id: c.item_id, label: head(c) }])}>{head(c)} 넣기</button></li>
               ))}
@@ -288,7 +291,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
             <button type="button" onClick={() => addItems(available.map((c) => ({ id: c.item_id, label: head(c) })))}>값이 있는 항목 모두 넣기</button>
           </>
         )}
-        <ul aria-label="넣은 항목" style={{ listStyle: "none", padding: 0, display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <ul aria-label="넣은 항목" className="chip-list">
           {itemIds.map((id) => {
             const label = labels[id] ?? "항목";
             const n = valueCount(id);
@@ -296,20 +299,16 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
             return (
               <li key={id}>
                 {label} <button type="button" aria-label={`${label} 빼기`} onClick={() => (n ? setConfirm(`item:${id}`) : dropItem(id))}>빼기</button>
-                {confirm === `item:${id}` && (
-                  <span role="group" aria-label={`${label} 빼기 확인`}>
-                    {" "}직접 입력한 값 {n}개가 함께 지워집니다. <button type="button" onClick={() => dropItem(id)}>빼기</button> <button type="button" onClick={() => setConfirm("")}>취소</button>
-                  </span>
-                )}
               </li>
             );
           })}
         </ul>
       </section>
 
-      {!live ? <p>배합번호를 넣으면 그 배합으로 한 실험 결과가 모입니다.</p> : (
-        <section aria-label="비교 표 영역" data-step="비교 표">
-          <div style={{ overflowX: "auto" }}>
+      {!live ? <p>배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요.</p> : (
+        <section aria-label="비교 표 영역" className="panel" data-step="비교 표">
+          <h2>비교 표</h2>
+          <div className="scroll-x">
             <table aria-label="비교 표">
               <thead>
                 <tr>
@@ -320,7 +319,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
               </thead>
               <tbody>
                 {(pivot?.formulations ?? []).map((f) => (f.row_count === 0 ? (
-                  <tr key={f.formulation_id}><td colSpan={columns.length + 4}>{f.code} · 보이는 실험 행이 없습니다.</td></tr>
+                  <tr key={f.formulation_id}><td colSpan={columns.length + 4}>{f.code} · 보이는 실험 행이 없어요.</td></tr>
                 ) : (pivot?.rows ?? []).filter((r) => r.group_formulation_id === f.formulation_id).map((r) => (
                   <tr key={r.run_id}>
                     <td>{r.formulations.map((s, i) => <span key={i} title={s.slot_name}>{i > 0 && " / "}{s.code ? `${s.code} v${s.version_no}` : "—"}</span>)}</td>
@@ -366,11 +365,6 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
                       ))}
                       <td>
                         <button type="button" aria-label={`${nm} 행 빼기`} onClick={() => (hasValue(m) ? setConfirm(`row:${mi}`) : setRows(manual.filter((_, i) => i !== mi)))}>빼기</button>
-                        {confirm === `row:${mi}` && (
-                          <span role="group" aria-label={`${nm} 행 빼기 확인`}>
-                            {" "}직접 입력한 행이 지워집니다. <button type="button" onClick={() => setRows(manual.filter((_, i) => i !== mi))}>빼기</button> <button type="button" onClick={() => setConfirm("")}>취소</button>
-                          </span>
-                        )}
                       </td>
                     </tr>
                   );
@@ -390,24 +384,24 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
             </table>
           </div>
           <p>
-            <label>
+            <label className="check-label">
               <input type="checkbox" aria-describedby="hint-summary" checked={showSummary} onChange={(e) => { setShowSummary(e.target.checked); writeSummaryPref(e.target.checked); }} /> 요약 보기(개수·최소·최대·평균)
             </label>
-            {showSummary && <Hint id="hint-summary" text="요약은 숫자로 읽힌 값만 셉니다. 빈칸·한계 표기(<, >)·글자는 넣지 않습니다. CSV에도 요약이 들어갑니다." />}
+            {showSummary && <Hint kind="info" id="hint-summary" text="요약은 숫자로 읽힌 값만 세어요. 빈칸·한계 표기(<, >)·글자는 넣지 않아요. CSV에도 요약이 들어가요." />}
           </p>
           <p>
             <button type="button" disabled={manual.length >= MAX_MANUAL} onClick={() => setRows([...manual, { label: "", cells: {} }])}>행 추가(직접 입력)</button>
-            {manual.length >= MAX_MANUAL && " 직접 입력 행은 20개까지입니다."}
+            {manual.length >= MAX_MANUAL && " 직접 입력 행은 20개까지예요."}
           </p>
-          {itemIds.length === 0 && <p>항목을 넣으면 값이 보입니다.</p>}
-          {pivot?.truncated && <p role="status">행이 많아 500개까지만 보입니다.</p>}
+          {itemIds.length === 0 && <p>항목을 넣으면 값이 보여요.</p>}
+          {pivot?.truncated && <p role="status">행이 많아 500개까지만 보여요.</p>}
         </section>
       )}
 
       {pivot && pivot.excluded.length > 0 && (
         <section aria-label="뺀 행" className="panel" data-step="뺀 행">
           <h2>뺀 행</h2>
-          <ul style={{ listStyle: "none", padding: 0 }}>
+          <ul className="chip-list">
             {pivot.excluded.map((x) => (
               <li key={x.run_id}>{x.label} <button type="button" aria-label={`${x.label} 되돌리기`} onClick={() => setExcluded(excluded.filter((id) => id !== x.run_id))}>되돌리기</button></li>
             ))}
@@ -415,7 +409,22 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         </section>
       )}
 
-      {live && <p><button type="button" onClick={download}>CSV 내려받기</button></p>}
+      {asking && (
+        <ConfirmDialog title="저장한 표를 삭제할까요?" detail="저장한 표와 직접 입력한 행이 지워져요. 실험 결과는 그대로예요." confirmLabel="삭제"
+          onConfirm={remove} onClose={() => setAsking(false)} />
+      )}
+      {itemAsk && (
+        <ConfirmDialog title={`${labels[itemAsk] ?? "항목"} 항목을 뺄까요?`} detail={`직접 입력한 값 ${valueCount(itemAsk)}개가 함께 지워져요.`} confirmLabel="빼기"
+          onConfirm={() => dropItem(itemAsk)} onClose={() => setConfirm("")} />
+      )}
+      {rowAsk && (
+        <ConfirmDialog title={`${rowAsk.label.trim() || `직접 입력 행 ${rowIdx + 1}`} 행을 뺄까요?`} detail="직접 입력한 행이 지워져요." confirmLabel="빼기"
+          onConfirm={() => setRows(manual.filter((_, i) => i !== rowIdx))} onClose={() => setConfirm("")} />
+      )}
+      {discarding !== null && (
+        <ConfirmDialog title="저장하지 않은 변경을 버릴까요?" detail="버리고 다른 표를 열어요." confirmLabel="버리고 열기"
+          onConfirm={() => load(discarding, true)} onClose={() => setDiscarding(null)} />
+      )}
     </main>
   );
 }
@@ -429,6 +438,7 @@ function FormulationAdder({ taken, onPick }: { taken: string[]; onPick: (id: str
   const [found, setFound] = useState<FormulationHit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [done, setDone] = useState(""); // 검색이 끝난 검색어
 
   useEffect(() => {
     listProjects().then((p) => { setProjects(p); setProjectId((cur) => cur || p[0]?.id || ""); }, () => setProjects([]));
@@ -446,8 +456,8 @@ function FormulationAdder({ taken, onPick }: { taken: string[]; onPick: (id: str
     let ok = true;
 
     const t = setTimeout(() => searchFormulations(projectId, tail).then(
-      (r) => { if (ok) { setFound(r); setOpen(true); setActive(-1); } },
-      () => { if (ok) { setFound([]); setOpen(true); } },
+      (r) => { if (ok) { setFound(r); setDone(tail); setOpen(true); setActive(-1); } },
+      (e) => { if (ok) { setFound([]); setOpen(false); showError(e); } }, // 검색 실패는 '일치 없음'이 아니다
     ), 200);
 
     return () => { ok = false; clearTimeout(t); };
@@ -477,32 +487,31 @@ function FormulationAdder({ taken, onPick }: { taken: string[]; onPick: (id: str
     }
   }
 
-  const show = open && q.trim() !== "";
+  const show = open && q.trim() !== "" && found.length > 0;
+  const none = q.trim() !== "" && done === q.trim() && found.length === 0;
 
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+    <div className="field-row">
       <label>프로젝트
         <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setQ(""); }}>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
         </select>
       </label>
-      <div style={{ position: "relative" }}>
+      <div className="combo">
         <label>배합번호
-          <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`}
+          <input role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={`${id}-list`} aria-invalid={none || undefined} aria-describedby={`${id}-msg`}
             aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={q}
             onChange={(e) => setQ(e.target.value)} onKeyDown={onKeyDown} onBlur={() => setOpen(false)} />
         </label>
-        <ul role="listbox" id={`${id}-list`} aria-label="배합 제안" hidden={!show}
-          style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", zIndex: 10, left: 0, right: 0, background: "var(--c-bg)", border: "1px solid var(--c-control)" }}>
+        <ul role="listbox" id={`${id}-list`} aria-label="배합 제안" hidden={!show} className="combo-list">
           {found.map((h, i) => (
             <li key={h.formulation_id} role="option" id={`${id}-${i}`} aria-selected={i === active} aria-disabled={!pickable(h) || undefined}
-              style={{ cursor: pickable(h) ? "pointer" : "default", background: i === active ? "var(--c-point-tint)" : undefined }}
               onMouseDown={(e) => { e.preventDefault(); pick(h); }}>
               {h.code} · {h.table_name}{!h.latest_version_id ? " (값 없음)" : taken.includes(h.formulation_id) ? " (추가됨)" : ""}
             </li>
           ))}
-          {found.length === 0 && <li>일치하는 배합이 없습니다.</li>}
         </ul>
+        <p id={`${id}-msg`} className="field-msg" aria-live="polite">{none ? "일치하는 배합이 없어요." : ""}</p>
       </div>
     </div>
   );

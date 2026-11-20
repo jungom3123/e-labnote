@@ -6,12 +6,19 @@ test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }
   await loginAs(page, E2E_USER);
   await openScreen(page, "실험·원료");
   await openScreen(page, "템플릿");
-  await expect(page.getByRole("heading", { name: "템플릿 만들기" })).toBeVisible();
-  await expect(page.getByLabel("자료 묶음")).toHaveCount(0);
-  await page.getByLabel("새 템플릿 이름").fill("합성 기록");
-  await page.getByRole("button", { name: "템플릿 만들기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "템플릿", exact: true, level: 1 })).toBeVisible();
 
-  const list = page.getByRole("list", { name: "템플릿 목록", exact: true });
+  // A-126: 보고서 템플릿·측정 항목·측정 템플릿 세 구역, 주요 버튼은 보고서 템플릿 만들기 하나
+  for (const name of ["보고서 템플릿", "측정 항목", "측정 템플릿"]) {
+    await expect(page.getByRole("region", { name, exact: true }).getByRole("heading", { name, exact: true, level: 2 })).toBeVisible();
+  }
+
+  await expect(page.locator("main button.primary:visible")).toHaveText(["보고서 템플릿 만들기"]);
+  await expect(page.getByLabel("자료 묶음")).toHaveCount(0);
+  await page.getByLabel("새 보고서 템플릿 이름").fill("합성 기록");
+  await page.getByRole("button", { name: "보고서 템플릿 만들기" }).click();
+
+  const list = page.getByRole("list", { name: "보고서 템플릿 목록" });
   await expect(list).toContainText("합성 기록 · 버전 없음");
 
   let posts = 0;

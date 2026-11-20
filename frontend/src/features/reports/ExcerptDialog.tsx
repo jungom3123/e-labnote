@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ApiError } from "../../api/client";
 import { Draft, ExcerptPart, excerpt } from "../daily-notes/api";
 import { Experiment, ExperimentSummary, getExperiment } from "../experiments/api";
 import { ExperimentCombobox, expNo } from "../experiments/ExperimentCombobox";
 import { useSubmitKey } from "../measurements/api";
 import { showError } from "../feedback/feedback";
-import { LoadingButton } from "../feedback/LoadingButton";
+import { Wizard, WizardStep } from "../feedback/Wizard";
 
 const submittedOnly = (x: ExperimentSummary) => x.status === "SUBMITTED"; // A-85: 초안 실험은 넣을 수 없다(서버도 422)
-
-const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
 
 const PREVIEW = 100;
 
@@ -48,10 +46,7 @@ export function ExcerptDialog(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
   const submit = useSubmitKey();
-
-  useEffect(() => { box.current?.querySelector<HTMLElement>("input")?.focus(); }, []);
 
   async function pick(x: ExperimentSummary | null) {
     setExp(null); setParts(new Set()); setError("");
@@ -99,57 +94,54 @@ export function ExcerptDialog(props: {
     }
   }
 
-  function onKeyDown(e: React.KeyboardEvent) {
-    // 콤보박스 제안 목록이 열려 있으면 Esc는 그 목록만 닫는다
-    const listOpen = e.target instanceof HTMLElement && e.target.getAttribute("aria-expanded") === "true";
+  const parts_ = exp ? optionsOf(exp).filter((o) => parts.has(o.part)) : [];
 
-    if (e.key === "Escape" && !listOpen) return props.onCancel();
-
-    if (e.key !== "Tab") return;
-    const items = [...box.current!.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const [first, last] = [items[0], items[items.length - 1]];
-
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  }
+  const steps: WizardStep[] = [
+    { name: "실험 검색", ready: !!exp, body: (
+      <>
+        <ExperimentCombobox label="실험 검색" hideLabel accept={submittedOnly} onPick={pick} />
+        {exp && <p>{expNo(exp)} · {exp.title}</p>}
+      </>
+    ) },
+    { name: "넣을 부분", ready: true, body: exp && (
+      <fieldset>
+        <legend>{expNo(exp)} · 본문에 넣을 부분 (고르지 않으면 목록에만 넣어요)</legend>
+        {optionsOf(exp).map((o) => (
+          <div key={o.part}>
+            <label className="check-label">
+              <input type="checkbox" checked={parts.has(o.part)} disabled={o.empty} onChange={() => setParts(toggle(parts, o.part))} />
+              {o.label}{o.empty && " (내용 없음)"}
+            </label>
+            {o.preview && <small className="caption">{o.preview}{o.preview.length >= PREVIEW && "…"}</small>}
+          </div>
+        ))}
+      </fieldset>
+    ) },
+    ...(needsRuns && exp ? [{ name: "행 고르기", ready: runs.size > 0, body: (
+      <fieldset>
+        <legend>행 고르기</legend>
+        <button type="button" onClick={() => setRuns(new Set(exp.runs.map((r) => r.id)))}>전체 선택</button>
+        {exp.runs.map((r) => (
+          <label key={r.id} className="check-label wide">
+            <input type="checkbox" checked={runs.has(r.id)} onChange={() => setRuns(toggle(runs, r.id))} /> {runLabel(exp, r)}
+          </label>
+        ))}
+      </fieldset>
+    ) }] : []),
+    { name: "확인", ready: !!exp, body: exp && (
+      <>
+        <p>{expNo(exp)} · {exp.title}</p>
+        <p>{parts_.length ? `본문에 넣을 부분: ${parts_.map((o) => o.label).join(", ")}` : "본문에는 넣지 않고 포함한 실험 목록에만 넣어요."}</p>
+        {needsRuns && <p>행 {runs.size}개 / 전체 {exp.runs.length}개</p>}
+      </>
+    ) },
+  ];
 
   return (
-    <div ref={box} role="dialog" aria-label="실험 내용 발췌" aria-modal="true" className="dialog" onKeyDown={onKeyDown}>
-      <small className="caption">제출한 실험만 넣을 수 있습니다.</small>
-      <ExperimentCombobox label="실험 검색" accept={submittedOnly} onPick={pick} />
-      {exp && (
-        <>
-          <fieldset>
-            <legend>{expNo(exp)} · 본문에 넣을 부분</legend>
-            {optionsOf(exp).map((o) => (
-              <div key={o.part}>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}>
-                  <input type="checkbox" checked={parts.has(o.part)} disabled={o.empty} onChange={() => setParts(toggle(parts, o.part))} />
-                  {o.label}{o.empty && " (내용 없음)"}
-                </label>
-                {o.preview && <small className="caption" style={{ display: "block" }}>{o.preview}{o.preview.length >= PREVIEW && "…"}</small>}
-              </div>
-            ))}
-          </fieldset>
-          {needsRuns && (
-            <fieldset>
-              <legend>행 고르기</legend>
-              <button type="button" onClick={() => setRuns(new Set(exp.runs.map((r) => r.id)))}>전체 선택</button>
-              {exp.runs.map((r) => (
-                <label key={r.id} style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 44 }}>
-                  <input type="checkbox" checked={runs.has(r.id)} onChange={() => setRuns(toggle(runs, r.id))} /> {runLabel(exp, r)}
-                </label>
-              ))}
-            </fieldset>
-          )}
-        </>
-      )}
-      <div style={{ display: "flex", gap: 8 }}>
-        <LoadingButton className="primary" onClick={insert} busy={busy} disabled={!exp || (needsRuns && runs.size === 0)}>{parts.size === 0 ? "목록에만 넣기" : "본문에 넣기"}</LoadingButton>
-        <button onClick={props.onCancel} disabled={busy}>취소</button>
-      </div>
-      {conflict && <p role="alert">다른 창에서 먼저 고쳤습니다. <button onClick={props.onReload}>다시 불러오기</button></p>}
-      {error && <p role="alert">{error}</p>}
-    </div>
+    <Wizard title="실험 내용 발췌" steps={steps} busy={busy} onCancel={props.onCancel} onFinish={insert} finishLabel={parts.size === 0 ? "목록에만 넣기" : "본문에 넣기"}
+      footNote={<>
+        {conflict && <p role="alert">다른 창에서 먼저 고쳤어요. <button onClick={props.onReload}>다시 불러오기</button></p>}
+        {error && <p role="alert">{error}</p>}
+      </>} />
   );
 }

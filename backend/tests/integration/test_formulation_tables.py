@@ -40,16 +40,16 @@ def issue(world, tid, **data):
 
 def test_tables_are_ordered_and_serial_is_per_table_code(world):
     tid1 = default_id(world)
-    assert [issue(world, tid1)["code"], issue(world, tid1)["code"]] == ["P-1-001", "P-1-002"]  # 옛 기본 표 규칙
+    assert [issue(world, tid1)["code"], issue(world, tid1)["code"]] == ["P1-001", "P1-002"]  # 옛 기본 표 규칙
     lower, upper = new_table(world), new_table(world, "상도", "상도", "u")
     assert (lower["position"], lower["code"], lower["role"], lower["unit"]) == (2, "L", "하도", "")
     assert lower["owner"]["id"] == str(world.writer.id)
     assert [x["position"] for x in t().list_tables(actor_for(world.writer), world.project)] == [1, 2, 3]
-    assert [issue(world, lower["id"])["code"] for _ in range(2)] == ["P-1-L-001", "P-1-L-002"]
-    assert issue(world, upper["id"])["code"] == "P-1-u-001"  # 표마다 001부터
-    assert issue(world, upper["id"], serial=20)["code"] == "P-1-u-020" and issue(world, upper["id"])["code"] == "P-1-u-021"
-    assert [r["code"] for r in t().get_table(actor_for(world.writer), lower["id"])["rows"]] == ["P-1-L-001", "P-1-L-002"]
-    assert [r["code"] for r in t().get_table(actor_for(world.writer), world.project)["rows"]] == ["P-1-001", "P-1-002"]
+    assert [issue(world, lower["id"])["code"] for _ in range(2)] == ["P1-L-001", "P1-L-002"]
+    assert issue(world, upper["id"])["code"] == "P1-u-001"  # 표마다 001부터
+    assert issue(world, upper["id"], serial=20)["code"] == "P1-u-020" and issue(world, upper["id"])["code"] == "P1-u-021"
+    assert [r["code"] for r in t().get_table(actor_for(world.writer), lower["id"])["rows"]] == ["P1-L-001", "P1-L-002"]
+    assert [r["code"] for r in t().get_table(actor_for(world.writer), world.project)["rows"]] == ["P1-001", "P1-002"]
     assert t().get_table(actor_for(world.writer), tid1)["code"] is None
 
 
@@ -128,11 +128,11 @@ def test_next_number_skips_codes_already_taken_in_project(world):
     from apps.catalog.models import FormulationTable
 
     tb = new_table(world, code="L")
-    register_legacy_code(world.project, "P-1-L-001", FormulationTable.objects.get(id=tb["id"]))
+    register_legacy_code(world.project, "P1-L-001", FormulationTable.objects.get(id=tb["id"]))
     own_default_table(world)
     # 다른 표에 이미 쓰인 L-002를 가진 경우: 새 표 L에서 001 다음이 막히지 않고 계속 올라간다
-    register_legacy_code(world.project, "P-1-L-002", FormulationTable.objects.filter(project=world.project).exclude(id=tb["id"]).first())
-    assert issue(world, tb["id"])["code"] == "P-1-L-003"
+    register_legacy_code(world.project, "P1-L-002", FormulationTable.objects.filter(project=world.project).exclude(id=tb["id"]).first())
+    assert issue(world, tb["id"])["code"] == "P1-L-003"
 
 
 def test_table_code_charset_and_casefold(world):
@@ -256,7 +256,7 @@ def test_blank_row_creates_number_and_version_atomically(world):
         issue(world, tid, cells={"nope": "1"})
     assert Formulation.objects.count() == 0  # 원자성: 실패하면 번호도 생기지 않는다
     r = issue(world, tid, cells={a["id"]: "16.449"}, remark="건조 30분")
-    assert (r["code"], r["version_no"]) == ("P-1-001", 1)
+    assert (r["code"], r["version_no"]) == ("P1-001", 1)
     row = t().get_table(w, tid)["rows"][0]
     assert row["cells"] == {a["id"]: "16.449"} and row["remark"] == "건조 30분" and "owner_id" not in row
 
@@ -272,7 +272,7 @@ def test_copy_makes_new_number_and_version_one_and_leaves_source(world):
     t().save_row(w, src["formulation_id"], {"cells": {a["id"]: "4"}, "remark": "메모2", "expected_version_no": 1}, meta())
     bare = issue(world, tid)
     c = issue(world, tid, copy_from=src["formulation_id"])
-    assert (c["code"], c["version_no"]) == ("P-1-003", 1) and c["formulation_id"] != src["formulation_id"]
+    assert (c["code"], c["version_no"]) == ("P1-003", 1) and c["formulation_id"] != src["formulation_id"]
     v = FormulationVersion.objects.get(id=c["version_id"])
     latest = FormulationVersion.objects.get(formulation_id=src["formulation_id"], version_no=2)
     assert v.frozen_metadata["cells"] == latest.frozen_metadata["cells"] == {a["id"]: "4"}
@@ -298,11 +298,11 @@ def test_issue_is_idempotent_and_audited(world):
     m = meta("same-key")
     r1 = t().issue_formulation(w, tid, {"copy_from": src["formulation_id"]}, m)
     r2 = t().issue_formulation(w, tid, {"copy_from": src["formulation_id"]}, m)
-    assert r1 == r2 and issue(world, tid)["code"] == "P-1-003"
+    assert r1 == r2 and issue(world, tid)["code"] == "P1-003"
     with pytest.raises(IdempotencyMismatchError):
         t().issue_formulation(w, tid, {"cells": {a["id"]: "2"}}, m)
     issued = AuditEvent.objects.get(action="formulation.issued", after_ref=r1["code"])
-    assert issued.before_ref == "P-1-001"
+    assert issued.before_ref == "P1-001"
     assert AuditEvent.objects.filter(action="formulation_table.created").count() == 1  # 자동으로 만든 기본 표
     new_table(world)
     assert AuditEvent.objects.filter(action="formulation_table.created").count() == 2
@@ -339,9 +339,47 @@ def test_copy_table_copies_columns_and_latest_values_with_new_numbers(world):
     out = t().copy_table(w, src, {"name": "복사", "code": "C"}, meta())
     new = t().get_table(w, out["table_id"])
     assert (new["code"], new["unit"], new["columns"]) == ("C", "%", t().get_table(w, src)["columns"])
-    assert [r["code"] for r in new["rows"]] == ["P-1-C-001", "P-1-C-002"]
+    assert [r["code"] for r in new["rows"]] == ["P1-C-001", "P1-C-002"]
     assert new["rows"][0]["cells"] == {col["id"]: "2"} and new["rows"][0]["remark"] == "r" and new["rows"][1]["version_no"] is None
     assert FormulationComponent.objects.get(formulation_version_id=new["rows"][0]["version_id"]).material_id == mid
     assert len(t().get_table(w, src)["rows"]) == 2 and FormulationTable.objects.get(id=out["table_id"]).table_position == 2
     with pytest.raises(ValidationFailedError):
         t().copy_table(w, src, {"name": "또", "code": "c"}, meta())  # 코드 중복(대소문자 무시)
+
+
+# ---- AT-191 ----
+
+def guide(world, target):
+    r = t().get_table(actor_for(world.writer), target)
+    return r["number_prefix"], r["next_serial"], r["serial_width"]
+
+
+def test_number_guide_fields_and_one_request_serial_cells_remark(world):
+    from apps.catalog.models import Formulation, FormulationVersion
+    from apps.core.errors import ValidationFailedError
+
+    w = actor_for(world.writer)
+    assert guide(world, world.project) == ("", 1, 3)  # 표가 없는 프로젝트
+    u = new_table(world, "상도", "상도", "U")
+    assert guide(world, u["id"]) == ("P1-U-", 1, 3)
+    issue(world, u["id"], serial=20)
+    assert guide(world, u["id"]) == ("P1-U-", 21, 3)
+    nxt = guide(world, u["id"])[1]
+    assert issue(world, u["id"])["code"] == f"P1-U-{nxt:03d}"
+    a = t().add_column(w, u["id"], {"name": "NMP", "kind": "NUMBER"}, meta())
+    t().set_unit(w, u["id"], {"unit": "g"}, meta())
+    r = issue(world, u["id"], serial=7, cells={a["id"]: "5"}, remark="메모")
+    assert (r["code"], r["version_no"]) == ("P1-U-007", 1)
+    row = next(x for x in t().get_table(w, u["id"])["rows"] if x["code"] == "P1-U-007")
+    assert row["cells"] == {a["id"]: "5"} and row["remark"] == "메모"
+    rows, versions = Formulation.objects.count(), FormulationVersion.objects.count()
+    with pytest.raises(ValidationFailedError) as e:
+        issue(world, u["id"], serial=7, cells={a["id"]: "6"})
+    assert "serial" in e.value.fields
+    assert (Formulation.objects.count(), FormulationVersion.objects.count()) == (rows, versions)
+
+
+@pytest.mark.parametrize("fmt,prefix", [("F", "F"), ("HASH", "# ")])
+def test_number_guide_prefix_for_legacy_formats(world, fmt, prefix):
+    setup_format(world, fmt)
+    assert guide(world, world.project)[0] == prefix

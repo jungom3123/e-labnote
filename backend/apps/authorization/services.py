@@ -104,7 +104,7 @@ def list_roles(actor: ActorContext) -> dict:
 def assert_manager_remains() -> None:
     """활성 Manager 행을 잠근 뒤 센다 — 동시에 서로를 해제해도 0명이 되지 않는다."""
     if not list(PermissionGrant.objects.select_for_update().filter(action=ROLE_MANAGER, user__is_active=True).values_list("id", flat=True)):
-        raise StateConflictError("마지막 Manager는 대체 Manager 없이 해제할 수 없습니다.")
+        raise StateConflictError("마지막 Manager는 대체 Manager 없이 해제할 수 없어요.")
 
 
 def _parse_roles(data) -> tuple:
@@ -112,7 +112,7 @@ def _parse_roles(data) -> tuple:
     errors = {}
     for k in ("manager", "approver", "author"):
         if not isinstance(data.get(k), bool):
-            errors[k] = "true 또는 false여야 합니다."
+            errors[k] = "true 또는 false여야 해요."
     if errors:
         raise ValidationFailedError(fields=errors)
     if data["approver"] == data["author"]:
@@ -130,7 +130,7 @@ def set_roles(actor: ActorContext, user_id: UUID, data, expected_epoch: int, met
     if target is None:
         raise NotFoundError()
     if not target.is_active:
-        raise StateConflictError("비활성화된 사용자의 역할은 바꿀 수 없습니다.")
+        raise StateConflictError("비활성화된 사용자의 역할은 바꿀 수 없어요.")
 
     def apply():
         user = User.objects.select_for_update().get(id=user_id)

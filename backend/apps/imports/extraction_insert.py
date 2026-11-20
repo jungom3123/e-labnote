@@ -28,7 +28,7 @@ def _attached_version(actor, note, version_id) -> AssetVersion:
 
     v = readable_version(actor, version_id)
     if not DraftAttachment.objects.filter(note=note, asset_version=v).exists():
-        raise ValidationFailedError(fields={"asset_version_id": "이 보고서에 첨부한 원본만 고를 수 있습니다."})
+        raise ValidationFailedError(fields={"asset_version_id": "이 보고서에 첨부한 원본만 고를 수 있어요."})
     return v
 
 
@@ -77,17 +77,17 @@ def insert_extraction(actor: ActorContext, note_id, data: dict, meta: CommandMet
         raise ValidationFailedError(fields={"confirmed": "추출 결과를 원문과 확인한 뒤 넣으세요."})
     status, kind, segs = _segments(v)
     if status != "SUCCEEDED":
-        raise StateConflictError("추출 결과가 없어 넣을 수 없습니다. 원본은 그대로 보관되어 있습니다.")
+        raise StateConflictError("추출 결과가 없어 넣을 수 없어요. 원본은 그대로 보관되어 있어요.")
     ids = data.get("segment_ids")
     if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
         raise ValidationFailedError(fields={"segment_ids": "넣을 부분을 고르세요."})
     wanted = set(ids)
     chosen = [s for s in segs if s["id"] in wanted]  # 원본 순서
     if len(chosen) != len(wanted):
-        raise ValidationFailedError(fields={"segment_ids": "추출 결과에 없는 부분이 있습니다."})
+        raise ValidationFailedError(fields={"segment_ids": "추출 결과에 없는 부분이 있어요."})
     expected = data.get("expected_draft_version")
     if not isinstance(expected, int) or isinstance(expected, bool):
-        raise ValidationFailedError(fields={"expected_draft_version": "초안 버전이 필요합니다."})
+        raise ValidationFailedError(fields={"expected_draft_version": "초안 버전이 필요해요."})
     source_line = (f"출처: {v.original_filename} v{v.version_no} · {', '.join(s['locator'] for s in chosen)}"
                    f" (추출기 {EXTRACTOR_ID} {EXTRACTOR_VERSION})")
     nodes = _nodes(kind, chosen, source_line)
@@ -99,7 +99,7 @@ def insert_extraction(actor: ActorContext, note_id, data: dict, meta: CommandMet
         doc = body_doc.to_doc(d.body_json)
         doc = {**doc, "content": [*doc.get("content", []), *nodes]}
         if len(json.dumps(doc, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
-            raise ValidationFailedError(fields={"body_json": "본문이 너무 커집니다. 고른 부분을 줄이세요."})
+            raise ValidationFailedError(fields={"body_json": "본문이 너무 커져요. 고른 부분을 줄이세요."})
         d.body_json, d.body_schema_version = body_doc.validate(doc), body_doc.SCHEMA_VERSION
         _commit_version(actor, note, d, expected, meta)
         rec = ExtractionInsert.objects.create(

@@ -13,7 +13,7 @@ def world(make_user, settings, tmp_path):
     from apps.projects.services import create_project
 
     admin = make_user("admin", admin=True)
-    project = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    project = create_project(actor_for(admin), ProjectInput("P1", "합성"), meta())
     writer, reviewer = make_user("writer"), make_user("reviewer")
     grant(writer, project, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "notes.amend")
     grant(reviewer, project, "notes.read", "notes.review")

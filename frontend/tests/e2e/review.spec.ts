@@ -11,9 +11,9 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
 
   // 작성
   const card = await newReport(writerPage);
-  const no = (await card.locator(".number").innerText()).trim();
+  const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
   await card.getByLabel("제목", { exact: true }).fill("점도 측정 결과");
-  await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없습니다" }).check();
+  await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없어요" }).check();
   await card.getByLabel("결과 요약").fill("1200 cP");
 
   // 제출: 필수 확인·검토자(암호 재확인 없음, A-101)
@@ -30,28 +30,31 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const reviewerPage = await (await browser.newContext()).newPage();
   await loginAs(reviewerPage, E2E_MEMBER);
   await openScreen(reviewerPage, "검토하기");
+  await expect(reviewerPage.getByRole("button", { name: `${no} · 점도 측정 결과_V1`, exact: true })).toBeVisible(); // AT-190: 제목은 한 번
   await reviewerPage.getByRole("button", { name: new RegExp(`${no} .*V1`) }).click();
   const review = reviewerPage.getByRole("region", { name: "검토 대상" });
   await expect(review).toContainText("점도 측정 결과");
   await expect(review).toContainText("1200 cP");
   await expect(review.getByLabel("암호 재확인")).toHaveCount(0);
   await review.getByRole("button", { name: "승인" }).click();
-  await expect(reviewerPage.getByRole("status", { name: "검토 결과" })).toHaveText("승인했습니다.");
+  await expect(reviewerPage.getByRole("status", { name: "검토 결과" })).toHaveText("승인했어요.");
 
   // 작성자: 확정 확인 후 정정 시작
   await writerPage.reload();
   const finalCard = writerPage.getByRole("article", { name: `보고서 ${no}` });
   await expect(finalCard).toContainText("확정 v1");
   await openScreen(writerPage, "알림");
-  const group = writerPage.getByRole("region", { name: `${no} 알림` });
-  await expect(group).toContainText(`${no} · 점도 측정 결과`);
-  await expect(group).toContainText("승인 · v1");
+  const group = writerPage.getByRole("region", { name: "보고서", exact: true });
+  await expect(group).toContainText(`승인 · ${no} · 점도 측정 결과 · v1`);
   await group.getByRole("button", { name: "이 묶음 읽음" }).click();
-  await expect(group.getByRole("button", { name: "이 묶음 읽음" })).toHaveCount(0);
+  await expect(writerPage.getByRole("region", { name: "완료", exact: true })).toContainText(`승인 · ${no} · 점도 측정 결과 · v1`);
   await openScreen(writerPage, "내 보고서");
   await writerPage.getByRole("link", { name: `${no} 정정` }).click();
-  await finalCard.getByLabel("정정 사유").fill("단위 표기 정정");
-  await finalCard.getByRole("button", { name: "정정 시작" }).click();
+  await finalCard.getByRole("button", { name: "정정", exact: true }).click();
+  const amend = writerPage.getByRole("dialog", { name: "확정된 보고서를 정정할까요?" });
+
+  await amend.getByLabel("정정 사유").fill("단위 표기 정정");
+  await amend.getByRole("button", { name: "정정 시작" }).click();
   await expect(finalCard).toContainText("정정 작성 중 · 기존 v1 확정");
   await expect(finalCard.getByLabel("제목", { exact: true })).toHaveValue("점도 측정 결과");
 });

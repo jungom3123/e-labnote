@@ -15,7 +15,7 @@ def svc():
 def inp(**kw):
     from apps.projects.contracts import ProjectInput
 
-    return ProjectInput(**{"code": "P-001", "name": "합성 프로젝트", "folder_id": None, **kw})
+    return ProjectInput(**{"code": "P001", "name": "합성 프로젝트", "folder_id": None, **kw})
 
 
 def lc(status, version, reason="사유"):
@@ -42,9 +42,9 @@ def test_anyone_creates_project_and_code_is_unique(admin, make_user):
     svc().create_project(actor_for(make_user()), inp(code="OTHER"), meta())  # A-54: 누구나 생성
     pid = svc().create_project(actor_for(admin), inp(), meta())
     with pytest.raises(ValidationFailedError):
-        svc().create_project(actor_for(admin), inp(code=" p-001 ", name="다른"), meta())
+        svc().create_project(actor_for(admin), inp(code=" p001 ", name="다른"), meta())
     detail = svc().get_project(actor_for(admin), pid)
-    assert detail["code"] == "P-001" and detail["status"] == "ACTIVE"
+    assert detail["code"] == "P001" and detail["status"] == "ACTIVE"
 
 
 def test_creator_receives_no_role(make_user):
@@ -163,7 +163,7 @@ def test_empty_project_delete_is_audited_and_clears_grants(admin):
 
 def test_list_shows_all_projects_to_everyone(admin, make_user):
     svc().create_project(actor_for(admin), inp(), meta())
-    svc().create_project(actor_for(admin), inp(code="P-002"), meta())
+    svc().create_project(actor_for(admin), inp(code="P002"), meta())
     assert len(svc().list_projects(actor_for(make_user()))) == 3  # 공통 업무 포함
     assert len(svc().list_projects(actor_for(admin))) == 3
 
@@ -188,7 +188,7 @@ def test_update_is_creator_or_manager_and_state_change_is_manager_only(admin, ma
 def test_projects_api_roundtrip(api, admin):
     a = api()
     a.login("admin")
-    res = a.post("/api/v1/projects", {"code": "P-9", "name": "API 프로젝트"}, key="k1")
+    res = a.post("/api/v1/projects", {"code": "P9", "name": "API 프로젝트"}, key="k1")
     assert res.status_code == 201
     pid = res.json()["data"]["id"]
     detail = a.get(f"/api/v1/projects/{pid}").json()["data"]
@@ -201,3 +201,15 @@ def test_projects_api_roundtrip(api, admin):
     bad = a.post(f"/api/v1/projects/{pid}/lifecycle", {"target_status": "CLOSED", "expected_version": detail["row_version"] + 1, "reason": "x"}, key="k2b")
     assert bad.status_code == 422 and "target_status" in bad.json()["error"]["fields"]
     assert a.delete(f"/api/v1/projects/{pid}", key="k3").status_code == 204
+
+
+def test_project_code_is_upper_letters_and_digits(admin):
+    """A-127: 소문자는 대문자로 바꾸고, 영문 대문자·숫자 밖의 글자(한글·기호·공백)는 거부한다."""
+    from apps.core.errors import ValidationFailedError
+
+    pid = svc().create_project(actor_for(admin), inp(code="abc12", name="소문자"), meta())
+    assert svc().get_project(actor_for(admin), pid)["code"] == "ABC12"
+    for bad in ["P-1", "가나", "A B", "A_1"]:
+        with pytest.raises(ValidationFailedError) as e:
+            svc().create_project(actor_for(admin), inp(code=bad, name=bad), meta())
+        assert e.value.fields == {"code": "프로젝트 코드는 영문 대문자와 숫자만 쓸 수 있어요."}

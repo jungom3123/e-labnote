@@ -54,17 +54,17 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   test.setTimeout(45_000); // 완료 화면은 닫아도 단계가 많아 22초쯤 걸린다. 기본 30초는 느린 실행에서 빠듯하다
   await loginAs(page, E2E_USER);
   await setRoles(page, E2E_MEMBER.login, { approver: true });
-  const p1 = (await createProject(page, { code: "RPT-1", name: "보고서 시험 1" })).json.data.id;
-  const p2 = (await createProject(page, { code: "RPT-2", name: "보고서 시험 2" })).json.data.id;
-  const a = await submittedExperiment(page, p1, "RPT-1", "접착력 시험", "접착력 개선 목적", true);
-  const b = await submittedExperiment(page, p2, "RPT-2", "다른 프로젝트", "다른 프로젝트 실험", false);
+  const p1 = (await createProject(page, { code: "RPT1", name: "보고서 시험 1" })).json.data.id;
+  const p2 = (await createProject(page, { code: "RPT2", name: "보고서 시험 2" })).json.data.id;
+  const a = await submittedExperiment(page, p1, "RPT1", "접착력 시험", "접착력 개선 목적", true);
+  const b = await submittedExperiment(page, p2, "RPT2", "다른 프로젝트", "다른 프로젝트 실험", false);
   const draftExp = (await apiCall(page, "POST", "/experiments", { project_id: p1, work_date: "2026-06-02", title: "내 초안 실험" })).json.data;
 
   await openScreen(page, "내 보고서");
   await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
   await expect(page.getByLabel("프로젝트")).toHaveCount(0); // 목록에 프로젝트 필터는 없다(A-86)
   const card = await newReport(page);
-  const no = (await card.locator(".number").innerText()).trim();
+  const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
 
   expect(no).toMatch(NUMBER);
   await expect(card).toContainText("(제목 없음)_V1 (초안)");
@@ -74,19 +74,33 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 
   const included = card.getByRole("region", { name: "포함한 실험" });
 
-  await expect(included).toContainText("실험을 아직 고르지 않았습니다");
-  await included.getByRole("button", { name: "실험 넣기" }).click();
+  await expect(included).toContainText("실험을 아직 고르지 않았어요");
+  await included.getByRole("button", { name: "실험 불러오기" }).click();
   const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
   const search = dialog.getByRole("combobox", { name: "실험 검색" });
 
+  await expect(dialog.getByRole("heading", { name: "실험 검색" })).toBeVisible(); // 행 고르기는 배합·결과 표를 고를 때만 낀다
+  await expect(dialog.getByRole("button", { name: "이전" })).toHaveCount(0);
   await search.fill(draftExp.code);
   await expect(dialog.getByRole("option", { name: new RegExp(draftExp.code) })).toHaveCount(0); // 초안 실험은 목록에 없다(A-85)
   await search.fill(a.code);
+  await expect(dialog.getByRole("button", { name: "다음" })).toBeDisabled(); // 실험을 고르기 전
   await dialog.getByRole("option", { name: new RegExp(a.code) }).click();
+  await dialog.getByRole("button", { name: "다음" }).click();
+  await expect(dialog.getByRole("heading", { name: "넣을 부분" })).toBeVisible();
   await dialog.getByRole("checkbox", { name: "목적" }).check();
   await dialog.getByRole("checkbox", { name: "결과 표" }).check();
   await expect(dialog.getByRole("checkbox", { name: "고찰 및 결론" })).toBeDisabled(); // 내용 없음
+  await expect(dialog.getByRole("heading", { name: "넣을 부분" })).toBeVisible(); // 결과 표를 고르면 행 고르기 단계가 낀다
+  await dialog.getByRole("button", { name: "다음" }).click();
+  await expect(dialog.getByRole("heading", { name: "행 고르기" })).toBeVisible();
   await dialog.getByRole("checkbox", { name: /^No\.2/ }).uncheck();
+  await dialog.getByRole("button", { name: "다음" }).click();
+  await expect(dialog.getByRole("heading", { name: "확인" })).toBeVisible();
+  await expect(dialog).toContainText("목적");
+  await dialog.getByRole("button", { name: "이전" }).click();
+  await expect(dialog.getByRole("checkbox", { name: /^No\.2/ })).not.toBeChecked(); // 이전으로 돌아가도 고른 값이 남는다
+  await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("button", { name: "본문에 넣기" }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -95,7 +109,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
   await expect(body).toContainText("접착력 개선 목적");
   await expect(body.locator("table")).toContainText("10.7");
-  await expect(included).toContainText("실험 1개");
+  await expect(included).toContainText(a.code);
 
   // 넣은 내용은 평범한 본문이라 고쳐도 저장된다(A-83)
   await body.getByText("접착력 개선 목적").click();
@@ -109,18 +123,24 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
   // 다른 프로젝트 실험은 목록에만 넣는다
-  await included.getByRole("button", { name: "실험 넣기" }).click();
+  await included.getByRole("button", { name: "실험 불러오기" }).click();
   await dialog.getByRole("combobox", { name: "실험 검색" }).fill(b.code);
   await dialog.getByRole("option", { name: new RegExp(b.code) }).click();
+  await dialog.getByRole("button", { name: "다음" }).click();
+  await dialog.getByRole("button", { name: "다음" }).click(); // 아무 부분도 안 고르면 행 고르기를 건너뛴다
+  await expect(dialog.getByRole("heading", { name: "확인" })).toBeVisible();
+  await expect(dialog).toContainText("목록에만 넣어요");
   await dialog.getByRole("button", { name: "목록에만 넣기" }).click();
-  await expect(included).toContainText("실험 2개");
+  await expect(included).toContainText(b.code);
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
 
   // 빼도 본문에 넣은 내용은 남는다
   await included.getByRole("button", { name: new RegExp(`${b.code} 빼기`) }).click();
-  await expect(included).toContainText("목록에서만 빠집니다. 본문에 넣은 내용과 첨부는 남습니다.");
-  await included.getByRole("button", { name: "빼기 확인" }).click();
-  await expect(included).toContainText("실험 1개");
+  const removing = page.getByRole("dialog", { name: /실험을 목록에서 뺄까요\?/ });
+
+  await expect(removing).toContainText("목록에서만 빠져요. 본문에 넣은 내용과 첨부는 남아요.");
+  await removing.getByRole("button", { name: "빼기", exact: true }).click();
+  await expect(included).toContainText(a.code); await expect(included).not.toContainText(b.code);
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
 
   // 결과 요약이 없으면 제출 오류, 채우면 제출
@@ -145,7 +165,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await page.getByPlaceholder("제목·번호·본문").fill("접착력 개선 목적");
   await expect(row).toBeVisible();
   await page.getByPlaceholder("제목·번호·본문").fill("존재하지않는글자");
-  await expect(page.getByText("조건에 맞는 보고서가 없습니다.")).toBeVisible();
+  await expect(page.getByText("조건에 맞는 보고서가 없어요.")).toBeVisible();
   await page.getByPlaceholder("제목·번호·본문").fill("");
   await page.getByLabel("작성자").selectOption({ label: E2E_USER.display });
   await expect(row).toBeVisible();
@@ -157,8 +177,11 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await decideVia(member, no, "APPROVE");
   await page.reload(); // 목록은 열 때 읽으므로 승인 뒤 다시 연다
   await page.getByRole("link", { name: `${no} 정정` }).click();
-  await page.getByRole("article").getByLabel("정정 사유").fill("수치 보완");
-  await page.getByRole("article").getByRole("button", { name: "정정 시작" }).click();
+  await page.getByRole("article").getByRole("button", { name: "정정", exact: true }).click();
+  const amend = page.getByRole("dialog", { name: "확정된 보고서를 정정할까요?" });
+
+  await amend.getByLabel("정정 사유").fill("수치 보완");
+  await amend.getByRole("button", { name: "정정 시작" }).click();
   await expect(page.getByRole("article")).toContainText("정정 작성 중 · 기존 v1 확정");
   await page.getByRole("article").getByLabel("결과 요약").fill("1250 cP");
   await expect(page.getByRole("article").getByRole("status")).toHaveText("서버 저장 완료", { timeout: 8000 });
@@ -167,13 +190,13 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(page.getByRole("article")).toContainText("제출됨 · v2 검토 대기");
 
   await page.goto(`/#/notes/${new URL(page.url()).hash.split("/")[2]}`);
-  const list = page.getByRole("list", { name: "개정본 목록" });
+  const list = page.getByRole("list", { name: "개정본" });
 
   await expect(list).toContainText("코팅 점도 정리_V1");
   await expect(list).toContainText("코팅 점도 정리_V2");
 
   // 둘째 보고서는 같은 이니셜·같은 날이면 번호가 이어지고, 남의 초안은 다른 사용자 목록에 없다
-  const second = (await (await newReport(page)).locator(".number").innerText()).trim();
+  const second = (await (await newReport(page)).getByRole("heading", { level: 1 }).innerText()).trim();
 
   expect(second).not.toBe(no);
   expect(second.split("-").slice(0, 2)).toEqual(no.split("-").slice(0, 2));
@@ -186,10 +209,10 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 // T32: 키보드만으로 발췌 창을 열고 체크해 넣고, Esc로 닫는다
 test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로 닫힌다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  const p = (await createProject(page, { code: "RPT-3", name: "키보드" })).json.data.id;
-  const x = await submittedExperiment(page, p, "RPT-3", "키보드 시험", "키보드 목적", false);
+  const p = (await createProject(page, { code: "RPT3", name: "키보드" })).json.data.id;
+  const x = await submittedExperiment(page, p, "RPT3", "키보드 시험", "키보드 목적", false);
   const card = await newReport(page);
-  const open = card.getByRole("button", { name: "실험 넣기" });
+  const open = card.getByRole("button", { name: "실험 불러오기" });
 
   await open.focus();
   await page.keyboard.press("Enter");
@@ -202,12 +225,15 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
   await page.keyboard.press("Enter");
   await page.keyboard.type(x.code);
   await dialog.getByRole("option", { name: new RegExp(x.code) }).waitFor();
+  await page.keyboard.press("Escape"); // 제안 목록만 닫고 창은 남는다
+  await expect(dialog).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await dialog.getByRole("checkbox", { name: "목적" }).waitFor();
-  await page.keyboard.press("Tab");
+  await dialog.getByRole("button", { name: "다음" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "목적" })).toBeFocused(); // 단계가 열리면 포커스가 본문으로 간다
   await page.keyboard.press("Space"); // 목적
   await expect(dialog.getByRole("checkbox", { name: "목적" })).toBeChecked();
+  await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("button", { name: "본문에 넣기" }).focus();
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
@@ -219,7 +245,7 @@ test("서버가 이니셜 없음으로 거부하면 새 보고서 화면이 안�
   await loginAs(page, E2E_USER);
   await page.route(/\/api\/v1\/notes$/, (route) =>
     route.request().method() === "POST"
-      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없습니다. Manager에게 이니셜 지정을 요청하세요." } } }) })
+      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. Manager에게 이니셜 지정을 요청하세요." } } }) })
       : route.continue(),
   );
   await page.goto("/#/daily");

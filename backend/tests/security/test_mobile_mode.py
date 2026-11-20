@@ -17,7 +17,7 @@ def world(make_user, settings, tmp_path):
     settings.ASSET_ROOT = tmp_path / "assets"
     settings.ASSET_SCAN_COMMAND = None
     admin = make_user("admin", admin=True)
-    project = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    project = create_project(actor_for(admin), ProjectInput("P1", "합성"), meta())
     writer, reviewer = make_user("writer"), make_user("reviewer")
     for u in (writer, reviewer):
         grant(u, project, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "comments.write", "exports.create")

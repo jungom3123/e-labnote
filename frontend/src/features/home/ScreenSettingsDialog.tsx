@@ -29,9 +29,10 @@ export function ScreenSettingsDialog({ failed, onReorder, onClose }: Props) {
       </section>
       <section className="settings-section">
         <h2>알림</h2>
-        {prefs && <NotificationSettings prefs={prefs} onSaved={setPrefs} />}
+        {prefs && <NotificationSettings prefs={prefs} onSaved={setPrefs} onClose={onClose} />}
       </section>
-      <div className="settings-actions"><button type="button" onClick={onClose}>닫기</button></div>
+      {/* 알림 설정을 못 읽었을 때만 창이 닫기를 따로 둔다. 읽었으면 닫기·설정 저장이 알림 설정 맨 아래 한 줄에 있다 */}
+      {!prefs && <div className="settings-actions"><button type="button" onClick={onClose}>닫기</button></div>}
     </div>
   );
 }

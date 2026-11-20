@@ -17,6 +17,7 @@ export type Row = {
 export type Table = {
   table_id: string | null; project_id: string; project_code: string; name: string; role: string; code: string | null; owner: Owner | null; position: number;
   format: string; unit: string; columns: Column[]; rows: Row[];
+  number_prefix: string; next_serial: number; serial_width: number; // 새로 발급될 배합번호 안내(번호 규칙은 서버만 안다)
 };
 
 export type Owner = { id: string; display_name: string };
@@ -61,7 +62,7 @@ export const addColumn = (t: Table, body: { material_id: string } | { name: stri
 
 export const setUnit = (t: Table, unit: string) => api.put(`${target(t)}/unit`, { unit }, newRequestKey());
 
-export const addRow = (t: Table, body: { serial?: number } | { cells: Record<string, string>; remark: string } | { copy_from: string }, key: string) =>
+export const addRow = (t: Table, body: { serial: number; cells?: Record<string, string>; remark?: string } | { cells: Record<string, string>; remark: string } | { copy_from: string }, key: string) =>
   api.post<{ formulation_id: string; code: string; version_id: string | null; version_no: number | null }>(`${target(t)}/rows`, body, key);
 
 export const saveRow = (formulationId: string, body: { cells: Record<string, string>; remark: string; expected_version_no: number | null }) =>

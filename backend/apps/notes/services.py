@@ -25,20 +25,19 @@ from apps.search.indexing import index_draft
 from apps.search.models import SearchDocument
 
 SEOUL = ZoneInfo("Asia/Seoul")
-RESULT_STATUSES = {"", "IN_PROGRESS", "WAITING", "DONE", "STOPPED"}
 TEXT_FIELDS = {"title": 300, "purpose": 20000, "result_summary": 20000, "interpretation": 20000,
                "formulation_description": 20000}
-EDITABLE = set(TEXT_FIELDS) | {"work_date", "result_status", "body_json", "no_experiments"}
+EDITABLE = set(TEXT_FIELDS) | {"work_date", "body_json", "no_experiments"}
 MAX_BODY_BYTES = 1_000_000
 DEFAULT_BODY = {"blocks": []}
 
 
 class VersionPreconditionRequired(DomainError):
-    status, code, message = 400, "VERSION_PRECONDITION_REQUIRED", "저장 기준 버전(If-Match)이 필요합니다."
+    status, code, message = 400, "VERSION_PRECONDITION_REQUIRED", "저장 기준 버전(If-Match)이 필요해요."
 
 
 class DraftEtagMismatch(DomainError):
-    status, code, message = 412, "DRAFT_ETAG_MISMATCH", "다른 곳에서 먼저 저장되었습니다. 최신 내용을 불러온 뒤 다시 저장하세요."
+    status, code, message = 412, "DRAFT_ETAG_MISMATCH", "다른 곳에서 먼저 저장됐어요. 최신 내용을 불러온 뒤 다시 저장하세요."
 
     def __init__(self, current_version: int):
         super().__init__(fields={"current_version": str(current_version)})
@@ -89,9 +88,9 @@ def _require_editable(actor, note: Note) -> None:
     if not _can(actor, "notes.edit", note, (note.responsible_user_id,)):
         raise PermissionDeniedError()
     if note.lifecycle_state != "ACTIVE" or note.workflow_state != "DRAFT":
-        raise StateConflictError("작성 중인 초안만 수정할 수 있습니다.")
+        raise StateConflictError("작성 중인 초안만 수정할 수 있어요.")
     if note.project_id and note.project.status != "ACTIVE":  # 옛 노트만(이전 규칙 유지)
-        raise StateConflictError("진행 중인 프로젝트에서만 수정할 수 있습니다.")
+        raise StateConflictError("진행 중인 프로젝트에서만 수정할 수 있어요.")
 
 
 # ---- 표현 ----
@@ -123,7 +122,7 @@ def _draft_dict(note: Note, d: NoteWorkingCopy) -> dict:
         "legacy_formulation": {"code": fv.formulation.code, "version_no": fv.version_no} if fv else None,
         "workflow_state": note.workflow_state, "lifecycle_state": note.lifecycle_state,
         "draft_version": d.row_version, "title": d.title, "work_date": d.work_date.isoformat(),
-        "purpose": d.purpose, "result_summary": d.result_summary, "result_status": d.result_status,
+        "purpose": d.purpose, "result_summary": d.result_summary,
         "interpretation": d.interpretation, "formulation_description": d.formulation_description,
         "body_json": body_doc.to_doc(d.body_json), "body_schema_version": body_doc.SCHEMA_VERSION,
         "template_version_id": str(d.template_version_id) if d.template_version_id else None,
@@ -169,7 +168,7 @@ def create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) 
     def apply():
         initials = User.objects.filter(id=actor.user_id).values_list("initials", flat=True).first() or ""
         if not initials:
-            raise ValidationFailedError(fields={"initials": "이니셜이 없어 보고서 번호를 만들 수 없습니다. Manager에게 이니셜 지정을 요청하세요."})
+            raise ValidationFailedError(fields={"initials": "이니셜이 없어 보고서 번호를 만들 수 없어요. Manager에게 이니셜 지정을 요청하세요."})
         day = today_seoul()
         counter, _ = ReportCounter.objects.select_for_update().get_or_create(initials=initials, day=day)
         while True:  # 옛 노트와 우연히 같은 글자면 빈 번호까지 올린다. 최종 보장은 UNIQUE
@@ -252,7 +251,7 @@ def list_reports(actor: ActorContext, params: dict) -> list:
         try:
             qs = qs.filter(author_user_id=UUID(str(params["author_id"])))
         except ValueError:
-            raise ValidationFailedError(fields={"author_id": "ID 형식이 올바르지 않습니다."})
+            raise ValidationFailedError(fields={"author_id": "ID 형식이 올바르지 않아요."})
     if params.get("date_from"):
         qs = qs.filter(created_at__gte=_day_bound(params["date_from"], "date_from"))
     if params.get("date_to"):
@@ -262,7 +261,7 @@ def list_reports(actor: ActorContext, params: dict) -> list:
             raise ValidationFailedError(fields={"date_to": "날짜 형식을 확인하세요."})
     q = (params.get("q") or "").strip()
     if len(q) > 200:  # 검색과 같은 한도
-        raise ValidationFailedError(fields={"q": "검색어가 너무 깁니다."})
+        raise ValidationFailedError(fields={"q": "검색어가 너무 길어요."})
     if q:  # 본문은 새 색인 없이 기존 검색 색인의 가시성 규칙(남의 초안 제외)을 그대로 지난다
         hits = visible_documents(actor).filter(kind__in=["NOTE", "DRAFT"], is_latest=True).filter(
             Q(display_number__icontains=q) | Q(title__icontains=q) | Q(body_text__icontains=q) | Q(codes__icontains=q))
@@ -300,14 +299,14 @@ def list_reports(actor: ActorContext, params: dict) -> list:
 def _text(changes, field, limit):
     v = changes[field]
     if not isinstance(v, str) or len(v) > limit:
-        raise ValidationFailedError(fields={field: f"{limit}자 이내 문자열이어야 합니다."})
+        raise ValidationFailedError(fields={field: f"{limit}자 이내 문자열이어야 해요."})
     return v
 
 
 def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list:
     unknown = set(changes) - EDITABLE
     if unknown:
-        raise ValidationFailedError(fields={k: "수정할 수 없는 항목입니다." for k in sorted(unknown)})
+        raise ValidationFailedError(fields={k: "수정할 수 없는 항목이에요." for k in sorted(unknown)})
     warnings = []
     for field, limit in TEXT_FIELDS.items():
         if field in changes:
@@ -319,10 +318,6 @@ def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list
         if wd > today_seoul():
             warnings.append("FUTURE_WORK_DATE")
         d.work_date = wd
-    if "result_status" in changes:
-        if changes["result_status"] not in RESULT_STATUSES:
-            raise ValidationFailedError(fields={"result_status": "결과 상태를 확인하세요."})
-        d.result_status = changes["result_status"]
     if "body_json" in changes:
         body = changes["body_json"]
         if not isinstance(body, dict) or len(json.dumps(body, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
@@ -332,7 +327,7 @@ def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list
     if "no_experiments" in changes:
         flag = changes["no_experiments"]
         if not isinstance(flag, bool):
-            raise ValidationFailedError(fields={"no_experiments": "true 또는 false여야 합니다."})
+            raise ValidationFailedError(fields={"no_experiments": "true 또는 false여야 해요."})
         if flag and note.experiment_links.exists():
             raise ValidationFailedError(fields={"no_experiments": "포함한 실험을 먼저 빼세요."})
         d.no_experiments = flag
@@ -355,7 +350,7 @@ def parse_if_match(note_id, if_match):
 def save_draft(actor: ActorContext, note_id, changes: dict, if_match, meta: CommandMeta) -> DraftSaveResult:
     """If-Match 버전이 현재 초안과 같을 때만 저장한다(조용한 덮어쓰기 없음)."""
     if not isinstance(changes, dict):
-        raise ValidationFailedError(fields={"body": "객체여야 합니다."})
+        raise ValidationFailedError(fields={"body": "객체여야 해요."})
     note = _readable_draft(actor, note_id)
     expected = parse_if_match(note.id, if_match)
     _require_editable(actor, note)
@@ -381,7 +376,7 @@ def save_draft(actor: ActorContext, note_id, changes: dict, if_match, meta: Comm
 def snapshot_of(d: NoteWorkingCopy) -> dict:
     """복사·제출용 전체 작업 스냅샷. 키는 save_draft의 허용 필드와 같다."""
     return {
-        **{f: getattr(d, f) for f in TEXT_FIELDS}, "work_date": d.work_date.isoformat(), "result_status": d.result_status,
+        **{f: getattr(d, f) for f in TEXT_FIELDS}, "work_date": d.work_date.isoformat(),
         "body_json": body_doc.validate(d.body_json), "no_experiments": d.no_experiments,
     }
 
@@ -399,15 +394,14 @@ def _commit_version(actor, note, d: NoteWorkingCopy, expected: int, meta: Comman
 
 
 class DraftVersionConflict(DomainError):
-    status, code, message = 409, "DRAFT_VERSION_CONFLICT", "초안이 그 사이 바뀌었습니다. 최신 내용을 확인하세요."
+    status, code, message = 409, "DRAFT_VERSION_CONFLICT", "초안이 그 사이 바뀌었어요. 최신 내용을 확인하세요."
 
 
 # ---- 폐기·인계 ----
 
 def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
-    """초안 폐기 표시(VOID). 기록은 지우지 않는다. 한 번도 제출하지 않은 본인 초안은 수정 권한으로, 그 밖은 notes.archive로."""
-    if not (meta.reason or "").strip():
-        raise ValidationFailedError(fields={"reason": "폐기 사유를 입력하세요."})
+    """초안 폐기 표시(VOID, 화면 이름 '삭제'). 기록은 지우지 않는다. 사유는 받지 않아도 된다(A-128: 확인 창으로만 묻는다).
+    한 번도 제출하지 않은 본인 초안은 수정 권한으로, 그 밖은 notes.archive로."""
     note = _readable_draft(actor, note_id)
     own_unsubmitted = note.latest_submitted_revision_id is None and _can(actor, "notes.edit", note, (note.responsible_user_id,))
     if not own_unsubmitted:
@@ -415,7 +409,7 @@ def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
     with transaction.atomic():
         locked = Note.objects.select_for_update().get(id=note.id)
         if locked.lifecycle_state != "ACTIVE" or locked.workflow_state != "DRAFT":
-            raise StateConflictError("작성 중인 초안만 폐기할 수 있습니다.")
+            raise StateConflictError("작성 중인 초안만 폐기할 수 있어요.")
         locked.lifecycle_state = "VOID"
         locked.save(update_fields=["lifecycle_state"])
         append_event(actor, "note.voided", ResourceRef("note", note.id), meta)
@@ -452,12 +446,12 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
     note = get_or_404(Note, note_id, "note_id")
     authorize(actor, "notes.transfer", _project_ref(note))
     if note.lifecycle_state != "ACTIVE" or note.workflow_state not in ("DRAFT", "RETURNED"):
-        raise StateConflictError("작성 중이거나 반려된 보고서만 인계할 수 있습니다.")
+        raise StateConflictError("작성 중이거나 반려된 보고서만 인계할 수 있어요.")
     to_user = User.objects.filter(id=to_user_id, is_active=True).first()
     if to_user is None:
-        raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있습니다."})
+        raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있어요."})
     if not has_role(to_user.id, "role.author"):
-        raise ValidationFailedError(fields={"to_user_id": "Author에게만 인계할 수 있습니다."})
+        raise ValidationFailedError(fields={"to_user_id": "Author에게만 인계할 수 있어요."})
     with transaction.atomic():
         locked = Note.objects.select_for_update().get(id=note.id)
         ResponsibilityTransfer.objects.create(

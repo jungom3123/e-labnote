@@ -3,7 +3,11 @@ import { api, newRequestKey } from "../../api/client";
 import { Bars, Meter, Sparkline, type Level } from "./charts";
 import { useTab } from "../workspace/Workspace";
 import { showError } from "../feedback/feedback";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { LauncherIcon } from "../home/icons";
+import { IconButton } from "../nav/IconButton";
+import { PageHead } from "../nav/PageHead";
 
 type Status = Level;
 
@@ -50,14 +54,14 @@ const REFRESH_MS = 30_000;
 const MAX_SAMPLES = 20;
 
 const HELP = new Map(Object.entries({
-  db: "서버가 DB에 가장 단순한 질문을 던져 답을 받기까지 걸린 시간. 작을수록 좋습니다.",
+  db: "서버가 DB에 가장 단순한 질문을 던져 답을 받기까지 걸린 시간. 작을수록 좋아요.",
   storage: "원본 파일을 보관하는 폴더에 작은 파일을 쓰고 읽는 데 걸린 시간.",
-  worker: "서버가 뒤에서 처리하는 일(파일 검사·백업)의 줄. 기다리는 일이 오래 쌓이면 경고합니다.",
-  capacity: "디스크가 얼마나 찼는지. 85%를 넘으면 백업·업로드가 실패할 수 있습니다.",
-  backup: "마지막으로 성공한 백업 이후 지난 시간. 24시간(하루) 안에 다시 백업해야 합니다.",
-  restore_drill: "백업으로 실제 복구가 되는지 시험한 뒤 지난 날짜. 분기(90일)에 한 번은 해야 합니다.",
-  security: "격리된 파일·검사 실패 파일·최근 7일 권한 변경 건수. 0이 정상입니다.",
-  clock: "서버 시계는 외부 시점인증이 아닙니다. 참고용입니다.",
+  worker: "서버가 뒤에서 처리하는 일(파일 검사·백업)의 줄. 기다리는 일이 오래 쌓이면 경고해요.",
+  capacity: "디스크가 얼마나 찼는지. 85%를 넘으면 백업·업로드가 실패할 수 있어요.",
+  backup: "마지막으로 성공한 백업 이후 지난 시간. 24시간(하루) 안에 다시 백업해야 해요.",
+  restore_drill: "백업으로 실제 복구가 되는지 시험한 뒤 지난 날짜. 분기(90일)에 한 번은 해야 해요.",
+  security: "격리된 파일·검사 실패 파일·최근 7일 권한 변경 건수. 0이 정상이에요.",
+  clock: "서버 시계는 외부 시점인증이 아니에요. 참고용이에요.",
 }));
 
 const VOLUME_NAME = new Map(Object.entries({ assets: "원본 파일", db: "DB 파일", backup: "백업 폴더" }));
@@ -159,7 +163,7 @@ function CardMetrics({ c, samples }: { c: Card; samples: number[] }) {
           return (
             <div key={x.name} className="stack">
               <Meter value={x.used_bytes} max={x.total_bytes} status={1 - x.used_ratio < 0.15 ? "WARN" : "OK"} label={`${VOLUME_NAME.get(x.name) ?? x.name}: 사용 ${gb(x.used_bytes)} GB / ${gb(x.total_bytes)} GB (${pct}%)`} />
-              <small style={{ overflowWrap: "anywhere" }}>{x.path}</small>
+              <small className="wrap-any">{x.path}</small>
             </div>
           );
         })}
@@ -189,6 +193,7 @@ export function OperationsPage() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const [dbSamples, setDbSamples] = useState<number[]>([]);
+  const [askOff, setAskOff] = useState(false);
   const statusSeq = useRef(0);
 
   async function loadStatus() {
@@ -287,7 +292,6 @@ export function OperationsPage() {
 
   // worker가 백업 중에 죽으면 작업이 계속 진행 중으로 남으므로 진행 중이어도 끌 수 있어야 한다(확인 후).
   async function maintenanceOff() {
-    if (running && !window.confirm("백업이 진행 중일 수 있습니다. 점검 모드를 끌까요?")) return;
     setError("");
 
     try {
@@ -302,12 +306,14 @@ export function OperationsPage() {
 
   return (
     <main className="page">
-      <h1 data-coach="서버 상태와 백업을 관리합니다.">서버·백업 관리하기</h1>
+      <PageHead title="서버·백업 관리하기" coach="서버 상태와 백업을 관리해요." />
       <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version}{dash.maintenance && " · 점검 중"}</p>
-      <div className="status-grid" data-section="상태">
+      <section className="panel" data-section="상태">
+        <h2>상태</h2>
+        <div className="status-grid">
         {dash.cards.map((c) => (
           <section key={c.key} aria-label={c.title} className="status-card">
-            <h2 style={{ fontSize: 16, lineHeight: "24px" }}>{c.title}</h2>
+            <h3>{c.title}</h3>
             <span className={BADGE[c.status]}>{LABEL[c.status]}</span>
             <p>{c.message}</p>
             <CardMetrics c={c} samples={dbSamples} />
@@ -315,15 +321,16 @@ export function OperationsPage() {
             <small>점검 {when(c.checked_at)}</small>
           </section>
         ))}
-      </div>
-      <hr />
+        </div>
+      </section>
       {backups && (() => {
         // 서버가 준 저장 위치 문자열을 그대로 되돌려 보낸다(정규화 금지)
         const chosen = backups.targets.some((t) => t.root === target) ? target : (backups.targets[0]?.root ?? "");
         const job = backups.last_job;
 
         return (
-          <section aria-label="백업 실행" className="stack" data-section="백업 실행">
+          <section aria-label="백업 실행" className="panel" data-section="백업 실행">
+            <h2>백업 실행</h2>
             {backups.sets.length > 0 && (
               <>
                 <h3>최근 백업 소요 시간</h3>
@@ -338,40 +345,44 @@ export function OperationsPage() {
             {backups.targets.length > 0 ? (
               <label>
                 저장 위치
-                <select value={chosen} onChange={(e) => setTarget(e.target.value)} style={{ display: "block", width: "100%" }}>
+                <select className="wide" value={chosen} onChange={(e) => setTarget(e.target.value)}>
                   {backups.targets.map((t) => <option key={t.root} value={t.root}>{t.root} · 여유 {gb(t.free_bytes)} GB</option>)}
                 </select>
               </label>
             ) : (
               <p>
-                사용할 수 있는 저장 위치가 없습니다. 외장 하드를 연결한 뒤 ‘새로 고침’을 누르세요.{" "}
-                <button type="button" onClick={refreshTargets}>새로 고침</button>
+                사용할 수 있는 저장 위치가 없어요. 외장 하드를 연결한 뒤 ‘새로 고침’을 누르세요.{" "}
+                <IconButton label="새로 고침" icon={<LauncherIcon id="refresh" />} onClick={refreshTargets} />
               </p>
             )}
             <div>
               <LoadingButton type="button" className="primary" onClick={() => startBackup(chosen)} disabled={!chosen || running || starting || dash.maintenance}>백업</LoadingButton>
             </div>
-            <p role="status" aria-label="백업 진행 상태" style={{ overflowWrap: "anywhere" }}>
+            <p role="status" aria-label="백업 진행 상태" className="wrap-any">
               {running ? `백업 진행 중 · ${job?.location}` : job?.status === "FAILED" ? `마지막 백업 작업 실패 · ${job.error_code}` : ""}
             </p>
             {dash.maintenance && (
-              <div><button type="button" onClick={maintenanceOff}>점검 모드 끄기</button></div>
+              <div><button type="button" onClick={() => (running ? setAskOff(true) : maintenanceOff())}>점검 모드 끄기</button></div>
             )}
-            <ul aria-label="최근 백업 세트" style={{ overflowWrap: "anywhere" }}>
+            <ul aria-label="최근 백업 세트" className="wrap-any">
               {backups.sets.map((b) => (
                 <li key={b.id}>
                   {SET_LABEL.get(b.status) ?? b.status} · {new Date(b.snapshot_at ?? b.started_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} · {b.location}
                   {b.missing_count > 0 && ` · 누락 ${b.missing_count}건`}{b.error_code && ` · ${b.error_code}`}
                 </li>
               ))}
-              {backups.sets.length === 0 && <li>백업 세트가 없습니다.</li>}
+              {backups.sets.length === 0 && <li>백업 세트가 없어요.</li>}
             </ul>
+            {askOff && (
+              <ConfirmDialog title="점검 모드를 끌까요?" detail="백업이 진행 중일 수 있어요." confirmLabel="점검 모드 끄기"
+                onConfirm={maintenanceOff} onClose={() => setAskOff(false)} />
+            )}
           </section>
         );
       })()}
-      <section aria-label="작업 목록" data-section="대기·실패 작업">
-        <h2 style={{ fontSize: 16 }}>대기·실패 작업</h2>
-        {jobs.length === 0 && <p>대기·실패 작업이 없습니다.</p>}
+      <section aria-label="작업 목록" className="panel" data-section="대기·실패 작업">
+        <h2>대기·실패 작업</h2>
+        {jobs.length === 0 && <p>대기·실패 작업이 없어요.</p>}
         <ul>
           {jobs.map((j) => (
             <li key={j.id}>
@@ -383,8 +394,8 @@ export function OperationsPage() {
           ))}
         </ul>
       </section>
-      <p style={{ maxWidth: "36em" }}>
-        백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행합니다.
+      <p>
+        백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행해요.
       </p>
       {error && <p role="alert">{error}</p>}
     </main>

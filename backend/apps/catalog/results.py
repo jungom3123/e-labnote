@@ -42,7 +42,7 @@ def _num(raw: str):
     if not d.is_finite():
         return None
     if abs(d) >= 10**17:
-        raise ValidationFailedError(fields={"value": "숫자가 너무 큽니다."})
+        raise ValidationFailedError(fields={"value": "숫자가 너무 커요."})
     return d.quantize(Decimal("1e-10"))
 
 
@@ -117,33 +117,33 @@ def carry_columns(src: Experiment) -> tuple:
 
 def put_columns(actor: ActorContext, experiment_id, data: dict, expected: int, meta: CommandMeta):
     e = writable(actor, experiment_id)
-    missing = {k: "필수입니다." for k in ("template_version_id", "extra_item_ids") if k not in data}
+    missing = {k: "필수예요." for k in ("template_version_id", "extra_item_ids") if k not in data}
     if missing:
         raise ValidationFailedError(fields=missing)
     if isinstance(data["extra_item_ids"], list) and len(data["extra_item_ids"]) > MAX_COLUMNS:  # 파싱·조회 전에 개수부터
-        raise ValidationFailedError(fields={"columns": f"결과 열은 {MAX_COLUMNS}개까지입니다."})
+        raise ValidationFailedError(fields={"columns": f"결과 열은 {MAX_COLUMNS}개까지예요."})
     tv = None
     if data["template_version_id"] is not None:
         tv = MeasurementTemplateVersion.objects.select_related("template").filter(id=uuid_of(data["template_version_id"], "template_version_id")).first()
         if tv is None:
             raise NotFoundError()
         if tv.id != e.measurement_template_version_id and not tv.template.active:
-            raise ValidationFailedError(fields={"template_version_id": "사용 중지된 측정 템플릿입니다."})
+            raise ValidationFailedError(fields={"template_version_id": "사용 중지된 측정 템플릿이에요."})
     raw = data["extra_item_ids"]
     if not isinstance(raw, list):
-        raise ValidationFailedError(fields={"extra_item_ids": "목록이어야 합니다."})
+        raise ValidationFailedError(fields={"extra_item_ids": "목록이어야 해요."})
     extra = [str(uuid_of(v, "extra_item_ids")) for v in raw]
     if len(set(extra)) != len(extra):
-        raise ValidationFailedError(fields={"extra_item_ids": "같은 항목이 두 번 들어 있습니다."})
+        raise ValidationFailedError(fields={"extra_item_ids": "같은 항목이 두 번 들어 있어요."})
     found = _items(extra)
     if len(found) != len(extra):
-        raise ValidationFailedError(fields={"extra_item_ids": "존재하지 않는 항목이 있습니다."})
+        raise ValidationFailedError(fields={"extra_item_ids": "존재하지 않는 항목이 있어요."})
     if any(not found[i].active for i in extra if i not in e.extra_item_ids):  # 이미 든 것은 유지
-        raise ValidationFailedError(fields={"extra_item_ids": "사용 중지된 항목은 넣을 수 없습니다."})
+        raise ValidationFailedError(fields={"extra_item_ids": "사용 중지된 항목은 넣을 수 없어요."})
     tids = tv.item_ids if tv else []
     extra = [i for i in extra if i not in tids]  # 템플릿과 겹치는 항목은 뺀다
     if len(tids) + len(extra) > MAX_COLUMNS:
-        raise ValidationFailedError(fields={"columns": f"결과 열은 {MAX_COLUMNS}개까지입니다."})
+        raise ValidationFailedError(fields={"columns": f"결과 열은 {MAX_COLUMNS}개까지예요."})
 
     def label(t, n):
         return f"{t.template.name} v{t.version_no} +{n}" if t else f"- +{n}"
@@ -157,7 +157,7 @@ def put_columns(actor: ActorContext, experiment_id, data: dict, expected: int, m
         used = {str(m.item_id) for m in _table_results(locked, item_id__in=gone)} if gone else set()
         if used:
             items = _items(old)
-            raise ValidationFailedError(fields={"columns": "값이 들어 있는 열은 뺄 수 없습니다: " + ", ".join(_name(items[i]) for i in old if i in used)})
+            raise ValidationFailedError(fields={"columns": "값이 들어 있는 열은 뺄 수 없어요: " + ", ".join(_name(items[i]) for i in old if i in used)})
         before = label(locked.measurement_template_version, len(locked.extra_item_ids))
         locked.measurement_template_version, locked.extra_item_ids = tv, extra
         locked.save(update_fields=["measurement_template_version", "extra_item_ids"])
@@ -184,7 +184,7 @@ def save_cells(actor: ActorContext, experiment_id, data: dict, expected: int, me
         if rid not in runs:
             raise NotFoundError()
         if iid not in items:
-            raise ValidationFailedError(fields={f"cells.{n}": "이 실험의 결과 열이 아닙니다."})
+            raise ValidationFailedError(fields={f"cells.{n}": "이 실험의 결과 열이 아니에요."})
         v = c.get("value")
         if v is not None and not isinstance(v, str):
             raise ValidationFailedError(fields={f"cells.{n}": "글자로 입력하세요."})
@@ -192,7 +192,7 @@ def save_cells(actor: ActorContext, experiment_id, data: dict, expected: int, me
         if v and len(v) > MAX_VALUE:
             raise ValidationFailedError(fields={f"cells.{n}": f"{MAX_VALUE}자 이내로 입력하세요."})
         if (rid, iid) in seen:
-            raise ValidationFailedError(fields={"cells": "같은 칸이 두 번 들어 있습니다."})
+            raise ValidationFailedError(fields={"cells": "같은 칸이 두 번 들어 있어요."})
         seen.add((rid, iid))
         try:
             parsed = interpret(items[iid].kind, items[iid].grade_options, v) if v else (None, None)

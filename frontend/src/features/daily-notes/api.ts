@@ -24,7 +24,6 @@ export type Draft = {
   title: string;
   work_date: string;
   result_summary: string;
-  result_status: string;
   body_json: DocNode | LegacyBody;
   latest_submitted_revision_no: number | null;
   latest_finalized_revision_no: number | null;
@@ -61,7 +60,6 @@ export const createNote = (key: string) => api.post<DraftResponse>("/notes", {},
 
 export type DraftChanges = {
   title: string;
-  result_status: string;
   result_summary: string;
   body_json: DocNode;
   no_experiments: boolean;
@@ -78,8 +76,11 @@ export const removeExperiment = (noteId: string, experimentId: string) =>
 export const saveDraft = (d: Draft, changes: DraftChanges, key: string) =>
   api.patch<DraftResponse>(`/notes/${d.note_id}/draft`, changes, key, { "If-Match": etagOf(d) });
 
-export const discardNote = (noteId: string, reason: string) =>
-  api.post(`/notes/${noteId}/lifecycle`, { action: "VOID", reason }, newRequestKey());
+// 보고서를 지운 뒤 숨겨 둔 '내 보고서' 탭이 옛 목록을 들고 있지 않게 알린다(탭은 다시 보일 때 저절로 새로 읽지 않는다, A-98)
+export const REPORTS_CHANGED = "eln:reports-changed";
+
+export const discardNote = (noteId: string) =>
+  api.post(`/notes/${noteId}/lifecycle`, { action: "VOID" }, newRequestKey());
 
 export const resumeReturned = (noteId: string) => api.post<DraftResponse>(`/notes/${noteId}/resume-returned`, {}, newRequestKey());
 

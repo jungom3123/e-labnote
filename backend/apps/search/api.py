@@ -18,7 +18,7 @@ def _uuid(params, name):
     try:
         return UUID(v)
     except ValueError:
-        raise DomainError(fields={name: "ID 형식이 올바르지 않습니다."})
+        raise DomainError(fields={name: "ID 형식이 올바르지 않아요."})
 
 
 @api_view(["GET"])

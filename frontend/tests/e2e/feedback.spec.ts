@@ -4,7 +4,7 @@ import { apiCall, loginAs, newReport, openScreen, setRoles } from "./helpers";
 
 // AT-155~AT-157: 오류 배너·로딩 버튼·완료 화면(T39)
 const banner = (page: Page) => page.getByRole("alert").filter({ has: page.getByRole("button", { name: "새로고침" }) });
-const serverError = { status: 500, json: { error: { code: "SERVER", message: "서버 오류가 났습니다." } } };
+const serverError = { status: 500, json: { error: { code: "SERVER", message: "서버 오류가 났어요." } } };
 
 /** 작성자 세션과 검토 권한을 받은 구성원 세션. 끝나면 역할을 되돌린다(같은 DB를 쓰는 뒤 시험을 지키려고). */
 async function withReviewer(browser: Browser, run: (writer: Page, member: Page, reviewerId: string) => Promise<void>) {
@@ -45,7 +45,7 @@ test("의견 저장 500은 배너로, 새로고침은 탭을 유지하고 저장
     await comments.getByRole("button", { name: "의견 남기기" }).click();
 
     const bar = banner(member);
-    await expect(bar).toContainText("서버 오류가 났습니다.");
+    await expect(bar).toContainText("서버 오류가 났어요.");
     await expect(bar.getByRole("button", { name: "오류 알림 닫기" })).toBeVisible();
     await expect(comments.getByRole("alert")).toHaveCount(0); // 입력칸 옆에는 오류 글이 없다
 
@@ -77,7 +77,7 @@ test("의견 저장 500은 배너로, 새로고침은 탭을 유지하고 저장
 
 test("입력 오류(422 + fields)는 배너가 아니라 폼 옆에 쓰고 입력값을 지키며, 틀린 암호도 폼 옆이다", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("로그인명").fill(E2E_USER.login);
+  await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
   await page.getByLabel("암호").fill("wrong-password-1");
   await page.getByRole("button", { name: "로그인" }).click();
   await expect(page.getByRole("alert")).toHaveText("로그인 정보를 확인하세요.");
@@ -87,18 +87,18 @@ test("입력 오류(422 + fields)는 배너가 아니라 폼 옆에 쓰고 입�
   await openScreen(page, "프로젝트");
 
   const make = async () => {
-    await page.getByLabel("프로젝트 코드").fill("FB-DUP");
+    await page.getByLabel("프로젝트 코드").fill("FBDUP");
     await page.getByLabel("프로젝트 이름").fill("중복 시험");
     await page.getByRole("button", { name: "프로젝트 생성" }).click();
   };
 
   await make();
-  await expect(page.getByRole("button", { name: /FB-DUP/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /FBDUP/ })).toBeVisible();
 
   await make();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
-  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("FB-DUP");
+  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("FBDUP");
 });
 
 test("완료 버튼은 응답이 올 때까지 로딩 버튼이고 요청은 한 번만 간다", async ({ browser }) => {
@@ -151,7 +151,7 @@ test("제출·승인·반려를 마치면 완료 화면이 약 3초 보이고, �
     });
     const card = await newReport(writer);
     await card.getByLabel("제목", { exact: true }).fill("완료 화면 시험");
-    await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없습니다" }).check();
+    await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없어요" }).check();
     await card.getByLabel("결과 요약").fill("1200 cP");
     await card.getByRole("button", { name: "제출" }).click();
     const dialog = writer.getByRole("dialog", { name: "제출 확인" });
@@ -172,16 +172,17 @@ test("제출·승인·반려를 마치면 완료 화면이 약 3초 보이고, �
     await expect(done(member, "[검토 승인]을 완료했어요 !")).toBeVisible();
     await member.keyboard.press("Escape");
     await expect(done(member, "[검토 승인]을 완료했어요 !")).toBeHidden({ timeout: 500 });
-    await expect(member.getByRole("status", { name: "검토 결과" })).toHaveText("승인했습니다.");
+    await expect(member.getByRole("status", { name: "검토 결과" })).toHaveText("승인했어요.");
 
     // 반려: 동작 줄이기에서는 움직임 없이 글자만
     await member.emulateMedia({ reducedMotion: "reduce" });
     await submitted(writer, reviewerId, "반려 시험");
-    await member.goto("/#/search");
     await member.goto("/#/reviews");
+    await member.reload(); // 열려 있는 검토하기 탭은 주소만 바꿔서는 다시 읽지 않는다: 방금 제출한 요청을 보려면 새로 읽는다
     await member.getByRole("button", { name: /V1/ }).first().click();
-    await member.getByLabel("반려 사유").fill("근거 보완");
     await member.getByRole("button", { name: "반려", exact: true }).click();
+    await member.getByRole("dialog", { name: "이 개정본을 반려할까요?" }).getByLabel("반려 사유").fill("근거 보완");
+    await member.getByRole("dialog", { name: "이 개정본을 반려할까요?" }).getByRole("button", { name: "반려", exact: true }).click();
     const returned = done(member, "[검토 반려]를 완료했어요 !");
     await expect(returned).toBeVisible();
     expect(await returned.evaluate((el) => [el, ...el.querySelectorAll("*")].every((n) => getComputedStyle(n).animationName === "none"))).toBe(true);

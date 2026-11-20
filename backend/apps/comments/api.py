@@ -21,7 +21,7 @@ def note_comments(request, nid):
     try:
         target = UUID(str(target)) if target else None
     except ValueError:
-        raise DomainError(fields={"target_revision_id": "ID 형식이 올바르지 않습니다."})
+        raise DomainError(fields={"target_revision_id": "ID 형식이 올바르지 않아요."})
     return created(s.add_comment(actor, nid, CommentInput(str(d.get("text") or ""), target), command_meta(request)))
 
 

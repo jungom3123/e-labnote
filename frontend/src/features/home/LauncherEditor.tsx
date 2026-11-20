@@ -44,7 +44,7 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
     const next = moveTo(current.current, id, to);
 
     update(next);
-    setMoved(`${label(id)}을(를) ${to + 1}번째로 옮겼습니다`);
+    setMoved(`${label(id)}을(를) ${to + 1}번째로 옮겼어요`);
   }
 
   useEffect(() => {
@@ -208,7 +208,7 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
 
     try {
       await onSave({ order: current.current, hidden: [] });
-      onExit("홈 아이콘 순서를 저장했습니다.");
+      onExit("홈 아이콘 순서를 저장했어요.");
     } catch (e) {
       setError(showError(e));
       setBusy(false);
@@ -225,7 +225,7 @@ export function LauncherEditor({ layout, block, onSave, onExit }: Props) {
         <button type="button" ref={done} className="primary" disabled={busy} aria-busy={busy || undefined} onClick={save}>완료</button>
       </div>
       {/* 끌기 대안 안내(WCAG 2.5.7). hidden이어도 aria-describedby로 읽힌다 */}
-      <p id="launcher-edit-keys" hidden>눌러서 집은 뒤 놓을 자리의 아이콘을 누르세요. 키보드는 Space로 집고 화살표로 옮긴 뒤 Space로 놓습니다. Esc는 집은 자리로 되돌립니다.</p>
+      <p id="launcher-edit-keys" hidden>눌러서 집은 뒤 놓을 자리의 아이콘을 누르세요. 키보드는 Space로 집고 화살표로 옮긴 뒤 Space로 놓아요. Esc는 집은 자리로 되돌려요.</p>
       <ul className="launcher launcher-editing" ref={list}>
         {orderedItems({ order, hidden: [] }).map((i) => (
           <li key={i.id} data-id={i.id}>

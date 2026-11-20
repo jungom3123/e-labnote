@@ -25,12 +25,12 @@ export function AllScreensPopover({ hash, items, badge, block, onBlocked }: Prop
     };
 
     const onDown = (e: MouseEvent) => {
-      if (!(e.target instanceof Element) || !e.target.closest("[data-menu]")) setOpen(false);
+      if (!(e.target instanceof Element) || !e.target.closest("[data-menu=\"screens\"]")) setOpen(false);
     };
 
     // 키보드로 팝오버 밖으로 나가면 닫는다(열린 면이 포커스 받은 본문을 가리지 않게)
     const onFocus = (e: FocusEvent) => {
-      if (!(e.target instanceof Element) || !e.target.closest("[data-menu]")) setOpen(false);
+      if (!(e.target instanceof Element) || !e.target.closest("[data-menu=\"screens\"]")) setOpen(false);
     };
 
     addEventListener("keydown", onKey);
@@ -46,7 +46,7 @@ export function AllScreensPopover({ hash, items, badge, block, onBlocked }: Prop
 
   // 팝오버를 버튼 바로 뒤에 둬서 Tab이 버튼 → 첫 타일 순서로 간다
   return (
-    <span data-menu className="all-screens-anchor">
+    <span data-menu="screens" className="all-screens-anchor">
       <IconButton label="모든 화면" icon={<LauncherIcon id="grid" />} expanded={open} controls="all-screens" onClick={() => setOpen(!open)} />
       {open && items && (
         <div id="all-screens" className="all-screens" onClick={(e) => { if (!e.defaultPrevented && e.target instanceof Element && e.target.closest("a")) setOpen(false); }}>

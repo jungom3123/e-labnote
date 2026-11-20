@@ -3,7 +3,7 @@ import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 
 test("잘못된 암호는 거부하고 계정 존재 여부를 드러내지 않는다", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("로그인명").fill(E2E_USER.login);
+  await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
   await page.getByLabel("암호").fill("wrong-password");
   await page.getByRole("button", { name: "로그인" }).click();
   await expect(page.getByRole("alert")).toHaveText("로그인 정보를 확인하세요.");
@@ -11,7 +11,7 @@ test("잘못된 암호는 거부하고 계정 존재 여부를 드러내지 않�
 
 test("로그인 후 로그아웃하면 세션이 남지 않는다", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("로그인명").fill(E2E_USER.login);
+  await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
   await page.getByLabel("암호").fill(E2E_USER.password);
   await page.getByRole("button", { name: "로그인" }).click();
   await expect(page.getByText(`${E2E_USER.display}님`)).toBeVisible();
@@ -21,9 +21,9 @@ test("로그인 후 로그아웃하면 세션이 남지 않는다", async ({ pag
   await expect(page.getByText(`${E2E_USER.display}님`)).toBeVisible();
 
   await page.getByRole("button", { name: "로그아웃" }).click();
-  await expect(page.getByLabel("로그인명")).toBeVisible();
+  await expect(page.getByLabel("로그인 아이디")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("로그인명")).toBeVisible();
+  await expect(page.getByLabel("로그인 아이디")).toBeVisible();
 });
 
 test("암호를 잊었어요 요청은 계정 존재와 무관하게 같은 안내를 보여준다", async ({ page }) => {
@@ -32,9 +32,9 @@ test("암호를 잊었어요 요청은 계정 존재와 무관하게 같은 안�
     await page.getByRole("button", { name: "암호를 잊었어요" }).click();
     await expect(page.getByRole("heading", { name: "암호 재설정 요청" })).toBeVisible();
     await expect(page.getByLabel("암호", { exact: true })).toHaveCount(0);
-    await page.getByLabel("로그인명").fill(login);
+    await page.getByLabel("로그인 아이디").fill(login);
     await page.getByRole("button", { name: "재설정 요청" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "요청을 보냈습니다" })).toHaveText("요청을 보냈습니다. 관리자가 재설정 링크를 전달할 때까지 기다리세요.");
+    await expect(page.getByRole("status").filter({ hasText: "요청을 보냈어요" })).toHaveText("요청을 보냈어요. 관리자가 재설정 링크를 전달할 때까지 기다리세요.");
   }
 
   await page.getByRole("button", { name: "로그인으로 돌아가기" }).click();
@@ -52,4 +52,28 @@ test("한글 화면은 앱이 제공하는 Pretendard 서체로 그린다", asyn
   });
 
   expect(loaded).toBe(true);
+});
+
+// A-152: 검토 전용 체크박스와 필수 `*`가 없고, 암호를 잊었어요는 로그인 버튼 줄 오른쪽(입력칸 오른쪽 끝에 맞춤)
+test("로그인 화면: 체크박스·필수 표시 없음, 암호를 잊었어요는 로그인 오른쪽", async ({ page }) => {
+  await page.goto("/");
+  const star = (name: string) => page.locator("label").filter({ has: page.getByLabel(name, { exact: true }) })
+    .evaluate((el) => getComputedStyle(el, "::after").content);
+
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  expect(await star("로그인 아이디")).toBe("none");
+  expect(await star("암호")).toBe("none");
+
+  const [input, login, forgot] = [
+    await page.getByLabel("암호", { exact: true }).boundingBox(),
+    await page.getByRole("button", { name: "로그인" }).boundingBox(),
+    await page.getByRole("button", { name: "암호를 잊었어요" }).boundingBox(),
+  ];
+
+  expect(Math.abs(forgot!.x + forgot!.width - (input!.x + input!.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(forgot!.y + forgot!.height / 2 - (login!.y + login!.height / 2))).toBeLessThanOrEqual(1);
+  expect(forgot!.x).toBeGreaterThan(login!.x + login!.width);
+
+  await page.getByRole("button", { name: "암호를 잊었어요" }).click();
+  expect(await star("로그인 아이디")).toBe("none");
 });

@@ -16,6 +16,6 @@ class MaintenanceMiddleware:
             from apps.operations.models import MaintenanceState
 
             if MaintenanceState.is_active():
-                return JsonResponse({"error": {"code": "MAINTENANCE", "message": "점검(백업) 중입니다. 입력 내용은 지워지지 않으니 잠시 후 다시 저장하세요.",
+                return JsonResponse({"error": {"code": "MAINTENANCE", "message": "점검(백업) 중이에요. 입력 내용은 지워지지 않으니 잠시 후 다시 저장하세요.",
                                                "fields": {}, "request_id": request_id_of(request)}}, status=503)
         return self.get_response(request)

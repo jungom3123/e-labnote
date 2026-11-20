@@ -22,19 +22,19 @@ from apps.jobs.services import enqueue
 
 
 class UnsupportedMediaTypeError(DomainError):
-    status, code, message = 415, "UNSUPPORTED_MEDIA_TYPE", "허용되지 않는 파일 형식입니다."
+    status, code, message = 415, "UNSUPPORTED_MEDIA_TYPE", "허용되지 않는 파일 형식이에요."
 
 
 class PayloadTooLargeError(DomainError):
-    status, code, message = 413, "PAYLOAD_TOO_LARGE", "허용 크기를 넘었습니다."
+    status, code, message = 413, "PAYLOAD_TOO_LARGE", "허용 크기를 넘었어요."
 
 
 class UploadIncompleteError(DomainError):
-    status, code, message = 409, "UPLOAD_INCOMPLETE", "전송된 길이가 신고한 길이와 다릅니다."
+    status, code, message = 409, "UPLOAD_INCOMPLETE", "전송된 길이가 신고한 길이와 달라요."
 
 
 class AssetNotAvailableError(DomainError):
-    status, code, message = 409, "ASSET_NOT_AVAILABLE", "안전 검사를 통과하지 않은 원본은 열 수 없습니다."
+    status, code, message = 409, "ASSET_NOT_AVAILABLE", "안전 검사를 통과하지 않은 원본은 열 수 없어요."
 
 
 LIST_LIMIT = 200
@@ -64,7 +64,7 @@ def begin_upload(actor: ActorContext, data: UploadInput, meta: CommandMeta) -> U
     if kind is None:
         raise UnsupportedMediaTypeError()
     if not isinstance(data.byte_size, int) or data.byte_size <= 0:
-        raise DomainError(fields={"byte_size": "파일 길이가 필요합니다."})
+        raise DomainError(fields={"byte_size": "파일 길이가 필요해요."})
     if data.byte_size > settings.ASSET_MAX_BYTES:
         raise PayloadTooLargeError()
     s = UploadSession.objects.create(
@@ -77,7 +77,7 @@ def begin_upload(actor: ActorContext, data: UploadInput, meta: CommandMeta) -> U
 def write_upload_content(actor: ActorContext, upload_id, stream) -> None:
     s = _my_session(actor, upload_id)
     if s.state == "COMPLETED":
-        raise DomainError("이미 완료된 업로드입니다.")
+        raise DomainError("이미 완료된 업로드예요.")
     try:
         size, digest = storage.write_quarantine(s.id, stream, min(s.declared_size, settings.ASSET_MAX_BYTES))
     except storage.TooLarge:
@@ -184,7 +184,7 @@ def extracted_text(actor: ActorContext, version_id) -> str:
         raise AssetNotAvailableError()
     art = v.extractions.filter(status="SUCCEEDED").first()
     if art is None:
-        raise AssetNotAvailableError("추출된 텍스트가 없습니다.")
+        raise AssetNotAvailableError("추출된 텍스트가 없어요.")
     return storage.read_bytes(art.text_object_key).decode("utf-8")
 
 

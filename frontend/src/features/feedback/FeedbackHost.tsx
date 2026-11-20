@@ -18,7 +18,7 @@ export function Feedback() {
   }, [s.celebrate]);
 
   function reload() {
-    if (hasUnsavedInput() && !confirm("저장하지 않은 입력이 사라질 수 있습니다. 새로 고칠까요?")) return;
+    if (hasUnsavedInput() && !confirm("저장하지 않은 입력이 사라질 수 있어요. 새로 고칠까요?")) return;
 
     location.reload();
   }

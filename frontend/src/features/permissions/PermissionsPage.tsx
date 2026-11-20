@@ -1,5 +1,7 @@
 import { Hint } from "../nav/Hint";
-import { useEffect, useState } from "react";
+import { PageHead } from "../nav/PageHead";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { useEffect, useId, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { showError } from "../feedback/feedback";
@@ -12,7 +14,7 @@ type UserRow = {
 
 type RolesView = { policy_version: string; users: UserRow[] };
 
-const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙습니다(예: HGD-261111-1).";
+const INITIALS_HELP = "영문 2~5자. 보고서 번호 앞에 붙어요(예: HGD-261111-1). 바꿔도 이미 만든 보고서 번호는 그대로예요.";
 
 const errorText = showError;
 
@@ -53,8 +55,6 @@ export function PermissionsPage() {
   }
 
   async function deactivate(u: UserRow, reason: string) {
-    if (!window.confirm(`${u.display_name}(${u.login_name}) 계정을 비활성화할까요? 이 사용자는 더 이상 로그인할 수 없습니다. 과거 기록은 그대로 남습니다.`)) return;
-
     setError("");
     setMessage("");
     setDeactivating(true);
@@ -62,7 +62,7 @@ export function PermissionsPage() {
     try {
       await api.post(`/users/${u.id}/deactivate`, { reason }, newRequestKey());
       await load();
-      setMessage("비활성화했습니다.");
+      setMessage("비활성화했어요.");
     } catch (e) {
       setError(errorText(e)); // 마지막 Manager 보호(409) 등 서버 문구 그대로
     } finally {
@@ -73,20 +73,23 @@ export function PermissionsPage() {
   async function created(login: string) {
     setError("");
     await load();
-    setMessage(`${login} 계정을 만들었습니다.`);
+    setMessage(`${login} 계정을 만들었어요.`);
   }
 
   return (
     <main className="page">
-      <h1 data-coach="계정과 역할을 설정합니다.">사용자·권한 설정하기</h1>
-      <p><Hint text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 보고서 작성을 맡습니다. 열람은 로그인한 모두에게 열려 있습니다." /></p>
+      <PageHead title="사용자·권한 설정하기" coach="계정과 역할을 설정해요."
+        meta={<Hint kind="info" text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 보고서 작성을 맡아요. 열람은 로그인한 모두에게 열려 있어요." />} />
       <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
-      {view?.users.map((u) => (
-        <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}
-          onIssue={() => issueLink(u.id)} onDeactivate={(r) => deactivate(u, r)} link={resetLink?.userId === u.id ? resetLink.link : null}
-          onSaved={async () => { setError(""); await load(); setMessage("저장했습니다."); }}
-          onConflict={async (text) => { setMessage(""); await load(); setError(text); }} />
-      ))}
+      <section className="panel">
+        <h2>사용자</h2>
+        {view?.users.map((u) => (
+          <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}
+            onIssue={() => issueLink(u.id)} onDeactivate={(r) => deactivate(u, r)} link={resetLink?.userId === u.id ? resetLink.link : null}
+            onSaved={async () => { setError(""); await load(); setMessage("저장했어요."); }}
+            onConflict={async (text) => { setMessage(""); await load(); setError(text); }} />
+        ))}
+      </section>
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
     </main>
@@ -100,7 +103,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
   const [manager, setManager] = useState(user.manager);
   const [approver, setApprover] = useState(user.approver);
   const [reason, setReason] = useState("");
-  const [offReason, setOffReason] = useState("");
+  const [asking, setAsking] = useState(false);
   const [key, setKey] = useState(newRequestKey);
   const name = user.display_name;
   const off = !user.is_active;
@@ -116,18 +119,18 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
       // 마지막 Manager 보호 등 서버 문구는 그대로, epoch 충돌은 다시 읽은 뒤 안내한다
       const epochConflict = e instanceof ApiError && e.code === "STATE_CONFLICT" && !e.message.includes("Manager");
 
-      await onConflict(epochConflict ? "다른 관리자가 먼저 변경했습니다. 최신 내용을 다시 불러왔으니 확인 후 저장하세요." : errorText(e));
+      await onConflict(epochConflict ? "다른 관리자가 먼저 변경했어요. 최신 내용을 다시 불러왔으니 확인 후 저장하세요." : errorText(e));
     }
   }
 
   return (
     <section aria-label={`${name} 역할`} className="panel quiet" data-step={`${name} 역할`}>
-      <strong>{name} ({user.login_name}){off ? " · 비활성" : ""}</strong>
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44 }}><input type="checkbox" aria-label={`${name} Manager`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> Manager</label>
-        <div role="radiogroup" aria-label={`${name} 역할`} style={{ display: "flex", gap: 8 }}>
+      <h3>{name} ({user.login_name}){off ? " · 비활성" : ""}</h3>
+      <div className="field-row">
+        <label className="check-label"><input type="checkbox" aria-label={`${name} Manager`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> Manager</label>
+        <div role="radiogroup" aria-label={`${name} 역할`} className="field-row">
           {([["Author", false], ["Approver", true]] as const).map(([label, value]) => (
-            <label key={label} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, minWidth: 44 }}>
+            <label key={label} className="check-label">
               <input type="radio" name={`role-${user.id}`} aria-label={`${name} ${label}`} checked={approver === value} disabled={off}
                 onChange={() => setApprover(value)} /> {label}
             </label>
@@ -138,19 +141,20 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
       {!off && (
         <>
           <label>
-            변경 사유 <input aria-label={`${name} 변경 사유`} data-required value={reason} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <label>
-            비활성화 사유 <input aria-label={`${name} 비활성화 사유`} value={offReason} onChange={(e) => setOffReason(e.target.value)} />
+            변경 사유 <input aria-label={`${name} 변경 사유`} data-required aria-required="true" value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <div className="actions">
-            <div className="group"><button type="button" className="danger" aria-label={`${name} 비활성화`} onClick={() => onDeactivate(offReason)} disabled={!offReason.trim() || deactivating}>비활성화</button></div>
+            <div className="group"><button type="button" className="danger" aria-label={`${name} 비활성화`} onClick={() => setAsking(true)} disabled={deactivating}>비활성화</button></div>
             <div className="group"><button type="button" aria-label={`${name} 재설정 링크 발급`} onClick={onIssue} disabled={issuing}>재설정 링크 발급</button></div>
-            <LoadingButton className="primary" aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</LoadingButton>
+            <LoadingButton aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</LoadingButton>
           </div>
         </>
       )}
       {link && <ResetLinkBox link={link} />}
+      {asking && (
+        <ConfirmDialog title={`${name}(${user.login_name}) 계정을 비활성화할까요?`} detail="이 사용자는 더 이상 로그인할 수 없어요. 과거 기록은 그대로 남아요."
+          confirmLabel="비활성화" reason={{ label: "비활성화 사유" }} onConfirm={onDeactivate} onClose={() => setAsking(false)} />
+      )}
     </section>
   );
 }
@@ -188,20 +192,17 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
   }
 
   return (
-    <section aria-label="계정 추가" className="panel quiet" data-step="계정 추가">
-      <strong>계정 추가</strong>
-      <form onSubmit={submit} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
-        <label>로그인명 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
-        <label>표시명 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
-        <label>
-          이니셜 <input aria-label="이니셜" autoComplete="off" maxLength={5} value={initials} onChange={(e) => setInitials(e.target.value.toUpperCase())} />
-          <small className="caption" style={{ display: "block" }}>{INITIALS_HELP}</small>
-        </label>
+    <section aria-label="계정 추가" className="panel" data-step="계정 추가">
+      <h2>계정 추가</h2>
+      <form onSubmit={submit} className="field-row">
+        <label>로그인 아이디 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
+        <label>닉네임 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
+        <InitialsInput label="이니셜" value={initials} onChange={setInitials} />
         <LoadingButton className="primary" type="submit" busy={busy} disabled={!login.trim() || !display.trim()}>계정 추가</LoadingButton>
       </form>
       {link && (
         <>
-          <small>초기 암호 설정 링크입니다. 본인에게 직접 전달하세요.</small>
+          <small>초기 암호 설정 링크예요. 본인에게 직접 전달하세요.</small>
           <ResetLinkBox link={link} />
         </>
       )}
@@ -230,12 +231,23 @@ function InitialsField({ user, initials, reason, onSaved }: { user: UserRow; ini
   }
 
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
-      <span>{initials || "이니셜 없음"}</span>
-      <label>이니셜 <input aria-label={`${name} 이니셜`} maxLength={5} value={value} onChange={(e) => setValue(e.target.value.toUpperCase())} /></label>
+    <div className="field-row">
+      <InitialsInput label={`${name} 이니셜`} value={value} onChange={setValue} />
       <button type="button" aria-label={`${name} 이니셜 저장`} onClick={save} disabled={!reason.trim() || !value.trim() || value.trim() === initials}>이니셜 저장</button>
-      <small className="caption">{INITIALS_HELP} 바꿔도 이미 만든 보고서 번호는 그대로입니다.</small>
-      {error && <p role="alert" style={{ margin: 0 }}>{error}</p>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** 이니셜 입력칸: 설명은 칸 밑이 아니라 라벨 옆 물음표 툴팁에 둔다(A-131). Hint가 버튼이라 라벨과 칸을 나눠 쓴다. */
+function InitialsInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  const hintId = `${id}-help`;
+
+  return (
+    <div className="field">
+      <span className="label-row"><label htmlFor={id}>이니셜</label><Hint id={hintId} text={INITIALS_HELP} /></span>
+      <input id={id} aria-label={label} aria-describedby={hintId} autoComplete="off" maxLength={5} value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} />
     </div>
   );
 }

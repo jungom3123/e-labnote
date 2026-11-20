@@ -39,7 +39,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
     <section aria-label="결과 데이터" className="panel" data-step="결과 데이터">
       <h2>결과 데이터</h2>
       {writable ? (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <div className="field-row">
           <label>측정 템플릿
             <select value={tpl?.template_id ?? ""} disabled={working}
               onChange={(e) => {
@@ -65,8 +65,8 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
         <ItemPicker taken={rt.columns.map((c) => c.item_id)} onCreated={() => undefined}
           onPick={(i) => { setAdding(false); onColumns((cur) => ({ template_version_id: cur.template?.version_id ?? null, extra_item_ids: [...new Set([...extraOf(cur), i.id])] })); }} />
       )}
-      {exp.runs.length === 0 ? <p>배합을 넣으면 행(No.)이 생깁니다.</p> : rt.columns.length === 0 ? <p>측정 템플릿을 고르거나 열을 추가하세요.</p> : (
-        <div style={{ overflowX: "auto" }}>
+      {exp.runs.length === 0 ? <p>배합을 넣으면 행(No.)이 생겨요.</p> : rt.columns.length === 0 ? <p>측정 템플릿을 고르거나 열을 추가하세요.</p> : (
+        <div className="scroll-x">
           <table aria-label="결과 표">
             <thead>
               <tr>
@@ -152,6 +152,7 @@ function CellInput({ col, cell, label, id, nextId, onSave }: {
     <>
       <input aria-label={label} data-cell={id} value={value} maxLength={50} list={list} inputMode={col.kind === "NUMBER" ? "decimal" : undefined}
         data-status={cell?.status} title={hint(col, cell) || undefined} style={{ width: 96 }}
+        aria-invalid={error ? true : undefined} aria-describedby={error ? `err-${id}` : undefined}
         onChange={(e) => setValue(e.target.value)} onBlur={commit}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
@@ -170,7 +171,7 @@ function CellInput({ col, cell, label, id, nextId, onSave }: {
           }
         }} />
       {list && <datalist id={list}>{col.grade_options.map((o) => <option key={o} value={o} />)}</datalist>}
-      {error && <span role="alert"> {error}</span>}
+      {error && <span role="alert" id={`err-${id}`} className="field-error"> {error}</span>}
       {unsaved && !error && <small> 저장 안 됨</small>}
     </>
   );

@@ -29,7 +29,7 @@ def cells(preview, row_index):
 def test_parse_detects_number_column_kinds_values_and_remarks():
     from apps.imports.table import parse_table
 
-    p = parse_table(SAMPLE, "F", "P-1")
+    p = parse_table(SAMPLE, "F", "P1")
     assert p["number_column"] == 0 and [r["code"] for r in p["rows"]] == ["F 1", "F 2", "F 5", "F 9"]
     cols = by_name(p)
     assert "구분" not in cols
@@ -48,7 +48,7 @@ def test_column_order_does_not_matter():
     from apps.imports.table import parse_table
 
     moved = "\n".join("\t".join([line.split("\t")[-1], *line.split("\t")[:-1]]) for line in SAMPLE.split("\n"))
-    a, b = parse_table(SAMPLE, "F", "P-1"), parse_table(moved, "F", "P-1")
+    a, b = parse_table(SAMPLE, "F", "P1"), parse_table(moved, "F", "P1")
     assert b["number_column"] == 1
     assert [cells(a, i) for i in range(4)] == [cells(b, i) for i in range(4)]
 
@@ -57,21 +57,21 @@ def test_dash_and_blank_are_zero_only_in_number_columns():
     from apps.imports.table import parse_table
 
     # `-`·빈 칸만 있는 열은 숫자 열(예: 5% PVA)이라 0, 글자가 하나라도 있는 열은 그대로 둔다
-    p = parse_table("구분\t양\t메모\t빈 열\nF1\t-\t-\t\nF2\t\t건조\t-", "F", "P-1")
+    p = parse_table("구분\t양\t메모\t빈 열\nF1\t-\t-\t\nF2\t\t건조\t-", "F", "P1")
     assert cells(p, 0) == {"양": "0", "메모": "-", "빈 열": "0"} and cells(p, 1) == {"양": "0", "메모": "건조", "빈 열": "0"}
 
 
 def test_duplicate_and_blank_codes_are_error_rows():
     from apps.imports.table import parse_table
 
-    p = parse_table("구분\t양\nF 1\t1\nF1\t2\n\t3", "F", "P-1")
+    p = parse_table("구분\t양\nF 1\t1\nF1\t2\n\t3", "F", "P1")
     assert [bool(r["error"]) for r in p["rows"]] == [False, True, True]
 
 
 def test_duplicate_header_names_get_distinct_column_ids():
     from apps.imports.table import parse_table
 
-    p = parse_table("구분\t양\t양\nF1\t1\t2", "F", "P-1")
+    p = parse_table("구분\t양\t양\nF1\t1\t2", "F", "P1")
     assert len({c["id"] for c in p["columns"]}) == 2
 
 

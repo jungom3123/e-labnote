@@ -23,7 +23,7 @@ EXPIRY = dt.timedelta(days=7)
 
 
 class ExportNotReadyError(DomainError):
-    status, code, message = 409, "EXPORT_NOT_READY", "내보내기가 아직 준비되지 않았거나 만료되었습니다."
+    status, code, message = 409, "EXPORT_NOT_READY", "내보내기가 아직 준비되지 않았거나 만료됐어요."
 
 
 def _authorize_scope(actor, project_id) -> None:
@@ -54,7 +54,7 @@ def create_export(actor: ActorContext, data: ExportInput, meta: CommandMeta) -> 
     revisions = [r for r in NoteRevision.objects.filter(id__in=_fixed_revisions(notes, data.include_history)).select_related("note")
                  if can_view_revision(actor, r)]
     if not revisions:
-        raise ValidationFailedError(fields={"scope_id": "내보낼 수 있는 제출 버전이 없습니다."})
+        raise ValidationFailedError(fields={"scope_id": "내보낼 수 있는 제출 버전이 없어요."})
     with transaction.atomic():
         job = ExportJob.objects.create(
             requester_id=actor.user_id, scope_type=data.scope_type, scope_id=data.scope_id, project_id=project_id,
@@ -91,7 +91,7 @@ def download_export(actor: ActorContext, export_id):
     _authorize_scope(actor, job.project_id)  # 다운로드 직전 현재 정책 확인
     for rev in NoteRevision.objects.filter(id__in=job.fixed_revision_ids).select_related("note"):
         if not can_view_revision(actor, rev):
-            raise PermissionDeniedError("포함된 기록의 열람 권한이 회수되었습니다.")
+            raise PermissionDeniedError("포함된 기록의 열람 권한이 회수됐어요.")
     append_event(actor, "export.downloaded", ResourceRef("export", job.id), CommandMeta("download", ""))
     res = FileResponse(storage.open_stream(job.package_key), as_attachment=True, filename=f"eln-export-{job.id}.zip",
                        content_type="application/zip")

@@ -66,7 +66,7 @@ def list_notifications(actor: ActorContext) -> list:
     from apps.notes.services import can_view_revision
 
     pref = _pref(actor.user_id)
-    qs = Notification.objects.filter(recipient_id=actor.user_id).exclude(kind__in=pref.muted_kinds)
+    qs = Notification.objects.filter(recipient_id=actor.user_id, cleared_at=None).exclude(kind__in=pref.muted_kinds)
     if pref.hide_read_after_days:
         qs = qs.exclude(read_at__lt=timezone.now() - dt.timedelta(days=pref.hide_read_after_days))
     manager = has_role(actor.user_id, "role.manager")
@@ -99,6 +99,12 @@ def mark_read(actor: ActorContext, notification_id) -> None:
     updated = Notification.objects.filter(id=notification_id, recipient_id=actor.user_id, read_at=None).update(read_at=timezone.now())
     if not updated and not Notification.objects.filter(id=notification_id, recipient_id=actor.user_id).exists():
         raise NotFoundError()
+
+
+def clear_read(actor: ActorContext) -> int:
+    """완료된(읽은 것으로 보이는) 내 알림을 목록에서 영구히 뺀다. 행은 남겨 같은 dedup_key의 알림이 다시 생기지 않게 한다."""
+    ids = [n["id"] for n in list_notifications(actor) if n["read"]]
+    return Notification.objects.filter(id__in=ids, recipient_id=actor.user_id, cleared_at=None).update(cleared_at=timezone.now())
 
 
 def _uuid(value):
@@ -141,14 +147,14 @@ def set_preferences(actor: ActorContext, changes: dict, meta) -> dict:
     from apps.core.contracts import ResourceRef
 
     if not isinstance(changes, dict) or set(changes) - set(PREF_FIELDS):
-        raise ValidationFailedError(fields={"preferences": "알 수 없는 설정입니다."})
+        raise ValidationFailedError(fields={"preferences": "알 수 없는 설정이에요."})
     errors = {}
     muted = changes.get("muted_kinds", None)
     if "muted_kinds" in changes and (not isinstance(muted, list) or set(muted) - MUTABLE_KINDS):
-        errors["muted_kinds"] = "검토 요청 알림은 끌 수 없습니다. 승인·반려 알림만 끌 수 있습니다."
+        errors["muted_kinds"] = "검토 요청 알림은 끌 수 없어요. 승인·반려 알림만 끌 수 있어요."
     for f in ("auto_read_processed", "show_unread_badge"):
         if f in changes and not isinstance(changes[f], bool):
-            errors[f] = "켜기/끄기 값이어야 합니다."
+            errors[f] = "켜기/끄기 값이어야 해요."
     if "hide_read_after_days" in changes and changes["hide_read_after_days"] not in HIDE_DAYS:
         errors["hide_read_after_days"] = "숨기지 않음·7·30·90일 중에서 고르세요."
     if "grouping" in changes and changes["grouping"] not in GROUPINGS:

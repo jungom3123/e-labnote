@@ -29,7 +29,7 @@ def require_csrf(request):
 def text(request, name):
     value = request.data.get(name, "") if isinstance(request.data, dict) else ""
     if not isinstance(value, str):
-        raise DomainError(fields={name: "문자열이어야 합니다."})
+        raise DomainError(fields={name: "문자열이어야 해요."})
     return value
 
 

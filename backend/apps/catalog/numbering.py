@@ -46,7 +46,7 @@ def next_serial(fmt: str, project_code: str, codes: list, requested: Optional[in
     width = last[2] if last else DEFAULT_WIDTH[fmt]
     if requested is not None:
         if requested in used:
-            raise ValidationFailedError(fields={"serial": "이미 쓰인 일련번호입니다."})
+            raise ValidationFailedError(fields={"serial": "이미 쓰인 일련번호예요."})
         return requested, width
     serial = last[1] + 1 if last else (max(extra_used) + 1 if extra_used else 1)
     while serial in used:
@@ -81,7 +81,7 @@ def validate_format(fmt, choosing=True) -> str:
     """choosing=True는 프로젝트 생성·수정에서 고르는 경우. 형식 3은 새로 고를 수 없다(A-49)."""
     allowed = {"HASH", "F", "PROJECT_SERIAL"} | (set() if choosing else {"PROJECT_EXP"})
     if fmt not in allowed:
-        raise ValidationFailedError(fields={"formulation_format": "HASH·F·PROJECT_SERIAL 중 하나를 고르세요(형식 3은 새로 고를 수 없습니다)."})
+        raise ValidationFailedError(fields={"formulation_format": "HASH·F·PROJECT_SERIAL 중 하나를 고르세요(형식 3은 새로 고를 수 없어요)."})
     return fmt
 
 
@@ -95,7 +95,7 @@ def register_legacy_code(project_id, code: str, table: Optional[FormulationTable
     중복 검사는 호출부의 Project 행 잠금에 기댄다(DB 제약은 표 범위)."""
     project = Project.objects.get(id=project_id)
     code = str(code).strip()
-    dup = {"code": f"이미 있는 배합번호입니다: {code}"}
+    dup = {"code": f"이미 있는 배합번호예요: {code}"}
     if Formulation.objects.filter(table__project=project,
                                   code_key=code_key(code)).exists():
         raise ValidationFailedError(fields=dup)

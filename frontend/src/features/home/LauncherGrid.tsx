@@ -35,7 +35,7 @@ export function LauncherGrid({ items, current, compact, badge, block, onBlocked 
           // 흐린 타일도 링크로 남겨 Tab으로 닿고 이름이 그대로 읽힌다. 누르면 이동 대신 안내(A-46)
           return (
             <li key={i.id}>
-              <a className={blocked ? "launcher-tile dimmed" : "launcher-tile"} data-coach={i === items[0] ? "화면 이름을 누르면 그 화면으로 갑니다." : undefined} href={i.href} aria-current={i.href === current ? "page" : undefined}
+              <a className={blocked ? "launcher-tile dimmed" : "launcher-tile"} data-coach={i === items[0] ? "화면 이름을 누르면 그 화면으로 가요." : undefined} href={i.href} aria-current={i.href === current ? "page" : undefined}
                 aria-disabled={blocked || undefined} onClick={blocked ? (e) => { e.preventDefault(); onBlocked(i); } : undefined}>
                 <LauncherIcon id={i.id} />
                 <TileLabel text={i.label} />

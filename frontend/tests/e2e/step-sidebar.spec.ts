@@ -20,7 +20,7 @@ test("보고서 편집의 진행 순서 사이드바가 현재 단계·완료·�
   const side = page.getByRole("navigation", { name: "진행 순서" });
   const item = (name: string) => side.getByRole("button", { name, exact: true });
 
-  await expect(names(side)).toHaveText(["제목", "결과 상태", "포함한 실험", "결과 요약", "본문"]);
+  await expect(names(side)).toHaveText(["제목", "포함한 실험", "결과 요약", "본문"]);
 
   // 포커스한 칸의 단계만 aria-current="step"
   await card.getByLabel("결과 요약").focus();
@@ -69,7 +69,7 @@ test("보고서 편집의 진행 순서 사이드바가 현재 단계·완료·�
 
 test("필수 입력이 없는 실험 화면에는 완료 체크가 생기지 않는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "SB-1", name: "사이드바 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "SB1", name: "사이드바 시험" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "사이드바 실험" })).json.data;
 
   await page.goto(`/#/experiments/${exp.id}`);
@@ -86,11 +86,11 @@ test("필수 입력이 없는 실험 화면에는 완료 체크가 생기지 않
 test("서버·백업 화면의 구역 목차가 누르기·스크롤을 따라가고 모든 화면에 사이드바가 있다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto("/");
-  await expect(page.getByLabel("로그인명")).toBeVisible();
+  await expect(page.getByLabel("로그인 아이디")).toBeVisible();
   await expect(nav(page)).toHaveCount(0);
 
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "SB-2", name: "목차 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "SB2", name: "목차 시험" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "목차 실험" })).json.data;
   await newReport(page);
   const noteId = page.url().split("/reports/")[1];
@@ -111,10 +111,10 @@ test("서버·백업 화면의 구역 목차가 누르기·스크롤을 따라�
   await expect(side.getByRole("button", { name: "상태" })).toHaveAttribute("aria-current", "true");
 
   const first: [string, string][] = [
-    ["#/daily", "찾기"], ["#/search", "검색 조건"], ["#/reviews", "검토 요청 목록"], ["#/notifications", "알림 목록"],
-    ["#/projects", "프로젝트 목록"], ["#/formulations", "프로젝트·배합표 고르기"], ["#/analytics", "저장한 표"], ["#/catalog", "실험 찾기"],
-    ["#/templates", "템플릿 목록"], ["#/permissions", "계정 추가"], ["#/audit", "감사 범위"], ["#/operations", "상태"],
-    [`#/reports/${noteId}`, "제목"], [`#/experiments/${exp.id}`, "제목"], [`#/notes/${noteId}`, "개정본 목록"],
+    ["#/daily", "찾기"], ["#/search", "검색 조건"], ["#/reviews", "검토 요청"], ["#/notifications", "알림 목록"],
+    ["#/projects", "프로젝트"], ["#/formulations", "프로젝트·배합표 고르기"], ["#/analytics", "저장한 표"], ["#/catalog", "실험 찾기"],
+    ["#/templates", "보고서 템플릿"], ["#/permissions", "계정 추가"], ["#/audit", "감사 범위"], ["#/operations", "상태"],
+    [`#/reports/${noteId}`, "제목"], [`#/experiments/${exp.id}`, "제목"], [`#/notes/${noteId}`, "개정본"],
   ];
 
   await go(page, "#/");
@@ -277,7 +277,7 @@ test("좌우 분할을 하면 펴 둔 사이드바가 접힌다", async ({ page 
   // 같은 탭에서 로그아웃 → 다시 로그인해도 접힌 채로 시작한다(페이지를 새로 읽지 않는 경로)
   await page.getByRole("button", { name: "사이드바 펴기" }).click();
   await page.getByRole("button", { name: "로그아웃" }).click();
-  await page.getByLabel("로그인명").fill(E2E_USER.login);
+  await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
   await page.getByLabel("암호").fill(E2E_USER.password);
   await page.getByRole("button", { name: "로그인" }).click();
   await go(page, "#/operations");
@@ -306,10 +306,10 @@ test("사이드바가 화면 높이를 채우고 사용 방법은 왼쪽 아래�
   }
 });
 
-// 구역은 구역 자체에, 닫힌 <details> 단계는 summary에 포커스가 간다
+// 구역은 구역 자체에, 단계는 첫 입력에 포커스가 간다
 test("목차 항목을 누르면 구역·단계 자체에 포커스가 간다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "SB-3", name: "포커스 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "SB3", name: "포커스 시험" })).json.data.id;
   const t = (await apiCall(page, "POST", `/projects/${pid}/formulation-tables`, { name: "상도", role: "상도", code: "U" })).json.data.id;
   const col = (await apiCall(page, "POST", `/formulation-tables/${t}/columns`, { name: "수지", kind: "NUMBER" })).json.data.id;
 
@@ -321,7 +321,31 @@ test("목차 항목을 누르면 구역·단계 자체에 포커스가 간다", 
   expect(await page.evaluate(() => document.activeElement?.getAttribute("data-section"))).toBe("백업 실행");
 
   await page.goto("/#/formulations");
-  await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "SB-3 · 포커스 시험" });
+  await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "SB3 · 포커스 시험" });
   await nav(page).getByRole("button", { name: "기존 시트 붙여넣기" }).click();
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("SUMMARY");
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("TEXTAREA");
+});
+
+// A-133(T45-c): 표시는 두 방식 모두 24px 원 안의 숫자다(점 없음)
+test("구역 목차도 진행 순서처럼 번호 원이다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  const sizes = async (nav: Locator) => nav.locator(".step-mark").first().evaluate((e) => {
+    const r = e.getBoundingClientRect();
+
+    return [r.width, r.height, getComputedStyle(e).borderRadius];
+  });
+
+  await page.goto("/#/operations");
+  const section = page.getByRole("navigation", { name: "이 화면의 구역" });
+
+  await expect(section.locator(".step-mark")).toHaveText(["1", "2", "3"]);
+  const a = await sizes(section);
+
+  await newReport(page);
+  const step = page.getByRole("navigation", { name: "진행 순서" });
+
+  await expect(step.locator(".step-mark")).toHaveText(["1", "2", "3", "4"]);
+  expect(await sizes(step)).toEqual(a);
+  expect(a).toEqual([24, 24, "50%"]);
 });

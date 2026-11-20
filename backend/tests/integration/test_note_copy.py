@@ -36,7 +36,7 @@ def test_new_experiment_copy_gets_new_id_and_no_results_or_review_state(source):
     assert v.note_id != source.note_id and d["display_number"] != Note.objects.get(id=source.note_id).display_number
     assert d["title"] == "업무 결과 기록" and d["purpose"] == "점도 비교" and d["formulation_description"] == "기준 배합"
     assert d["body_json"]["content"][0]["content"][0]["text"] == "방법"
-    assert d["result_summary"] == "" and d["result_status"] == "" and d["interpretation"] == ""
+    assert d["result_summary"] == "" and "result_status" not in d and d["interpretation"] == ""
     assert d["experiments_state"] == "UNSET" and d["work_date"] == "2026-10-05" and d["project_id"] is None
     assert d["workflow_state"] == "DRAFT" and d["latest_finalized_revision_no"] is None
     assert not NoteRevision.objects.filter(note_id=v.note_id).exists()

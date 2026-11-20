@@ -38,12 +38,12 @@ function block(n: DocNode, key: number): ReactNode {
 
   switch (n.type) {
     case "paragraph":
-      return <p key={key} style={{ margin: 0 }}>{(n.content ?? []).map(inline)}</p>;
+      return <p key={key}>{(n.content ?? []).map(inline)}</p>;
     case "heading": {
       const level = Number(n.attrs?.level ?? 1);
       const H = level === 1 ? "h3" : level === 2 ? "h4" : "h5";
 
-      return <H key={key} style={{ margin: "8px 0 4px" }}>{(n.content ?? []).map(inline)}</H>;
+      return <H key={key}>{(n.content ?? []).map(inline)}</H>;
     }
 
     case "bulletList":

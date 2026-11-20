@@ -158,8 +158,8 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
       setSpied(i);
     }
 
-    // 구역은 구역 자체에, 단계는 첫 입력(닫힌 <details>면 summary)에. 포커스가 안 받아지면 단계 요소 자체에
-    const target = mode === "section" ? el : el.matches("details:not([open])") ? el.querySelector<HTMLElement>("summary") : el.matches(INPUTS) ? el : el.querySelector<HTMLElement>(INPUTS);
+    // 구역은 구역 자체에, 단계는 첫 입력에. 포커스가 안 받아지면 단계 요소 자체에
+    const target = mode === "section" ? el : el.matches(INPUTS) ? el : el.querySelector<HTMLElement>(INPUTS);
 
     target?.focus({ preventScroll: true });
 
@@ -170,15 +170,13 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
     }
   };
 
-  const List = mode === "step" ? "ol" : "ul";
-
   return (
-    <nav ref={nav} className="step-sidebar" aria-label={mode === "step" ? "진행 순서" : "이 화면의 구역"} data-coach={mode === "step" ? "이 화면의 진행 순서입니다. 누르면 그 자리로 갑니다." : "이 화면의 구역 목차입니다. 누르면 그 자리로 갑니다."} data-folded={fold ? "" : undefined}>
+    <nav ref={nav} className="step-sidebar" aria-label={mode === "step" ? "진행 순서" : "이 화면의 구역"} data-coach={mode === "step" ? "이 화면의 진행 순서예요. 누르면 그 자리로 가요." : "이 화면의 구역 목차예요. 누르면 그 자리로 가요."} data-folded={fold ? "" : undefined}>
       <button type="button" className="sidebar-toggle" aria-expanded={!fold} aria-controls={items.length ? listId : undefined} aria-label={fold ? "사이드바 펴기" : "사이드바 접기"} onClick={toggle}>
         <LauncherIcon id="sidebar" />
       </button>
       {items.length > 0 && (
-        <List id={listId} className="step-list">
+        <ol id={listId} className="step-list">
           {items.map((x, i) => {
             const ok = mode === "step" && done[i] === "1";
 
@@ -186,7 +184,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
               <li key={i}>
                 <button type="button" className="step-item" aria-current={i === current ? (mode === "step" ? "step" : "true") : undefined} onClick={() => go(i)}>
                   <span className={`step-mark${ok ? " done" : ""}`} aria-hidden="true">
-                    {mode === "section" ? null : ok ? <LauncherIcon id="check" /> : i + 1}
+                    {ok ? <LauncherIcon id="check" /> : i + 1}
                   </span>
                   <span className="step-name">{x.name}</span>
                   {ok && <span className="sr-only"> 완료</span>}
@@ -194,7 +192,7 @@ export function StepSidebar({ body }: { body: RefObject<HTMLElement> }) {
               </li>
             );
           })}
-        </List>
+        </ol>
       )}
       <button ref={help} type="button" className="coach-start" aria-haspopup="dialog" onClick={() => setTour(nav.current!.closest<HTMLElement>(".shell"))}>
         <LauncherIcon id="help" />

@@ -31,7 +31,7 @@ def world(make_user, settings, tmp_path):
     settings.ASSET_ROOT = tmp_path / "assets"
     settings.ASSET_SCAN_COMMAND = None
     admin = make_user("admin", admin=True)
-    project = create_project(actor_for(admin), ProjectInput("P-1", "합성"), meta())
+    project = create_project(actor_for(admin), ProjectInput("P1", "합성"), meta())
     grant_author(admin, project)
     writer, reviewer, reader = make_user("writer"), make_user("reviewer"), make_user("reader")
     grant(writer, project, "notes.read", "notes.create", "notes.edit", "notes.submit", "notes.draft.read", "notes.amend", "exports.create")

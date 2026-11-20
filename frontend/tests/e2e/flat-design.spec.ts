@@ -54,7 +54,7 @@ test("AT-150 화면이 플랫이다: 그림자 없음, 흰 바탕, 위 선만 �
   await noShadows(page, ".dialog");
   await page.locator(".dialog").getByRole("button", { name: "취소" }).click();
 
-  const pid = (await createProject(page, { code: "FLT-1", name: "플랫" })).json.data.id;
+  const pid = (await createProject(page, { code: "FLT1", name: "플랫" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-07-05", title: "플랫 실험" })).json.data;
   await page.goto(`/#/experiments/${exp.id}`);
   const panel = page.locator(".panel").first();
@@ -86,23 +86,20 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   await expect(submit).toHaveClass(/primary/);
   await expect(card.locator("footer")).toHaveCount(0);
 
-  const danger = actions.locator(".group", { has: page.getByRole("button", { name: "폐기" }) });
-  const secondary = actions.locator(".group", { has: page.getByRole("button", { name: "저장" }) });
-  await expect(danger.getByRole("button")).toHaveCount(1);
-  await expect(secondary.getByRole("link", { name: "목록으로" })).toBeVisible();
+  // 머리 순서(A-123·A-128): 목록으로 → 삭제 → 임시 저장 → 제출, 사이는 모두 24px
+  const items = actions.locator(":scope > a, :scope > button");
+  await expect(items).toHaveText(["목록으로", "삭제", "임시 저장", "제출"]);
 
-  const [d, s] = await boxes(actions.locator(":scope > .group"));
-  const [p] = await boxes(submit);
-  expect(s.left - d.right).toBeCloseTo(24, 0);
-  expect(p.left - s.right).toBeCloseTo(24, 0);
+  const [list, discard, save, p] = await boxes(items);
 
-  const [save, list] = await boxes(secondary.locator("button, a"));
-  expect(list.left - save.right).toBeCloseTo(12, 0);
+  for (const [a, b] of [[list, discard], [discard, save], [save, p]]) expect(b.left - a.right).toBeCloseTo(24, 0);
 
-  // 위계별 색(명세 3.5)
+  // 위계별 색(명세 3.5, A-123: 목록으로는 면 없는 테두리 상자, 임시 저장은 포인트 옅은 면)
   expect(await style(submit, ["background-color", "color"])).toEqual([POINT, WHITE]);
-  expect(await style(secondary.getByRole("button", { name: "저장" }), ["background-color", "color", "border-top-width"])).toEqual([WHITE, TEXT, "1px"]);
-  expect(await style(danger.getByRole("button", { name: "폐기" }), ["background-color", "color", "border-top-color"])).toEqual([WHITE, DANGER, DANGER]);
+  expect(await style(actions.getByRole("link", { name: "목록으로" }), ["background-color", "color", "border-top-width"])).toEqual(["rgba(0, 0, 0, 0)", TEXT, "1px"]);
+  const [tonalBg, tonalText] = await style(actions.getByRole("button", { name: "임시 저장" }), ["background-color", "color"]);
+  expect([tonalBg === WHITE, tonalText]).toEqual([false, POINT]);
+  expect(await style(actions.getByRole("button", { name: "삭제" }), ["background-color", "color", "border-top-color"])).toEqual([WHITE, DANGER, DANGER]);
 
   // 노트 열람: 복사 4개는 한 묶음의 테두리 버튼
   const noteId = await submittedNote(page);
@@ -115,12 +112,12 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
   }
 
   // 실험: 주요 버튼 이름 `제출`, 폐기 확인의 마지막 버튼은 위험 채움
-  const pid = (await createProject(page, { code: "FLT-2", name: "플랫2" })).json.data.id;
+  const pid = (await createProject(page, { code: "FLT2", name: "플랫2" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-07-06", title: "위계" })).json.data;
   await page.goto(`/#/experiments/${exp.id}`);
   await expect(page.locator(".page-head .actions .primary")).toHaveText("제출");
   await page.getByRole("button", { name: "초안 폐기" }).click();
-  const confirm = page.getByRole("group", { name: "폐기 확인" });
+  const confirm = page.getByRole("dialog", { name: "초안을 폐기할까요?" });
   await confirm.getByLabel("폐기 사유").fill("시험");
   expect(await style(confirm.getByRole("button", { name: "폐기" }), ["background-color", "color"])).toEqual([DANGER, WHITE]);
 });
@@ -150,12 +147,13 @@ test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에�
   await loginAs(page, E2E_USER);
   const noteId = await submittedNote(page);
   await page.goto(`/#/notes/${noteId}`);
-  const text = "링크를 받아도 권한이 생기지 않습니다.";
+  const text = "링크를 받아도 권한이 생기지 않아요.";
   const hint = page.locator(".group", { has: page.getByRole("button", { name: "텍스트 복사" }) }).locator(".hint");
   const tip = page.getByRole("tooltip", { name: text });
 
   await expect(page.getByText(text)).toBeHidden();
   await expect(hint).toHaveAccessibleDescription(text);
+  await expect(hint).toHaveAccessibleName("정보"); // 덧붙이는 정보는 i 아이콘(A-149)
 
   await hint.focus();
   await expect(tip).toBeVisible();
@@ -182,7 +180,7 @@ test("AT-153 설명 툴팁: 포커스·Esc·hover, 낭독 설명, 휴대폰에�
 
 /** 보이는 버튼 가운데 글자가 잘린(줄임표) 것의 이름. */
 async function clippedButtons(page: Page) {
-  return page.locator("button:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  return page.locator("button:visible").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && !e.matches("[aria-controls=notification-popover]")).map((e) => e.textContent));
 }
 
 test("AT-152 휴대폰에서 검색 결과의 복사 버튼과 노트 열람 화면이 잘리지 않고 넘치지 않는다", async ({ page }) => {

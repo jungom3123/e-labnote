@@ -12,9 +12,13 @@ import { FormulationPicker, Pick } from "./FormulationPicker";
 import { ColumnsBody, ResultTable, SaveResult } from "./ResultTable";
 import { DROP_EVENT, type DropDetail } from "../workspace/formulationDrag";
 import { Hint } from "../nav/Hint";
+import { IconButton } from "../nav/IconButton";
+import { PageHead } from "../nav/PageHead";
+import { LauncherIcon } from "../home/icons";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { Wizard } from "../feedback/Wizard";
 import { useTab } from "../workspace/Workspace";
 import { showError, isFieldError } from "../feedback/feedback";
-import { LoadingButton } from "../feedback/LoadingButton";
 
 type Field = "title" | "purpose" | "method" | "conclusion";
 
@@ -41,10 +45,8 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const [unresolved, setUnresolved] = useState<Unresolved[]>([]);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [source, setSource] = useState<ExperimentSummary | null>(null);
-  const [loadKey, setLoadKey] = useState(0);
-  const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
-  const [delRun, setDelRun] = useState<string | null>(null);
+  const [delRun, setDelRun] = useState<{ id: string; no: number; cells: number } | null>(null);
   const expRef = useRef<Experiment | null>(null);
   const verRef = useRef(0);
   const savedRef = useRef<Fields>({ title: "", purpose: "", method: "", conclusion: "" });
@@ -121,7 +123,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       if (!e || !slot || busyRef.current > 0) return done(false); // 버튼과 같은 잠금
 
       if (projectId !== e.project_id) {
-        setLinkMsg("다른 프로젝트의 배합은 놓을 수 없습니다.");
+        setLinkMsg("다른 프로젝트의 배합은 놓을 수 없어요.");
 
         return done(false);
       }
@@ -147,7 +149,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   function fail(x: Error) {
     if (x instanceof ApiError && x.status === 409) {
       setConflict(true);
-      setErr(`다른 창에서 먼저 고쳤거나 지금은 바꿀 수 없습니다. ${x.message}`);
+      setErr(`다른 창에서 먼저 고쳤거나 지금은 바꿀 수 없어요. ${x.message}`);
     } else setErr(msgOf(x));
   }
 
@@ -160,7 +162,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       try {
         return await fn(verRef.current);
       } catch (x) {
-        fail(x instanceof Error ? x : new Error("요청을 처리하지 못했습니다."));
+        fail(x instanceof Error ? x : new Error("요청을 처리하지 못했어요."));
 
         return undefined;
       } finally {
@@ -221,8 +223,6 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   }
 
   function removeRun(id: string) {
-    setDelRun(null);
-
     return write((ver) => deleteRun(experimentId, id, ver, newRequestKey())).then((e) => { if (e) apply(e); });
   }
 
@@ -241,7 +241,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   const place = async (slot: Slot, ids: string[], runId?: string, runNo?: number, fromDrop = false) => {
     const r = await link({ slot_id: slot.id, formulation_ids: ids, run_id: runId },
-      (n) => (runId ? `No.${runNo}의 ${slotName(slot)} 칸에 놓았습니다.` : `${n}개를 ${slotName(slot)} 칸에 넣었습니다.`));
+      (n) => (runId ? `No.${runNo}의 ${slotName(slot)} 칸에 놓았어요.` : `${n}개를 ${slotName(slot)} 칸에 넣었어요.`));
 
     if (r && !fromDrop) setPicked([]); // 끌어다 놓기는 집어 둔 선택을 건드리지 않는다
 
@@ -251,16 +251,13 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   placeRef.current = place;
 
   async function doSubmit() {
-    setConfirm(null);
     const e = await write((ver) => submitExperiment(experimentId, ver, newRequestKey()));
 
     if (e) apply(e);
   }
 
-  async function doDiscard() {
-    setConfirm(null);
-
-    const r = await write(() => discardExperiment(experimentId, reason.trim(), newRequestKey()).then(() => true));
+  async function doDiscard(reason: string) {
+    const r = await write(() => discardExperiment(experimentId, reason, newRequestKey()).then(() => true));
 
     if (r) {
       tab?.close();
@@ -271,21 +268,20 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   async function doLoad() {
     if (!source) return;
 
-    setConfirm(null);
     const r = await write((ver) => loadFrom(experimentId, ver, source.id, newRequestKey()));
 
     if (!r) return;
 
     reset(r.experiment);
-    setNote(`${r.slots_kept ? "행이 있어 배합 칸은 그대로 두었습니다." : "목적·방법과 배합 칸 구성을 불러왔습니다."}${r.columns_kept ? " 결과 값이 있어 결과 열도 그대로 두었습니다." : ""}${r.columns_dropped?.length ? ` 사용 중지된 열은 빼고 가져왔습니다: ${r.columns_dropped.join(", ")}` : ""}`);
-    setSource(null); setLoadKey((k) => k + 1);
+    setNote(`${r.slots_kept ? "행이 있어 배합 칸은 그대로 두었어요." : "목적·방법과 배합 칸 구성을 불러왔어요."}${r.columns_kept ? " 결과 값이 있어 결과 열도 그대로 두었어요." : ""}${r.columns_dropped?.length ? ` 사용 중지된 열은 빼고 가져왔어요: ${r.columns_dropped.join(", ")}` : ""}`);
+    setSource(null);
   }
 
   if (state === "loading") return <main className="page"><p role="status">불러오는 중…</p></main>;
 
-  if (state === "missing") return <main className="page"><p role="alert">찾을 수 없습니다.</p><a href="#/catalog">실험 목록</a></main>;
+  if (state === "missing") return <main className="page"><p role="alert">찾을 수 없어요.</p><a href="#/catalog">실험 목록</a></main>;
 
-  if (state === "error" || !exp) return <main className="page"><p role="alert">실험을 불러오지 못했습니다.</p><button onClick={() => load()}>다시 불러오기</button></main>;
+  if (state === "error" || !exp) return <main className="page"><p role="alert">실험을 불러오지 못했어요.</p><button onClick={() => load()}>다시 불러오기</button></main>;
 
   const working = busy > 0;
 
@@ -294,67 +290,41 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const text = (f: Field, label: string) => (
     <label data-step={label}>{label}
       <textarea rows={4} readOnly={!writable} value={fields[f]} maxLength={20000}
-        onChange={(e) => setFields({ ...fields, [f]: e.target.value })} onBlur={() => saveField(f)} style={{ width: "100%" }} />
+        onChange={(e) => setFields({ ...fields, [f]: e.target.value })} onBlur={() => saveField(f)} className="wide" />
     </label>
   );
 
   return (
     <main className="page">
-      <div className="page-head">
-        <h1 data-coach="이 실험의 번호입니다.">[{exp.code}]</h1>
+      <PageHead title={`[${exp.code}]`} coach="이 실험의 번호예요."
+        meta={<span role="status" aria-label="저장 상태" className="name">{saveState}</span>}>
         {writable && (
-          <div className="actions">
+          <>
             {draft && <div className="group"><button type="button" className="danger" onClick={() => setConfirm("discard")}>초안 폐기</button></div>}
-            <div className="group">
-              <ExperimentCombobox key={loadKey} label="이전 실험에서 불러오기" excludeId={exp.id}
-                onPick={(x) => { setSource(x); setConfirm(x ? "load" : (c) => (c === "load" ? null : c)); }} />
-            </div>
-            {draft && <div className="group"><button type="button" className="primary" data-coach="다 썼으면 제출합니다." aria-describedby="hint-exp-submit" onClick={() => setConfirm("submit")}>제출</button><Hint id="hint-exp-submit" text="제출하면 로그인한 모든 사람이 봅니다." /></div>}
-          </div>
+            <div className="group"><IconButton label="이전 실험에서 불러오기" icon={<LauncherIcon id="import" />} popup="dialog" onClick={() => setConfirm("load")} /></div>
+            {draft && <div className="group"><button type="button" className="primary" data-coach="다 썼으면 제출해요." aria-describedby="hint-exp-submit" onClick={() => setConfirm("submit")}>제출</button><Hint kind="info" id="hint-exp-submit" text="제출하면 로그인한 모든 사람이 봐요." /></div>}
+          </>
         )}
-      </div>
-      <label data-step="제목" data-coach="실험 제목을 씁니다.">제목
-        <input readOnly={!writable} value={fields.title} maxLength={300} onChange={(e) => setFields({ ...fields, title: e.target.value })} onBlur={() => saveField("title")} />
-      </label>
-      <p>{exp.project_code} · 실험일 {exp.work_date ?? "—"} · 작성자 {exp.owner.display_name}</p>
-      <p>{draft ? "초안 · 나만 볼 수 있습니다" : "제출됨 · 모두 볼 수 있습니다"}</p>
-      <p role="status" aria-label="저장 상태">{saveState}</p>
+      </PageHead>
+      <p>{exp.project_code} · 실험일 {exp.work_date ?? "—"} · {exp.owner.display_name} · {draft ? "초안 · 나만 볼 수 있어요" : "제출됨 · 모두 볼 수 있어요"}</p>
       {err && (
         <p role="alert">{err} {conflict && <button type="button" onClick={() => load(true)}>다시 불러오기</button>}</p>
       )}
-
-      {confirm === "submit" && (
-        <div role="group" aria-label="제출 확인" className="notice warn">
-          <p>제출하면 로그인한 모든 사람이 봅니다. 되돌릴 수 없습니다. 제출 뒤에도 계속 고칠 수 있습니다.</p>
-          <LoadingButton type="button" className="primary" busy={working} onClick={doSubmit}>제출</LoadingButton>{" "}
-          <button type="button" onClick={() => setConfirm(null)}>취소</button>
-        </div>
-      )}
-      {confirm === "discard" && (
-        <div role="group" aria-label="폐기 확인" className="notice danger">
-          <p>초안을 폐기하면 목록에서 사라집니다. 폐기 사유를 적어 주세요.</p>
-          <label>폐기 사유 <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>{" "}
-          <LoadingButton type="button" className="danger primary" busy={working} disabled={!reason.trim()} onClick={doDiscard}>폐기</LoadingButton>{" "}
-          <button type="button" onClick={() => setConfirm(null)}>취소</button>
-        </div>
-      )}
-      {confirm === "load" && source && (
-        <div role="group" aria-label="불러오기 확인" className="notice warn">
-          <p>목적·방법이 덮어써집니다. 배합은 다시 골라야 합니다.</p>
-          <LoadingButton type="button" className="primary" busy={working} onClick={doLoad}>불러오기</LoadingButton>{" "}
-          <button type="button" onClick={() => setConfirm(null)}>취소</button>
-        </div>
-      )}
       {note && <p role="status" aria-label="불러오기 결과">{note}</p>}
 
-      {text("purpose", "목적")}
-      {text("method", "방법 및 조건")}
-      {text("conclusion", "고찰 및 결론")}
+      <section className="panel form-groups">
+        <label data-step="제목" data-coach="실험 제목을 써요.">제목
+          <input className="wide" readOnly={!writable} value={fields.title} maxLength={300} onChange={(e) => setFields({ ...fields, title: e.target.value })} onBlur={() => saveField("title")} />
+        </label>
+        {text("purpose", "목적")}
+        {text("method", "방법 및 조건")}
+        {text("conclusion", "고찰 및 결론")}
+      </section>
 
       <section aria-label="배합" className="panel" ref={formRef} data-step="배합">
         <h2>배합</h2>
         <p role="status" aria-label="빈 칸 경고">
-          {exp.warnings.length > 0 && `배합이 빈 칸이 ${exp.warnings.length}개 있습니다. 결과 입력 전에 채우세요.`}
+          {exp.warnings.length > 0 && `배합이 빈 칸이 ${exp.warnings.length}개 있어요. 결과 입력 전에 채우세요.`}
         </p>
         <table aria-label="시험 행">
           <thead>
@@ -394,7 +364,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                       {f ? <>{f.code} v{f.version_no}{f.latest_version_no > f.version_no && ` · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
                       {writable && f && (
                         <> <button type="button" disabled={working} aria-label={`No.${r.run_no} ${slotName(s)} 비우기`}
-                          onClick={() => link({ slot_id: s.id, run_id: r.id, clear: true }, () => `No.${r.run_no}의 ${slotName(s)} 칸을 비웠습니다.`)}>비우기</button></>
+                          onClick={() => link({ slot_id: s.id, run_id: r.id, clear: true }, () => `No.${r.run_no}의 ${slotName(s)} 칸을 비웠어요.`)}>비우기</button></>
                       )}
                       {writable && picked.length === 1 && (
                         <> <button type="button" disabled={working} onClick={() => place(s, [picked[0].id], r.id, r.run_no)}>No.{r.run_no} {slotName(s)}에 놓기</button></>
@@ -405,35 +375,59 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                 <td>
                   {writable && (
                     <button type="button" disabled={working} aria-label={`No.${r.run_no} 삭제`}
-                      onClick={() => (Object.keys(exp.result_table.cells[r.id] ?? {}).length > 0 ? setDelRun(r.id) : removeRun(r.id))}>행 삭제</button>
-                  )}
-                  {writable && delRun === r.id && (
-                    <div role="group" aria-label={`No.${r.run_no} 삭제 확인`} className="notice danger">
-                      <p>이 행의 결과 {Object.keys(exp.result_table.cells[r.id] ?? {}).length}개가 함께 지워집니다.</p>
-                      <LoadingButton type="button" className="danger primary" busy={working} onClick={() => removeRun(r.id)}>삭제</LoadingButton>{" "}
-                      <button type="button" onClick={() => setDelRun(null)}>취소</button>
-                    </div>
+                      onClick={() => {
+                        const cells = Object.keys(exp.result_table.cells[r.id] ?? {}).length;
+
+                        if (cells > 0) setDelRun({ id: r.id, no: r.run_no, cells });
+                        else removeRun(r.id);
+                      }}>행 삭제</button>
                   )}
                 </td>
               </tr>
             ))}
-            {exp.runs.length === 0 && <tr><td colSpan={exp.slots.length + 2}>행이 없습니다. 배합번호를 넣으면 행(No.)이 생깁니다.</td></tr>}
+            {exp.runs.length === 0 && <tr><td colSpan={exp.slots.length + 2}>행이 없어요. 배합번호를 넣으면 행(No.)이 생겨요.</td></tr>}
           </tbody>
         </table>
         {writable && (
           <>
             <div><button type="button" disabled={working || exp.slots.length >= 6} onClick={() => saveSlots((cur) => [...cur.map((s) => ({ id: s.id, name: s.name })), { name: "" }])}>배합 칸 추가</button></div>
             <FormulationEntry projectId={exp.project_id} slots={exp.slots} tables={tables} unresolved={unresolved}
-              onSubmit={(slot, t, tableId) => link({ slot_id: slot.id, text: t, table_id: tableId }, (n) => (n > 0 ? `${n}개를 ${slotName(slot)} 칸에 넣었습니다.` : ""))} />
+              onSubmit={(slot, t, tableId) => link({ slot_id: slot.id, text: t, table_id: tableId }, (n) => (n > 0 ? `${n}개를 ${slotName(slot)} 칸에 넣었어요.` : ""))} />
             <FormulationPicker tables={tables} picked={picked} setPicked={setPicked} />
           </>
         )}
         <p role="status" aria-label="배합 넣기 결과">{linkMsg}</p>
+        {delRun && (
+          <ConfirmDialog title={`No.${delRun.no} 행을 삭제할까요?`} detail={`이 행의 결과 ${delRun.cells}개가 함께 지워져요.`} confirmLabel="삭제"
+            onConfirm={() => removeRun(delRun.id)} onClose={() => setDelRun(null)} />
+        )}
       </section>
 
       <ResultTable exp={exp} writable={writable} working={working} onColumns={saveColumns} onCell={saveCell} />
 
       <AttachmentsArea exp={exp} writable={writable} onChange={(attachments) => { setExp((e) => e && { ...e, attachments }); }} />
+
+      {confirm === "submit" && (
+        <ConfirmDialog title="실험을 제출할까요?" detail="제출하면 로그인한 모든 사람이 봐요. 되돌릴 수 없어요. 제출 뒤에도 계속 고칠 수 있어요."
+          confirmLabel="제출" tone="primary" onConfirm={doSubmit} onClose={() => setConfirm(null)} />
+      )}
+      {confirm === "discard" && (
+        <ConfirmDialog title="초안을 폐기할까요?" detail="폐기하면 목록에서 사라져요." confirmLabel="폐기" reason={{ label: "폐기 사유", maxLength: 500 }}
+          onConfirm={doDiscard} onClose={() => setConfirm(null)} />
+      )}
+      {confirm === "load" && (
+        <Wizard title="이전 실험에서 불러오기" finishLabel="불러오기" busy={working}
+          steps={[{
+            name: "실험 검색", ready: !!source,
+            body: (
+              <>
+                <ExperimentCombobox label="실험 검색" hideLabel excludeId={exp.id} onPick={setSource} />
+                <p className="notice warn">목적·방법이 덮어써져요. 배합은 다시 골라야 해요.</p>
+              </>
+            ),
+          }]}
+          onFinish={async () => { await doLoad(); setSource(null); setConfirm(null); }} onCancel={() => { setSource(null); setConfirm(null); }} />
+      )}
     </main>
   );
 }
