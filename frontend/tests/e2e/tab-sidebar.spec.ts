@@ -72,6 +72,32 @@ test("탭 목록은 ↑·↓·Home·End로 옮기고 ←·→는 받지 않는�
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await expect(page.locator(".app-header .screen-title")).toHaveText("프로젝트");
+
+  await tab("배합표").focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".app-header .screen-title")).toHaveText("배합표");
+});
+
+test("접힌 사이드바에서 Tab으로 닿는 요소는 모두 눈에 보인다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/formulations");
+  await side(page).getByRole("button", { name: "사이드바 접기" }).click();
+  await expect.poll(async () => Math.abs((await width(page)) - 56)).toBeLessThanOrEqual(1);
+  await side(page).getByRole("button", { name: "사이드바 펴기" }).focus();
+
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+
+    const box = await page.evaluate(() => {
+      const a = document.activeElement;
+
+      return { inSide: !!a?.closest("aside"), w: a?.clientWidth ?? 0, h: a?.clientHeight ?? 0, name: a?.textContent }; // 테두리를 뺀 안쪽 크기
+    });
+
+    if (!box.inSide) break;
+    expect(box.w, `보이지 않는 요소에 포커스: ${box.name}`).toBeGreaterThan(0);
+    expect(box.h, `보이지 않는 요소에 포커스: ${box.name}`).toBeGreaterThan(0);
+  }
 });
 
 // AT-205
@@ -278,6 +304,7 @@ test("[ 키는 열린 창이 있으면 접지 않고 메뉴 닫기는 포커스�
   await side(page).getByRole("button", { name: "설정" }).click();
   await expect(page.getByRole("dialog", { name: "화면 설정" })).toBeVisible();
   await page.keyboard.press("[");
+  await page.waitForTimeout(300);
   expect(Math.abs((await width(page)) - 240)).toBeLessThanOrEqual(1);
   await page.keyboard.press("Escape");
 

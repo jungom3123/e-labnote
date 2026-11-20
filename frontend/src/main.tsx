@@ -55,8 +55,6 @@ function useHash() {
   return hash;
 }
 
-/** 화면이 있으면 왼쪽 사이드바와 함께 그린다(로그인 전 화면에는 두지 않는다). */
-
 function App() {
   return <><Feedback /><Gate /></>;
 }

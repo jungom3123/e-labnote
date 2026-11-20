@@ -138,7 +138,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
         <div className="foot-account" data-coach="내 계정이에요. 여기서 로그아웃해요.">
           <span className="foot-avatar" aria-hidden="true">{[...me.display_name][0]}</span>
           <span className="foot-name">{me.display_name}님</span>
-          <button type="button" className="text foot-logout" onClick={onLogout}>로그아웃</button>
+          <button type="button" className="text foot-logout" tabIndex={folded ? -1 : undefined} onClick={onLogout}>로그아웃</button>
         </div>
         <button type="button" className="foot-row" data-foot="help" aria-haspopup="dialog" title={folded ? "사용 방법" : undefined} onClick={afterClose(onHelp)}>
           <LauncherIcon id="help" />
