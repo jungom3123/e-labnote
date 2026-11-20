@@ -214,7 +214,13 @@ test("홈에서도 설정의 순서 변경이 편집 모드를 연다", async ({
   await go(page, "#/");
   await side(page).getByRole("button", { name: "설정" }).click();
   await page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 순서 변경" }).click();
-  await expect(page.getByRole("region", { name: "홈 아이콘 순서 변경" })).toBeVisible();
+
+  const edit = page.getByRole("region", { name: "홈 아이콘 순서 변경" });
+
+  await expect(edit).toBeVisible();
+  await expect(side(page).getByRole("button", { name: "설정", exact: true })).toBeDisabled(); // 편집 중에는 다시 열 수 없다
+  await edit.getByRole("button", { name: "취소" }).click();
+  await expect(side(page).getByRole("button", { name: "설정", exact: true })).toBeEnabled();
 });
 
 test("검토 전용 세션에는 설정이 없다", async ({ browser }) => {
@@ -284,4 +290,15 @@ test("[ 키는 열린 창이 있으면 접지 않고 메뉴 닫기는 포커스�
   await drawer.getByRole("button", { name: "메뉴 닫기" }).click();
   await expect(drawer).toBeHidden();
   await expect(menu).toBeFocused();
+});
+
+test("서랍에서 마지막 탭을 닫아 홈으로 가도 포커스가 메뉴 버튼으로 돌아온다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/formulations");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "메뉴" }).click();
+  await page.getByRole("dialog", { name: "메뉴" }).getByRole("button", { name: "배합표 탭 닫기" }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/");
+  await expect(page.getByRole("dialog", { name: "메뉴" })).toBeHidden();
+  await expect(page.locator(".app-header").getByRole("button", { name: "메뉴" })).toBeFocused();
 });

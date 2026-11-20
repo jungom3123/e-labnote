@@ -88,7 +88,6 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement[]; onClose: ()
     document.addEventListener("scroll", later, true);
     document.addEventListener("keydown", key);
     addEventListener("resize", later);
-    addEventListener("hashchange", later); // 화면이 바뀌면 사라진 대상은 건너뛰고 없으면 닫는다
 
     return () => {
       cancelAnimationFrame(raf);
@@ -96,9 +95,17 @@ export function CoachMarks({ root, onClose }: { root: HTMLElement[]; onClose: ()
       document.removeEventListener("scroll", later, true);
       document.removeEventListener("keydown", key);
       removeEventListener("resize", later);
-      removeEventListener("hashchange", later);
     };
   }, [i]);
+
+  // 화면이 바뀌면 남은 칸 단계가 사라진 노드를 가리키므로 사이드바 단계에 있어도 닫는다
+  useEffect(() => {
+    const on = () => dlg.current?.close();
+
+    addEventListener("hashchange", on);
+
+    return () => removeEventListener("hashchange", on);
+  }, []);
 
   const last = i === list.length - 1;
 

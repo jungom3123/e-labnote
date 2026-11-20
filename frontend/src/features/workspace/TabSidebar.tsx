@@ -71,7 +71,9 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
     const next = (tabs[i + 1] ?? tabs[i - 1])?.key;
 
     w.closeTab(tabs[i].key);
-    setTimeout(() => focusTab(next), 0);
+
+    if (drawer && !next) onClose?.(); // 마지막 탭을 닫으면 홈으로 가므로 서랍도 닫는다
+    else setTimeout(() => focusTab(next), 0);
   }
 
   function onKey(e: KeyboardEvent, i: number) {

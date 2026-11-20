@@ -92,6 +92,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const [settings, setSettings] = useState(false);
   const [tour, setTour] = useState<HTMLElement[] | null>(null); // 사용 방법이 도는 범위
   const [launcherEdit, setLauncherEdit] = useState(false); // 설정에서 홈 편집 모드를 요청했다
+  const [editing, setEditing] = useState(false); // 홈이 편집 모드다
+  const menuAfterRoute = useRef(false); // 서랍에서 탭을 골랐다: 화면이 바뀐 뒤 새로 그려진 ☰으로 포커스를 돌린다
 
   // 4초 안내(흐린 타일·탭 한도·탭 새로 고침이 같이 쓴다) = 스낵바
   const flash = snackbar;
@@ -120,6 +122,14 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   };
 
   useEffect(() => { loadCaps(); }, [hash]);
+  useEffect(() => {
+    if (menuAfterRoute.current) document.querySelector<HTMLElement>('.app-header [aria-label="메뉴"]')?.focus();
+
+    menuAfterRoute.current = false;
+
+    // 홈을 떠나면 편집 모드도 끝난다(HomePage가 사라져 끝 알림이 오지 않는다)
+    if (hash !== "" && hash !== "#/") setEditing(false);
+  }, [hash]);
   useEffect(() => {
     // 화면을 옮길 때마다, 알림 화면에서 읽음 처리를 할 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
     const load = () => api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
@@ -217,7 +227,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   };
 
   const closeSettings = () => { setSettings(false); refocus("settings"); };
-  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading} onHelp={startTour} onSettings={() => setSettings(true)} onLogout={onLogout} onClose={onClose} />;
+  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
   const drawer = ws.narrow && <SidebarDrawer>{(close) => bar(close)}</SidebarDrawer>;
 
   return (
@@ -228,7 +238,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
           {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
           {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} block={block} onBlocked={onBlocked} menu={drawer} tools={<ViewTools w={ws} />}>{notice}</TopBar>}
           {home && notice}
-          {home && <HomePage reviewOnly={reviewOnly} badge={badge} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} editRequested={launcherEdit} onEditStarted={() => setLauncherEdit(false)} onEditEnded={() => refocus("settings")} />}
+          {home && <HomePage reviewOnly={reviewOnly} badge={badge} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} editRequested={launcherEdit} onEditStarted={() => { setLauncherEdit(false); setEditing(true); }} onEditEnded={() => { setEditing(false); refocus("settings"); }} />}
           <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />
         </div>
       </div>

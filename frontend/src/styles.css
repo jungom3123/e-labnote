@@ -347,7 +347,8 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 .snippet { font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
 
 @media (max-width: 640px) {
-  .app-header { padding: var(--space-md) var(--space-lg); }
+  .app-header { padding: var(--space-md) var(--space-lg); column-gap: var(--space-md); }
+  .app-header .screen-title { flex-basis: 0; } /* 머리줄은 한 줄: 긴 제목은 말줄임으로 줄어 연결 신호가 밀려나지 않는다 */
   .all-screens { left: 0; right: 0; width: auto; }
   .recent > a { display: inline-flex; align-items: center; min-height: 44px; } /* 최근 알림 `모두 보기` */
   .page { padding: var(--space-lg); }

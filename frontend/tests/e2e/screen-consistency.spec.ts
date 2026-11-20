@@ -286,8 +286,19 @@ for (const s of SCREENS) {
     expect.soft(m.rowBottoms, "한 줄 입력칸 아래 선").toEqual([]);
     expect.soft(m.checks, "체크박스·라디오 18px·글자 위치").toEqual([]);
 
+    // 머리줄은 한 줄(안내 줄은 제외): 연결 신호까지 같은 줄에 있다
+    const oneRow = (p: Page) => p.evaluate(() => {
+      const head = document.querySelector(".app-header")!;
+      const notice = head.querySelector(":scope > .notice")?.getBoundingClientRect().height ?? 0;
+
+      return head.getBoundingClientRect().height - notice;
+    });
+
+    expect(await oneRow(page), "머리줄 한 줄(1280px)").toBeLessThanOrEqual(70);
+
     // 375px: 누르는 영역 44px, 가로 넘침 없음
     await page.setViewportSize({ width: 375, height: 800 });
+    await expect(page.locator(".app-header").getByRole("button", { name: "메뉴" })).toBeVisible(); // 좁은 화면으로 바뀐 뒤에 잰다
     await expect(page.locator("main.page h1").first()).toBeVisible();
 
     const small = await page.evaluate(() => {
@@ -309,5 +320,6 @@ for (const s of SCREENS) {
     expect(small.short, "44px 미만 누르는 영역").toEqual([]);
     expect(small.over, "가로 넘침").toBeLessThanOrEqual(1);
     expect(small.wrapping, "줄바꿈되는 표 칸").toBe(0);
+    expect(await oneRow(page), "머리줄 한 줄(375px)").toBeLessThanOrEqual(70);
   });
 }

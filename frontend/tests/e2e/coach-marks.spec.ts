@@ -326,11 +326,20 @@ test("사용 방법: 사라진 대상은 건너뛰고 화면이 바뀌면 닫힌
   await page.locator("[data-coach]").nth(1).evaluate((el: HTMLElement) => { el.style.display = "none"; });
   await c.getByRole("button", { name: "다음" }).click();
   await expect(progress(c)).toHaveText(`3 / ${n}`);
-  await c.getByRole("button", { name: "다음" }).click(); // 사이드바 단계는 화면이 바뀌어도 남으니 칸 안 단계까지 간다
-  await expect(progress(c)).toHaveText(`4 / ${n}`);
 
   await go(page, "#/projects");
   await expect(c).toHaveCount(0);
+  await expect(help(page)).toBeFocused();
+});
+
+// T48: 사이드바 단계에 있을 때 화면이 바뀌어도 닫힌다(사이드바는 화면이 바뀌어도 남는다)
+test("사용 방법: 사이드바 단계에서 화면을 옮기면 닫힌다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/daily");
+  await help(page).click();
+  await expect(coach(page).locator(".coach-tip")).toHaveText("열어 둔 화면이에요. 누르면 그 화면으로 가요.");
+  await go(page, "#/projects");
+  await expect(coach(page)).toHaveCount(0);
   await expect(help(page)).toBeFocused();
 });
 
