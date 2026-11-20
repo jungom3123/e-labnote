@@ -164,7 +164,7 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   await member.reload();
   await expect(member.getByRole("checkbox").first()).toBeVisible();
   await expect(member.getByRole("link", { name: /로 이동$/ })).toHaveCount(0);
-  await member.unroute(NOTIFICATIONS);
+  await member.unrouteAll({ behavior: "wait" }); // 아직 응답 중인 가로채기가 끝난 뒤 푼다: 먼저 풀면 fulfill이 'already handled'로 실패한다
   await member.reload();
 
   // 항목 체크 → 완료 구역으로 옮겨 체크됨·비활성·취소선, 두 배지가 같이 1 줄어든다
