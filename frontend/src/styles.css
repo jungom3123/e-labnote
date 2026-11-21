@@ -517,7 +517,7 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 /* ---- 작업 공간: 탭 줄·칸·경계선 (t34-workspace-tabs-spec) ---- */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .tab-host { display: block; container-type: inline-size; } /* 화면 안 position: fixed 요소(.hint-tip)의 기준 상자를 예전 .shell과 같게 */
-/* 탭 사이드바(T48): 앱 왼쪽 전체 높이. 폭은 펼침 240px·접힘 56px */
+/* 탭 사이드바(T49): 앱 왼쪽 전체 높이. 폭은 펼침 240px·접힘 56px */
 .app-frame { display: grid; grid-template-columns: auto 1fr; align-items: start; }
 .app-main { grid-column: 2; min-width: 0; }
 .tab-sidebar { position: sticky; top: 0; width: 240px; height: 100dvh; display: flex; flex-direction: column; background: var(--c-bg); border-right: 1px solid var(--c-line); }
