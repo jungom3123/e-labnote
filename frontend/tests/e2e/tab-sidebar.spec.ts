@@ -377,3 +377,40 @@ test("사이드바 접기·펴기는 폭 전환이 있고 동작 줄이기에서
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await motion()).not.toContain("width");
 });
+
+// 설정 창은 설정 버튼 바로 위에 말풍선으로 열리고, 닫기·설정 저장 때 줄어들며 닫힌다
+test("설정 창은 설정 버튼 위 말풍선으로 열리고 닫을 때 줄어들며 사라진다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/formulations");
+
+  const button = side(page).getByRole("button", { name: "설정", exact: true });
+  const dialog = page.getByRole("dialog", { name: "화면 설정" });
+
+  for (const folded of [false, true]) {
+    if (folded) await side(page).getByRole("button", { name: "사이드바 접기" }).click();
+
+    await button.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute("data-anchored", "");
+    await expect.poll(() => dialog.evaluate((el) => el.getAnimations().length)).toBe(0); // 여는 전환이 끝날 때까지
+
+    const [b, d, tail] = [(await button.boundingBox())!, (await dialog.boundingBox())!, (await dialog.locator(".settings-tail").boundingBox())!];
+
+    expect(d.y + d.height, `접힘 ${folded}`).toBeLessThanOrEqual(b.y); // 버튼 바로 위
+    expect(b.y - (d.y + d.height)).toBeLessThanOrEqual(16);
+    expect(d.x).toBeLessThanOrEqual(b.x + b.width / 2); // 버튼 쪽에서 오른쪽으로 펼쳐진다
+    expect(Math.abs(tail.x + tail.width / 2 - (b.x + b.width / 2))).toBeLessThanOrEqual(2); // 꼬리는 버튼 가운데를 가리킨다
+    expect(tail.y).toBeGreaterThan(d.y + d.height - tail.height);
+
+    await dialog.getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toHaveAttribute("data-closing", "");
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
+
+  // 설정 저장도 창을 닫고 스낵바로 알린다
+  await button.click();
+  await dialog.getByRole("button", { name: "설정 저장" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("알림 설정을 저장했어요.")).toBeVisible();
+});

@@ -239,7 +239,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
         </div>
       </div>
       {settings && !reviewOnly && (
-        <ScreenSettingsDialog failed={layout.failed} onReorder={reorder} onClose={closeSettings} />
+        <ScreenSettingsDialog failed={layout.failed} anchor={ws.narrow ? null : document.querySelector<HTMLElement>('#tab-sidebar [data-foot="settings"]')} onReorder={reorder} onClose={closeSettings} />
       )}
       {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); refocus("help"); }} />, document.body)}
       <Snackbar />

@@ -693,10 +693,9 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     expect(save!.x).toBeGreaterThan(close!.x + close!.width);
     expect(Math.abs(save!.x + save!.width - (hide!.x + hide!.width))).toBeLessThanOrEqual(1);
     await expect(dialog.getByRole("button", { name: "설정 저장" })).toHaveClass(/primary/);
-    await dialog.getByRole("button", { name: "설정 저장" }).click();
-    await expect(dialog.getByRole("status").filter({ hasText: "알림 설정을 저장했어요." })).toBeVisible();
-    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "설정 저장" }).click(); // 저장하면 창이 닫히고 스낵바로 알린다
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("알림 설정을 저장했어요.")).toBeVisible();
     await expect(open).toBeFocused();
 
     await page.goto("/#/notifications");

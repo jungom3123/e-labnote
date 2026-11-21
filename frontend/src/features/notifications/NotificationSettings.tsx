@@ -11,16 +11,13 @@ const MUTABLE: [string, string][] = [["REVIEW_APPROVED", "승인"], ["REVIEW_RET
 export function NotificationSettings({ prefs, onSaved, onCancel, onClose }: { prefs: Prefs; onSaved: (p: Prefs) => void; onCancel?: () => void; onClose?: () => void }) {
   const [draft, setDraft] = useState(prefs);
   const [error, setError] = useState("");
-  const [done, setDone] = useState("");
-  const set = (patch: Partial<Prefs>) => { setDraft({ ...draft, ...patch }); setDone(""); };
+  const set = (patch: Partial<Prefs>) => setDraft({ ...draft, ...patch });
 
   async function save() {
     setError("");
 
     try {
-      onSaved(await api.put<Prefs>("/notifications/preferences", draft, newRequestKey()));
-
-      if (!onCancel) setDone("알림 설정을 저장했어요."); // 창이 닫히면 알림 화면이 스낵바로 알린다
+      onSaved(await api.put<Prefs>("/notifications/preferences", draft, newRequestKey())); // 두 창 모두 닫고 스낵바로 알린다
     } catch (e) {
       setError(showError(e));
     }
@@ -51,7 +48,6 @@ export function NotificationSettings({ prefs, onSaved, onCancel, onClose }: { pr
         <input type="checkbox" checked={draft.show_unread_badge} onChange={(e) => set({ show_unread_badge: e.target.checked })} /> 메뉴에 안 읽은 알림 수 표시
       </label>
       <small className="caption">숨긴 알림도 기록은 지우지 않아요. 이메일·메신저로는 보내지 않아요.</small>
-      {done && <p role="status">{done}</p>}
       {error && <p role="alert">{error}</p>}
       {onClose && (
         <div className="settings-actions split">
