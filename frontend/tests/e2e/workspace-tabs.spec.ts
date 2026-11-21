@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openScreen, setRoles, submitVia } from "./helpers";
 
 const tablist = (page: Page) => page.getByRole("tablist", { name: "열린 화면" });
 const tab = (page: Page, name: string) => tablist(page).getByRole("tab", { name, exact: true });
@@ -110,6 +110,29 @@ test("탭은 8개까지이고 넘으면 보이지 않는 가장 오래된 탭을
   await expect(page.getByRole("status").filter({ hasText: "탭이 8개를 넘어" })).toContainText("‘내 보고서’ 탭을 닫았어요.");
   await expect(tab(page, "변경 이력")).toHaveAttribute("aria-selected", "true");
   await expect(tab(page, "보고서")).toHaveCount(0);
+});
+
+// T48-b: 보고서 편집 탭은 `보고서 작성`, 제출된 보고서 열람 탭은 번호가 아니라 `보고서`
+test("보고서 탭 이름은 작성 중이면 보고서 작성, 열람이면 보고서다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await newReport(page);
+  await expect(tab(page, "보고서 작성")).toHaveAttribute("aria-selected", "true");
+
+  await setRoles(page, E2E_MEMBER.login, { approver: true });
+
+  try {
+    const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
+    const c = (await apiCall(page, "POST", "/notes", { work_date: "2026-07-03" })).json.data;
+    const s = (await apiCall(page, "PATCH", `/notes/${c.note_id}/draft`, { __ifMatch: c.etag, title: "탭 이름", result_summary: "요약", no_experiments: true })).json.data;
+
+    await submitVia(page, c.note_id, s.draft_version, m.id);
+    await go(page, `#/notes/${c.note_id}`);
+    await expect(page.getByRole("region", { name: "선택한 개정본" })).toBeVisible();
+    await expect(tab(page, "보고서")).toHaveAttribute("aria-selected", "true");
+    await expect(tablist(page).getByRole("tab", { name: /^[A-Z]+-\d{6}-\d+$/ })).toHaveCount(0);
+  } finally {
+    await setRoles(page, E2E_MEMBER.login, { author: true });
+  }
 });
 
 // AT-133: 탭 키보드·이름

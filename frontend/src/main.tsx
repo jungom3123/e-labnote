@@ -26,7 +26,7 @@ import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { HomePage } from "./features/home/HomePage";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
-import { screenTitle, TopBar } from "./features/nav/TopBar";
+import { screenTitle, tabTitle, TopBar } from "./features/nav/TopBar";
 import { TabBar } from "./features/workspace/TabBar";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
 import { PageShell } from "./features/sidebar/PageShell";
@@ -91,7 +91,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   // 내 것이 아닌 작업 공간 값(로그아웃 없이 끝난 세션이 남긴 것)은 지운다
   useEffect(() => clearWorkspace(me.id), []);
 
-  const ws = useWorkspace(me.id, hash, screenTitle, flash);
+  const ws = useWorkspace(me.id, hash, tabTitle, flash);
 
   // 권한은 프로젝트·자료 생성 등으로 늘 수 있어 화면을 옮길 때마다 다시 읽는다. 다시 읽기가 실패하면 마지막 값을 둔다
   const loadCaps = () => {

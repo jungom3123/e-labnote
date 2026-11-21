@@ -18,6 +18,9 @@ export function screenTitle(hash: string) {
   return LAUNCHER.find((i) => i.href === hash)?.label ?? (hash.startsWith("#/notes/") ? "보고서 열람" : hash.startsWith("#/reports/") ? "보고서 작성" : hash.startsWith("#/experiments/") ? "실험" : "");
 }
 
+/** 탭 이름(T48-b). 상단 줄의 화면 제목과 달리 보고서 열람 탭은 `보고서`다. */
+export const tabTitle = (hash: string) => (hash.startsWith("#/notes/") ? "보고서" : screenTitle(hash));
+
 /** 2단계 화면 상단 줄. 이동은 아이콘만, 로그아웃은 일부러 글자 버튼. */
 export function TopBar({ title, hash, items, badge, userName, onLogout, block, onBlocked, children }: Props) {
   const head = useRef<HTMLElement>(null);
