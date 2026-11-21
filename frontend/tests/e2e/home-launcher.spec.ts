@@ -13,7 +13,7 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await expect(page.getByRole("button", { name: "화면 설정" })).toBeVisible();
 
   const grid = page.getByRole("navigation", { name: "모든 화면" });
-  await expect(grid.getByRole("link")).toHaveCount(12); // E2E_USER는 관리자
+  await expect(grid.getByRole("link")).toHaveCount(13); // E2E_USER는 관리자
   await expect(grid.getByRole("link", { name: "측정 결과" })).not.toHaveAttribute("aria-current", /.*/);
   await expect(grid.getByRole("link", { name: "템플릿" })).not.toHaveAttribute("aria-disabled", /.*/); // A-48: 자료 열람은 기본 권한
 
@@ -22,13 +22,13 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await expect(page.locator(".app-header .screen-title")).toHaveText("측정 결과");
   await page.getByRole("link", { name: "홈", exact: true }).click();
   await expect(page).toHaveURL(/#\/$/);
-  await expect(grid.getByRole("link")).toHaveCount(12);
+  await expect(grid.getByRole("link")).toHaveCount(13);
 
-  // 검토 전용(휴대폰) 세션(A-46): 12개가 모두 보이고 작성·자료·관리 화면은 흐리게, 누르면 안내만. 화면 설정 없음
+  // 검토 전용(휴대폰) 세션(A-46): 13개가 모두 보이고 작성·자료·관리 화면은 흐리게, 누르면 안내만. 화면 설정 없음
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
   await loginAs(phone, E2E_MEMBER);
   const phoneGrid = phone.getByRole("navigation", { name: "모든 화면" });
-  await expect(phoneGrid.getByRole("link")).toHaveCount(12);
+  await expect(phoneGrid.getByRole("link")).toHaveCount(13);
   await expect(phoneGrid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
   const write = phoneGrid.getByRole("link", { name: "내 보고서", exact: true });
   await expect(write).toHaveAttribute("aria-disabled", "true");
@@ -49,7 +49,7 @@ test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내�
   const grid = page.getByRole("navigation", { name: "모든 화면" });
   const toast = page.getByText("접근 권한이 없는 화면이에요.");
 
-  await expect(grid.getByRole("link")).toHaveCount(12);
+  await expect(grid.getByRole("link")).toHaveCount(13);
   const admin = grid.getByRole("link", { name: "사용자·권한" });
 
   await expect(admin).toHaveAttribute("aria-disabled", "true");
@@ -123,7 +123,7 @@ test("권한을 못 읽으면 권한이 필요한 아이콘을 흐리게 보인�
   await loginAs(page, E2E_USER);
   const grid = page.getByRole("navigation", { name: "모든 화면" });
 
-  await expect(grid.getByRole("link")).toHaveCount(12);
+  await expect(grid.getByRole("link")).toHaveCount(13);
   await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
   await expect(grid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 });
@@ -373,23 +373,23 @@ async function columns(links: Locator) {
   return ys.filter((y) => y === ys[0]).length;
 }
 
-// A-45: 데스크톱 홈 그리드는 4열 × 3행으로 알림 패널 앞 영역을 채우고, 좁으면 3열·2열.
+// A-45: 데스크톱 홈 그리드는 4열 × 4행(타일 13개)으로 알림 패널 앞 영역을 채우고, 좁으면 3열·2열.
 test("홈 그리드는 데스크톱 4열로 영역을 채우고 좁으면 3열·2열이 된다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await loginAs(page, E2E_USER);
   const links = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link");
 
-  await expect(links).toHaveCount(12);
+  await expect(links).toHaveCount(13);
   expect(await columns(links)).toBe(4);
   const first = (await links.nth(0).boundingBox())!;
   const fifth = (await links.nth(4).boundingBox())!;
   const fourth = (await links.nth(3).boundingBox())!;
-  const last = (await links.nth(11).boundingBox())!;
+  const last = (await links.nth(12).boundingBox())!;
   const panel = (await page.getByRole("region", { name: "최근 알림" }).boundingBox())!;
 
   expect(fifth.y).toBeGreaterThanOrEqual(first.y + first.height);
   expect(Math.abs(fifth.x - first.x)).toBeLessThan(2);
-  // 오른쪽 끝이 알림 패널 바로 앞(페이지 간격 24px), 3행이 머리줄 아래 남은 높이를 채운다
+  // 오른쪽 끝이 알림 패널 바로 앞(페이지 간격 24px), 4행이 머리줄 아래 남은 높이를 채운다
   expect(panel.x - (fourth.x + fourth.width)).toBeGreaterThanOrEqual(0);
   expect(panel.x - (fourth.x + fourth.width)).toBeLessThanOrEqual(32);
   expect(last.y + last.height).toBeGreaterThan(800 - 40);
@@ -637,7 +637,7 @@ test("예전에 저장한 숨김 값은 무시한다", async ({ page }) => {
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
     await expect(grid.getByRole("link", { name: "변경 이력" })).toBeVisible();
-    await expect(grid.getByRole("link")).toHaveCount(12);
+    await expect(grid.getByRole("link")).toHaveCount(13);
 
     const edit = await enterEdit(page);
     const put = page.waitForRequest((r) => r.url().endsWith("/me/home-layout") && r.method() === "PUT");
@@ -724,7 +724,7 @@ test("편집 모드는 모르는 ID를 건너뛰고 저장한다", async ({ page
   try {
     const edit = await enterEdit(page);
 
-    await expect(tiles(edit)).toHaveCount(12);
+    await expect(tiles(edit)).toHaveCount(13);
     await edit.getByRole("button", { name: "완료" }).click();
     await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했어요." })).toBeVisible();
   } finally {
@@ -762,7 +762,7 @@ test("layout load failure", async ({ page }) => {
   await loginAs(page, E2E_USER);
 
   await expect(page.getByText("화면 설정을 불러오지 못해 기본 배치로 보여 줘요.")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link")).toHaveCount(12);
+  await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link")).toHaveCount(13);
   await page.getByRole("button", { name: "화면 설정" }).click();
   await expect(page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 순서 변경" })).toBeDisabled();
 });
@@ -799,6 +799,7 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
 
   await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
   expect(await dimmed()).toEqual(["검토하기", "내 보고서", "사용자·권한", "서버·백업"].sort());
+  await expect(grid.getByRole("link", { name: "전체 보기" })).not.toHaveAttribute("aria-disabled", /.*/); // 전체 보기는 역할과 무관하게 열린다
 
   const cases: [Caps["roles"], string][] = [
     [{ ...none, approver: true }, "검토하기"],

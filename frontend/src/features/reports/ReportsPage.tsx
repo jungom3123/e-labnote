@@ -8,7 +8,7 @@ import { LauncherIcon } from "../home/icons";
 import { PageHead } from "../nav/PageHead";
 import { seoulDay } from "../dates/seoul";
 
-const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
+export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
 
 /** 보고서 목록(A-56·A-86): 제목·번호·본문 글자, 작성자, 만든 날로 찾는다. 프로젝트로는 거르지 않는다. */
 export function ReportsPage({ canWrite }: { canWrite: boolean }) {

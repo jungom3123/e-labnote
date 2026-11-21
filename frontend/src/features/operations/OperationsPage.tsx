@@ -307,7 +307,7 @@ export function OperationsPage() {
 
   return (
     <main className="page">
-      <PageHead title="서버·백업 관리하기" coach="서버 상태와 백업을 관리해요." />
+      <PageHead title="서버·백업 관리하기" coach="서버 상태와 백업을 관리해요."><a className="button" href="#/overview">전체 보기</a></PageHead>
       <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version}{dash.maintenance && " · 점검 중"}</p>
       <section className="panel" data-section="상태">
         <h2>상태</h2>

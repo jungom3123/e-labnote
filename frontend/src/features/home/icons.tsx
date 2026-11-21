@@ -14,6 +14,7 @@ const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "che
   analytics: <><path d="M6 18v-5M12 18V6M18 18v-8" /><path d="M3 21h18" /></>,
   permissions: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 10-5" /><circle cx="17" cy="17" r="2" /><path d="M19 17h3M21 17v2" /></>,
   audit: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></>,
+  overview: <><circle cx="5" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /><circle cx="12" cy="19" r="2" /><path d="M5 7v10a2 2 0 0 0 2 2h3M5 12h5M14 12h3" /></>,
   operations: <><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" strokeWidth="3" /></>,
   lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   download: <><path d="M12 4v11" /><path d="M7.5 11L12 15.5 16.5 11" /><path d="M5 20h14" /></>,

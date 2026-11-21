@@ -22,6 +22,7 @@ import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
+import { OverviewPage } from "./features/overview/OverviewPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { HomePage } from "./features/home/HomePage";
 import { useHomeLayout } from "./features/home/layout";
@@ -173,6 +174,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     if (h === "#/audit") return <AuditPage />;
 
     if (h === "#/operations") return <OperationsPage />;
+
+    if (h === "#/overview") return <OverviewPage />;
 
     if (h === "#/projects") return <ProjectsPage isManager={rolesOf(caps).manager} />;
 

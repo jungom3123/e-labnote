@@ -123,6 +123,8 @@ const SCREENS: Screen[] = [
   },
   { name: "변경 이력", batch: "B", go: url("#/audit"), gap16: true },
   { name: "서버·백업", batch: "B", go: url("#/operations"), gap16: false }, // 머리 아래 전체 상태 한 줄
+  { name: "전체 보기", batch: "B", go: url("#/overview"), gap16: true, // 머리 아래 문단이 없다
+    ready: async (page) => { await expect(page.getByRole("tree").first()).toBeVisible(); } },
 ];
 
 type Metrics = {

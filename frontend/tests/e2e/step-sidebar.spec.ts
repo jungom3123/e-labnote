@@ -113,7 +113,7 @@ test("서버·백업 화면의 구역 목차가 누르기·스크롤을 따라�
   const first: [string, string][] = [
     ["#/daily", "찾기"], ["#/search", "검색 조건"], ["#/reviews", "검토 요청"], ["#/notifications", "알림 목록"],
     ["#/projects", "프로젝트"], ["#/formulations", "프로젝트·배합표 고르기"], ["#/analytics", "저장한 표"], ["#/catalog", "실험 찾기"],
-    ["#/templates", "보고서 템플릿"], ["#/permissions", "계정 추가"], ["#/audit", "감사 범위"], ["#/operations", "상태"],
+    ["#/templates", "보고서 템플릿"], ["#/permissions", "계정 추가"], ["#/audit", "감사 범위"], ["#/operations", "상태"], ["#/overview", "프로젝트"],
     [`#/reports/${noteId}`, "제목"], [`#/experiments/${exp.id}`, "제목"], [`#/notes/${noteId}`, "개정본"],
   ];
 

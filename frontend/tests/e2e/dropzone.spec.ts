@@ -20,7 +20,7 @@ async function drag(zone: Locator, files: Pick[], events: string[]) {
 // AT-218: 파일 놓는 자리 — 실험 화면의 첨부
 test("첨부의 파일 놓는 자리는 놓기·찾아보기·여러 파일·실패 안내를 받는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  const pid = (await createProject(page, { code: "DRP1", name: "놓는 자리 시험" })).json.data.id;
+  const pid = (await createProject(page, { code: "DZP1", name: "놓는 자리 시험" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-05-04", title: "놓기" })).json.data;
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);

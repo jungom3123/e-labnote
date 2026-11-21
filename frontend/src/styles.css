@@ -529,9 +529,9 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .page.home { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-xl); align-items: start; }
 .home-launcher { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
 .launcher-saved { margin: 0; }
-/* 홈 그리드(A-45): 데스크톱 4열 × 3행이 알림 패널 앞 영역을 채운다(행 최소 112px), 1023px 이하 3열, 767px 이하 2열 */
+/* 홈 그리드(A-45): 데스크톱 4열 × 4행(타일 13개)이 알림 패널 앞 영역을 채운다(행 최소 112px), 1023px 이하 3열, 767px 이하 2열 */
 .home-launcher .launcher {
-  flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(112px, 1fr)); grid-auto-rows: minmax(112px, 1fr);
+  flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(112px, 1fr)); grid-auto-rows: minmax(112px, 1fr);
 }
 @media (min-width: 768px) {
   /* 머리줄 아래 남은 높이를 홈 본문이 채운다 */
@@ -724,3 +724,12 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 .dropzone[data-file-over] { border-color: var(--c-point); background: var(--c-point-tint); }
 .dropzone[data-disabled], .dropzone[aria-busy="true"] { background: var(--c-line); color: var(--c-text-sub); }
 .dropzone + .field-msg { white-space: pre-line; }
+
+/* 전체 보기 트리(A-162): 줄 높이 --row-h, 한 단계 들여쓰기 --space-lg. 상자·선·그림자 없음 */
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul { padding-left: var(--space-lg); }
+.tree-row { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--row-h); }
+.tree-toggle { flex: none; width: var(--space-xl); text-align: center; cursor: pointer; }
+.tree-note { color: var(--c-text-sub); font-size: var(--font-label); }
+.tree [role="treeitem"]:focus-visible { outline: none; }
+.tree [role="treeitem"]:focus-visible > .tree-row { outline: 2px solid var(--c-point); outline-offset: 2px; }
