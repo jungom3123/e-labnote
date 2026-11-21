@@ -232,17 +232,21 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   // 서버가 돌려준 직접 입력 행은 마지막으로 보낸(manualSent) 이름 있는 행과 같은 순서다
   const shownOf = (i: number) => (manualSent[i]?.label.trim() ? pivot?.manual_rows[manualSent.slice(0, i).filter((m) => m.label.trim()).length] : undefined);
 
+  // 저장하지 않은 변경 안내는 저장 버튼 바로 왼쪽에 둔다(남의 표면 다른 이름으로 저장 왼쪽)
+  const notice = dirty && <p role="status">저장하지 않은 변경이 있어요</p>;
+
   return (
     <main className="page">
       <PageHead title="측정 결과 비교" coach="배합별 측정 결과를 나란히 비교해요.">
         {canWrite && loaded && own && <div className="group"><button type="button" className="danger" onClick={() => setAsking(true)}>삭제</button></div>}
         {((canWrite && loaded) || live) && (
           <div className="group">
+            {canWrite && !own && notice}
             {canWrite && loaded && <button type="button" disabled={!name.trim() || unnamed} onClick={() => save(true)}>다른 이름으로 저장</button>}
             {live && <button type="button" onClick={download}>CSV 내려받기</button>}
           </div>
         )}
-        {canWrite && own && <div className="group"><LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton></div>}
+        {canWrite && own && <div className="group">{notice}<LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton></div>}
       </PageHead>
 
       <section aria-label="저장한 표" className="panel" data-step="저장한 표">
@@ -257,7 +261,6 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
           {canWrite && <label>표 이름 <input data-required aria-required="true" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>}
         </div>
         {loaded && !own && <p>{loaded.owner.display_name}님의 표 · 고치려면 ‘다른 이름으로 저장’</p>}
-        {canWrite && dirty && <p role="status">저장하지 않은 변경이 있어요</p>}
         {conflict && (
           <p role="alert">다른 창에서 먼저 고쳤어요. {loaded && <button type="button" onClick={() => load(loaded.id)}>다시 불러오기</button>}</p>
         )}

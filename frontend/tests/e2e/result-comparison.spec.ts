@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
-import { expect, Page, test } from "@playwright/test";
+import { expect, Locator, Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, createProject, loginAs, setRoles } from "./helpers";
+
+/** 안내 문장이 버튼과 같은 줄에서 그 왼쪽에 있다(T48-p). */
+async function expectLeftOnSameLine(left: Locator, right: Locator) {
+  const a = (await left.boundingBox())!;
+  const b = (await right.boundingBox())!;
+
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
+  expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(a.height);
+}
 
 async function makeTable(page: Page, projectId: string, n: number) {
   const t = (await apiCall(page, "POST", `/projects/${projectId}/formulation-tables`, { name: "상도", role: "상도", code: "U" })).json.data.id;
@@ -151,6 +160,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
 
   // 저장 → 새로 고침 → 불러오기
   await page.getByLabel("표 이름").fill("CMP 비교");
+  await expectLeftOnSameLine(page.getByRole("status").filter({ hasText: "저장하지 않은 변경" }), page.getByRole("button", { name: "저장", exact: true }));
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "저장하지 않은 변경" })).toHaveCount(0);
   await page.reload();
@@ -225,6 +235,10 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   await expect(other.getByRole("button", { name: "저장", exact: true })).toHaveCount(0);
   await expect(other.getByRole("button", { name: "다른 이름으로 저장" })).toBeVisible();
   await expect(other.getByRole("button", { name: "삭제" })).toHaveCount(0);
+
+  // 남의 표를 고치면 안내가 다른 이름으로 저장 왼쪽에 뜬다
+  await other.getByLabel("직접 입력 행 1 이름").fill("경쟁사 B");
+  await expectLeftOnSameLine(other.getByRole("status").filter({ hasText: "저장하지 않은 변경" }), other.getByRole("button", { name: "다른 이름으로 저장" }));
 
   // 행 이름 링크로 실험 화면
   await view.getByRole("link", { name: `${e1.code}#1` }).click();
