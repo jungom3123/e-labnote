@@ -31,8 +31,8 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await writer.goto(`/#/notes/${noteId}`);
   await expect(writer.getByRole("heading", { level: 1, name: created.draft.display_number, exact: true })).toBeVisible();
   const list = writer.getByRole("list", { name: "개정본" });
-  await expect(list).toContainText("점도 측정_V1 · 반려");
-  await expect(list).toContainText("점도 측정_V2 · 승인");
+  await expect(list).toContainText("v1 · 반려");
+  await expect(list).toContainText("v2 · 승인");
   const current = writer.getByRole("region", { name: "선택한 개정본" });
   await expect(current).toContainText("1250 cP");
 

@@ -75,6 +75,11 @@ def handover_reports(request):
     return ok(s.list_handover(actor_of(request), None))
 
 
+@api_view(["GET"])
+def user_handover(request, uid):
+    return ok(s.list_user_handover(actor_of(request), uid))
+
+
 @api_view(["POST"])
 def excerpts(request, nid):
     from apps.notes.excerpts import add_excerpt
@@ -201,5 +206,6 @@ urlpatterns = [
     path("notes/clipboard", clipboard),
     path("notes/<uuid:nid>/attachments/<uuid:aid>", attachment),
     path("users/<uuid:uid>/responsibility-transfers", responsibility_transfers),
+    path("users/<uuid:uid>/handover", user_handover),
     path("projects/<uuid:pid>/handover", handover),
 ]

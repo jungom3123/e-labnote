@@ -46,7 +46,7 @@ const NONE_REASON = new Map(Object.entries({ NON_EXPERIMENT: "실험 아님", ON
 /** 개정본이 포함한 실험 한 줄. 스냅샷 schema 2는 포함 목록, schema 1(옛 개정본)은 대표 실험·배합을 그대로 읽는다. */
 export function experimentsLine(s: Snapshot): string {
   if (s.experiments) {
-    return `포함한 실험: ${s.experiments.length ? s.experiments.map((x) => `${expNo({ project_code: x.project.code, code: x.code })} · ${x.title}`).join(", ") : "없음"}`;
+    return s.experiments.length ? `포함한 실험: ${s.experiments.map((x) => `${expNo({ project_code: x.project.code, code: x.code })} · ${x.title}`).join(", ")}` : "실험 없음";
   }
 
   const none = (reason?: string | null) => `없음 (${NONE_REASON.get(reason ?? "") ?? ""})`;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Hint } from "../nav/Hint";
 import {
   addVersion, asKind, clientKey, kindLabel, createItem, itemKey, createTemplate, useSubmitKey, errorText, getTemplate, itemLabel, listItems, listTemplates, retireTemplate,
   searchItems, splitOptions, updateItem, type Item, type NewItem, type TemplateDetail, type TemplateSummary,
@@ -39,8 +40,7 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
 
   return (
     <section aria-label="측정 항목" className="panel" data-step="측정 항목">
-      <h2>측정 항목</h2>
-      <p>실험 결과 표의 열 하나예요(이름·단위·종류). 연구실 공통으로 써요.</p>
+      <h2>측정 항목 <Hint kind="info" text="실험 결과 표의 열 하나예요(이름·단위·종류). 연구실 공통으로 써요." /></h2>
       <ul aria-label="측정 항목 목록">
         {items.map((i) => (
           <li key={i.id}>
@@ -100,7 +100,7 @@ function ItemCreate({ run }: { run: Run }) {
 
   return (
     <div className="field-row">
-      <label>새 측정 항목 이름 <input data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label>이름 <input aria-label="새 측정 항목 이름" data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>단위 <input value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
       <label>종류
         <select value={kind} onChange={(e) => setKind(asKind(e.target.value))}>
@@ -110,9 +110,9 @@ function ItemCreate({ run }: { run: Run }) {
       {kind === "GRADE" && <label>등급 선택지 <input value={opts} onChange={(e) => setOpts(e.target.value)} /></label>}
       {dup && <p role="status">같은 이름과 단위의 항목이 이미 있어요: {dup.name} ({dup.unit || "단위 없음"})</p>}
       {!dup && near.length > 0 && <p role="status">비슷한 항목: {near.map(itemLabel).join(", ")}</p>}
-      <LoadingButton disabled={!key || !!dup}
+      <LoadingButton aria-label="측정 항목 추가" disabled={!key || !!dup}
         onClick={() => run(async () => { await createItem(body, submit.keyFor(JSON.stringify(body))); submit.done(); setName(""); setUnit(""); setOpts(""); })}>
-        측정 항목 추가
+        추가
       </LoadingButton>
     </div>
   );
@@ -138,8 +138,7 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
 
   return (
     <section aria-label="측정 템플릿" className="panel" data-step="측정 템플릿">
-      <h2>측정 템플릿</h2>
-      <p>측정 항목을 순서대로 묶은 세트예요. 실험 결과 표의 열 구성이 되고, 고치면 새 버전이 돼요.</p>
+      <h2>측정 템플릿 <Hint kind="info" text="측정 항목을 순서대로 묶은 세트예요. 실험 결과 표의 열 구성이 되고, 고치면 새 버전이 돼요." /></h2>
       <ul aria-label="측정 템플릿 목록">
         {templates.map((t) => (
           <li key={t.id}>
@@ -161,9 +160,9 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
       </ul>
       {canWrite && (
         <div className="field-row">
-          <label>새 측정 템플릿 이름 <input data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <LoadingButton busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
-            측정 템플릿 만들기
+          <label>이름 <input aria-label="새 측정 템플릿 이름" data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <LoadingButton aria-label="측정 템플릿 만들기" busy={busy} disabled={!name.trim()} onClick={() => run(async () => { await createTemplate(name.trim(), submit.keyFor(name.trim())); submit.done(); setName(""); })}>
+            만들기
           </LoadingButton>
         </div>
       )}

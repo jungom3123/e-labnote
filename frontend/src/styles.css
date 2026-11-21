@@ -27,6 +27,8 @@
   --gap-group: var(--space-xxl); /* 구역 안 묶음 사이 */
 
   --radius: 6px;
+  --row-h: 44px; /* 자료 표 행 높이 = 모바일 누르는 대상 */
+  --table-max-h: 70dvh; /* 머리 행을 고정한 표 상자의 높이 한도 */
 
   /* 글자 크기 위계: 화면 글자는 이 네 단계만 쓴다(display·title·body·label). 표 칸 서식(S·L·XL)은 문서 서식이라 따로 둔다 */
   --font-display: 24px; --line-display: 36px;
@@ -178,7 +180,7 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 .icon-button:not([aria-expanded="true"]):not(:disabled):hover > .tooltip:not(.quiet),
 .icon-button:not([aria-expanded="true"]):focus-visible > .tooltip:not(.quiet) { display: block; }
 .all-screens-anchor { display: contents; }
-.app-header .screen-title { flex: 1 1 auto; font-size: var(--font-body); line-height: var(--line-body); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header [data-menu="notifications"] > .icon-button { margin-left: auto; } /* 왼쪽 이동 아이콘 / 오른쪽 알림·이름·로그아웃 */
 
 /* "모든 화면" 팝오버: 헤더 바로 아래 트리거 쪽에 붙는 작은 면. 그림자 대신 1px 테두리 */
 .all-screens {
@@ -189,7 +191,7 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
   .all-screens { transform-origin: top left; animation: zoom-in 150ms ease-out; }
 }
 @keyframes zoom-in { from { transform: scale(0.9); opacity: 0; } }
-.app-header .user { margin-left: auto; color: var(--c-text-sub); font-size: var(--font-label); }
+.app-header .user { color: var(--c-text-sub); font-size: var(--font-label); }
 .app-header .signal { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--font-label); font-weight: 600; color: var(--c-text-sub); }
 .signal .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-point); }
 .signal.warn .dot { background: transparent; border: 2px solid var(--c-danger); } /* 주의 = 빈 원 */
@@ -351,7 +353,7 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   .app-header { padding: var(--space-md) var(--space-lg); }
   .all-screens { left: 0; right: 0; width: auto; }
   .app-header .user { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* 머리줄은 화면 제목 길이와 상관없이 늘 두 줄: 이동·제목·알림 / 이름·로그아웃·연결 신호 */
+  /* 머리줄은 늘 두 줄: 이동·알림 / 이름·로그아웃·연결 신호 */
   .app-header::after { content: ""; flex-basis: 100%; order: 1; }
   .app-header > :is(.user, button:not(.icon-button), .signal) { order: 2; }
   .app-header > :is(.notice, .tab-row) { order: 3; }
@@ -527,9 +529,9 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .page.home { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-xl); align-items: start; }
 .home-launcher { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
 .launcher-saved { margin: 0; }
-/* 홈 그리드(A-45): 데스크톱 4열 × 3행이 알림 패널 앞 영역을 채운다(행 최소 112px), 1023px 이하 3열, 767px 이하 2열 */
+/* 홈 그리드(A-45): 데스크톱 4열 × 4행(타일 13개)이 알림 패널 앞 영역을 채운다(행 최소 112px), 1023px 이하 3열, 767px 이하 2열 */
 .home-launcher .launcher {
-  flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(112px, 1fr)); grid-auto-rows: minmax(112px, 1fr);
+  flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(112px, 1fr)); grid-auto-rows: minmax(112px, 1fr);
 }
 @media (min-width: 768px) {
   /* 머리줄 아래 남은 높이를 홈 본문이 채운다 */
@@ -696,3 +698,38 @@ tr.locked input { border-color: transparent; background: none; }
 .notification-popover .check-list time { grid-column: 1; padding-left: calc(18px + var(--space-sm)); }
 .notification-popover .check-list .icon-button { grid-column: 2; grid-row: 1 / span 2; }
 .notification-popover-foot { display: flex; justify-content: flex-end; margin-top: var(--space-md); }
+
+/* 자료 표(A-178, T48-i): 페이지 폭을 채우고 넘치면 감싼 .scroll-x가 가로로 넘긴다. 행 높이·세로 가운데·숫자 오른쪽 */
+table.data { display: table; width: 100%; border-collapse: separate; border-spacing: 0; }
+table.data :is(th, td) { position: relative; height: var(--row-h); padding-block: 0; vertical-align: middle; } /* relative: sr-only 글자가 감싼 상자 밖으로 새어 페이지를 넓히지 않게 */
+table.data :is(th, td):not(.fill) { white-space: nowrap; }
+table.data :is(th, td).num, table.data td.num input { text-align: right; font-variant-numeric: tabular-nums; }
+table.data :is(th, td).fill { width: 100%; }
+table.data td.fill input { width: 100%; }
+table.data :is(th, td).row-act { text-align: right; }
+table.data tr.editing > * { background: var(--c-line); }
+table.data td.empty { color: var(--c-text-sub); }
+/* 정렬 머리글: 머리 칸 전체가 버튼 */
+table.data th button.sort { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--row-h); padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+/* 머리 행 고정: 표를 감싼 상자가 세로로 스크롤한다 */
+.scroll-x.sticky-head { max-height: calc(var(--table-max-h) / var(--pane-zoom, 1)); overflow-y: auto; }
+.scroll-x.sticky-head thead th { position: sticky; top: 0; z-index: 1; background: var(--c-bg); }
+/* 구역 머리 오른쪽: 버튼뿐 아니라 묶음도 오른쪽 끝으로 */
+.panel-head > :is(.field-row, .actions) { margin-left: auto; }
+/* 한 줄 양식 오른쪽 끝의 버튼 묶음(배합표 화면의 도구 줄) */
+.field-row > .actions { margin-left: auto; }
+
+/* 파일 놓는 자리(A-182): 줄 너비를 채우는 큰 영역. 평소 2px 입력 테두리색 점선, 파일을 끌어 오면 포인트색 + 포인트 옅은 면 */
+.dropzone { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-xs); padding: var(--space-xxl) var(--space-lg); border: 2px dashed var(--c-control); border-radius: var(--radius); background: var(--c-bg); text-align: center; }
+.dropzone[data-file-over] { border-color: var(--c-point); background: var(--c-point-tint); }
+.dropzone[data-disabled], .dropzone[aria-busy="true"] { background: var(--c-line); color: var(--c-text-sub); }
+.dropzone + .field-msg { white-space: pre-line; }
+
+/* 전체 보기 트리(A-181): 줄 높이 --row-h, 한 단계 들여쓰기 --space-lg. 상자·선·그림자 없음 */
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul { padding-left: var(--space-lg); }
+.tree-row { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--row-h); }
+.tree-toggle { flex: none; width: var(--space-xl); text-align: center; cursor: pointer; }
+.tree-note { color: var(--c-text-sub); font-size: var(--font-label); }
+.tree [role="treeitem"]:focus-visible { outline: none; }
+.tree [role="treeitem"]:focus-visible > .tree-row { outline: 2px solid var(--c-point); outline-offset: 2px; }

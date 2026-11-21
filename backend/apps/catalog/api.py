@@ -92,6 +92,11 @@ def experiment_links(request, eid):
     return ok(x.link_formulations(actor_of(request), eid, body(request), _expected(request), command_meta(request)))
 
 
+@api_view(["PUT"])
+def experiment_formulations(request, eid):
+    return ok(x.select_formulations(actor_of(request), eid, body(request), _expected(request), command_meta(request)))
+
+
 @api_view(["DELETE"])
 def experiment_run(request, eid, rid):
     raw = request.query_params.get("expected_row_version", "")
@@ -170,6 +175,7 @@ urlpatterns = [
     path("experiments/<uuid:eid>/slots", experiment_slots),
     path("experiments/<uuid:eid>/load-from", experiment_load_from),
     path("experiments/<uuid:eid>/formulation-links", experiment_links),
+    path("experiments/<uuid:eid>/formulations", experiment_formulations),
     path("experiments/<uuid:eid>/result-columns", experiment_result_columns),
     path("experiments/<uuid:eid>/results", experiment_results),
     path("experiments/<uuid:eid>/runs/<uuid:rid>", experiment_run),

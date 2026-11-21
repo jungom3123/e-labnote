@@ -22,7 +22,7 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   await expect(phone.getByRole("status", { name: "세션 모드" })).toContainText("검토 전용");
   // 검토 전용(A-46): 쓰기·자료·관리 화면은 흐리게 막혀 있고 누르면 안내만 한다
   const grid = phone.getByRole("navigation", { name: "모든 화면" });
-  await expect(grid.getByRole("link")).toHaveCount(12);
+  await expect(grid.getByRole("link")).toHaveCount(13);
   await expect(grid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 
   for (const name of ["내 보고서", "프로젝트", "사용자·권한"]) await expect(grid.getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");

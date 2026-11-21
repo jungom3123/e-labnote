@@ -18,7 +18,6 @@ const kst = (iso: string) => new Date(iso).toLocaleString("sv-SE", { timeZone: "
 /** 노트 의견: 오래된 것부터 쌓이는 SNS식 스레드. 맨 아래에 입력칸(A-111). */
 export function CommentThread({ noteId, userId, userName, revisions }: { noteId: string; userId: string; userName: string; revisions: Revision[] }) {
   const [items, setItems] = useState<CommentRow[] | null>(null);
-  const [failed, setFailed] = useState(false);
   const sent = useRef(false);
   const [text, setText] = useState("");
   const [target, setTarget] = useState("");
@@ -27,7 +26,7 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   const [historyOf, setHistoryOf] = useState<{ id: string; rows: { version: number; text: string }[] } | null>(null);
   const list = useRef<HTMLOListElement>(null);
 
-  const reload = () => api.get<CommentRow[]>(`/notes/${noteId}/comments`).then((rows) => { setItems(rows); setFailed(false); }, (e) => { setFailed(true); showError(e); });
+  const reload = () => api.get<CommentRow[]>(`/notes/${noteId}/comments`).then(setItems, (e) => { showError(e); });
   const { run, error } = useRun(reload);
   useEffect(() => {
     reload();
@@ -45,7 +44,6 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   return (
     <section aria-label="의견" className="panel" data-section="의견">
       <h2>의견 <Hint kind="info" text="확정 본문과 별도로 남아요." /></h2>
-      {items?.length === 0 && !failed && <p>아직 의견이 없어요.</p>}
       <ol className="comments" aria-label="의견 목록" ref={list}>
         {(items ?? []).map((c) => (
           <li key={c.id}>

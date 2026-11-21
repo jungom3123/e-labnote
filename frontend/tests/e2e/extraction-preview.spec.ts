@@ -8,7 +8,7 @@ test("첨부 텍스트의 추출 결과를 확인하고 고른 줄만 출처와 
   await openScreen(page, "실험·원료");
   const panel = page.getByRole("region", { name: "원본 파일" });
   await panel.getByLabel(/파일 올리기/).setInputFiles({ name: "점도.txt", mimeType: "text/plain", buffer: Buffer.from("점도 1200 cP\n온도 25 C\n비고 없음") });
-  await expect(panel).toContainText("점도.txt (v1) · 검사 통과 · 추출 완료", { timeout: 15000 });
+  await expect(panel.getByRole("row", { name: /점도\.txt\s+v1\s+검사 통과\s+추출 완료/ })).toBeVisible({ timeout: 15000 });
 
   const asset = (await apiCall(page, "GET", "/assets")).json.data.find((a: { display_name: string }) => a.display_name === "점도.txt");
   const card = await newReport(page);

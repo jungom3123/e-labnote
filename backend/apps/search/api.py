@@ -8,6 +8,7 @@ from apps.core.errors import DomainError
 from apps.core.http import ok
 from apps.core.validation import date_or_none
 from apps.search.contracts import SearchQuery
+from apps.search.overview import overview
 from apps.search.services import search_records, suggest
 
 
@@ -41,4 +42,9 @@ def search_suggest(request):
     return ok(suggest(actor_of(request), request.query_params.get("q", "")))
 
 
-urlpatterns = [path("search", search), path("search/suggest", search_suggest)]
+@api_view(["GET"])
+def overview_view(request):
+    return ok(overview(actor_of(request)))
+
+
+urlpatterns = [path("search", search), path("search/suggest", search_suggest), path("overview", overview_view)]

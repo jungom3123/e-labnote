@@ -22,11 +22,12 @@ import { AuditPage } from "./features/history/AuditPage";
 import { NoteHistoryPage } from "./features/history/NoteHistoryPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
+import { OverviewPage } from "./features/overview/OverviewPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { HomePage } from "./features/home/HomePage";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
-import { screenTitle, TopBar } from "./features/nav/TopBar";
+import { tabTitle, TopBar } from "./features/nav/TopBar";
 import { TabBar } from "./features/workspace/TabBar";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
 import { PageShell } from "./features/sidebar/PageShell";
@@ -91,7 +92,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   // 내 것이 아닌 작업 공간 값(로그아웃 없이 끝난 세션이 남긴 것)은 지운다
   useEffect(() => clearWorkspace(me.id), []);
 
-  const ws = useWorkspace(me.id, hash, screenTitle, flash);
+  const ws = useWorkspace(me.id, hash, tabTitle, flash);
 
   // 권한은 프로젝트·자료 생성 등으로 늘 수 있어 화면을 옮길 때마다 다시 읽는다. 다시 읽기가 실패하면 마지막 값을 둔다
   const loadCaps = () => {
@@ -174,6 +175,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
     if (h === "#/operations") return <OperationsPage />;
 
+    if (h === "#/overview") return <OverviewPage />;
+
     if (h === "#/projects") return <ProjectsPage isManager={rolesOf(caps).manager} />;
 
     if (h === "#/formulations") return <FormulationTablePage canWrite={author} userId={me.id} />;
@@ -198,7 +201,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   return (
     <>
       {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
-      {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} />{notice}</TopBar>}
+      {!home && <TopBar hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} />{notice}</TopBar>}
       {home && notice}
       {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} />}
       <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />

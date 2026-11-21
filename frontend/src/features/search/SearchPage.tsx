@@ -65,7 +65,6 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
     <main className="page">
       <PageHead title="보고서 찾기" coach="보고서를 찾는 화면이에요." />
       <section className="panel" data-section="검색 조건">
-      <h2>검색 조건</h2>
       <form onSubmit={run} className="field-row">
         <label data-coach="찾을 말을 쓰고 Enter를 누르세요.">검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
         <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>

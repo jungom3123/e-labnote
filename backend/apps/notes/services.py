@@ -234,7 +234,7 @@ def _day_bound(value, field):
         raise ValidationFailedError(fields={field: "날짜 형식을 확인하세요."})
 
 
-def list_reports(actor: ActorContext, params: dict) -> list:
+def list_reports(actor: ActorContext, params: dict, limit=MAX_REPORTS) -> list:
     """보고서 목록(A-86): 제출 개정본이 있는 노트(로그인 전원) + 내가 담당·작성한 노트. 남의 작업 초안 내용은 싣지 않는다.
 
     찾는 조건은 제목·번호·본문(q), 작성자, 만든 날뿐이다(프로젝트 필터 없음)."""
@@ -269,8 +269,8 @@ def list_reports(actor: ActorContext, params: dict) -> list:
     latest = Subquery(NoteRevision.objects.filter(id=OuterRef("latest_submitted_revision_id")).values("submitted_at")[:1])
     big = ("body_json", "purpose", "result_summary", "interpretation", "formulation_description", "amendment_reason")
     qs = qs.select_related("draft", "author_user").defer(*[f"draft__{f}" for f in big]).annotate(
-        sort_at=Case(When(mine_q, then=F("draft__updated_at")), default=latest)).order_by("-sort_at", "-created_at")[:MAX_REPORTS]
-    rows = list(qs)
+        sort_at=Case(When(mine_q, then=F("draft__updated_at")), default=latest)).order_by("-sort_at", "-created_at")
+    rows = list(qs[:limit] if limit else qs)  # limit=None: 전체 보기가 같은 가시성 규칙으로 전부 받는다
     revs = {r["id"]: r for r in NoteRevision.objects.filter(
         id__in=[n.latest_submitted_revision_id for n in rows if n.latest_submitted_revision_id]
     ).annotate(title=KeyTextTransform("title", "snapshot_json")).values("id", "revision_no", "submitted_at", "title")}  # 스냅샷 전체는 읽지 않는다
@@ -416,26 +416,35 @@ def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
         index_draft(locked)
 
 
-def list_handover(actor: ActorContext, project_id) -> dict:
-    """담당 인계 화면(AT-051). 관리자에게 작성 중 노트의 번호·작성자·담당자만 보여준다 — 초안 내용은 없다(A-29).
-    project_id가 None이면 프로젝트 없는 보고서(T32)."""
+def _handover_view(qs) -> dict:
     from apps.accounts.models import User
     from apps.authorization.models import PermissionGrant
-
-    authorize(actor, "notes.transfer", _project_ref(project_id))
 
     def person(u):
         return {"id": str(u.id), "display_name": u.display_name, "is_active": u.is_active}
 
-    qs = Note.objects.filter(project_id=project_id, lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"]) \
-        .select_related("author_user", "responsible_user").order_by("display_number")
+    qs = qs.filter(lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"])         .select_related("author_user", "responsible_user", "project").order_by("display_number")
     author_ids = PermissionGrant.objects.filter(action="role.author", scope_type="SYSTEM").values("user_id")
     candidates = User.objects.filter(is_active=True, id__in=author_ids).order_by("display_name")
     return {
         "notes": [{"note_id": str(n.id), "display_number": n.display_number, "workflow_state": n.workflow_state,
-                   "author": person(n.author_user), "responsible": person(n.responsible_user)} for n in qs],
+                   "author": person(n.author_user), "responsible": person(n.responsible_user),
+                   "project_code": n.project.code if n.project_id else None} for n in qs],
         "candidates": [person(u) for u in candidates],
     }
+
+
+def list_handover(actor: ActorContext, project_id) -> dict:
+    """담당 인계 화면(AT-051). 관리자에게 작성 중 노트의 번호·작성자·담당자만 보여준다 — 초안 내용은 없다(A-29).
+    project_id가 None이면 프로젝트 없는 보고서(T32)."""
+    authorize(actor, "notes.transfer", _project_ref(project_id))
+    return _handover_view(Note.objects.filter(project_id=project_id))
+
+
+def list_user_handover(actor: ActorContext, user_id) -> dict:
+    """사용자·권한 화면의 `초안 인계`(T48-o): 그 사람이 담당인 작성 중 보고서(프로젝트 무관). 내용은 없다(A-29)."""
+    authorize(actor, "notes.transfer", SYSTEM)
+    return _handover_view(Note.objects.filter(responsible_user_id=user_id))
 
 
 def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: CommandMeta) -> None:

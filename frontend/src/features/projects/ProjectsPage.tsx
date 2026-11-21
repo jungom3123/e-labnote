@@ -1,5 +1,5 @@
 import { Hint } from "../nav/Hint";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useId, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
 import { showError } from "../feedback/feedback";
@@ -58,9 +58,8 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
 
   return (
     <main className="page">
-      <PageHead title="프로젝트 관리하기" coach="프로젝트와 담당자를 관리해요." />
+      <PageHead title="프로젝트" coach="프로젝트와 담당자를 관리해요." />
       <section className="panel" data-step="프로젝트">
-        <h2>프로젝트</h2>
         <nav aria-label="프로젝트 폴더" className="stack">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);
@@ -73,7 +72,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
                 <div className="pick-list">
                   {items.map((p) => (
                     <button key={p.id} className="pick" aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}>
-                      {p.code} · {p.name} ({STATUS_LABEL[p.status]})
+                      {p.code} · {p.name}{p.status !== "ACTIVE" && ` (${STATUS_LABEL[p.status]})`}
                     </button>
                   ))}
                 </div>
@@ -89,10 +88,10 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
       <section className="panel" data-step="새 프로젝트">
         <h2>새 프로젝트</h2>
         <form onSubmit={addProject} className="stack">
-          <label>프로젝트 이름 <input data-required name="name" required maxLength={200} /></label>
+          <label>이름 <input aria-label="프로젝트 이름" data-required name="name" required maxLength={200} /></label>
           <label>
-            프로젝트 코드
-            <input data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+            코드
+            <input aria-label="프로젝트 코드" data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
               aria-invalid={codeBad || undefined} aria-describedby="project-code-error" />
           </label>
           <p id="project-code-error" className="field-msg" aria-live="polite">{codeBad ? "영문 대문자와 숫자만 쓸 수 있어요." : ""}</p>
@@ -104,10 +103,9 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
             </select>
           </label>
           <FormatSelect name="formulation_format" defaultValue="" />
-          <LoadingButton type="submit" className="primary" busy={busy} disabled={codeBad}>프로젝트 생성</LoadingButton>
+          <LoadingButton type="submit" className="primary" aria-label="프로젝트 만들기" busy={busy} disabled={codeBad}>만들기</LoadingButton>
         </form>
       </section>
-      <Handover projectId={null} />
       {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} isManager={isManager} />}
       {error && <p role="alert">{error}</p>}
     </main>
@@ -122,7 +120,7 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
   return (
     <section aria-label="프로젝트 상세" className="panel" data-step="프로젝트 상세">
       <h2>{project.name}</h2>
-      <p>{project.code} · {STATUS_LABEL[project.status]}</p>
+      <p>{project.code}{project.status !== "ACTIVE" && ` · ${STATUS_LABEL[project.status]}`}</p>
       <div className="field-row">
         <label>
           폴더
@@ -137,15 +135,13 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
       </div>
       <div className="field-row">
         {project.formulation_format === "PROJECT_EXP"
-          ? <p>형식 3(약어-실험번호-배합번호) · 기존 번호 유지, 새 행은 약어-일련번호(A-49)</p>
-          : <FormatSelect value={format} onChange={(e) => setFormat(e.target.value)} />}
+          ? <p data-keep-caption>형식 3(약어-실험번호-배합번호) · 기존 번호 유지, 새 행은 약어-일련번호(A-49)</p>
+          : <FormatSelect hint="첫 배합번호를 발급한 뒤에는 바꿀 수 없어요." value={format} onChange={(e) => setFormat(e.target.value)} />}
         <button disabled={!format || format === project.formulation_format}
           onClick={() => run(() => api.patch(`/projects/${project.id}`, { formulation_format: format, expected_row_version: project.row_version }, newRequestKey()))}>
           형식 저장
         </button>
-        <small>첫 배합번호를 발급한 뒤에는 바꿀 수 없어요.</small>
       </div>
-      <Handover projectId={project.id} />
       {isManager && !project.is_common && (
         <div className="actions">
           {NEXT[project.status].map((n) => (
@@ -163,72 +159,17 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
   );
 }
 
-type Person = { id: string; display_name: string; is_active: boolean };
-
-type HandoverView = { notes: { note_id: string; display_number: string; workflow_state: string; author: Person; responsible: Person }[]; candidates: Person[] };
-
-const who = (p: Person) => p.display_name + (p.is_active ? "" : " (비활성)");
-
-/** 담당 인계(AT-051): Manager일 때만 보인다(GET이 실패하면 숨김). 초안 내용은 보이지 않고 번호·작성자·담당자만 나온다(A-29). */
-function Handover({ projectId }: { projectId: string | null }) {
-  const [view, setView] = useState<HandoverView | null>(null);
-  const [error, setError] = useState("");
-
-  const load = () => api.get<HandoverView>(projectId ? `/projects/${projectId}/handover` : "/notes/handover").then(setView, () => setView(null));
-
-  useEffect(() => {
-    load();
-  }, [projectId]);
-
-  async function transfer(e: FormEvent<HTMLFormElement>, row: HandoverView["notes"][number]) {
-    e.preventDefault();
-    const d = new FormData(e.currentTarget);
-    setError("");
-
-    try {
-      await api.post(`/users/${row.responsible.id}/responsibility-transfers`,
-        { object_type: "note", object_id: row.note_id, to_user_id: String(d.get("to_user_id")), reason: String(d.get("reason")) }, newRequestKey());
-      await load();
-    } catch (err) {
-      setError(showError(err));
-    }
-  }
-
-  if (!view) return null;
+function FormatSelect({ hint, ...props }: React.SelectHTMLAttributes<HTMLSelectElement> & { hint?: string }) {
+  const id = useId();
 
   return (
-    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} className={projectId ? "stack" : "panel"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
-      {projectId ? <h3>담당 인계</h3> : <h2>프로젝트 없는 보고서 담당 인계</h2>}
-      <p><Hint text="작성 중인 보고서를 다른 Author에게 넘겨요. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않아요." /></p>
-      {view.notes.length === 0 && <p>작성 중인 보고서가 없어요.</p>}
-      {view.notes.map((n) => (
-        <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} className="field-row">
-          <p>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</p>
-          <label>
-            새 담당자
-            <select name="to_user_id" required defaultValue="">
-              <option value="" disabled>선택</option>
-              {view.candidates.filter((c) => c.id !== n.responsible.id).map((c) => <option key={c.id} value={c.id}>{c.display_name}</option>)}
-            </select>
-          </label>
-          <label>인계 사유 <input data-required name="reason" required /></label>
-          <button type="submit">인계</button>
-        </form>
-      ))}
-      {error && <p role="alert">{error}</p>}
-    </section>
-  );
-}
-
-function FormatSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <label>
-      배합번호 형식
-      <select {...props}>
+    <div className="field">
+      <span className="label-row"><label htmlFor={id}>배합번호 형식</label>{hint && <Hint kind="info" text={hint} />}</span>
+      <select id={id} {...props}>
         {/* '기본'은 펼친 목록의 묶음 이름으로만 보이고, 고른 뒤 칸에는 형식 이름만 보인다 */}
         <optgroup label="기본"><option value="">약어-일련번호</option></optgroup>
         {/* SAFETY: FORMAT_LABEL은 Record<FormulationFormat, string>이라 키가 모두 FormulationFormat이다. */ (Object.keys(FORMAT_LABEL) as FormulationFormat[]).filter((f) => f !== "PROJECT_EXP").map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
       </select>
-    </label>
+    </div>
   );
 }

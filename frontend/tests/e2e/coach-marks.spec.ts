@@ -232,7 +232,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await newReport(page);
   const noteId = page.url().split("/reports/")[1];
 
-  const hashes = ["#/", "#/daily", "#/search", "#/reviews", "#/notifications", "#/projects", "#/formulations", "#/analytics", "#/catalog", "#/templates", "#/permissions", "#/audit", "#/operations",
+  const hashes = ["#/", "#/daily", "#/search", "#/reviews", "#/notifications", "#/projects", "#/formulations", "#/analytics", "#/catalog", "#/templates", "#/permissions", "#/audit", "#/operations", "#/overview",
     `#/reports/${noteId}`, `#/experiments/${exp.id}`, `#/notes/${noteId}`];
 
   // 홈: 머리줄의 사용 방법, 닫으면 그 버튼으로 포커스가 돌아온다

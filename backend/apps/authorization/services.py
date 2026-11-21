@@ -92,11 +92,18 @@ def list_roles(actor: ActorContext) -> dict:
     held: dict = {}
     for uid, action in PermissionGrant.objects.filter(action__startswith="role.").values_list("user_id", "action"):
         held.setdefault(uid, set()).add(action)
+    from django.db.models import Count
+
+    from apps.notes.models import Note
+
+    # 사용자 수와 무관하게 쿼리 한 번(T48-o): 담당 인계가 필요한 작성 중 보고서 수
+    counts = dict(Note.objects.filter(lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"])
+                  .values_list("responsible_user_id").annotate(n=Count("id")))
     users = [{
         "id": str(u.id), "login_name": u.login_name, "display_name": u.display_name, "is_active": u.is_active,
         "authz_epoch": u.authz_epoch,
         "manager": ROLE_MANAGER in held.get(u.id, ()), "approver": ROLE_APPROVER in held.get(u.id, ()),
-        "author": ROLE_AUTHOR in held.get(u.id, ()),
+        "author": ROLE_AUTHOR in held.get(u.id, ()), "handover_count": counts.get(u.id, 0),
     } for u in User.objects.order_by("login_name")]
     return {"policy_version": POLICY_VERSION, "users": users}
 

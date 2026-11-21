@@ -7,7 +7,7 @@ const grid = (page: Page) => page.getByRole("table", { name: "배합표" });
 /** 배합표 화면을 열고 프로젝트를 고른다 */
 async function openProject(page: Page, label: string) {
   await openScreen(page, "배합표");
-  await expect(page.getByRole("heading", { name: "배합표 정리하기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "배합표", exact: true })).toBeVisible();
   await page.getByLabel("프로젝트").selectOption({ label });
 }
 
@@ -41,10 +41,14 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
 
   await openScreen(page, "실험·원료");
   const materials = page.getByRole("region", { name: "원료" });
-  await materials.getByLabel("원료 코드").fill("AC-100");
-  await materials.getByLabel("원료명").fill("아크릴 수지");
   await materials.getByRole("button", { name: "원료 등록" }).click();
-  await expect(materials).toContainText("AC-100 · 아크릴 수지");
+
+  const matDlg = page.getByRole("dialog", { name: "원료 등록" });
+
+  await matDlg.getByLabel("원료 코드").fill("AC-100");
+  await matDlg.getByLabel("원료명").fill("아크릴 수지");
+  await matDlg.getByRole("button", { name: "등록" }).click();
+  await expect(materials).toContainText("아크릴 수지");
 
   await openProject(page, "COAT1 · 코팅");
 
@@ -62,7 +66,7 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await expect(dialog).toHaveCount(0);
 
   const switcher = page.getByLabel("배합표 선택");
-  await expect(switcher.locator("option:checked")).toHaveText("U · 상도 · 상도");
+  await expect(switcher.locator("option:checked")).toHaveText("U · 상도") // 이름과 같은 역할은 한 번만(A-170);
 
   // 표 단위는 드롭다운이고, 정하기 전에는 행·열 추가가 막힌다
   await expect(page.getByRole("group", { name: "단위", exact: true })).toHaveCount(0);
@@ -73,10 +77,8 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await expect(page.locator("#table-unit-msg")).toHaveText("");
   await expect(page.getByRole("button", { name: "행 추가" })).toBeEnabled();
 
-  // 열 추가는 표 머리 `버전` 오른쪽 칸의 버튼 → 창
-  const heads = grid(page).locator("thead th");
-  await expect(heads.nth((await heads.count()) - 2)).toHaveText("버전");
-  await expect(heads.last().getByRole("button", { name: "열 추가" })).toBeVisible();
+  // 열 추가는 표 위 도구 줄의 버튼 → 창(AT-234). 표 머리에는 없다
+  await expect(grid(page).getByRole("button", { name: "열 추가" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "열 추가", exact: true }).click();
   const col = page.getByRole("dialog", { name: "열 추가" });
@@ -127,14 +129,14 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await expect(dialog).toHaveCount(0);
 
   await makeTable(page, "하도", "L", "하도");
-  await expect(switcher.locator("option:checked")).toHaveText("L · 하도 · 하도");
+  await expect(switcher.locator("option:checked")).toHaveText("L · 하도");
   await expect(grid(page).getByRole("rowheader", { name: /COAT1-/ })).toHaveCount(0);
   await page.getByLabel("단위").selectOption("g");
   await page.getByRole("button", { name: "행 추가" }).click();
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(grid(page).getByRole("rowheader", { name: "COAT1-L-001" })).toBeVisible();
 
-  await switcher.selectOption({ label: "U · 상도 · 상도" });
+  await switcher.selectOption({ label: "U · 상도" });
   await expect(grid(page).getByRole("rowheader", { name: /COAT1-U-\d+/ })).toHaveText(["COAT1-U-001", "COAT1-U-002"]);
 
   // 소유자가 아닌 Author: 읽기 전용 + 안내 + 표 복사
@@ -142,7 +144,7 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
 
   await loginAs(other, E2E_MEMBER);
   await openProject(other, "COAT1 · 코팅");
-  await other.getByLabel("배합표 선택").selectOption({ label: "U · 상도 · 상도" });
+  await other.getByLabel("배합표 선택").selectOption({ label: "U · 상도" });
   await expect(other.getByText(`이 배합표는 ${E2E_USER.display}만 작성할 수 있어요. 복사해서 쓰세요.`)).toBeVisible();
   await expect(grid(other).getByRole("button", { name: "COAT1-U-001 수정" })).toHaveCount(0);
   await expect(other.getByRole("button", { name: "행 추가" })).toHaveCount(0);
@@ -184,13 +186,13 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   await expect(page.getByText("(새 행)")).toHaveCount(0);
   await expect(save).toBeDisabled(); // 새 행이 없으면 저장은 꺼져 있다
 
-  // 저장은 구역 머리의 오른쪽 끝, 표보다 위
+  // 저장은 도구 줄의 오른쪽 끝, 표보다 위(AT-234)
   await page.getByRole("button", { name: "행 추가" }).click();
-  const head = (await page.getByRole("heading", { name: "배합 구성" }).boundingBox())!;
   const sb = (await save.boundingBox())!;
+  const sec = (await page.getByRole("region", { name: "배합 구성" }).boundingBox())!;
 
-  expect(sb.x).toBeGreaterThan(head.x + head.width);
-  expect(sb.y).toBeLessThan((await g.boundingBox())!.y);
+  expect(Math.abs(sb.x + sb.width - (sec.x + sec.width))).toBeLessThanOrEqual(1);
+  expect(sb.y + sb.height).toBeLessThanOrEqual((await g.boundingBox())!.y);
 
   // 값을 넣고 행을 떠나도 서버에 가지 않는다. 일련번호는 1, 2, (7로 고친 뒤) 8
   await expect(g.getByLabel("새 행 1 일련번호")).toHaveValue("1");

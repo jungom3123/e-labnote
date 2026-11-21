@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Hint } from "../nav/Hint";
 import { api, newRequestKey } from "../../api/client";
 import { Bars, Meter, Sparkline, type Level } from "./charts";
 import { useTab } from "../workspace/Workspace";
@@ -105,7 +106,7 @@ function CardMetrics({ c, samples }: { c: Card; samples: number[] }) {
     const isBackup = c.key === "backup";
     const value = isBackup ? m?.hours_since_valid : m?.days_since;
 
-    if (value == null) return c.status === "UNCHECKED" || m ? <p>{isBackup ? "성공한 백업 기록 없음" : "복구 시험 기록 없음"}</p> : null;
+    if (value == null) return null; // 기록이 없다는 말은 카드 문장이 한다
     const unit = isBackup ? "시간" : "일";
     const max = (isBackup ? m?.rpo_hours : m?.cycle_days) ?? (isBackup ? 24 : 90);
 
@@ -174,6 +175,9 @@ function CardMetrics({ c, samples }: { c: Card; samples: number[] }) {
 
   return null;
 }
+
+/** 카드마다 따로 쓰지 않고 맨 위에 한 번 보이는 점검 시각(가장 늦은 것). */
+const lastChecked = (cards: Card[]) => cards.reduce((a, c) => (c.checked_at > a ? c.checked_at : a), "");
 
 const isRunning = (b: Backups | null) => b?.last_job?.status === "QUEUED" || b?.last_job?.status === "RUNNING";
 
@@ -306,19 +310,17 @@ export function OperationsPage() {
 
   return (
     <main className="page">
-      <PageHead title="서버·백업 관리하기" coach="서버 상태와 백업을 관리해요." />
-      <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version}{dash.maintenance && " · 점검 중"}</p>
+      <PageHead title="서버·백업" coach="서버 상태와 백업을 관리해요."><a className="button" href="#/overview">전체 보기</a></PageHead>
+      <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version} · 점검 {seoulDateTime(lastChecked(dash.cards))}{dash.maintenance && " · 점검 중"}</p>
       <section className="panel" data-section="상태">
         <h2>상태</h2>
         <div className="status-grid">
         {dash.cards.map((c) => (
           <section key={c.key} aria-label={c.title} className="status-card">
-            <h3>{c.title}</h3>
+            <h3>{c.title} <Hint kind="info" text={HELP.get(c.key) ?? ""} /></h3>
             <span className={BADGE[c.status]}>{LABEL[c.status]}</span>
-            <p>{c.message}</p>
+            {c.status !== "OK" && <p>{c.message}</p>}
             <CardMetrics c={c} samples={dbSamples} />
-            <small className="help">{HELP.get(c.key)}</small>
-            <small>점검 {seoulDateTime(c.checked_at)}</small>
           </section>
         ))}
         </div>
@@ -330,7 +332,7 @@ export function OperationsPage() {
 
         return (
           <section aria-label="백업 실행" className="panel" data-section="백업 실행">
-            <h2>백업 실행</h2>
+            <h2>백업 실행 <Hint kind="help" text="외장 하드를 연결하고 저장 위치를 고른 뒤 ‘백업’을 누르세요. 끝나면 하드를 분리해 보관하세요." /></h2>
             {backups.sets.length > 0 && (
               <>
                 <h3>최근 백업 소요 시간</h3>
@@ -341,7 +343,6 @@ export function OperationsPage() {
                 />
               </>
             )}
-            <p>외장 하드를 연결하고 저장 위치를 고른 뒤 ‘백업’을 누르세요. 끝나면 하드를 분리해 보관하세요.</p>
             {backups.targets.length > 0 ? (
               <label>
                 저장 위치
@@ -371,7 +372,6 @@ export function OperationsPage() {
                   {b.missing_count > 0 && ` · 누락 ${b.missing_count}건`}{b.error_code && ` · ${b.error_code}`}
                 </li>
               ))}
-              {backups.sets.length === 0 && <li>백업 세트가 없어요.</li>}
             </ul>
             {askOff && (
               <ConfirmDialog title="점검 모드를 끌까요?" detail="백업이 진행 중일 수 있어요." confirmLabel="점검 모드 끄기"
@@ -382,7 +382,7 @@ export function OperationsPage() {
       })()}
       <section aria-label="작업 목록" className="panel" data-section="대기·실패 작업">
         <h2>대기·실패 작업</h2>
-        {jobs.length === 0 && <p>대기·실패 작업이 없어요.</p>}
+        {jobs.length === 0 && <p>없어요.</p>}
         <ul>
           {jobs.map((j) => (
             <li key={j.id}>
@@ -394,9 +394,6 @@ export function OperationsPage() {
           ))}
         </ul>
       </section>
-      <p>
-        백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행해요.
-      </p>
       {error && <p role="alert">{error}</p>}
     </main>
   );

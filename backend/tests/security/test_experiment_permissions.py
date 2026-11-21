@@ -36,6 +36,7 @@ def test_other_users_cannot_see_or_touch_a_draft(cast):
             lambda: ex().submit_experiment(a, cast.eid, 0, meta()),
             lambda: ex().put_slots(a, cast.eid, {"slots": [{"name": "x"}]}, 0, meta()),
             lambda: ex().link_formulations(a, cast.eid, {"slot_id": "s1", "text": "1"}, 0, meta()),
+            lambda: ex().select_formulations(a, cast.eid, {"formulation_ids": []}, 0, meta()),
             lambda: ex().load_from(a, cast.eid, cast.eid, 0, meta()),
             lambda: ex().discard_experiment(a, cast.eid, {"reason": "x"}, meta()),
             lambda: ex().begin_attachment_upload(a, cast.eid, {"filename": "a.png", "byte_size": 5}, meta()),
@@ -64,7 +65,8 @@ def test_submitted_experiment_is_readable_by_all_but_writable_by_creator_only(ca
         assert [e["id"] for e in ex().list_experiments(a, str(cast.world.project))] == [str(cast.eid)]
         for call in (lambda: ex().update_experiment(a, cast.eid, {"title": "x"}, 1, meta()),
                      lambda: ex().put_slots(a, cast.eid, {"slots": [{"name": "x"}]}, 1, meta()),
-                     lambda: ex().link_formulations(a, cast.eid, {"slot_id": "s1", "text": "1"}, 1, meta())):
+                     lambda: ex().link_formulations(a, cast.eid, {"slot_id": "s1", "text": "1"}, 1, meta()),
+                     lambda: ex().select_formulations(a, cast.eid, {"formulation_ids": []}, 1, meta())):
             with pytest.raises(PermissionDeniedError):
                 call()
     assert ex().update_experiment(w, cast.eid, {"title": "제출 뒤 수정"}, 1, meta()).version == 2

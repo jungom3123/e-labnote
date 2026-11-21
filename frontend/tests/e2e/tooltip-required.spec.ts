@@ -16,7 +16,7 @@ test("툴팁 아이콘은 설명(?)과 정보(i) 둘로 나뉘고 서로 그림�
   // 정보: 사용자·권한 화면 머리. 설명: 같은 화면의 이니셜
   await openScreen(page, "사용자·권한");
   const info = page.locator(".page-head").getByRole("button", { name: "정보" });
-  const initials = page.getByRole("region", { name: "계정 추가" }).getByRole("button", { name: "설명" });
+  const initials = page.getByRole("region", { name: "계정 추가" }).locator(".label-row").getByRole("button", { name: "설명" });
 
   await expect(info).toHaveAttribute("data-kind", "info");
   await expect(initials).toHaveAttribute("data-kind", "help");
@@ -77,4 +77,27 @@ test("필수 칸의 라벨 뒤에 빨간 *가 붙고 칸 이름에는 섞이지 
 
   await expect(card.getByLabel("제목", { exact: true })).toHaveAttribute("aria-required", "true");
   await expect(card.getByLabel("결과 요약")).toHaveAttribute("aria-required", "true");
+});
+
+// AT-232 (A-176, T48-g): 화면의 설명글은 제목·라벨 옆 툴팁 안에만 있다
+test("옮긴 설명글은 구역 제목·라벨 옆 툴팁 안에만 있다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const tip = (area: ReturnType<typeof page.locator>, kind: "help" | "info") => area.locator(`button.hint[data-kind="${kind}"]`).first().evaluate((b) => document.getElementById(b.getAttribute("aria-describedby")!)!.textContent);
+
+  await openScreen(page, "템플릿");
+  expect(await tip(page.locator('[data-step="보고서 템플릿"] h2'), "info")).toBe("새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요.");
+  expect(await tip(page.locator('[data-step="측정 항목"] h2'), "info")).toContain("실험 결과 표의 열 하나예요");
+  expect(await tip(page.locator('[data-step="측정 템플릿"] h2'), "info")).toContain("측정 항목을 순서대로 묶은 세트예요");
+
+  await openScreen(page, "실험·원료");
+  expect(await tip(page.locator(".page-head"), "info")).toBe("원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요.");
+  await expect(page.locator("main.page > p")).toHaveCount(0);
+
+  await openScreen(page, "서버·백업");
+  expect(await tip(page.locator('[data-section="백업 실행"] h2'), "help")).toContain("외장 하드를 연결하고");
+  expect(await tip(page.getByRole("region", { name: "용량" }).locator("h3"), "info")).toContain("디스크가 얼마나 찼는지");
+
+  await openScreen(page, "알림");
+  await page.getByRole("button", { name: "설정", exact: true }).click();
+  expect(await tip(page.getByRole("dialog", { name: "알림 설정" }).locator(".label-row").filter({ hasText: "읽은 알림 숨기기" }), "info")).toBe("숨긴 알림도 기록은 지우지 않아요. 이메일·메신저로는 보내지 않아요.");
 });

@@ -69,6 +69,13 @@ describe("색 토큰", () => {
   });
 });
 
+describe("표 토큰", () => {
+  it("행 높이·표 상자 높이 한도가 :root에 있다(A-178, O-98)", () => {
+    expect(decls.get("--row-h")).toBe("44px");
+    expect(decls.get("--table-max-h")).toBe("70dvh");
+  });
+});
+
 describe("플랫 규칙", () => {
   const T37 = /\/\* T37-COLORS:BEGIN \*\/[\s\S]*?\/\* T37-COLORS:END \*\//;
   const plain = css.replace(T37, "").replace(/\/\*[\s\S]*?\*\//g, "");
