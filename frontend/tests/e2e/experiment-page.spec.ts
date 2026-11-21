@@ -1,4 +1,4 @@
-import { expect, Page, test } from "@playwright/test";
+import { expect, type Locator, Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 
@@ -68,7 +68,7 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
   await expect(page.getByRole("status", { name: "배합 넣기 결과" })).toHaveText("5개를 넣었어요.");
   await expect(page.getByLabel("칸 1 이름")).toHaveValue("상도");
   await expect(page.getByLabel("칸 2 이름")).toHaveValue("하도");
-  await expect(page.getByRole("rowheader", { name: /^No\.3(\s|$)/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "시험 행" }).getByRole("rowheader", { name: /^No\.3(\s|$)/ })).toBeVisible();
   await expect(runRow(page, 1)).toContainText("XPG1-U-001");
   await expect(runRow(page, 1)).toContainText("XPG1-L-001");
   await expect(runRow(page, 2)).toContainText("XPG1-L-002");
@@ -87,7 +87,7 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
 
   await page.reload();
   await expect(page.getByRole("region", { name: "첨부" })).toContainText("도막.png");
-  await expect(page.getByRole("rowheader", { name: /^No\.3(\s|$)/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "시험 행" }).getByRole("rowheader", { name: /^No\.3(\s|$)/ })).toBeVisible();
 
   // 같은 날 두 번째 실험: 이전 실험에서 불러오기
   await page.evaluate(() => { location.hash = "#/catalog"; });
@@ -102,7 +102,7 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
   await expect(page.getByLabel("목적")).toHaveValue("도막 접착력 확인");
   await expect(page.getByLabel("칸 1 이름")).toHaveValue("상도");
   await expect(page.getByLabel("칸 2 이름")).toHaveValue("하도");
-  await expect(page.getByText("행이 없어요")).toBeVisible();
+  await expect(page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요")).toBeVisible();
 });
 
 // T30 / AT-110: 초안은 작성자만, 제출 뒤 전원 열람(작성자만 수정), 키보드만으로 집어 놓기, 초안 폐기
@@ -149,7 +149,7 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await page.keyboard.press("Tab"); // 저장
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status", { name: "배합 넣기 결과" })).toHaveText("2개를 넣었어요.");
-  await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "시험 행" }).getByRole("rowheader", { name: /^No\.2(\s|$)/ })).toBeVisible();
   await expect(runRow(page, 1)).toContainText("XPG2-U-001");
 
   // 초안 폐기: 목록에서 사라진다
@@ -242,4 +242,67 @@ test("배합 선택 창은 값 없는 배합을 막고 입력 오류를 창 안�
   await expect(dlg).toHaveCount(0);
   await expect(page.getByRole("rowheader", { name: /^No\.1(\s|$)/ })).toHaveCount(0);
   expect(puts).toHaveLength(2);
+});
+
+const tipOf = (btn: Locator) => btn.evaluate((b) => document.getElementById(b.getAttribute("aria-describedby")!)?.textContent ?? "");
+
+// T48-f / AT-209: 실험 화면 설명글은 툴팁으로, 표는 빈 행으로 알리고 결과 데이터 구역 머리에 템플릿 선택칸과 열 추가가 놓인다
+test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표는 표 안 한 행으로 알린다", async ({ page, browser }) => {
+  await loginAs(page, E2E_USER);
+  const pid = (await createProject(page, { code: "XPG9", name: "설명글 시험" })).json.data.id;
+  await makeTable(page, pid, "상도", "U", 2);
+  const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-05-03", title: "설명글" })).json.data;
+
+  await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
+  const main = page.locator("main.page");
+  const sec = (name: string) => page.getByRole("region", { name, exact: true });
+
+  await expect(main.locator("section.panel h2")).toHaveText(["배합", "결과 데이터", "첨부"]);
+
+  for (const n of ["배합", "결과 데이터", "첨부"]) await expect(sec(n).getByRole("button", { name: "설명" })).toHaveCount(1);
+
+  expect(await tipOf(sec("배합").getByRole("button", { name: "설명" }))).toBe(
+    "‘배합 선택’에서 배합표를 고르고 넣을 배합을 체크하세요. 배합을 넣으면 행(No.)이 생겨요. 체크를 풀면 그 배합이 빠져요.\n배합표 화면과 좌우로 나눠 놓고 번호 칸을 끌어다 놓아도 돼요.");
+  expect(await tipOf(sec("결과 데이터").getByRole("button", { name: "설명" }))).toBe("배합을 넣으면 행(No.)이 생겨요. 측정 템플릿을 고르거나 ‘열 추가’로 열을 만든 뒤 값을 넣으세요.");
+  expect(await tipOf(sec("첨부").getByRole("button", { name: "설명" }))).toBe("파일을 고르거나 이 구역으로 끌어다 놓으세요.");
+  expect(await tipOf(sec("첨부").getByRole("button", { name: "정보" }))).toBe("PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하");
+  await expect(sec("첨부").locator("label", { hasText: /^파일 올리기$/ })).toHaveCount(1);
+
+  // 빈 표: 표 밖 문단 없이 표 안의 한 행
+  await expect(sec("배합").getByRole("table", { name: "시험 행" }).getByRole("cell", { name: "행이 없어요.", exact: true })).toBeVisible();
+  await expect(sec("결과 데이터").getByRole("table", { name: "결과 표" }).getByRole("cell", { name: "행이 없어요.", exact: true })).toBeVisible();
+
+  // 결과 데이터 구역 머리: h2와 같은 줄에 측정 템플릿 선택칸과 열 추가
+  const h2 = (await sec("결과 데이터").locator("h2").boundingBox())!;
+  const sel = (await sec("결과 데이터").getByLabel("측정 템플릿").boundingBox())!;
+  const add = (await sec("결과 데이터").getByRole("button", { name: "열 추가" }).boundingBox())!;
+
+  expect(Math.abs(sel.y + sel.height / 2 - (h2.y + h2.height / 2))).toBeLessThan(h2.height);
+  expect(sel.x).toBeGreaterThan(h2.x + h2.width);
+  expect(add.x).toBeGreaterThan(sel.x);
+
+  // 행은 있고 열이 없으면 결과 표에 `열이 없어요.`
+  const cur = (await apiCall(page, "GET", `/experiments/${exp.id}`)).json.data;
+
+  expect((await apiCall(page, "POST", `/experiments/${exp.id}/formulation-links`, { expected_row_version: cur.row_version, slot_id: cur.slots[0].id, text: "XPG9-U-001" })).status).toBe(200);
+  await page.reload();
+  await expect(sec("결과 데이터").getByRole("cell", { name: "열이 없어요.", exact: true })).toBeVisible();
+  await expect(sec("배합").getByRole("button", { name: "No.1 삭제" })).toBeVisible();
+  await expect(main.locator("p", { hasText: /^행이 없어요\.|^열이 없어요\./ })).toHaveCount(0);
+
+  for (const t of ["배합번호를 넣으면", "측정 템플릿을 고르거나", "끌어다 놓아도 돼요", "제출하면 모두에게 공개돼요"]) {
+    expect(await main.evaluate((m, s) => [...m.querySelectorAll("*")].filter((e) => e.childElementCount === 0 && !e.closest('[role="tooltip"]') && e.textContent?.includes(s)).length, t), t).toBe(0);
+  }
+
+  // 읽기만 하는 사람: 제출 뒤 다른 사용자는 설명 버튼 0개
+  await page.getByRole("button", { name: "제출", exact: true }).click();
+  await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
+  await expect(page.getByText(/제출됨$/)).toBeVisible();
+
+  const other = await (await browser.newContext()).newPage();
+
+  await loginAs(other, E2E_MEMBER);
+  await other.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
+  await expect(other.getByRole("region", { name: "결과 데이터" })).toBeVisible();
+  await expect(other.locator("main.page").getByRole("button", { name: "설명" })).toHaveCount(0);
 });

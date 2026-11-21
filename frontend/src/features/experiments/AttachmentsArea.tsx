@@ -2,6 +2,7 @@ import { ChangeEvent, DragEvent, useEffect, useState } from "react";
 import { newRequestKey } from "../../api/client";
 import { addAttachment, Attachment, Experiment, getExperiment, removeAttachment, uploadAttachment } from "./api";
 import { showError } from "../feedback/feedback";
+import { Hint } from "../nav/Hint";
 
 const SCAN = new Map(Object.entries({ PENDING: "검사 대기", CLEAN: "검사 통과", QUARANTINED: "격리됨", FAILED: "검사 실패" }));
 
@@ -52,16 +53,16 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
   return (
     <section aria-label="첨부" className="panel" data-step="첨부" onDragOver={(e: DragEvent) => { if (writable) e.preventDefault(); }}
       onDrop={(e: DragEvent) => { if (!writable) return; e.preventDefault(); upload(e.dataTransfer.files); }}>
-      <h2>첨부</h2>
+      <div className="panel-head">
+        <h2>첨부</h2>
+        {writable && <Hint text="파일을 고르거나 이 구역으로 끌어다 놓으세요." />}
+      </div>
       {writable && (
-        <>
-          <label>
-            파일 올리기 (PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하)
-            <input type="file" disabled={busy} accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg"
-              onChange={(e: ChangeEvent<HTMLInputElement>) => { upload(e.target.files); e.target.value = ""; }} />
-          </label>
-          <small className="caption">여기로 파일을 끌어다 놓아도 돼요.{exp.status === "DRAFT" && " 제출하면 모두에게 공개돼요."}</small>
-        </>
+        <div className="field">
+          <span className="label-row"><label htmlFor="attach-file">파일 올리기</label><Hint kind="info" id="hint-attach-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></span>
+          <input id="attach-file" type="file" disabled={busy} aria-describedby="hint-attach-file" accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => { upload(e.target.files); e.target.value = ""; }} />
+        </div>
       )}
       <ul>
         {exp.attachments.map((a) => (

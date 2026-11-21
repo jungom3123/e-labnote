@@ -337,13 +337,14 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       <section aria-label="배합" className="panel" ref={formRef} data-step="배합">
         <div className="panel-head">
           <h2>배합</h2>
+          {writable && <Hint text={"‘배합 선택’에서 배합표를 고르고 넣을 배합을 체크하세요. 배합을 넣으면 행(No.)이 생겨요. 체크를 풀면 그 배합이 빠져요.\n배합표 화면과 좌우로 나눠 놓고 번호 칸을 끌어다 놓아도 돼요."} />}
           {writable && <button type="button" disabled={working} onClick={() => setSelecting(true)}>배합 선택</button>}
         </div>
         <p role="status" aria-label="빈 칸 경고">
           {exp.warnings.length > 0 && `배합이 빈 칸이 ${exp.warnings.length}개 있어요. 결과 입력 전에 채우세요.`}
         </p>
         <div className="scroll-x" {...(writable ? { "data-formulation-drop": "" } : {})}>
-        <table aria-label="시험 행">
+        <table className="data" aria-label="시험 행">
           <thead>
             <tr>
               <th scope="col">No.</th>
@@ -365,13 +366,13 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                   )}
                 </th>
               ))}
-              <th scope="col">관리</th>
+              <th scope="col" className="row-act"><span className="sr-only">동작</span></th>
             </tr>
           </thead>
           <tbody>
             {exp.runs.map((r) => (
               <tr key={r.id}>
-                <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no} <small>{r.label}</small></th>
+                <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no}</th>
                 {exp.slots.map((s) => {
                   const f = r.formulations[s.id];
 
@@ -381,20 +382,20 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                     </td>
                   );
                 })}
-                <td>
+                <td className="row-act">
                   {writable && (
-                    <button type="button" disabled={working} aria-label={`No.${r.run_no} 삭제`}
+                    <IconButton label={`No.${r.run_no} 삭제`} icon={<LauncherIcon id="trash" />} disabled={working}
                       onClick={() => {
                         const cells = Object.keys(exp.result_table.cells[r.id] ?? {}).length;
 
                         if (cells > 0) setDelRun({ id: r.id, no: r.run_no, cells });
                         else removeRun(r.id);
-                      }}>행 삭제</button>
+                      }} />
                   )}
                 </td>
               </tr>
             ))}
-            {exp.runs.length === 0 && <tr><td colSpan={exp.slots.length + 2}>행이 없어요. 배합번호를 넣으면 행(No.)이 생겨요.</td></tr>}
+            {exp.runs.length === 0 && <tr><td className="empty" colSpan={exp.slots.length + 2}>행이 없어요.</td></tr>}
           </tbody>
         </table>
         </div>

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LauncherId } from "./registry";
 
 // 24x24 선 그림. 색은 currentColor, 장식이므로 스크린리더에서 숨긴다.
-const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import" | "open", ReactNode> = {
+const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import" | "open" | "trash", ReactNode> = {
   daily: <><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" /><path d="M13 3l4 4v1" /><path d="M12 21l1-4 6-6 3 3-6 6z" /></>,
   search: <><circle cx="11" cy="11" r="6" /><path d="M16 16l4 4" /></>,
   templates: <><rect x="8" y="3" width="12" height="15" rx="2" /><rect x="4" y="7" width="12" height="14" rx="2" strokeDasharray="2 2" /></>,
@@ -31,10 +31,11 @@ const DRAWINGS: Record<LauncherId | "home" | "grid" | "lock" | "download" | "che
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" stroke="none" opacity=".35" /><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></>,
   import: <><path d="M12 4v10" /><path d="M7.5 10L12 14.5 16.5 10" /><rect x="4" y="17" width="16" height="3" rx="1" fill="currentColor" stroke="none" opacity=".35" /><path d="M4 17h16v3H4z" /></>,
   open: <><rect x="5" y="6" width="13" height="13" rx="2" fill="currentColor" stroke="none" opacity=".35" /><path d="M11 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-4" /><path d="M14 4h6v6" /><path d="M20 4l-9 9" /></>, // 바로가기: 오른쪽 위가 열린 사각형 + 나가는 화살표
+  trash: <><path d="M6 8h12l-1 12a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z" fill="currentColor" stroke="none" opacity=".35" /><path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6 8l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12" /><path d="M10 11v6M14 11v6" /></>,
   grid: <><rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" /><rect x="4" y="14" width="6" height="6" rx="1.5" /><rect x="14" y="14" width="6" height="6" rx="1.5" /></>,
 };
 
-export function LauncherIcon({ id }: { id: LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import" | "open" }) {
+export function LauncherIcon({ id }: { id: LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import" | "open" | "trash" }) {
   return (
     <svg className="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {DRAWINGS[id]}

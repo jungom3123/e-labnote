@@ -188,8 +188,8 @@ test("행이 없는 배합 표의 빈 행에도 배합을 끌어다 놓는다", 
   await go(page, `#/experiments/${eid}`);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
-  await expect(page.getByText("행이 없어요")).toBeVisible();
-  await drag(page, rowOf(page, "DRP4-U-001"), page.getByText("행이 없어요"));
+  await expect(page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요")).toBeVisible();
+  await drag(page, rowOf(page, "DRP4-U-001"), page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요"));
   await expect(result(page)).toHaveText("1개를 넣었어요.");
   await expect(cell(page, 1, 0)).toContainText("DRP4-U-001");
 });

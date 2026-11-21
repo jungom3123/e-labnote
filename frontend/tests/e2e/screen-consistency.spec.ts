@@ -77,6 +77,32 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: "실험(행·열 있음)", batch: "B", gap16: false, // T48-f: 행·결과 열이 있는 표의 구역 간격
+    go: async (page) => {
+      const pid = (await createProject(page, { code: "SC3", name: "배치 행" })).json.data.id;
+      const t = (await apiCall(page, "POST", `/projects/${pid}/formulation-tables`, { name: "상도", role: "상도", code: "U" })).json.data.id;
+      const col = (await apiCall(page, "POST", `/formulation-tables/${t}/columns`, { name: "수지", kind: "NUMBER" })).json.data.id;
+
+      await apiCall(page, "PUT", `/formulation-tables/${t}/unit`, { unit: "g" });
+      await apiCall(page, "POST", `/formulation-tables/${t}/rows`, { cells: { [col]: "10" }, remark: "" });
+      await apiCall(page, "POST", `/formulation-tables/${t}/rows`, { cells: { [col]: "11" }, remark: "" });
+
+      const item = (await apiCall(page, "POST", "/measurement-items", { name: "SC점도", unit: "cP", kind: "NUMBER", grade_options: [] })).json.data.id;
+      const tpl = (await apiCall(page, "POST", "/measurement-templates", { name: "SC 템플릿" })).json.data.id;
+
+      await apiCall(page, "POST", `/measurement-templates/${tpl}/versions`, { item_ids: [item] });
+
+      const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-02", title: "배치 행 실험" })).json.data;
+      const cur = (await apiCall(page, "GET", `/experiments/${exp.id}`)).json.data;
+      const link = await apiCall(page, "POST", `/experiments/${exp.id}/formulation-links`, { expected_row_version: cur.row_version, slot_id: cur.slots[0].id, text: "SC3-U-001~002" });
+
+      expect(link.status).toBe(200);
+      await page.goto(`/#/experiments/${exp.id}`);
+      await page.getByRole("region", { name: "결과 데이터" }).getByLabel("측정 템플릿").selectOption({ label: "SC 템플릿" });
+    },
+    ready: async (page) => { await expect(page.getByRole("table", { name: "결과 표" })).toBeVisible(); },
+  },
+  {
     name: "배합표", batch: "B", gap16: true,
     go: async (page) => {
       const pid = (await createProject(page, { code: "SC2", name: "배치 배합" })).json.data.id;
