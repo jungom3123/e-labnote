@@ -104,7 +104,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   const writable = !!exp && canWrite && exp.owner.id === userId;
 
-  useEffect(() => { if (exp) tab?.setTitle(exp.code); }, [exp?.code]);
+  useEffect(() => { if (exp) tab?.setTitle(exp.status === "DRAFT" ? "실험 작성" : "실험"); }, [exp?.status]);
 
   // 배합표 행 끌어다 놓기(T34): 집어 놓기와 같은 place()를 부른다
   useEffect(() => {
@@ -306,7 +306,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
           </>
         )}
       </PageHead>
-      <p>{exp.project_code} · 실험일 {exp.work_date ?? "—"} · {exp.owner.display_name} · {draft ? "초안 · 나만 볼 수 있어요" : "제출됨 · 모두 볼 수 있어요"}</p>
+      <p>실험일 {exp.work_date ?? "—"} · {exp.owner.display_name}{!draft && " · 제출됨"}</p>
       {err && (
         <p role="alert">{err} {conflict && <button type="button" onClick={() => load(true)}>다시 불러오기</button>}</p>
       )}

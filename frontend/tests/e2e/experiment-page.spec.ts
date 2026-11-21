@@ -33,7 +33,8 @@ test("실험을 만들고 배합 칸·번호 입력·첨부를 쓰고 이전 실
 
   await expect(page).toHaveURL(/#\/experiments\//);
   await expect(page.getByRole("heading", { name: "[XPG1-T260401]" })).toBeVisible();
-  await expect(page.getByText("초안 · 나만 볼 수 있어요")).toBeVisible();
+  await expect(page.getByText("실험일 2026-04-01 · 시험연구원", { exact: true })).toBeVisible(); // T48-c: 프로젝트 코드·공개 범위 글 없음
+  await expect(page.getByRole("tablist", { name: "열린 화면" }).getByRole("tab", { name: "실험 작성", exact: true })).toHaveAttribute("aria-selected", "true"); // T48-b
 
   await page.getByLabel("목적").fill("도막 접착력 확인");
   await page.keyboard.press("Tab");
@@ -106,10 +107,11 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
+  await expect(page.getByText("실험일 2026-05-02 · 시험연구원 · 제출됨", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "열린 화면" }).getByRole("tab", { name: "실험", exact: true })).toHaveAttribute("aria-selected", "true"); // 제출하면 탭 이름이 바뀐다
 
   await other.reload();
-  await expect(other.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
+  await expect(other.getByText(/ · 제출됨$/)).toBeVisible();
   await expect(other.getByLabel("목적")).toHaveAttribute("readonly", "");
   await expect(other.getByRole("button", { name: "넣기" })).toHaveCount(0);
   await expect(other.getByRole("button", { name: /^제출/ })).toHaveCount(0);

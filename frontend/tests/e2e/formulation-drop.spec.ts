@@ -183,14 +183,14 @@ test("작성자가 아니면 배합 칸에 놓을 자리가 없다", async ({ pa
   await expect(page.locator("th[data-formulation-drop]")).toHaveCount(2);
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
+  await expect(page.getByText(/ · 제출됨$/)).toBeVisible();
 
   const ctx = await browser.newContext();
   const m = await ctx.newPage();
 
   await loginAs(m, E2E_MEMBER);
   await go(m, `#/experiments/${eid}`);
-  await expect(m.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
+  await expect(m.getByText(/ · 제출됨$/)).toBeVisible();
   await expect(m.locator("[data-formulation-drop]")).toHaveCount(0);
   await ctx.close();
 });

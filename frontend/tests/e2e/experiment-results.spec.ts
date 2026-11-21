@@ -116,7 +116,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   // 제출 뒤 다른 사용자: 글자로만 보이고 입력 없음
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
+  await expect(page.getByText(/ · 제출됨$/)).toBeVisible();
 
   const other = await (await browser.newContext()).newPage();
 
