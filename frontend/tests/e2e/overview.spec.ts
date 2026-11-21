@@ -11,7 +11,7 @@ async function makeTable(page: Page, projectId: string, name: string, code: stri
   for (let i = 0; i < n; i++) expect((await apiCall(page, "POST", `/formulation-tables/${t}/rows`, { cells: { [col]: String(10 + i) }, remark: "" })).status).toBe(201);
 }
 
-// AT-217: 전체 보기 — 구역 셋의 트리, 20건씩 더보기, 키보드, 열기, 남의 초안
+// AT-238: 전체 보기 — 구역 셋의 트리, 20건씩 더보기, 키보드, 열기, 남의 초안
 test("전체 보기는 프로젝트·작성자·원료를 트리로 보이고 항목을 눌러 그 화면을 연다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "OVW1", name: "전체 시험" })).json.data.id;

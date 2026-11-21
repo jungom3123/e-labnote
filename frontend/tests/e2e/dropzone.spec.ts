@@ -17,7 +17,7 @@ async function drag(zone: Locator, files: Pick[], events: string[]) {
   for (const type of events) await zone.dispatchEvent(type, { dataTransfer: dt });
 }
 
-// AT-218: 파일 놓는 자리 — 실험 화면의 첨부
+// AT-239: 파일 놓는 자리 — 실험 화면의 첨부
 test("첨부의 파일 놓는 자리는 놓기·찾아보기·여러 파일·실패 안내를 받는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "DZP1", name: "놓는 자리 시험" })).json.data.id;
@@ -83,7 +83,7 @@ test("첨부의 파일 놓는 자리는 놓기·찾아보기·여러 파일·실
   await expect(sec).toContainText("넷.txt");
 });
 
-// AT-218: 실험·원료 화면의 원본 파일
+// AT-239: 실험·원료 화면의 원본 파일
 test("원본 파일의 파일 놓는 자리에 놓으면 올라간다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "실험·원료");

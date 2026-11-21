@@ -63,7 +63,7 @@ const cell = (page: Page, runNo: number, slot: number) =>
 
 const result = (page: Page) => page.getByRole("status", { name: "배합 넣기 결과" });
 
-// AT-136·AT-208: 배합표 행을 실험의 배합 표 어디에나 끌어다 놓기(T34, A-50, T48-e)
+// AT-136·AT-229: 배합표 행을 실험의 배합 표 어디에나 끌어다 놓기(T34, A-50, T48-e)
 test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌어다 놓는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "DRP1", name: "끌기 시험" })).json.data.id;

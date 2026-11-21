@@ -77,7 +77,7 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await expect(page.locator("#table-unit-msg")).toHaveText("");
   await expect(page.getByRole("button", { name: "행 추가" })).toBeEnabled();
 
-  // 열 추가는 표 위 도구 줄의 버튼 → 창(AT-213). 표 머리에는 없다
+  // 열 추가는 표 위 도구 줄의 버튼 → 창(AT-234). 표 머리에는 없다
   await expect(grid(page).getByRole("button", { name: "열 추가" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "열 추가", exact: true }).click();
@@ -186,7 +186,7 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   await expect(page.getByText("(새 행)")).toHaveCount(0);
   await expect(save).toBeDisabled(); // 새 행이 없으면 저장은 꺼져 있다
 
-  // 저장은 도구 줄의 오른쪽 끝, 표보다 위(AT-213)
+  // 저장은 도구 줄의 오른쪽 끝, 표보다 위(AT-234)
   await page.getByRole("button", { name: "행 추가" }).click();
   const sb = (await save.boundingBox())!;
   const sec = (await page.getByRole("region", { name: "배합 구성" }).boundingBox())!;

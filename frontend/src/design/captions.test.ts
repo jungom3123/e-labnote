@@ -2,14 +2,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// AT-210 (A-157, D-78): 설명글은 Hint(?·i)나 안내 자리(.field-msg)에 둔다.
+// AT-231 (A-176, D-79): 설명글은 Hint(?·i)나 안내 자리(.field-msg)에 둔다.
 // <small>·.caption·.help 요소는 자료 값이나 상태 표시일 때만 허용 목록에 이유와 함께 둘 수 있다.
 const ROOT = join(__dirname, "..");
 
 // [파일 경로(src 기준), 그 줄에 들어 있는 글자 조각, 이유] — 줄 번호는 쓰지 않는다
 const ALLOWED: [string, string, string][] = [
   ["features/experiments/ResultTable.tsx", "집계 제외", "값마다 달라지는 상태"],
-  ["features/auth/ResetLinkBox.tsx", "한 번만 표시돼요", "O-95 임시 기준: 지금 한 번만 보이는 값에 붙은 경고"],
+  ["features/auth/ResetLinkBox.tsx", "한 번만 표시돼요", "O-99 임시 기준: 지금 한 번만 보이는 값에 붙은 경고"],
   ["features/workspace/TabBar.tsx", "SIDE[pane]", "탭이 어느 칸에 보이는지(상태)"],
   ["features/operations/OperationsPage.tsx", "검사 엔진", "자료 값"],
   ["features/operations/OperationsPage.tsx", "m.last_duration_seconds", "자료 값"],

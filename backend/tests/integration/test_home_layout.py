@@ -120,7 +120,7 @@ def test_http_round_trip(api, make_user):
     assert got["Cache-Control"] == "private, no-store"
 
 
-def test_overview_is_appended_to_old_saved_layout(make_user):  # AT-216 ⑫
+def test_overview_is_appended_to_old_saved_layout(make_user):  # AT-237 ⑫
     from apps.accounts.home_layout import LAUNCHER_IDS
     from apps.accounts.models import HomeLayout
 

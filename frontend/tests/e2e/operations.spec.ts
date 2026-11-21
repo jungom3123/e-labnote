@@ -6,7 +6,7 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await loginAs(page, E2E_USER);
   await openScreen(page, "서버·백업");
   await expect(page.getByRole("heading", { name: "서버·백업", exact: true })).toBeVisible();
-  // AT-217: 화면 머리의 전체 보기 링크(버튼 모양)
+  // AT-238: 화면 머리의 전체 보기 링크(버튼 모양)
   const link = page.locator("header.page-head").getByRole("link", { name: "전체 보기" });
 
   await expect(link).toHaveAttribute("href", "#/overview");
@@ -34,7 +34,7 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await expect(page.locator("main hr")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "백업 실행" })).toHaveClass(/panel/);
 
-  // AT-215(A-161, T48-l): 파일 위치 문장은 툴팁 안까지 어디에도 없다
+  // AT-236(A-180, T48-l): 파일 위치 문장은 툴팁 안까지 어디에도 없다
   const main = page.locator("main");
 
   for (const path of ["ops/backup/backup.sh", "ops/restore/test_restore.sh", "ops/runbooks/backup-restore.md"]) await expect(main).not.toContainText(path);

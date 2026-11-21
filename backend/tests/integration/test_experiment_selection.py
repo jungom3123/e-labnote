@@ -1,4 +1,4 @@
-"""T48-d — FR-030, FR-029 / AT-205·AT-206: 칸과 배합표의 연결, 배합 선택 반영 명령(PUT /experiments/{id}/formulations)."""
+"""T48-d — FR-030, FR-029 / AT-226·AT-227: 칸과 배합표의 연결, 배합 선택 반영 명령(PUT /experiments/{id}/formulations)."""
 import pytest
 
 from tests.conftest import actor_for, meta

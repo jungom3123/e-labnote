@@ -115,7 +115,7 @@ test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아
 
   for (const area of [add, card]) await expect(area.getByText(help)).toBeHidden();
 
-  // AT-211(A-158): 계정 추가 제목 옆 ? 툴팁이 계정 만드는 방법을 알려 준다
+  // AT-232(A-177): 계정 추가 제목 옆 ? 툴팁이 계정 만드는 방법을 알려 준다
   const title = add.locator("h2").getByRole("button", { name: "설명" });
 
   await expect(title).toHaveAttribute("data-kind", "help");

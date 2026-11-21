@@ -79,7 +79,7 @@ test("필수 칸의 라벨 뒤에 빨간 *가 붙고 칸 이름에는 섞이지 
   await expect(card.getByLabel("결과 요약")).toHaveAttribute("aria-required", "true");
 });
 
-// AT-211 (A-157, T48-g): 화면의 설명글은 제목·라벨 옆 툴팁 안에만 있다
+// AT-232 (A-176, T48-g): 화면의 설명글은 제목·라벨 옆 툴팁 안에만 있다
 test("옮긴 설명글은 구역 제목·라벨 옆 툴팁 안에만 있다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const tip = (area: ReturnType<typeof page.locator>, kind: "help" | "info") => area.locator(`button.hint[data-kind="${kind}"]`).first().evaluate((b) => document.getElementById(b.getAttribute("aria-describedby")!)!.textContent);

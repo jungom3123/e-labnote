@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
 import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 
-// T48-i / AT-212·AT-213: 자료 표 규칙(A-159)과 배합표 화면의 도구 줄. 값은 모두 계산된 스타일로 잰다.
+// T48-i / AT-233·AT-234: 자료 표 규칙(A-178)과 배합표 화면의 도구 줄. 값은 모두 계산된 스타일로 잰다.
 
 const LINE = "rgb(227, 231, 234)"; // --c-line
 

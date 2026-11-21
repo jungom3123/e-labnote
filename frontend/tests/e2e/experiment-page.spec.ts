@@ -18,7 +18,7 @@ async function makeTable(page: Page, projectId: string, name: string, code: stri
 
 const runRow = (page: Page, n: number) => page.getByRole("table", { name: "시험 행" }).locator("tr", { has: page.getByRole("rowheader", { name: new RegExp(`^No\\.${n}(\\s|$)`) }) });
 
-// T30·T48-e / AT-109·AT-207: 실험 만들기 → 필드 → 배합 선택 창 → 첨부 → 불러오기
+// T30·T48-e / AT-109·AT-228: 실험 만들기 → 필드 → 배합 선택 창 → 첨부 → 불러오기
 test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에서 불러온다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "XPG1", name: "실험 시험" })).json.data.id;
@@ -43,7 +43,7 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
   await page.keyboard.press("Tab");
   await expect(page.getByRole("status", { name: "저장 상태" })).toHaveText("저장됨");
 
-  // 배합 선택 창(AT-207): 상도 셋 체크 → 배합표를 하도로 바꿔 둘 체크(상도 체크가 남는다) → 저장
+  // 배합 선택 창(AT-228): 상도 셋 체크 → 배합표를 하도로 바꿔 둘 체크(상도 체크가 남는다) → 저장
   const puts: { formulation_ids: string[]; expected_row_version: number }[] = [];
 
   page.on("request", (r) => { if (r.method() === "PUT" && r.url().endsWith("/formulations")) puts.push(r.postDataJSON()); });
@@ -174,7 +174,7 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await expect(page.getByRole("table", { name: "실험 목록" })).toContainText(exp.code);
 });
 
-// AT-207: 값 없는 배합·422·결과 값이 든 행 지우기 확인
+// AT-228: 값 없는 배합·422·결과 값이 든 행 지우기 확인
 test("배합 선택 창은 값 없는 배합을 막고 입력 오류를 창 안에 알리며 결과 값이 든 행은 확인 뒤 지운다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "XPG3", name: "선택 창 시험" })).json.data.id;
@@ -251,7 +251,7 @@ test("배합 선택 창은 값 없는 배합을 막고 입력 오류를 창 안�
 
 const tipOf = (btn: Locator) => btn.evaluate((b) => document.getElementById(b.getAttribute("aria-describedby")!)?.textContent ?? "");
 
-// T48-f / AT-209: 실험 화면 설명글은 툴팁으로, 표는 빈 행으로 알리고 결과 데이터 구역 머리에 템플릿 선택칸과 열 추가가 놓인다
+// T48-f / AT-230: 실험 화면 설명글은 툴팁으로, 표는 빈 행으로 알리고 결과 데이터 구역 머리에 템플릿 선택칸과 열 추가가 놓인다
 test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표는 표 안 한 행으로 알린다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "XPG9", name: "설명글 시험" })).json.data.id;

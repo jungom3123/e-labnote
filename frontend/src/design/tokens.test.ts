@@ -70,7 +70,7 @@ describe("색 토큰", () => {
 });
 
 describe("표 토큰", () => {
-  it("행 높이·표 상자 높이 한도가 :root에 있다(A-159, O-94)", () => {
+  it("행 높이·표 상자 높이 한도가 :root에 있다(A-178, O-98)", () => {
     expect(decls.get("--row-h")).toBe("44px");
     expect(decls.get("--table-max-h")).toBe("70dvh");
   });

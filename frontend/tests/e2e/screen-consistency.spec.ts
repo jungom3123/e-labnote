@@ -219,7 +219,7 @@ async function measure(page: Page): Promise<Metrics> {
 
     const bottom = (e: Element) => e.getBoundingClientRect().bottom;
 
-    // T48-g(A-157, D-78): 입력칸 안·바로 아래의 설명글은 안내 자리·오류·상태·경고 띠만 허용한다
+    // T48-g(A-176, D-79): 입력칸 안·바로 아래의 설명글은 안내 자리·오류·상태·경고 띠만 허용한다
     const ALLOWED = '.field-msg, .field-error, [role="status"], [role="alert"], [aria-live], .notice, [role="tooltip"], .label-row, .check-text, .sr-only, [data-keep-caption]';
 
     const fieldCaptions = [...main.querySelectorAll("small, p, span.caption, .caption, .help")].flatMap((e) => {

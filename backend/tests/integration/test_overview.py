@@ -1,4 +1,4 @@
-"""T48-m — AT-216: GET /overview (전체 보기 트리). 가시성 규칙은 기존 목록 서비스를 그대로 쓴다."""
+"""T48-m — AT-237: GET /overview (전체 보기 트리). 가시성 규칙은 기존 목록 서비스를 그대로 쓴다."""
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -34,7 +34,7 @@ def test_requires_login_and_any_user_gets_data(api, world, make_user):  # noqa: 
     c.login("nobody")
     res = c.get("/api/v1/overview")
     assert res.status_code == 200
-    assert set(res.json()["data"]) == {"projects", "authors", "materials"}  # truncated 없음(O-98)
+    assert set(res.json()["data"]) == {"projects", "authors", "materials"}  # truncated 없음(O-102)
 
 
 def test_experiments_hide_other_drafts_and_void(world, make_user):  # noqa: F811

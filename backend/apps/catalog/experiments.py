@@ -186,7 +186,7 @@ def _load_into(target: Experiment, src: Experiment) -> tuple:
     slots_kept, columns_kept = target.executions.exists(), has_table_samples(target)
     if not slots_kept:
         target.slots = [dict(s) for s in src.slots]
-        if target.project_id != src.project_id:  # 다른 프로젝트의 배합표를 가리키지 않게 이름만 복사한다(D-73)
+        if target.project_id != src.project_id:  # 다른 프로젝트의 배합표를 가리키지 않게 이름만 복사한다(D-74)
             for s in target.slots:
                 s.pop("table_id", None)
     dropped = []
@@ -333,7 +333,7 @@ def put_slots(actor: ActorContext, experiment_id, data: dict, expected: int, met
         if removed and ExecutionFormulation.objects.filter(execution__experiment=locked, slot_id__in=[s["id"] for s in removed]).exists():
             used = set(ExecutionFormulation.objects.filter(execution__experiment=locked).values_list("slot_id", flat=True))
             raise ValidationFailedError(fields={"slots": "배합이 들어 있는 칸은 지울 수 없어요: " + ", ".join(s["name"] or s["id"] for s in removed if s["id"] in used)})
-        linked = {s["id"]: s["table_id"] for s in old if s.get("table_id")}  # 이름을 고쳐도 배합표 연결은 남는다(D-73)
+        linked = {s["id"]: s["table_id"] for s in old if s.get("table_id")}  # 이름을 고쳐도 배합표 연결은 남는다(D-74)
         new = [{"id": sid or "s" + secrets.token_hex(4), "name": name, **({"table_id": linked[sid]} if sid in linked else {})} for sid, name in req]
         if new == old:
             return e.id, locked.row_version
@@ -524,9 +524,9 @@ def link_formulations(actor: ActorContext, experiment_id, data: dict, expected: 
 
 
 def select_formulations(actor: ActorContext, experiment_id, data: dict, expected: int, meta: CommandMeta) -> dict:
-    """배합 선택 반영 명령(T48, D-74): `formulation_ids` = 끝난 뒤 실험에 들어 있어야 하는 배합 전부. 한 트랜잭션, 버전은 한 번.
+    """배합 선택 반영 명령(T48, D-75): `formulation_ids` = 끝난 뒤 실험에 들어 있어야 하는 배합 전부. 한 트랜잭션, 버전은 한 번.
 
-    빠지는 배합이 하나라도 든 행은 통째로 지운다(O-91). 그래서 남는 행의 칸만 비우는 일(formulation_unlinked)은 없다."""
+    빠지는 배합이 하나라도 든 행은 통째로 지운다(O-95). 그래서 남는 행의 칸만 비우는 일(formulation_unlinked)은 없다."""
     e = writable(actor, experiment_id)
     raw = data.get("formulation_ids")
     try:

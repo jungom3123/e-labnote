@@ -13,7 +13,7 @@ const PAGE = 20;
 
 type Row = { node: TreeNode; parent: TreeNode | null };
 
-/** WAI-ARIA 트리(A-162). 트리 하나에 Tab 정지점 하나, 화살표·Home·End·Enter로 움직인다. 접힌 묶음의 자식은 그리지 않는다. */
+/** WAI-ARIA 트리(A-181). 트리 하나에 Tab 정지점 하나, 화살표·Home·End·Enter로 움직인다. 접힌 묶음의 자식은 그리지 않는다. */
 export function Tree({ labelledBy, nodes }: { labelledBy: string; nodes: TreeNode[] }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [shown, setShown] = useState<Readonly<Record<string, number>>>({});

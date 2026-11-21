@@ -39,7 +39,7 @@ test("원료·로트를 등록한다", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("이미 등록된 로트");
 });
 
-// T48-j / AT-214: 화면에는 목록 표만 있고, 머리글로 정렬하며, 입력 묶음은 창에서 연다
+// T48-j / AT-235: 화면에는 목록 표만 있고, 머리글로 정렬하며, 입력 묶음은 창에서 연다
 test("실험·원료 화면은 목록 표만 두고 정렬·머리 행 고정·등록 창을 쓴다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "실험·원료");

@@ -699,7 +699,7 @@ tr.locked input { border-color: transparent; background: none; }
 .notification-popover .check-list .icon-button { grid-column: 2; grid-row: 1 / span 2; }
 .notification-popover-foot { display: flex; justify-content: flex-end; margin-top: var(--space-md); }
 
-/* 자료 표(A-159, T48-i): 페이지 폭을 채우고 넘치면 감싼 .scroll-x가 가로로 넘긴다. 행 높이·세로 가운데·숫자 오른쪽 */
+/* 자료 표(A-178, T48-i): 페이지 폭을 채우고 넘치면 감싼 .scroll-x가 가로로 넘긴다. 행 높이·세로 가운데·숫자 오른쪽 */
 table.data { display: table; width: 100%; border-collapse: separate; border-spacing: 0; }
 table.data :is(th, td) { position: relative; height: var(--row-h); padding-block: 0; vertical-align: middle; } /* relative: sr-only 글자가 감싼 상자 밖으로 새어 페이지를 넓히지 않게 */
 table.data :is(th, td):not(.fill) { white-space: nowrap; }
@@ -719,13 +719,13 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 /* 한 줄 양식 오른쪽 끝의 버튼 묶음(배합표 화면의 도구 줄) */
 .field-row > .actions { margin-left: auto; }
 
-/* 파일 놓는 자리(A-163): 줄 너비를 채우는 큰 영역. 평소 2px 입력 테두리색 점선, 파일을 끌어 오면 포인트색 + 포인트 옅은 면 */
+/* 파일 놓는 자리(A-182): 줄 너비를 채우는 큰 영역. 평소 2px 입력 테두리색 점선, 파일을 끌어 오면 포인트색 + 포인트 옅은 면 */
 .dropzone { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-xs); padding: var(--space-xxl) var(--space-lg); border: 2px dashed var(--c-control); border-radius: var(--radius); background: var(--c-bg); text-align: center; }
 .dropzone[data-file-over] { border-color: var(--c-point); background: var(--c-point-tint); }
 .dropzone[data-disabled], .dropzone[aria-busy="true"] { background: var(--c-line); color: var(--c-text-sub); }
 .dropzone + .field-msg { white-space: pre-line; }
 
-/* 전체 보기 트리(A-162): 줄 높이 --row-h, 한 단계 들여쓰기 --space-lg. 상자·선·그림자 없음 */
+/* 전체 보기 트리(A-181): 줄 높이 --row-h, 한 단계 들여쓰기 --space-lg. 상자·선·그림자 없음 */
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
 .tree ul { padding-left: var(--space-lg); }
 .tree-row { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--row-h); }
