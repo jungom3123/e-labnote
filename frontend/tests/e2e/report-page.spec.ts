@@ -227,6 +227,7 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
 
+  await expect(dialog).toBeVisible(); // 창이 뜨기 전에 Esc를 누르면 닫힘 확인이 먼저 통과하고 창이 뒤늦게 뜬다
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
