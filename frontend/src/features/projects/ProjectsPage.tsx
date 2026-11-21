@@ -107,7 +107,6 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
           <LoadingButton type="submit" className="primary" busy={busy} disabled={codeBad}>프로젝트 생성</LoadingButton>
         </form>
       </section>
-      <Handover projectId={null} />
       {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} isManager={isManager} />}
       {error && <p role="alert">{error}</p>}
     </main>
@@ -144,7 +143,6 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
           형식 저장
         </button>
       </div>
-      <Handover projectId={project.id} />
       {isManager && !project.is_common && (
         <div className="actions">
           {NEXT[project.status].map((n) => (
@@ -158,63 +156,6 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
           onConfirm={async (reason) => { await run(() => api.post(`/projects/${project.id}/lifecycle`, { target_status: changing.to, expected_version: project.row_version, reason }, newRequestKey())); }}
           onClose={() => setChanging(null)} />
       )}
-    </section>
-  );
-}
-
-type Person = { id: string; display_name: string; is_active: boolean };
-
-type HandoverView = { notes: { note_id: string; display_number: string; workflow_state: string; author: Person; responsible: Person }[]; candidates: Person[] };
-
-const who = (p: Person) => p.display_name + (p.is_active ? "" : " (비활성)");
-
-/** 담당 인계(AT-051): Manager일 때만 보인다(GET이 실패하면 숨김). 초안 내용은 보이지 않고 번호·작성자·담당자만 나온다(A-29). */
-function Handover({ projectId }: { projectId: string | null }) {
-  const [view, setView] = useState<HandoverView | null>(null);
-  const [error, setError] = useState("");
-
-  const load = () => api.get<HandoverView>(projectId ? `/projects/${projectId}/handover` : "/notes/handover").then(setView, () => setView(null));
-
-  useEffect(() => {
-    load();
-  }, [projectId]);
-
-  async function transfer(e: FormEvent<HTMLFormElement>, row: HandoverView["notes"][number]) {
-    e.preventDefault();
-    const d = new FormData(e.currentTarget);
-    setError("");
-
-    try {
-      await api.post(`/users/${row.responsible.id}/responsibility-transfers`,
-        { object_type: "note", object_id: row.note_id, to_user_id: String(d.get("to_user_id")), reason: String(d.get("reason")) }, newRequestKey());
-      await load();
-    } catch (err) {
-      setError(showError(err));
-    }
-  }
-
-  if (!view) return null;
-
-  return (
-    <section aria-label={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"} className={projectId ? "stack" : "panel"} data-step={projectId ? "담당 인계" : "프로젝트 없는 보고서 담당 인계"}>
-      {projectId ? <h3>담당 인계</h3> : <h2>프로젝트 없는 보고서 담당 인계</h2>}
-      <p><Hint text="작성 중인 보고서를 다른 Author에게 넘겨요. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않아요." /></p>
-      {view.notes.length === 0 && <p>작성 중인 보고서가 없어요.</p>}
-      {view.notes.map((n) => (
-        <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} className="field-row">
-          <p data-keep-caption>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</p>
-          <label>
-            새 담당자
-            <select name="to_user_id" required defaultValue="">
-              <option value="" disabled>선택</option>
-              {view.candidates.filter((c) => c.id !== n.responsible.id).map((c) => <option key={c.id} value={c.id}>{c.display_name}</option>)}
-            </select>
-          </label>
-          <label>인계 사유 <input data-required name="reason" required /></label>
-          <button type="submit">인계</button>
-        </form>
-      ))}
-      {error && <p role="alert">{error}</p>}
     </section>
   );
 }

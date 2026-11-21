@@ -6,10 +6,11 @@ import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { HandoverDialog } from "./HandoverDialog";
 
 type UserRow = {
   id: string; login_name: string; display_name: string; is_active: boolean; authz_epoch: number;
-  manager: boolean; approver: boolean; author: boolean;
+  manager: boolean; approver: boolean; author: boolean; handover_count: number;
 };
 
 type RolesView = { policy_version: string; users: UserRow[] };
@@ -86,6 +87,7 @@ export function PermissionsPage() {
         {view?.users.map((u) => (
           <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}
             onIssue={() => issueLink(u.id)} onDeactivate={(r) => deactivate(u, r)} link={resetLink?.userId === u.id ? resetLink.link : null}
+            onChanged={load}
             onSaved={async () => { setError(""); await load(); setMessage("저장했어요."); }}
             onConflict={async (text) => { setMessage(""); await load(); setError(text); }} />
         ))}
@@ -96,17 +98,19 @@ export function PermissionsPage() {
   );
 }
 
-function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivate, link, onSaved, onConflict }: {
+function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivate, link, onSaved, onConflict, onChanged }: {
   user: UserRow; initials: string; issuing: boolean; deactivating: boolean; onIssue: () => void; onDeactivate: (reason: string) => void; link: ResetLink | null;
-  onSaved: () => Promise<void>; onConflict: (text: string) => Promise<void>;
+  onSaved: () => Promise<void>; onConflict: (text: string) => Promise<void>; onChanged: () => void;
 }) {
   const [manager, setManager] = useState(user.manager);
   const [approver, setApprover] = useState(user.approver);
   const [reason, setReason] = useState("");
   const [asking, setAsking] = useState(false);
+  const [handing, setHanding] = useState(false);
   const [key, setKey] = useState(newRequestKey);
   const name = user.display_name;
   const off = !user.is_active;
+  const handoverButton = user.handover_count > 0 && <div className="group"><button type="button" aria-label={`${name} 초안 인계`} onClick={() => setHanding(true)}>초안 인계 {user.handover_count}</button></div>;
 
   async function save() {
     try {
@@ -145,12 +149,15 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
           </label>
           <div className="actions">
             <div className="group"><button type="button" className="danger" aria-label={`${name} 비활성화`} onClick={() => setAsking(true)} disabled={deactivating}>비활성화</button></div>
+            {handoverButton}
             <div className="group"><button type="button" aria-label={`${name} 재설정 링크 발급`} onClick={onIssue} disabled={issuing}>재설정 링크 발급</button></div>
             <LoadingButton aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</LoadingButton>
           </div>
         </>
       )}
+      {off && handoverButton && <div className="actions">{handoverButton}</div>}
       {link && <ResetLinkBox link={link} />}
+      {handing && <HandoverDialog userId={user.id} name={name} onChanged={onChanged} onClose={() => setHanding(false)} />}
       {asking && (
         <ConfirmDialog title={`${name}(${user.login_name}) 계정을 비활성화할까요?`} detail="이 사용자는 더 이상 로그인할 수 없어요. 과거 기록은 그대로 남아요."
           confirmLabel="비활성화" reason={{ label: "비활성화 사유" }} onConfirm={onDeactivate} onClose={() => setAsking(false)} />
