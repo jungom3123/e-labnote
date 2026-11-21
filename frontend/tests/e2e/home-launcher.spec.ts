@@ -3,7 +3,7 @@ import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
-/** 사이드바 아래의 설정 버튼(옛 홈 머리줄 `화면 설정`, T49). */
+/** 사이드바 아래의 설정 버튼(옛 홈 머리줄 `화면 설정`, T50). */
 const settingsBtn = (page: Page) => page.getByRole("complementary", { name: "사이드바" }).getByRole("button", { name: "설정", exact: true });
 
 // AT-082: 로그인하면 1단계 홈, 타일로 2단계 화면, 홈 버튼으로 돌아온다.

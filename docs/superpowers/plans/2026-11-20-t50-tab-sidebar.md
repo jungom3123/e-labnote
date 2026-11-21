@@ -1,6 +1,6 @@
-# T49 탭 사이드바 구현 계획
+# T50 탭 사이드바 구현 계획
 
-> 상태: 설계 제안(구현 계획, 구현 전) · 갱신: 2026-11-20 · 관련 문서: [T49 명세](../../design/t49-tab-sidebar-spec.md), [결정 기록 A-153·D-73·O-91~O-94](../../decisions/decision-log.md), [DESIGN.md](../../../DESIGN.md)
+> 상태: 설계 제안(구현 계획, 구현 전) · 갱신: 2026-11-20 · 관련 문서: [T50 명세](../../design/t50-tab-sidebar-spec.md), [결정 기록 A-153·D-73·O-91~O-94](../../decisions/decision-log.md), [DESIGN.md](../../../DESIGN.md)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Tech Stack:** React + Vite + TypeScript, Playwright e2e, vitest, oxlint, tsc.
 
-**Spec:** [docs/design/t49-tab-sidebar-spec.md](../../design/t49-tab-sidebar-spec.md). 각 작업은 명세의 장 번호를 가리킨다. 실행자는 둘 다 읽는다.
+**Spec:** [docs/design/t50-tab-sidebar-spec.md](../../design/t50-tab-sidebar-spec.md). 각 작업은 명세의 장 번호를 가리킨다. 실행자는 둘 다 읽는다.
 
 ## 명세와 달라진 곳 (이 계획의 결정)
 
@@ -33,7 +33,7 @@
 - 검토 전용(REVIEW_ONLY) 세션에는 `설정`을 그리지 않는다. 사이드바에 보이는지 여부는 권한이 아니다(규칙 6).
 - 홈에도 사이드바를 둔다(O-91 임시 기준). 홈에는 선택된 탭이 없다.
 - 새 npm 의존성 금지. 시험 데이터는 합성 값만.
-- 브랜치 `feat/t49-tab-sidebar`. 작업마다 Conventional Commits 커밋 하나, 끝줄 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- 브랜치 `feat/t50-tab-sidebar`. 작업마다 Conventional Commits 커밋 하나, 끝줄 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - 시험 명령: `cd frontend && npm run typecheck && npm run lint && npm run test:unit && npx playwright test <파일>`. 작업 끝에는 `npm run test:e2e` 전체.
 
 ## Review Focus
@@ -130,7 +130,7 @@ expect(tabIcon("#/없는-주소")).toBe("grid");
 
 - [ ] **Step 14: 통과 확인** — `npm run typecheck && npm run lint && npm run test:unit && npx playwright test tab-sidebar workspace-tabs reflow home-launcher` → 모두 PASS. 이어서 `npm run test:e2e` 전체 PASS.
 
-- [ ] **Step 15: Commit** — `feat: move open tabs into a vertical left sidebar with a phone drawer (T49)`
+- [ ] **Step 15: Commit** — `feat: move open tabs into a vertical left sidebar with a phone drawer (T50)`
 
 ---
 
@@ -162,7 +162,7 @@ expect(tabIcon("#/없는-주소")).toBe("grid");
 - [ ] **Step 7: `HomePage`·`TopBar` 정리** — 홈 머리줄은 `menu` · 날짜 · 연결 신호만(이름·`사용 방법`·`로그아웃`·`화면 설정`과 그 상태·`CoachMarks` 삭제). `editRequested`가 참이면(마운트 때와 바뀔 때) `setEditing(true)` 후 `onEditStarted()`. 편집이 끝나면 `onEditEnded()`. `TopBar`에서 `{userName}님`·`로그아웃` 삭제. `StepSidebar`의 `coach-start` 버튼과 그 `CoachMarks`를 지운다(진행 순서 목록은 작업 3에서 지운다).
 - [ ] **Step 8: 시험 도우미 고치기** — `helpers.ts` `loginAs`의 마지막 줄을 `await page.locator(".app-header").waitFor();`로. `reflow.spec.ts` 18줄도 같게. `grep -rn 'name: "로그아웃"\|"화면 설정"' frontend/tests/e2e`로 나머지(`login`·`autosave`·`home-launcher`·`notifications`·`permissions`·`feedback`·`operations` 등)를 사이드바(좁은 화면은 서랍) 경로로 고친다. `화면 설정` 버튼을 누르던 곳은 `설정`으로, 창 이름 `화면 설정`은 그대로.
 - [ ] **Step 9: 통과 확인** — `npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e` → 모두 PASS
-- [ ] **Step 10: Commit** — `feat: put account, help and settings at the bottom of the tab sidebar (T49)`
+- [ ] **Step 10: Commit** — `feat: put account, help and settings at the bottom of the tab sidebar (T50)`
 
 ---
 
@@ -183,20 +183,20 @@ expect(tabIcon("#/없는-주소")).toBe("grid");
 - [ ] **Step 4: CSS 삭제** — `.shell`·`.shell-grid`·`.shell-body`·`.step-*`·`.coach-start`·`.coach-label` 규칙, `[data-step], [data-section]` 포커스·`scroll-margin-top` 규칙, `@container (max-width: 767px)` 네 덩어리(228·245·246·611줄 부근)를 지운다. `.sidebar-toggle`은 남긴다. `.tab-host { container-type: inline-size; }`를 더하고 한 줄 주석으로 이유(화면 안 `position: fixed` 요소의 기준 상자를 지금 `.shell`과 같게)를 적는다. `.page.reports` FAB 주석의 `.shell`을 `.tab-host`로 바꾼다.
 - [ ] **Step 5: 기존 e2e 고치기** — `screen-consistency.spec.ts`의 "사이드바 표시 24px 원 + 숫자" 검사(D-54)만 지운다. `grep -rn "step-sidebar\|진행 순서\|구역 목차\|shell-body" frontend/tests`가 0줄이 되게 한다.
 - [ ] **Step 6: 통과 확인** — `npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e` → 모두 PASS. `grep -rn "StepSidebar\|PageShell\|foldSidebar\|data-step\|data-section" frontend/src` → 0줄.
-- [ ] **Step 7: Commit** — `refactor: remove the step sidebar replaced by the tab sidebar (T49, A-153)`
+- [ ] **Step 7: Commit** — `refactor: remove the step sidebar replaced by the tab sidebar (T50, A-153)`
 
 ---
 
 ### Task 4: 브라우저 점검과 문서 (명세 10~12)
 
 **Files:**
-- Modify: `docs/testing/acceptance-and-operations.md`(AT-202~AT-207 행), `docs/product/functional-spec.md`(SC-19), `DESIGN.md`(사이드바 구역을 "탭 사이드바"로), `docs/design/t34-workspace-tabs-spec.md`·`docs/design/t38-t42-flat-ux-spec.md` 6·7장(“A-153으로 대체” 표시), `docs/decisions/decision-log.md`(D-73 줄에 구현 커밋), `docs/plans/traceability.md`(“구현 전” 지우기), `docs/design/t49-tab-sidebar-spec.md`(상태 줄, “명세와 달라진 곳” 다섯 줄 반영), `CLAUDE.md`(현재 단계에 T49), `CHANGELOG.md`
+- Modify: `docs/testing/acceptance-and-operations.md`(AT-202~AT-207 행), `docs/product/functional-spec.md`(SC-19), `DESIGN.md`(사이드바 구역을 "탭 사이드바"로), `docs/design/t34-workspace-tabs-spec.md`·`docs/design/t38-t42-flat-ux-spec.md` 6·7장(“A-153으로 대체” 표시), `docs/decisions/decision-log.md`(D-73 줄에 구현 커밋), `docs/plans/traceability.md`(“구현 전” 지우기), `docs/design/t50-tab-sidebar-spec.md`(상태 줄, “명세와 달라진 곳” 다섯 줄 반영), `CLAUDE.md`(현재 단계에 T50), `CHANGELOG.md`
 
 - [ ] **Step 1: Aside 브라우저 점검(A-135)** — 로컬 서버를 띄우고 1280px·1024px·375px에서 홈, `#/formulations`, 분할 두 칸, 서랍 열림, 접힘 상태를 본다. 확인할 것: 사이드바가 창 높이를 다 채우고 스크롤해도 붙어 있음, 1024px 분할에서 칸 내용이 가로로 넘치지 않음, 홈 4×3 그리드가 깨지지 않음, 서랍 폭. 화면 사진을 남긴다.
 - [ ] **Step 2: 인수 시험 행 추가** — AT-202~AT-207을 명세 10장 문장으로 넣고, 결과 칸에는 실제로 돌린 e2e 파일과 날짜만 적는다.
 - [ ] **Step 3: 나머지 문서 갱신** — 위 파일 목록. D-73·O-91~O-94의 상태 칸은 책임자가 정하기 전까지 바꾸지 않는다(설계 제안·결정 필요 그대로, 구현했다는 사실만 적는다).
 - [ ] **Step 4: 마지막 확인** — `npm run build && npm run test:e2e` → PASS. `cd backend && .venv/Scripts/python -m pytest -q` → PASS(백엔드 변경 없음 확인용).
-- [ ] **Step 5: Commit** — `docs: record T49 tab sidebar implementation (A-153, D-73, AT-202~AT-207)`
+- [ ] **Step 5: Commit** — `docs: record T50 tab sidebar implementation (A-153, D-73, AT-202~AT-207)`
 
 ---
 
