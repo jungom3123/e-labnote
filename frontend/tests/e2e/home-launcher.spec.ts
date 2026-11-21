@@ -19,7 +19,8 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
 
   await grid.getByRole("link", { name: "측정 결과" }).click();
   await expect(page).toHaveURL(/#\/analytics$/);
-  await expect(page.locator(".app-header .screen-title")).toHaveText("측정 결과");
+  await expect(page.getByRole("heading", { level: 1, name: "측정 결과" })).toBeVisible();
+  await expect(page.locator(".app-header .screen-title")).toHaveCount(0); // 상단 줄에 화면 이름을 다시 쓰지 않는다(A-164)
   await page.getByRole("link", { name: "홈", exact: true }).click();
   await expect(page).toHaveURL(/#\/$/);
   await expect(grid.getByRole("link")).toHaveCount(13);
@@ -169,13 +170,13 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
   expect((await read).status()).toBe(204);
   await expect(member).toHaveURL(new RegExp(`#/notes/${c.note_id}/revisions/[0-9a-f-]+$`));
   // 화면이 실제로 바뀐 뒤 돌아가야 홈이 다시 마운트되어 알림을 다시 읽는다
-  await expect(member.locator(".app-header .screen-title")).toHaveText("보고서 열람");
+  await expect(member.getByRole("region", { name: "선택한 개정본" })).toBeVisible();
   await member.goBack();
   await expect(item).not.toHaveCSS("font-weight", "700");
 
   await panel.getByRole("link", { name: "모두 보기" }).click();
   await expect(member).toHaveURL(/#\/notifications$/);
-  await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "알림", exact: true })).toBeVisible();
 
   await member.route("**/api/v1/notifications", (r) => r.fulfill({ status: 500, json: { error: { code: "X", message: "x" } } }));
   await member.goto("/#/");
@@ -281,9 +282,8 @@ test("상단 줄 아이콘 버튼은 이름·44px·툴팁을 갖는다", async (
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
 
-  // 상단 줄은 왼쪽(홈·모든 화면·제목)과 오른쪽(알림·이름·로그아웃·신호)으로 나뉜다
-  const title = (await page.locator(".app-header .screen-title").boundingBox())!;
-  expect((await bell.boundingBox())!.x).toBeGreaterThan(title.x + 200);
+  // 상단 줄은 왼쪽(홈·모든 화면)과 오른쪽(알림·이름·로그아웃·신호)으로 나뉜다
+  expect((await bell.boundingBox())!.x).toBeGreaterThan((await home.boundingBox())!.x + 400);
 
   // 알림 아이콘은 화면을 옮기지 않고 알림 팝오버를 연다(A-148)
   await expect(bell).toHaveAttribute("aria-expanded", "false");

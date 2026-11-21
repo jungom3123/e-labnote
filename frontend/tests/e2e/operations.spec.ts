@@ -5,7 +5,7 @@ import { loginAs, openScreen } from "./helpers";
 test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 없는 사용자에게는 메뉴가 없다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "서버·백업");
-  await expect(page.getByRole("heading", { name: "서버·백업 관리하기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "서버·백업", exact: true })).toBeVisible();
   // AT-217: 화면 머리의 전체 보기 링크(버튼 모양)
   const link = page.locator("header.page-head").getByRole("link", { name: "전체 보기" });
 
@@ -21,8 +21,13 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   // 숫자·설명 (metrics 필드는 백엔드 구현에 의존)
   await expect(page.getByRole("region", { name: "DB" })).toContainText(/\d+(\.\d+)? ms/);
   expect(await page.getByRole("img", { name: /GB/ }).count()).toBeGreaterThan(0);
-  await expect(page.getByRole("region", { name: "백업", exact: true })).toContainText("기록 없음");
-  await expect(page.getByRole("region", { name: "복구 시험" })).toContainText("기록 없음");
+  // A-165: 없다는 말은 카드 문장 한 번, 점검 시각은 맨 위 한 번, 정상 카드는 배지만
+  await expect(page.getByRole("region", { name: "백업", exact: true })).toContainText("유효한 백업 세트가 없어요.");
+  await expect(page.getByRole("region", { name: "복구 시험" })).toContainText("복구 시험을 한 적이 없어요.");
+  await expect(page.locator(".status-card").getByText("기록 없음")).toHaveCount(0);
+  await expect(page.locator(".status-card").getByText(/^점검 /)).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "전체 상태" })).toContainText(/ · 점검 \d{4}\. /);
+  await expect(page.getByRole("region", { name: "DB" })).not.toContainText("연결 정상");
   await expect(page.locator(".status-card")).toHaveCount(8);
   await expect(page.locator(".status-card small.help")).toHaveCount(0); // T48-g: 카드 설명은 제목 옆 i 툴팁
   await expect(page.locator(".status-card h3 button.hint[data-kind=\"info\"]")).toHaveCount(8);
@@ -53,12 +58,12 @@ test("백업 기한 알림이 운영 권한자에게 보인다", async ({ page }
   await openScreen(page, "알림");
   const group = page.getByRole("region", { name: "시스템", exact: true });
   await expect(group).toContainText("백업할 때가 됐어요");
-  const link = group.getByRole("link", { name: "서버·백업 관리하기로 이동" });
+  const link = group.getByRole("link", { name: "서버·백업으로 이동" });
 
   await expect(link).toBeVisible();
   await link.hover();
   await expect(link.getByRole("tooltip")).toBeVisible(); // 마우스를 올리면 툴팁이 실제로 보인다
-  await expect(link.getByRole("tooltip")).toHaveText("서버·백업 관리하기로 이동"); // 툴팁 글자 = 이름
+  await expect(link.getByRole("tooltip")).toHaveText("서버·백업으로 이동"); // 툴팁 글자 = 이름
   await expect(group.getByText("안내", { exact: true })).toHaveCount(0); // 백업 알림(INFO)에 정보 없는 배지를 그리지 않는다(A-134)
 });
 

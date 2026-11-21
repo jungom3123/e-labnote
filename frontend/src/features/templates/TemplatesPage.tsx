@@ -55,9 +55,9 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
           ))}
         </ul>
         <div className="field-row">
-          <label>새 보고서 템플릿 이름 <input data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <LoadingButton className="primary" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
-            보고서 템플릿 만들기
+          <label>이름 <input aria-label="새 보고서 템플릿 이름" data-required aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <LoadingButton className="primary" aria-label="보고서 템플릿 만들기" disabled={!name.trim()} onClick={() => run(() => api.post("/templates", { name }, newRequestKey())).then((ok) => { if (ok) setName(""); })}>
+            만들기
           </LoadingButton>
         </div>
         {error && <p role="alert">{error}</p>}

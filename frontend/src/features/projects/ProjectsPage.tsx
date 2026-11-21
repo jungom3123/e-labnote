@@ -58,9 +58,8 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
 
   return (
     <main className="page">
-      <PageHead title="프로젝트 관리하기" coach="프로젝트와 담당자를 관리해요." />
+      <PageHead title="프로젝트" coach="프로젝트와 담당자를 관리해요." />
       <section className="panel" data-step="프로젝트">
-        <h2>프로젝트</h2>
         <nav aria-label="프로젝트 폴더" className="stack">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);
@@ -73,7 +72,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
                 <div className="pick-list">
                   {items.map((p) => (
                     <button key={p.id} className="pick" aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}>
-                      {p.code} · {p.name} ({STATUS_LABEL[p.status]})
+                      {p.code} · {p.name}{p.status !== "ACTIVE" && ` (${STATUS_LABEL[p.status]})`}
                     </button>
                   ))}
                 </div>
@@ -89,10 +88,10 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
       <section className="panel" data-step="새 프로젝트">
         <h2>새 프로젝트</h2>
         <form onSubmit={addProject} className="stack">
-          <label>프로젝트 이름 <input data-required name="name" required maxLength={200} /></label>
+          <label>이름 <input aria-label="프로젝트 이름" data-required name="name" required maxLength={200} /></label>
           <label>
-            프로젝트 코드
-            <input data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+            코드
+            <input aria-label="프로젝트 코드" data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
               aria-invalid={codeBad || undefined} aria-describedby="project-code-error" />
           </label>
           <p id="project-code-error" className="field-msg" aria-live="polite">{codeBad ? "영문 대문자와 숫자만 쓸 수 있어요." : ""}</p>
@@ -104,7 +103,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
             </select>
           </label>
           <FormatSelect name="formulation_format" defaultValue="" />
-          <LoadingButton type="submit" className="primary" busy={busy} disabled={codeBad}>프로젝트 생성</LoadingButton>
+          <LoadingButton type="submit" className="primary" aria-label="프로젝트 만들기" busy={busy} disabled={codeBad}>만들기</LoadingButton>
         </form>
       </section>
       {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} isManager={isManager} />}
@@ -121,7 +120,7 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
   return (
     <section aria-label="프로젝트 상세" className="panel" data-step="프로젝트 상세">
       <h2>{project.name}</h2>
-      <p>{project.code} · {STATUS_LABEL[project.status]}</p>
+      <p>{project.code}{project.status !== "ACTIVE" && ` · ${STATUS_LABEL[project.status]}`}</p>
       <div className="field-row">
         <label>
           폴더

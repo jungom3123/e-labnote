@@ -237,7 +237,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
 
   return (
     <main className="page">
-      <PageHead title="측정 결과 비교" coach="배합별 측정 결과를 나란히 비교해요.">
+      <PageHead title="측정 결과" coach="배합별 측정 결과를 나란히 비교해요.">
         {canWrite && loaded && own && <div className="group"><button type="button" className="danger" onClick={() => setAsking(true)}>삭제</button></div>}
         {((canWrite && loaded) || live) && (
           <div className="group">
@@ -252,12 +252,10 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       <section aria-label="저장한 표" className="panel" data-step="저장한 표">
         <h2>저장한 표</h2>
         <div className="field-row">
-          <label>저장한 표
-            <select value={loaded?.id ?? ""} onChange={(e) => load(e.target.value)}>
-              <option value="">(새 표)</option>
-              {list.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.owner.display_name}</option>)}
-            </select>
-          </label>
+          <select aria-label="저장한 표" value={loaded?.id ?? ""} onChange={(e) => load(e.target.value)}>
+            <option value="">(새 표)</option>
+            {list.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.owner.display_name}</option>)}
+          </select>
           {canWrite && <label>표 이름 <input data-required aria-required="true" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>}
         </div>
         {loaded && !own && <p>{loaded.owner.display_name}님의 표 · 고치려면 ‘다른 이름으로 저장’</p>}
@@ -268,7 +266,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       {alert && <p role="alert">{alert}</p>}
 
       <section aria-label="비교할 배합" className="panel" data-step="배합">
-        <h2>배합</h2>
+        <h2>배합 <Hint kind="help" text="배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요." /></h2>
         <FormulationAdder taken={formulationIds} onPick={addFormulation} />
         <ul aria-label="넣은 배합" className="chip-list">
           {formulationIds.map((id) => {
@@ -308,7 +306,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         </ul>
       </section>
 
-      {!live ? <p role="status">배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요.</p> : (
+      {live && (
         <section aria-label="비교 표 영역" className="panel" data-step="비교 표">
           <h2>비교 표</h2>
           <div className="scroll-x">

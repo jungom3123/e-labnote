@@ -67,10 +67,9 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
 
   expect(no).toMatch(NUMBER);
-  await expect(card).toContainText("(제목 없음)_V1 (초안)");
+  await expect(card).not.toContainText("(초안)"); // 작성 화면 머리에 제목·초안 표시 없음(A-170)
   await card.getByLabel("제목", { exact: true }).fill("코팅 점도 정리");
   await expect(card.getByRole("status")).toHaveText("서버 저장 완료", { timeout: 8000 });
-  await expect(card).toContainText("코팅 점도 정리_V1 (초안)");
 
   const included = card.getByRole("region", { name: "포함한 실험" });
 
@@ -201,8 +200,9 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await page.goto(`/#/notes/${new URL(page.url()).hash.split("/")[2]}`);
   const list = page.getByRole("list", { name: "개정본" });
 
-  await expect(list).toContainText("코팅 점도 정리_V1");
-  await expect(list).toContainText("코팅 점도 정리_V2");
+  await expect(list).toContainText("v1 · 승인");
+  await expect(list).toContainText("v2 · 검토 대기");
+  await expect(page.getByRole("region", { name: "선택한 개정본" }).getByRole("heading", { level: 2 })).toContainText("코팅 점도 정리_V"); // 제목은 개정본 줄이 아니라 h2에(A-170)
 
   // 둘째 보고서는 같은 이니셜·같은 날이면 번호가 이어지고, 남의 초안은 다른 사용자 목록에 없다
   const second = (await (await newReport(page)).getByRole("heading", { level: 1 }).innerText()).trim();

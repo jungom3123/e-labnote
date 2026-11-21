@@ -309,7 +309,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   return (
     <main className="page">
-      <PageHead title={`[${exp.code}]`} coach="이 실험의 번호예요."
+      <PageHead title={exp.code} coach="이 실험의 번호예요."
         meta={<span role="status" aria-label="저장 상태" className="name">{saveState}</span>}>
         {writable && (
           <>
@@ -378,7 +378,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
                   return (
                     <td key={s.id}>
-                      {f ? <>{f.code} v{f.version_no}{f.latest_version_no > f.version_no && ` · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
+                      {f ? <>{f.code}{f.latest_version_no > f.version_no && ` v${f.version_no} · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
                     </td>
                   );
                 })}

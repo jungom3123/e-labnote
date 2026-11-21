@@ -70,7 +70,7 @@ test("실험·원료 화면은 목록 표만 두고 정렬·머리 행 고정·�
 
   const table = main.getByRole("table", { name: "원료" });
   const codes = async () => (await table.locator("tbody tr td:nth-child(2)").allTextContents()).filter((c) => c.startsWith("SORT-"));
-  const head = table.getByRole("columnheader", { name: /원료 코드/ });
+  const head = table.getByRole("columnheader", { name: /^코드/ });
 
   await expect(head).toHaveAttribute("aria-sort", "none");
   const original = await codes();

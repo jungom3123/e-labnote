@@ -106,9 +106,8 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
 
   return (
     <main className="page">
-      <PageHead title="배합표 정리하기" coach="프로젝트별 배합표를 정리해요." />
+      <PageHead title="배합표" coach="프로젝트별 배합표를 정리해요." />
       <section className="panel" data-step="프로젝트·배합표 고르기">
-        <h2>프로젝트·배합표 고르기 {projectId && tables.length === 0 && <Hint kind="help" text="[배합표 추가]에서 표 약어를 정해 배합표를 만드세요." />}</h2>
         <div className="field-row">
           <label>
             프로젝트
@@ -129,7 +128,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
               }} />
           )}
         </div>
-        {projectId && tables.length === 0 && <p role="status">배합표가 없어요.</p>}
+        {projectId && tables.length === 0 && <p role="status">배합표가 없어요. <Hint kind="help" text="[배합표 추가]에서 표 약어를 정해 배합표를 만드세요." /></p>}
       </section>
       {table && tables.length > 0 && (
         <>
@@ -165,7 +164,7 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, guard, onSwi
         <label>
           배합표
           <select aria-label="배합표 선택" value={value} onChange={(e) => onSwitch(e.target.value)}>
-            {tables.map((t) => <option key={t.id} value={t.id}>{[t.code, t.name, t.role].filter(Boolean).join(" · ")}</option>)}
+            {tables.map((t) => <option key={t.id} value={t.id}>{[t.code, t.name, t.role !== t.name && t.role].filter(Boolean).join(" · ")}</option>)}
           </select>
         </label>
       )}
@@ -548,7 +547,7 @@ function PastePanel({ table, onDirty, onDone }: { table: Table; onDirty: (d: boo
   return (
     <section className="panel" data-step="기존 시트 붙여넣기">
       <h2>기존 시트 붙여넣기 <Hint kind="help" text={PASTE_HINT} /></h2>
-      <label>붙여넣을 표 <textarea className="wide" value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} /></label>
+      <textarea aria-label="붙여넣을 표" className="wide" value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} />
       <div className="field-row">
         <button disabled={!text.trim()} onClick={() => runPreview()}>미리보기</button>
       </div>

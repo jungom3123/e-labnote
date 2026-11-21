@@ -13,7 +13,7 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보�
   await page.getByLabel("프로젝트 코드").fill("E2E001");
   await page.getByLabel("프로젝트 이름").fill("시험 프로젝트");
   await page.getByLabel("생성 위치").selectOption({ label: "분석팀" });
-  await page.getByRole("button", { name: "프로젝트 생성" }).click();
+  await page.getByRole("button", { name: "프로젝트 만들기" }).click();
 
   const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
   await expect(tree.getByRole("group", { name: "분석팀" }).getByRole("button", { name: /E2E001/ })).toBeVisible();
@@ -83,7 +83,7 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
   await openScreen(page, "프로젝트");
   await page.getByLabel("프로젝트 코드").fill("OPEN1");
   await page.getByLabel("프로젝트 이름").fill("누구나 생성");
-  await page.getByRole("button", { name: "프로젝트 생성" }).click();
+  await page.getByRole("button", { name: "프로젝트 만들기" }).click();
   const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
   await tree.getByRole("button", { name: /OPEN1/ }).click();
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
@@ -103,7 +103,7 @@ test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영�
   await openScreen(page, "프로젝트");
   const form = page.locator('[data-step="새 프로젝트"]');
 
-  await expect(form.locator("label")).toContainText([/^프로젝트 이름/, /^프로젝트 코드/]);
+  await expect(form.locator("label")).toContainText([/^이름/, /^코드/]);
 
   const code = form.getByLabel("프로젝트 코드");
   await code.pressSequentially("ab12");
@@ -114,7 +114,7 @@ test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영�
   await expect(code).toHaveAttribute("aria-invalid", "true");
   await expect(form.getByText("영문 대문자와 숫자만 쓸 수 있어요.")).toBeVisible();
   expect(await code.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(168, 50, 42)");
-  await expect(form.getByRole("button", { name: "프로젝트 생성" })).toBeDisabled();
+  await expect(form.getByRole("button", { name: "프로젝트 만들기" })).toBeDisabled();
 
   await code.fill("AB12");
   await expect(code).not.toHaveAttribute("aria-invalid", "true");

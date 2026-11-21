@@ -48,10 +48,10 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
 
   return (
     <section aria-label="첨부" className="panel" data-step="첨부">
-      <h2>첨부</h2>
+      <h2>첨부{writable && <> <Hint kind="info" id="hint-attach-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></>}</h2>
       {writable && (
         <div className="field">
-          <span className="label-row"><label htmlFor="attach-file">파일 올리기</label><Hint kind="info" id="hint-attach-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></span>
+          <label htmlFor="attach-file" className="sr-only">파일 올리기</label>
           <Dropzone id="attach-file" accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" busy={busy} describedBy="hint-attach-file" upload={upload} />
         </div>
       )}
@@ -63,7 +63,6 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
             {writable && <> <button type="button" disabled={busy} aria-label={`${a.filename} 첨부 지우기`} onClick={() => remove(a.id)}>첨부 지우기</button></>}
           </li>
         ))}
-        {exp.attachments.length === 0 && <li>첨부가 없어요.</li>}
       </ul>
       {error && <p role="alert">{error}</p>}
     </section>

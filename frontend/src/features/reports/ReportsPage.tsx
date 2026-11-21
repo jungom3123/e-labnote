@@ -19,7 +19,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [authors, setAuthors] = useState(new Map<string, string>()); // 본 적 있는 작성자(걸러도 선택지가 줄지 않게)
   const [error, setError] = useState("");
-  const [failed, setFailed] = useState(false); // 목록을 못 읽었으면 "보고서가 없습니다"를 보이지 않는다
+  const [failed, setFailed] = useState(false); // 목록을 못 읽었으면 "보고서가 없어요"를 보이지 않는다
   const create = useSubmitKey();
   const [changed, setChanged] = useState(0); // 다른 화면에서 보고서를 지우면 다시 읽는다
 
@@ -73,6 +73,8 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   }
 
   const filtered = q.trim() || authorId || dateFrom || dateTo;
+  const reopenable = (r: ReportRow) => r.has_my_draft && (r.workflow_state === "RETURNED" || r.workflow_state === "FINALIZED");
+  const hasActions = !!rows?.some(reopenable); // 버튼이 하나도 없으면 빈 `작업` 열을 두지 않는다
 
   return (
     <main className="page reports">
@@ -83,7 +85,6 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </div>
       )}
       <section className="panel" data-section="찾기">
-        <h2>찾기</h2>
         <div className="field-row">
         <label data-coach="제목·번호·본문으로 찾아요.">검색어 <input value={q} placeholder="제목·번호·본문" onChange={(e) => setQ(e.target.value)} /></label>
         <label>
@@ -104,7 +105,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       {rows && rows.length > 0 && (
         <table aria-label="보고서">
           <thead>
-            <tr><th>번호</th><th>이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th><th>작업</th></tr>
+            <tr><th>번호</th><th>이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -115,10 +116,10 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
                 <td>{r.author.display_name}</td>
                 <td>{r.created_date}</td>
                 <td>{seoulDay(r.updated_at)}</td>
-                <td>
+                {hasActions && <td>
                   {r.has_my_draft && r.workflow_state === "RETURNED" && <button onClick={() => reopen(r.note_id)}>{r.display_number} 다시 작성</button>}
                   {r.has_my_draft && r.workflow_state === "FINALIZED" && <a href={`#/reports/${r.note_id}`}>{r.display_number} 정정</a>}
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>

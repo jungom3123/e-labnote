@@ -180,7 +180,7 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 .icon-button:not([aria-expanded="true"]):not(:disabled):hover > .tooltip:not(.quiet),
 .icon-button:not([aria-expanded="true"]):focus-visible > .tooltip:not(.quiet) { display: block; }
 .all-screens-anchor { display: contents; }
-.app-header .screen-title { flex: 1 1 auto; font-size: var(--font-body); line-height: var(--line-body); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header [data-menu="notifications"] > .icon-button { margin-left: auto; } /* 왼쪽 이동 아이콘 / 오른쪽 알림·이름·로그아웃 */
 
 /* "모든 화면" 팝오버: 헤더 바로 아래 트리거 쪽에 붙는 작은 면. 그림자 대신 1px 테두리 */
 .all-screens {
@@ -191,7 +191,7 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
   .all-screens { transform-origin: top left; animation: zoom-in 150ms ease-out; }
 }
 @keyframes zoom-in { from { transform: scale(0.9); opacity: 0; } }
-.app-header .user { margin-left: auto; color: var(--c-text-sub); font-size: var(--font-label); }
+.app-header .user { color: var(--c-text-sub); font-size: var(--font-label); }
 .app-header .signal { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--font-label); font-weight: 600; color: var(--c-text-sub); }
 .signal .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-point); }
 .signal.warn .dot { background: transparent; border: 2px solid var(--c-danger); } /* 주의 = 빈 원 */
@@ -353,7 +353,7 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   .app-header { padding: var(--space-md) var(--space-lg); }
   .all-screens { left: 0; right: 0; width: auto; }
   .app-header .user { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* 머리줄은 화면 제목 길이와 상관없이 늘 두 줄: 이동·제목·알림 / 이름·로그아웃·연결 신호 */
+  /* 머리줄은 늘 두 줄: 이동·알림 / 이름·로그아웃·연결 신호 */
   .app-header::after { content: ""; flex-basis: 100%; order: 1; }
   .app-header > :is(.user, button:not(.icon-button), .signal) { order: 2; }
   .app-header > :is(.notice, .tab-row) { order: 3; }

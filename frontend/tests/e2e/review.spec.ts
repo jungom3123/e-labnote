@@ -13,7 +13,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
   const card = await newReport(writerPage);
   const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
   await card.getByLabel("제목", { exact: true }).fill("점도 측정 결과");
-  await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없어요" }).check();
+  await card.getByRole("checkbox", { name: "실험 없음" }).check();
   await card.getByLabel("결과 요약").fill("1200 cP");
 
   // 제출: 필수 확인·검토자(암호 재확인 없음, A-101)

@@ -86,7 +86,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
             <tbody>
               {exp.runs.map((r, ri) => (
                 <tr key={r.id}>
-                  <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no} <small>{r.label}</small></th>
+                  <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no}</th>
                   {rt.columns.map((c) => {
                     const cell = rt.cells[r.id]?.[c.item_id];
                     const next = exp.runs[ri + 1];

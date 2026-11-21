@@ -8,7 +8,6 @@ const ROOT = join(__dirname, "..");
 
 // [파일 경로(src 기준), 그 줄에 들어 있는 글자 조각, 이유] — 줄 번호는 쓰지 않는다
 const ALLOWED: [string, string, string][] = [
-  ["features/experiments/ResultTable.tsx", "<small>{r.label}</small>", "자료 값(행 머리)"],
   ["features/experiments/ResultTable.tsx", "집계 제외", "값마다 달라지는 상태"],
   ["features/auth/ResetLinkBox.tsx", "한 번만 표시돼요", "O-95 임시 기준: 지금 한 번만 보이는 값에 붙은 경고"],
   ["features/workspace/TabBar.tsx", "SIDE[pane]", "탭이 어느 칸에 보이는지(상태)"],
@@ -20,7 +19,6 @@ const ALLOWED: [string, string, string][] = [
   ["features/operations/OperationsPage.tsx", "기다리는 작업 없음", "상태"],
   ["features/operations/OperationsPage.tsx", "처리기 응답 기록 없음", "상태"],
   ["features/operations/OperationsPage.tsx", "{x.path}", "자료 값(폴더 경로)"],
-  ["features/operations/OperationsPage.tsx", "점검 {seoulDateTime", "자료 값(점검 시각)"],
   ["features/reviews/ReviewInbox.tsx", "스냅샷 지문", "자료 값"],
   ["features/formulation-table/MaterialCombobox.tsx", "m.supplier_name", "제안 목록의 자료 값"],
   ["features/home/LauncherEditor.tsx", "{moved}", "옮긴 결과를 알리는 상태 영역"],

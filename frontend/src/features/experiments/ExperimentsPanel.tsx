@@ -88,13 +88,13 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
         {canWrite && <button type="button" onClick={() => setCreating(true)}>새 실험</button>}
       </div>
       <div data-step="실험 찾기" className="field-row">
-        <label>프로젝트 필터
+        <label>프로젝트
           <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
             <option value="">전체</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
-        <label>실험 검색 <input value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label>검색어 <input value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       {listError && <p role="alert">{listError}</p>}
       <div className="scroll-x sticky-head">

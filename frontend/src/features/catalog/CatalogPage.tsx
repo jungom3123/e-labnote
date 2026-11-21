@@ -92,7 +92,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
 
   return (
     <main className="page">
-      <PageHead title="실험·원료 등록하기" coach="실험과 원료·로트를 등록해요." meta={<Hint kind="info" text="원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요." />} />
+      <PageHead title="실험·원료" coach="실험과 원료·로트를 등록해요." meta={<Hint kind="info" text="원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요." />} />
 
       <ExperimentsPanel canWrite={canWrite} />
 
@@ -103,8 +103,8 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
             <thead>
               <tr>
                 <th scope="col"><span className="sr-only">고르기</span></th>
-                <SortTh k="code" sort={mat.sort} onToggle={mat.toggle}>원료 코드</SortTh>
-                <SortTh k="name" sort={mat.sort} onToggle={mat.toggle} className="fill">원료명</SortTh>
+                <SortTh k="code" sort={mat.sort} onToggle={mat.toggle}>코드</SortTh>
+                <SortTh k="name" sort={mat.sort} onToggle={mat.toggle} className="fill">이름</SortTh>
                 <SortTh k="supplier" sort={mat.sort} onToggle={mat.toggle}>공급사</SortTh>
               </tr>
             </thead>

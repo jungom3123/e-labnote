@@ -127,7 +127,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
               <label className="check-label">
                 <input type="radio" name={radioName} checked={selected?.id === r.id} onChange={() => pick(r.id)} />
                 <span>
-                  {[r.name ?? `v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
+                  {[`v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
                 </span>
               </label>
             </li>

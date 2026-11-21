@@ -45,8 +45,8 @@ test("보고서 머리 아래에 구분선이 있고 포함한 실험 구역은 
   await expect(included.locator(".field-label")).toHaveText("실험"); // 제목·결과 요약과 같은 라벨 위계
   const row = included.locator(".included-row");
 
-  await expect(row.locator("> *")).toHaveText(["실험 불러오기", "실험을 아직 고르지 않았어요", "이 보고서에는 실험이 없어요"]); // 버튼 → 안내 → 없음 체크
-  await expect(row.getByRole("checkbox", { name: "이 보고서에는 실험이 없어요" })).toBeVisible();
+  await expect(row.locator("> *")).toHaveText(["실험 불러오기", "실험을 아직 고르지 않았어요", "실험 없음"]); // 버튼 → 안내 → 없음 체크
+  await expect(row.getByRole("checkbox", { name: "실험 없음" })).toBeVisible();
   await expect(included.getByRole("button")).toHaveText(["실험 불러오기"]);
   await expect(card.getByRole("button", { name: "배합표 불러오기" })).toBeVisible();
   await expect(included.getByRole("button", { name: "배합표 불러오기" })).toHaveCount(0); // 본문 구역에 있다

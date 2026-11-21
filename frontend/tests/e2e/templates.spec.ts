@@ -13,7 +13,7 @@ test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }
     await expect(page.getByRole("region", { name, exact: true }).getByRole("heading", { name: new RegExp(`^${name}( 정보)?$`), level: 2 })).toBeVisible();
   }
 
-  await expect(page.locator("main button.primary:visible")).toHaveText(["보고서 템플릿 만들기"]);
+  await expect(page.locator("main button.primary:visible")).toHaveText(["만들기"]);
   await expect(page.getByLabel("자료 묶음")).toHaveCount(0);
   await page.getByLabel("새 보고서 템플릿 이름").fill("합성 기록");
   await page.getByRole("button", { name: "보고서 템플릿 만들기" }).click();

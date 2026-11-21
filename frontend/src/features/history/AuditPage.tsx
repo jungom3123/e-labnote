@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
 import { showError } from "../feedback/feedback";
 import { PageHead } from "../nav/PageHead";
-import { seoulDateTime } from "../dates/seoul";
+import { seoulDay, seoulTime } from "../dates/seoul";
 
 type Event = { id: string; at: string; actor_name: string | null; action: string; resource_type: string; resource_id: string; reason: string };
 
@@ -27,10 +27,9 @@ export function AuditPage() {
 
   return (
     <main className="page">
-      <PageHead title="변경 이력 보기" coach="누가 무엇을 바꿨는지 봐요." />
+      <PageHead title="변경 이력" coach="누가 무엇을 바꿨는지 봐요." />
       <section className="panel" data-section="감사 범위">
-        <h2>감사 범위</h2>
-        <label data-coach="볼 범위를 골라요.">대상
+        <label data-coach="볼 범위를 골라요.">범위
           <select value={scope} onChange={(e) => setScope(e.target.value)}>
             <option value="">시스템 전체</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
@@ -43,14 +42,18 @@ export function AuditPage() {
         <table aria-label="감사 이벤트">
           <thead><tr><th>시각</th><th>행위자</th><th>동작</th><th>대상</th><th>사유</th></tr></thead>
           <tbody>
-            {events.map((e) => (
-              <tr key={e.id}>
-                <td>{seoulDateTime(e.at)}</td>
+            {events.map((e, i) => (
+              <Fragment key={e.id}>
+                {/* 같은 날짜를 줄마다 되풀이하지 않고 날짜가 바뀔 때 한 번 머리 줄로 둔다 */}
+                {(i === 0 || seoulDay(events[i - 1].at) !== seoulDay(e.at)) && <tr><th colSpan={5} scope="colgroup">{seoulDay(e.at)}</th></tr>}
+              <tr>
+                <td>{seoulTime(e.at)}</td>
                 <td>{e.actor_name ?? "(로그인 전)"}</td>
                 <td>{e.action}</td>
                 <td>{e.resource_type}:{e.resource_id.slice(0, 8)}</td>
                 <td>{e.reason}</td>
               </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>

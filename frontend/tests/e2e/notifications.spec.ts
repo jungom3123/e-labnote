@@ -59,7 +59,7 @@ test("알림이 0건이어도 화면이 그려진다", async ({ browser }) => {
   await member.route(/\/api\/v1\/notifications(\?.*)?$/, (r) => r.request().method() === "GET" ? r.fulfill({ json: { data: [] } }) : r.continue());
   await openScreen(member, "알림");
   await expect(member.getByRole("button", { name: "설정", exact: true })).toBeVisible(); // 설정을 읽은 뒤에 그려진 상태를 본다
-  await expect(member.getByRole("heading", { name: "알림 보기" })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "알림", exact: true })).toBeVisible();
   await expect(member.getByText("알림이 없어요.")).toBeVisible();
 });
 
@@ -75,7 +75,7 @@ test("암호 재설정 요청 알림에서 바로 링크를 발급한다", async
   await loginAs(manager, E2E_USER);
   await openScreen(manager, "알림");
   const item = manager.getByRole("listitem").filter({ hasText: `암호 재설정 요청 · ${E2E_MEMBER.display} (${E2E_MEMBER.login})` });
-  await expect(item).toContainText("처리 필요");
+  await expect(item).not.toContainText("처리 필요"); // 처리할 일은 배지 없이, 처리 뒤에만 배지(A-170)
   await item.getByRole("button", { name: "링크 발급" }).click();
   await expect(item.getByLabel("재설정 링크", { exact: true })).toHaveValue(/#\/reset-password\?uid=.+&token=.+/);
   await expect(item).toContainText("이미 처리됨");
@@ -148,7 +148,7 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   await expect(open.getByRole("tooltip")).toHaveText("보고서로 이동");
   expect(await open.locator("svg").innerHTML()).toContain("M14 4h6v6");
   await open.click();
-  await expect(member.getByRole("heading", { name: "알림 보기" })).toHaveCount(0);
+  await expect(member.getByRole("heading", { name: "알림", exact: true })).toHaveCount(0);
   await openScreen(member, "알림");
   await expect(headBadge).toHaveText(new RegExp(`^\\s*${before}$`));
 

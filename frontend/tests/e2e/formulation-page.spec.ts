@@ -7,7 +7,7 @@ const grid = (page: Page) => page.getByRole("table", { name: "배합표" });
 /** 배합표 화면을 열고 프로젝트를 고른다 */
 async function openProject(page: Page, label: string) {
   await openScreen(page, "배합표");
-  await expect(page.getByRole("heading", { name: "배합표 정리하기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "배합표", exact: true })).toBeVisible();
   await page.getByLabel("프로젝트").selectOption({ label });
 }
 
@@ -66,7 +66,7 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await expect(dialog).toHaveCount(0);
 
   const switcher = page.getByLabel("배합표 선택");
-  await expect(switcher.locator("option:checked")).toHaveText("U · 상도 · 상도");
+  await expect(switcher.locator("option:checked")).toHaveText("U · 상도") // 이름과 같은 역할은 한 번만(A-170);
 
   // 표 단위는 드롭다운이고, 정하기 전에는 행·열 추가가 막힌다
   await expect(page.getByRole("group", { name: "단위", exact: true })).toHaveCount(0);
@@ -129,14 +129,14 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await expect(dialog).toHaveCount(0);
 
   await makeTable(page, "하도", "L", "하도");
-  await expect(switcher.locator("option:checked")).toHaveText("L · 하도 · 하도");
+  await expect(switcher.locator("option:checked")).toHaveText("L · 하도");
   await expect(grid(page).getByRole("rowheader", { name: /COAT1-/ })).toHaveCount(0);
   await page.getByLabel("단위").selectOption("g");
   await page.getByRole("button", { name: "행 추가" }).click();
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(grid(page).getByRole("rowheader", { name: "COAT1-L-001" })).toBeVisible();
 
-  await switcher.selectOption({ label: "U · 상도 · 상도" });
+  await switcher.selectOption({ label: "U · 상도" });
   await expect(grid(page).getByRole("rowheader", { name: /COAT1-U-\d+/ })).toHaveText(["COAT1-U-001", "COAT1-U-002"]);
 
   // 소유자가 아닌 Author: 읽기 전용 + 안내 + 표 복사
@@ -144,7 +144,7 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
 
   await loginAs(other, E2E_MEMBER);
   await openProject(other, "COAT1 · 코팅");
-  await other.getByLabel("배합표 선택").selectOption({ label: "U · 상도 · 상도" });
+  await other.getByLabel("배합표 선택").selectOption({ label: "U · 상도" });
   await expect(other.getByText(`이 배합표는 ${E2E_USER.display}만 작성할 수 있어요. 복사해서 쓰세요.`)).toBeVisible();
   await expect(grid(other).getByRole("button", { name: "COAT1-U-001 수정" })).toHaveCount(0);
   await expect(other.getByRole("button", { name: "행 추가" })).toHaveCount(0);

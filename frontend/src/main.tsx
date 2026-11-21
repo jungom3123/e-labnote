@@ -27,7 +27,7 @@ import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { HomePage } from "./features/home/HomePage";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
-import { screenTitle, tabTitle, TopBar } from "./features/nav/TopBar";
+import { tabTitle, TopBar } from "./features/nav/TopBar";
 import { TabBar } from "./features/workspace/TabBar";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
 import { PageShell } from "./features/sidebar/PageShell";
@@ -201,7 +201,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   return (
     <>
       {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
-      {!home && <TopBar title={screenTitle(hash)} hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} />{notice}</TopBar>}
+      {!home && <TopBar hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} />{notice}</TopBar>}
       {home && notice}
       {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} />}
       <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />

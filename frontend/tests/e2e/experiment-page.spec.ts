@@ -35,7 +35,7 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
   await form.getByRole("button", { name: "만들기" }).click();
 
   await expect(page).toHaveURL(/#\/experiments\//);
-  await expect(page.getByRole("heading", { name: "[XPG1-T260401]" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "XPG1-T260401", exact: true })).toBeVisible();
   await expect(page.getByText("실험일 2026-04-01 · 시험연구원", { exact: true })).toBeVisible(); // T48-c: 프로젝트 코드·공개 범위 글 없음
   await expect(page.getByRole("tablist", { name: "열린 화면" }).getByRole("tab", { name: "실험 작성", exact: true })).toHaveAttribute("aria-selected", "true"); // T48-b
 
@@ -103,7 +103,7 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
   await page.getByRole("option", { name: /T260401/ }).click();
   await form2.getByRole("button", { name: "만들기" }).click();
 
-  await expect(page.getByRole("heading", { name: "[XPG1-T260401-2]" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "XPG1-T260401-2", exact: true })).toBeVisible();
   await expect(page.getByLabel("목적")).toHaveValue("도막 접착력 확인");
   await expect(page.getByLabel("칸 1 이름")).toHaveValue("상도");
   await expect(page.getByLabel("칸 2 이름")).toHaveValue("하도");
@@ -262,7 +262,7 @@ test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표�
   const main = page.locator("main.page");
   const sec = (name: string) => page.getByRole("region", { name, exact: true });
 
-  await expect(main.locator("section.panel h2")).toHaveText(["배합", "결과 데이터", "첨부"]);
+  await expect(main.locator("section.panel h2")).toHaveText(["배합", "결과 데이터", /^첨부/]);
 
   for (const n of ["배합", "결과 데이터"]) await expect(sec(n).getByRole("button", { name: "설명" })).toHaveCount(1);
   await expect(sec("첨부").getByRole("button", { name: "설명" })).toHaveCount(0); // T48-n: 파일 놓는 자리의 글이 같은 말을 한다

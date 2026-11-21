@@ -78,9 +78,11 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   const draft = await makeExp(page, pid, "2026-04-03", "CMP1-U-002", cp, ["777"], false);
 
   await page.goto("/#/analytics");
-  await expect(page.getByRole("heading", { name: "측정 결과 비교" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "측정 결과" })).toBeVisible();
   await expect(page.getByText("그래프")).toHaveCount(0);
-  await expect(page.getByText("배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요.")).toBeVisible();
+  await expect(page.locator("main p", { hasText: "배합번호를 넣으면" })).toHaveCount(0); // 빈 화면 문장 대신 배합 구역 ? 툴팁(A-167)
+  await expect(page.getByRole("combobox", { name: "저장한 표" })).toBeVisible();
+  await expect(page.locator("main label", { hasText: /^저장한 표/ })).toHaveCount(0);
 
   // 키보드로 배합 넣기
   await page.getByLabel("프로젝트").selectOption(pid);

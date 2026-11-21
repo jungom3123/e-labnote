@@ -63,9 +63,9 @@ export function AssetsPanel() {
 
   return (
     <section aria-label="원본 파일" className="panel" data-step="원본 파일">
-      <h2>원본 파일</h2>
+      <h2>원본 파일 <Hint kind="info" id="hint-asset-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></h2>
       <div className="field">
-        <span className="label-row"><label htmlFor="asset-file">파일 올리기</label><Hint kind="info" id="hint-asset-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></span>
+        <label htmlFor="asset-file" className="sr-only">파일 올리기</label>
         <Dropzone id="asset-file" accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" busy={busy} describedBy="hint-asset-file" upload={upload} />
       </div>
       <div className="scroll-x sticky-head">
@@ -89,7 +89,6 @@ export function AssetsPanel() {
                 </td>
               </tr>
             ))}
-            {assets.length === 0 && <tr><td className="empty" colSpan={5}>원본 파일이 없어요.</td></tr>}
           </tbody>
         </table>
       </div>

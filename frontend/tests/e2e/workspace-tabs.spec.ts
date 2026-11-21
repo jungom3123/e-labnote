@@ -32,7 +32,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   // 홈에는 탭 줄이 없다
   await expect(tablist(page)).toHaveCount(0);
   await page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "배합표" }).click();
-  await expect(page.locator(".app-header .screen-title")).toHaveText("배합표");
+  await expect(page.locator(".app-header .screen-title")).toHaveCount(0); // 화면 이름은 탭과 h1에만(A-164)
   await expect(tablist(page).getByRole("tab")).toHaveCount(1);
   await expect(tab(page, "배합표")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("main")).toHaveCount(1);
@@ -220,9 +220,8 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
   await expect(tab(page, "배합표, 오른쪽")).toBeVisible();
 
   // 오른쪽 칸을 누르면 그 탭이 초점
-  await page.getByRole("tabpanel").nth(1).getByRole("heading", { name: "배합표 정리하기" }).click();
+  await page.getByRole("tabpanel").nth(1).getByRole("heading", { level: 1, name: "배합표" }).click();
   await expect.poll(() => hashOf(page)).toBe("#/formulations");
-  await expect(page.locator(".app-header .screen-title")).toHaveText("배합표");
 
   // 경계선: 키보드·버튼·끌기, 20~80에서 멈춤
   const bar = page.getByRole("separator", { name: "칸 너비" });
