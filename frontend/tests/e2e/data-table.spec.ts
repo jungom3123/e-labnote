@@ -66,6 +66,7 @@ test("배합표의 자료 표 규칙과 도구 줄이 PC 폭에서 지켜진다"
   expect(m.numTh.length).toBeGreaterThan(0);
 
   for (const v of [...m.numTh, ...m.numInput]) { expect(v).toContain("right"); expect(v).toContain("tabular-nums"); }
+
   expect(m.fillIsWidest).toBe(true);
   expect(m.lastTh).toContain("row-act");
   expect(m.actionsInLast).toBe(0);
@@ -111,6 +112,7 @@ test("행이 없는 배합표는 표 안의 한 행으로 알린다", async ({ p
   const cells = grid(page).locator("tbody tr");
 
   await expect(cells).toHaveCount(1);
+
   const [span, cols] = await grid(page).evaluate((t) => [
     // SAFETY: 빈 표의 tbody에는 td.empty 하나가 있고 td는 HTMLTableCellElement다.
     (t.querySelector("tbody td.empty") as HTMLTableCellElement).colSpan,
