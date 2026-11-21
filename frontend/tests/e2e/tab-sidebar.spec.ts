@@ -350,3 +350,19 @@ test("AT-207 진행 순서·구역 목차가 어느 화면에도 없고 필수 �
   await none("보고서 작성");
   expect(await card.getByLabel("제목", { exact: true }).evaluate((el) => getComputedStyle(el.closest("label")!, "::after").content)).toContain("*");
 });
+
+// 접힌 띠에는 탭 아이콘만 남고 새로 고침·닫기 버튼은 없다(아이콘과 겹치지 않게)
+test("접힌 사이드바의 탭 줄에는 아이콘만 있다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/formulations");
+  await side(page).getByRole("button", { name: "사이드바 접기" }).click();
+  await expect.poll(() => width(page)).toBe(56);
+  await expect(side(page).getByRole("button", { name: "배합표 탭 닫기" })).toBeHidden();
+  await expect(side(page).getByRole("button", { name: "배합표 새로 고침" })).toBeHidden();
+
+  const tab = (await list(page).getByRole("tab").first().boundingBox())!;
+
+  expect(tab.width).toBeGreaterThanOrEqual(52); // 줄 전체가 탭 버튼(왼쪽 선 2px 제외)
+  await side(page).getByRole("button", { name: "사이드바 펴기" }).click();
+  await expect(side(page).getByRole("button", { name: "배합표 탭 닫기" })).toBeVisible();
+});

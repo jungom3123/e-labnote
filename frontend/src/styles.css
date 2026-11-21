@@ -539,7 +539,8 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .tab-item .tab-act { flex: none; width: 28px; min-width: 28px; padding: 0; display: inline-grid; place-items: center; }
 .tab-item .tab-act .launcher-icon { width: 16px; height: 16px; }
 /* 접힌 띠: 아이콘만 남기고 글자는 화면 밖(낭독기는 그대로 읽는다) */
-.tab-sidebar[data-folded] :is(.tab-sidebar-title, .tab-sidebar-count, .tab-title, .tab-item small, .tab-act, .tab-sidebar-empty, .foot-name, .foot-logout, .foot-label) { position: absolute; width: 0; height: 0; margin: 0; padding: 0; overflow: hidden; white-space: nowrap; }
+.tab-sidebar[data-folded] :is(.tab-sidebar-title, .tab-sidebar-count, .tab-title, .tab-item small, .tab-sidebar-empty, .foot-name, .foot-logout, .foot-label) { position: absolute; width: 0; height: 0; margin: 0; padding: 0; overflow: hidden; white-space: nowrap; }
+.tab-sidebar[data-folded] .tab-act { display: none; } /* 접힌 띠에는 아이콘만. 닫기·새로 고침은 Delete·R 키로 */
 .tab-sidebar[data-folded] .tab-sidebar-head { padding-left: 0; justify-content: center; }
 .tab-sidebar[data-folded] .sidebar-toggle { margin-left: 0; }
 .tab-sidebar[data-folded] .tab-item { justify-content: center; }
