@@ -56,7 +56,7 @@ const pick = (page: Page, code: string) => page.getByLabel(`${code} 선택`);
 
 const grid = (page: Page) => page.getByRole("table", { name: "시험 행" });
 
-const head = (page: Page, i: number) => grid(page).locator("thead th").nth(i + 1);
+const head = (page: Page) => grid(page).locator("thead th").first(); // 표 어디에나 놓을 수 있다: 칸 이름 입력칸 위가 아닌 No. 머리 칸을 겨냥한다
 
 const cell = (page: Page, runNo: number, slot: number) =>
   grid(page).locator("tr", { has: page.getByRole("rowheader", { name: new RegExp(`^No\\.${runNo}(\\s|$)`) }) }).locator("td").nth(slot);
@@ -96,11 +96,11 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   // 값 없는 행은 선택·끌기 불가
   await expect(pick(page, "DRP1-U-001")).toBeEnabled();
   await expect(pick(page, "DRP1-U-005")).toBeDisabled();
-  await drag(page, rowOf(page, "DRP1-U-005"), head(page, 0));
+  await drag(page, rowOf(page, "DRP1-U-005"), head(page));
   expect(body).toHaveLength(0);
 
   // 입력 칸에서 끌면 끌기가 아니다
-  await drag(page, page.getByLabel("DRP1-U-001 수지"), head(page, 0));
+  await drag(page, page.getByLabel("DRP1-U-001 수지"), head(page));
   await expect(page.locator(".drag-ghost")).toHaveCount(0);
   expect(body).toHaveLength(0);
 
@@ -108,7 +108,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await pick(page, "DRP1-U-001").check();
   await pick(page, "DRP1-U-002").check();
   await expect(page.getByRole("status").filter({ hasText: "선택 2개" })).toBeVisible();
-  await drag(page, rowOf(page, "DRP1-U-001"), head(page, 0), false);
+  await drag(page, rowOf(page, "DRP1-U-001"), head(page), false);
   await expect(page.locator(".drag-ghost")).toHaveText("DRP1-U-001 외 1개");
   await expect(area).toHaveAttribute("data-drop-over", "");
   await page.keyboard.press("Escape");
@@ -118,7 +118,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   expect(body).toHaveLength(0);
 
   // 선택한 두 행을 머리 칸에: 둘 다 들어가고 선택이 풀린다. 요청은 PUT …/formulations 한 번
-  await drag(page, rowOf(page, "DRP1-U-001"), head(page, 0));
+  await drag(page, rowOf(page, "DRP1-U-001"), head(page));
   await expect(result(page)).toHaveText("2개를 넣었어요.");
   expect(body).toHaveLength(1);
   expect(Object.keys(body[0]).sort()).toEqual(["expected_row_version", "formulation_ids"]);
@@ -144,7 +144,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await go(page, "#/formulations");
   await page.getByLabel("배합표 선택").selectOption({ index: 1 });
   await expect(rowOf(page, "DRP1-L-001")).toBeVisible();
-  await drag(page, rowOf(page, "DRP1-L-001"), head(page, 1));
+  await drag(page, rowOf(page, "DRP1-L-001"), head(page));
   await expect(result(page)).toHaveText("1개를 넣었어요.");
   expect(body).toHaveLength(3);
   await expect(cell(page, 1, 1)).toContainText("DRP1-L-001");
@@ -153,7 +153,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await go(page, "#/formulations");
   await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "DRP2 · 다른 프로젝트" });
   await expect(rowOf(page, "DRP2-U-001")).toBeVisible();
-  await drag(page, rowOf(page, "DRP2-U-001"), head(page, 0));
+  await drag(page, rowOf(page, "DRP2-U-001"), head(page));
   await expect(result(page)).toHaveText("다른 프로젝트의 배합은 놓을 수 없어요.");
   expect(body).toHaveLength(3);
 

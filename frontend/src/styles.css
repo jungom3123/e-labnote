@@ -27,6 +27,8 @@
   --gap-group: var(--space-xxl); /* 구역 안 묶음 사이 */
 
   --radius: 6px;
+  --row-h: 44px; /* 자료 표 행 높이 = 모바일 누르는 대상 */
+  --table-max-h: 70dvh; /* 머리 행을 고정한 표 상자의 높이 한도 */
 
   /* 글자 크기 위계: 화면 글자는 이 네 단계만 쓴다(display·title·body·label). 표 칸 서식(S·L·XL)은 문서 서식이라 따로 둔다 */
   --font-display: 24px; --line-display: 36px;
@@ -696,3 +698,23 @@ tr.locked input { border-color: transparent; background: none; }
 .notification-popover .check-list time { grid-column: 1; padding-left: calc(18px + var(--space-sm)); }
 .notification-popover .check-list .icon-button { grid-column: 2; grid-row: 1 / span 2; }
 .notification-popover-foot { display: flex; justify-content: flex-end; margin-top: var(--space-md); }
+
+/* 자료 표(A-159, T48-i): 페이지 폭을 채우고 넘치면 감싼 .scroll-x가 가로로 넘긴다. 행 높이·세로 가운데·숫자 오른쪽 */
+table.data { display: table; width: 100%; border-collapse: separate; border-spacing: 0; }
+table.data :is(th, td) { position: relative; height: var(--row-h); padding-block: 0; vertical-align: middle; } /* relative: sr-only 글자가 감싼 상자 밖으로 새어 페이지를 넓히지 않게 */
+table.data :is(th, td):not(.fill) { white-space: nowrap; }
+table.data :is(th, td).num, table.data td.num input { text-align: right; font-variant-numeric: tabular-nums; }
+table.data :is(th, td).fill { width: 100%; }
+table.data td.fill input { width: 100%; }
+table.data :is(th, td).row-act { text-align: right; }
+table.data tr.editing > * { background: var(--c-line); }
+table.data td.empty { color: var(--c-text-sub); }
+/* 정렬 머리글: 머리 칸 전체가 버튼 */
+table.data th button.sort { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--row-h); padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+/* 머리 행 고정: 표를 감싼 상자가 세로로 스크롤한다 */
+.scroll-x.sticky-head { max-height: calc(var(--table-max-h) / var(--pane-zoom, 1)); overflow-y: auto; }
+.scroll-x.sticky-head thead th { position: sticky; top: 0; z-index: 1; background: var(--c-bg); }
+/* 구역 머리 오른쪽: 버튼뿐 아니라 묶음도 오른쪽 끝으로 */
+.panel-head > :is(.field-row, .actions) { margin-left: auto; }
+/* 한 줄 양식 오른쪽 끝의 버튼 묶음(배합표 화면의 도구 줄) */
+.field-row > .actions { margin-left: auto; }

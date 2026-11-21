@@ -73,10 +73,8 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await expect(page.locator("#table-unit-msg")).toHaveText("");
   await expect(page.getByRole("button", { name: "행 추가" })).toBeEnabled();
 
-  // 열 추가는 표 머리 `버전` 오른쪽 칸의 버튼 → 창
-  const heads = grid(page).locator("thead th");
-  await expect(heads.nth((await heads.count()) - 2)).toHaveText("버전");
-  await expect(heads.last().getByRole("button", { name: "열 추가" })).toBeVisible();
+  // 열 추가는 표 위 도구 줄의 버튼 → 창(AT-213). 표 머리에는 없다
+  await expect(grid(page).getByRole("button", { name: "열 추가" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "열 추가", exact: true }).click();
   const col = page.getByRole("dialog", { name: "열 추가" });
@@ -184,13 +182,13 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   await expect(page.getByText("(새 행)")).toHaveCount(0);
   await expect(save).toBeDisabled(); // 새 행이 없으면 저장은 꺼져 있다
 
-  // 저장은 구역 머리의 오른쪽 끝, 표보다 위
+  // 저장은 도구 줄의 오른쪽 끝, 표보다 위(AT-213)
   await page.getByRole("button", { name: "행 추가" }).click();
-  const head = (await page.getByRole("heading", { name: "배합 구성" }).boundingBox())!;
   const sb = (await save.boundingBox())!;
+  const sec = (await page.getByRole("region", { name: "배합 구성" }).boundingBox())!;
 
-  expect(sb.x).toBeGreaterThan(head.x + head.width);
-  expect(sb.y).toBeLessThan((await g.boundingBox())!.y);
+  expect(Math.abs(sb.x + sb.width - (sec.x + sec.width))).toBeLessThanOrEqual(1);
+  expect(sb.y + sb.height).toBeLessThanOrEqual((await g.boundingBox())!.y);
 
   // 값을 넣고 행을 떠나도 서버에 가지 않는다. 일련번호는 1, 2, (7로 고친 뒤) 8
   await expect(g.getByLabel("새 행 1 일련번호")).toHaveValue("1");
