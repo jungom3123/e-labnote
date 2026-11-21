@@ -520,7 +520,8 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 /* 탭 사이드바(T49): 앱 왼쪽 전체 높이. 폭은 펼침 240px·접힘 56px */
 .app-frame { display: grid; grid-template-columns: auto 1fr; align-items: start; }
 .app-main { grid-column: 2; min-width: 0; }
-.tab-sidebar { position: sticky; top: 0; width: 240px; height: 100dvh; display: flex; flex-direction: column; background: var(--c-bg); border-right: 1px solid var(--c-line); }
+.tab-sidebar { position: sticky; top: 0; width: 240px; height: 100dvh; display: flex; flex-direction: column; overflow: clip; overflow-clip-margin: 4px; background: var(--c-bg); border-right: 1px solid var(--c-line); } /* 폭이 바뀌는 동안 글자가 칸 쪽으로 넘치지 않게. 포커스 링(2px+2px)은 남긴다 */
+@media (prefers-reduced-motion: no-preference) { .tab-sidebar { transition: width 150ms ease-out; } }
 .tab-sidebar[data-folded] { width: 56px; }
 .tab-sidebar-head { flex: none; height: 44px; display: flex; align-items: center; gap: var(--space-md); padding-left: var(--space-lg); }
 .tab-sidebar-title { font-weight: 600; white-space: nowrap; }

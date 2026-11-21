@@ -125,7 +125,7 @@ test("펼친 채 시작하고 접힘을 기억하며 분할해도 접지 않는�
   await side(page).getByRole("button", { name: "사이드바 펴기" }).click();
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
-  expect(Math.abs((await width(page)) - 240)).toBeLessThanOrEqual(1);
+  await expect.poll(async () => Math.abs((await width(page)) - 240)).toBeLessThanOrEqual(1); // 폭 전환(150ms)이 끝날 때까지
 
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   await page.keyboard.press("[");
@@ -365,4 +365,15 @@ test("접힌 사이드바의 탭 줄에는 아이콘만 있다", async ({ page }
   expect(tab.width).toBeGreaterThanOrEqual(52); // 줄 전체가 탭 버튼(왼쪽 선 2px 제외)
   await side(page).getByRole("button", { name: "사이드바 펴기" }).click();
   await expect(side(page).getByRole("button", { name: "배합표 탭 닫기" })).toBeVisible();
+});
+
+// 접기·펴기는 폭이 부드럽게 바뀌고, 동작 줄이기에서는 바로 바뀐다
+test("사이드바 접기·펴기는 폭 전환이 있고 동작 줄이기에서는 없다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  const motion = () => side(page).evaluate((el) => { const s = getComputedStyle(el); return `${s.transitionProperty} ${s.transitionDuration}`; });
+
+  expect(await motion()).toBe("width 0.15s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await motion()).not.toContain("width");
 });
