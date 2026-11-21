@@ -234,7 +234,7 @@ def _day_bound(value, field):
         raise ValidationFailedError(fields={field: "날짜 형식을 확인하세요."})
 
 
-def list_reports(actor: ActorContext, params: dict) -> list:
+def list_reports(actor: ActorContext, params: dict, limit=MAX_REPORTS) -> list:
     """보고서 목록(A-86): 제출 개정본이 있는 노트(로그인 전원) + 내가 담당·작성한 노트. 남의 작업 초안 내용은 싣지 않는다.
 
     찾는 조건은 제목·번호·본문(q), 작성자, 만든 날뿐이다(프로젝트 필터 없음)."""
@@ -269,8 +269,8 @@ def list_reports(actor: ActorContext, params: dict) -> list:
     latest = Subquery(NoteRevision.objects.filter(id=OuterRef("latest_submitted_revision_id")).values("submitted_at")[:1])
     big = ("body_json", "purpose", "result_summary", "interpretation", "formulation_description", "amendment_reason")
     qs = qs.select_related("draft", "author_user").defer(*[f"draft__{f}" for f in big]).annotate(
-        sort_at=Case(When(mine_q, then=F("draft__updated_at")), default=latest)).order_by("-sort_at", "-created_at")[:MAX_REPORTS]
-    rows = list(qs)
+        sort_at=Case(When(mine_q, then=F("draft__updated_at")), default=latest)).order_by("-sort_at", "-created_at")
+    rows = list(qs[:limit] if limit else qs)  # limit=None: 전체 보기가 같은 가시성 규칙으로 전부 받는다
     revs = {r["id"]: r for r in NoteRevision.objects.filter(
         id__in=[n.latest_submitted_revision_id for n in rows if n.latest_submitted_revision_id]
     ).annotate(title=KeyTextTransform("title", "snapshot_json")).values("id", "revision_no", "submitted_at", "title")}  # 스냅샷 전체는 읽지 않는다

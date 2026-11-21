@@ -153,7 +153,7 @@ def get_experiment(actor: ActorContext, experiment_id) -> dict:
     return _view(readable(actor, experiment_id))
 
 
-def list_experiments(actor: ActorContext, project_id=None, q=None, mine=False) -> list:
+def list_experiments(actor: ActorContext, project_id=None, q=None, mine=False, limit=200) -> list:
     qs = visible(actor).select_related("project")
     if project_id:
         qs = qs.filter(project=_project_read(actor, project_id))
@@ -163,7 +163,8 @@ def list_experiments(actor: ActorContext, project_id=None, q=None, mine=False) -
         qs = qs.filter(Q(code__icontains=q.strip()) | Q(title__icontains=q.strip()))
     from apps.accounts.models import User
 
-    rows = list(qs.order_by(F("work_date").desc(nulls_last=True), "-code")[:200])  # shortcut: 200건 고정, 실험이 그보다 많아지면 페이지 나누기
+    qs = qs.order_by(F("work_date").desc(nulls_last=True), "-code")
+    rows = list(qs[:limit] if limit else qs)  # shortcut: 200건 고정, 실험이 그보다 많아지면 페이지 나누기
     names = dict(User.objects.filter(id__in={e.created_by_id for e in rows}).values_list("id", "display_name"))
     runs = {}
     for eid in ExecutionRecord.objects.filter(experiment__in=rows).values_list("experiment_id", flat=True):
