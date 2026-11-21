@@ -5,6 +5,7 @@ import { ExperimentsPanel } from "../experiments/ExperimentsPanel";
 import { isFieldError, showError } from "../feedback/feedback";
 import { Wizard } from "../feedback/Wizard";
 import { useSubmitKey } from "../measurements/api";
+import { Hint } from "../nav/Hint";
 import { PageHead } from "../nav/PageHead";
 import { SortTh, useSort } from "../table/sort";
 
@@ -66,11 +67,11 @@ function AddDialog({ title, fields, onSubmit, onClose }: {
   );
 }
 
-function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Panel({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="panel" data-step={title}>
       <div className="panel-head">
-        <h2>{title}</h2>
+        <h2>{title}{hint && <> <Hint kind="info" text={hint} /></>}</h2>
         {action}
       </div>
       {children}
@@ -91,8 +92,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
 
   return (
     <main className="page">
-      <PageHead title="실험·원료 등록하기" coach="실험과 원료·로트를 등록해요." />
-      <p>원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요.</p>
+      <PageHead title="실험·원료 등록하기" coach="실험과 원료·로트를 등록해요." meta={<Hint kind="info" text="원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요." />} />
 
       <ExperimentsPanel canWrite={canWrite} />
 
@@ -139,8 +139,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
         </Panel>
       )}
       {formulations.length > 0 && (
-        <Panel title="옛 자료실 배합">
-          <p>배합표로 옮겨지지 않은 이전 기록이에요. 읽기 전용이며, 새 배합은 프로젝트의 배합표에서 만드세요.</p>
+        <Panel title="옛 자료실 배합" hint="배합표로 옮겨지지 않은 이전 기록이에요. 읽기 전용이며, 새 배합은 프로젝트의 배합표에서 만드세요.">
           <div className="scroll-x sticky-head">
             <table className="data" aria-label="옛 자료실 배합">
               <thead>

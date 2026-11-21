@@ -1,5 +1,5 @@
 import { Hint } from "../nav/Hint";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useId, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { Folder, FORMAT_LABEL, FormulationFormat, listFolders, listProjects, Project, ProjectStatus, STATUS_LABEL } from "./api";
 import { showError } from "../feedback/feedback";
@@ -137,13 +137,12 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
       </div>
       <div className="field-row">
         {project.formulation_format === "PROJECT_EXP"
-          ? <p>형식 3(약어-실험번호-배합번호) · 기존 번호 유지, 새 행은 약어-일련번호(A-49)</p>
-          : <FormatSelect value={format} onChange={(e) => setFormat(e.target.value)} />}
+          ? <p data-keep-caption>형식 3(약어-실험번호-배합번호) · 기존 번호 유지, 새 행은 약어-일련번호(A-49)</p>
+          : <FormatSelect hint="첫 배합번호를 발급한 뒤에는 바꿀 수 없어요." value={format} onChange={(e) => setFormat(e.target.value)} />}
         <button disabled={!format || format === project.formulation_format}
           onClick={() => run(() => api.patch(`/projects/${project.id}`, { formulation_format: format, expected_row_version: project.row_version }, newRequestKey()))}>
           형식 저장
         </button>
-        <small>첫 배합번호를 발급한 뒤에는 바꿀 수 없어요.</small>
       </div>
       <Handover projectId={project.id} />
       {isManager && !project.is_common && (
@@ -203,7 +202,7 @@ function Handover({ projectId }: { projectId: string | null }) {
       {view.notes.length === 0 && <p>작성 중인 보고서가 없어요.</p>}
       {view.notes.map((n) => (
         <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n)} className="field-row">
-          <p>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</p>
+          <p data-keep-caption>{n.display_number} · 작성 {who(n.author)} · 담당 {who(n.responsible)}</p>
           <label>
             새 담당자
             <select name="to_user_id" required defaultValue="">
@@ -220,15 +219,17 @@ function Handover({ projectId }: { projectId: string | null }) {
   );
 }
 
-function FormatSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+function FormatSelect({ hint, ...props }: React.SelectHTMLAttributes<HTMLSelectElement> & { hint?: string }) {
+  const id = useId();
+
   return (
-    <label>
-      배합번호 형식
-      <select {...props}>
+    <div className="field">
+      <span className="label-row"><label htmlFor={id}>배합번호 형식</label>{hint && <Hint kind="info" text={hint} />}</span>
+      <select id={id} {...props}>
         {/* '기본'은 펼친 목록의 묶음 이름으로만 보이고, 고른 뒤 칸에는 형식 이름만 보인다 */}
         <optgroup label="기본"><option value="">약어-일련번호</option></optgroup>
         {/* SAFETY: FORMAT_LABEL은 Record<FormulationFormat, string>이라 키가 모두 FormulationFormat이다. */ (Object.keys(FORMAT_LABEL) as FormulationFormat[]).filter((f) => f !== "PROJECT_EXP").map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
       </select>
-    </label>
+    </div>
   );
 }

@@ -10,7 +10,7 @@ test("템플릿을 만들고 개정한 뒤 사용 중지한다", async ({ page }
 
   // A-126: 보고서 템플릿·측정 항목·측정 템플릿 세 구역, 주요 버튼은 보고서 템플릿 만들기 하나
   for (const name of ["보고서 템플릿", "측정 항목", "측정 템플릿"]) {
-    await expect(page.getByRole("region", { name, exact: true }).getByRole("heading", { name, exact: true, level: 2 })).toBeVisible();
+    await expect(page.getByRole("region", { name, exact: true }).getByRole("heading", { name: new RegExp(`^${name}( 정보)?$`), level: 2 })).toBeVisible();
   }
 
   await expect(page.locator("main button.primary:visible")).toHaveText(["보고서 템플릿 만들기"]);

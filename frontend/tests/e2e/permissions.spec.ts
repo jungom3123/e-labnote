@@ -109,13 +109,22 @@ test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아
   const card = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
   const help = /영문 2~5자/;
 
-  for (const area of [add, card]) {
-    await expect(area.getByRole("button", { name: "설명" })).toBeVisible();
-    await expect(area.getByText(help)).toBeHidden();
-  }
+  const addHelp = add.locator(".label-row").getByRole("button", { name: "설명" }); // 계정 추가 제목 옆 설명 버튼과 구별한다
 
-  await add.getByRole("button", { name: "설명" }).focus();
-  await expect(add.getByRole("tooltip")).toContainText("영문 2~5자");
+  for (const area of [addHelp, card.getByRole("button", { name: "설명" })]) await expect(area).toBeVisible();
+
+  for (const area of [add, card]) await expect(area.getByText(help)).toBeHidden();
+
+  // AT-211(A-158): 계정 추가 제목 옆 ? 툴팁이 계정 만드는 방법을 알려 준다
+  const title = add.locator("h2").getByRole("button", { name: "설명" });
+
+  await expect(title).toHaveAttribute("data-kind", "help");
+  await title.focus();
+  await expect(add.getByRole("tooltip", { name: /Manager가 계정을 만들고/ })).toHaveText("Manager가 계정을 만들고 암호 설정 링크를 전해요. 받은 사람이 링크에서 암호를 정해요.");
+  await expect(page.getByText("초기 암호 설정 링크예요")).toHaveCount(0);
+
+  await addHelp.focus();
+  await expect(add.getByRole("tooltip", { name: /영문 2~5자/ })).toContainText("영문 2~5자");
   await card.getByRole("button", { name: "설명" }).focus();
   await expect(card.getByRole("tooltip")).toContainText("이미 만든 보고서 번호는 그대로");
 

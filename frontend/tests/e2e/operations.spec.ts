@@ -19,7 +19,8 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await expect(page.getByRole("region", { name: "백업", exact: true })).toContainText("기록 없음");
   await expect(page.getByRole("region", { name: "복구 시험" })).toContainText("기록 없음");
   await expect(page.locator(".status-card")).toHaveCount(8);
-  await expect(page.locator(".status-card small.help")).toHaveCount(8);
+  await expect(page.locator(".status-card small.help")).toHaveCount(0); // T48-g: 카드 설명은 제목 옆 i 툴팁
+  await expect(page.locator(".status-card h3 button.hint[data-kind=\"info\"]")).toHaveCount(8);
   await expect(page.locator("main hr")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "백업 실행" })).toHaveClass(/panel/);
 

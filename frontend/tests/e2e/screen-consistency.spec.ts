@@ -66,7 +66,7 @@ const SCREENS: Screen[] = [
     ready: async (page) => { await expect(page.getByRole("region", { name: "선택한 개정본" })).toBeVisible(); },
   },
   { name: "검토하기", batch: "B", go: url("#/reviews"), gap16: true },
-  { name: "실험·원료", batch: "B", go: url("#/catalog"), gap16: false }, // 머리 아래 한 줄 설명이 있다
+  { name: "실험·원료", batch: "B", go: url("#/catalog"), gap16: true }, // 머리 아래 문단이 없다(T48-g)
   {
     name: "실험", batch: "B", gap16: false,
     go: async (page) => {
@@ -129,7 +129,7 @@ type Metrics = {
   h1Count: number; h1InHead: boolean; h1: string[]; head: { x: number; y: number; w: number; h: number; bt: string; bb: string } | null;
   cardBorders: string[]; firstPanel: { top: number; bt: string } | null; headBottom: number;
   details: number; badStyle: string[]; iconProblems: string[]; primaries: number;
-  sectionGaps: string[]; groupGaps: string[]; formGroupGaps: string[]; leftBorders: string[]; marks: string[]; rowBottoms: string[]; checks: string[];
+  sectionGaps: string[]; groupGaps: string[]; formGroupGaps: string[]; leftBorders: string[]; marks: string[]; rowBottoms: string[]; checks: string[]; fieldCaptions: string[];
 };
 
 async function measure(page: Page): Promise<Metrics> {
@@ -217,6 +217,18 @@ async function measure(page: Page): Promise<Metrics> {
 
     const bottom = (e: Element) => e.getBoundingClientRect().bottom;
 
+    // T48-g(A-157, D-78): 입력칸 안·바로 아래의 설명글은 안내 자리·오류·상태·경고 띠만 허용한다
+    const ALLOWED = '.field-msg, .field-error, [role="status"], [role="alert"], [aria-live], .notice, [role="tooltip"], .label-row, .check-text, .sr-only, [data-keep-caption]';
+
+    const fieldCaptions = [...main.querySelectorAll("small, p, span.caption, .caption, .help")].flatMap((e) => {
+      if (!e.textContent?.trim() || !visible(e) || e.closest(ALLOWED)) return [];
+
+      const prev = e.previousElementSibling;
+      const near = e.closest("label") || e.parentElement?.matches(".field, .field-row, .combo") || prev?.matches("label, .field, .field-row");
+
+      return near ? [`${e.tagName.toLowerCase()}[${e.textContent.trim().slice(0, 24)}]`] : [];
+    });
+
     const rowBottoms = [...main.querySelectorAll(".field-row")].flatMap((row) => [...row.children].flatMap((c) => {
       const input = c.matches("label, .field") ? c.querySelector(":scope > input:not([type=checkbox], [type=radio]), :scope > select") : null;
 
@@ -241,7 +253,7 @@ async function measure(page: Page): Promise<Metrics> {
     });
 
     return {
-      sectionGaps, groupGaps, formGroupGaps, leftBorders, marks, rowBottoms, checks,
+      sectionGaps, groupGaps, formGroupGaps, leftBorders, marks, rowBottoms, checks, fieldCaptions,
       h1Count: h1s.length, h1InHead: !!head, h1: cs(h1 ?? null, "font-size", "line-height", "font-weight"),
       head: hr ? { x: hr.x, y: hr.y, w: hr.width, h: hr.height, bt: cs(head, "border-top-width")[0], bb: cs(head, "border-bottom-width")[0] } : null,
       cardBorders: [...main.querySelectorAll(".note-card")].flatMap((c) => cs(c, "border-top-width", "border-bottom-width")),
@@ -311,6 +323,7 @@ for (const s of SCREENS) {
     expect.soft(m.marks, "사이드바 표시 24px 원 + 숫자").toEqual([]);
     expect.soft(m.rowBottoms, "한 줄 입력칸 아래 선").toEqual([]);
     expect.soft(m.checks, "체크박스·라디오 18px·글자 위치").toEqual([]);
+    expect.soft(m.fieldCaptions, "입력칸 아래 설명글").toEqual([]);
 
     // 375px: 누르는 영역 44px, 가로 넘침 없음
     await page.setViewportSize({ width: 375, height: 800 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Hint } from "../nav/Hint";
 import { api, newRequestKey } from "../../api/client";
 import { Bars, Meter, Sparkline, type Level } from "./charts";
 import { useTab } from "../workspace/Workspace";
@@ -313,11 +314,10 @@ export function OperationsPage() {
         <div className="status-grid">
         {dash.cards.map((c) => (
           <section key={c.key} aria-label={c.title} className="status-card">
-            <h3>{c.title}</h3>
+            <h3>{c.title} <Hint kind="info" text={HELP.get(c.key) ?? ""} /></h3>
             <span className={BADGE[c.status]}>{LABEL[c.status]}</span>
             <p>{c.message}</p>
             <CardMetrics c={c} samples={dbSamples} />
-            <small className="help">{HELP.get(c.key)}</small>
             <small>점검 {seoulDateTime(c.checked_at)}</small>
           </section>
         ))}
@@ -330,7 +330,7 @@ export function OperationsPage() {
 
         return (
           <section aria-label="백업 실행" className="panel" data-section="백업 실행">
-            <h2>백업 실행</h2>
+            <h2>백업 실행 <Hint kind="help" text="외장 하드를 연결하고 저장 위치를 고른 뒤 ‘백업’을 누르세요. 끝나면 하드를 분리해 보관하세요." /></h2>
             {backups.sets.length > 0 && (
               <>
                 <h3>최근 백업 소요 시간</h3>
@@ -341,7 +341,6 @@ export function OperationsPage() {
                 />
               </>
             )}
-            <p>외장 하드를 연결하고 저장 위치를 고른 뒤 ‘백업’을 누르세요. 끝나면 하드를 분리해 보관하세요.</p>
             {backups.targets.length > 0 ? (
               <label>
                 저장 위치

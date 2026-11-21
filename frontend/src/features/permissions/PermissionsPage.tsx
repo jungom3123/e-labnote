@@ -193,7 +193,7 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
 
   return (
     <section aria-label="계정 추가" className="panel" data-step="계정 추가">
-      <h2>계정 추가</h2>
+      <h2>계정 추가 <Hint kind="help" text="Manager가 계정을 만들고 암호 설정 링크를 전해요. 받은 사람이 링크에서 암호를 정해요." /></h2>
       <form onSubmit={submit} className="field-row">
         <label>로그인 아이디 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
         <label>닉네임 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
@@ -201,10 +201,7 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
         <LoadingButton className="primary" type="submit" busy={busy} disabled={!login.trim() || !display.trim()}>계정 추가</LoadingButton>
       </form>
       {link && (
-        <>
-          <small>초기 암호 설정 링크예요. 본인에게 직접 전달하세요.</small>
-          <ResetLinkBox link={link} />
-        </>
+        <ResetLinkBox link={link} />
       )}
     </section>
   );

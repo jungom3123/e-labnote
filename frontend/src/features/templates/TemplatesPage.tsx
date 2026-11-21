@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Hint } from "../nav/Hint";
 import { api, newRequestKey } from "../../api/client";
 import type { LegacyBody } from "../body/doc";
 import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
@@ -27,8 +28,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
     <main className="page">
       <PageHead title="템플릿" coach="보고서 틀과 측정 항목을 만들고 고쳐요." />
       <section aria-label="보고서 템플릿" className="panel" data-step="보고서 템플릿">
-        <h2>보고서 템플릿</h2>
-        <p>새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요.</p>
+        <h2>보고서 템플릿 <Hint kind="info" text="새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요." /></h2>
         <ul aria-label="보고서 템플릿 목록">
           {templates.map((t) => (
             <li key={t.id}>

@@ -305,7 +305,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         </ul>
       </section>
 
-      {!live ? <p>배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요.</p> : (
+      {!live ? <p role="status">배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요.</p> : (
         <section aria-label="비교 표 영역" className="panel" data-step="비교 표">
           <h2>비교 표</h2>
           <div className="scroll-x">
@@ -342,9 +342,10 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
                       <td>직접 입력</td>
                       <th scope="row">
                         <input aria-label={`직접 입력 행 ${mi + 1} 이름`} value={m.label} maxLength={50}
+                          aria-invalid={!m.label.trim() || undefined} aria-describedby={!m.label.trim() ? `manual-name-${mi}` : undefined}
                           onChange={(e) => setManual(manual.map((x, i) => (i === mi ? { ...x, label: e.target.value } : x)))}
                           onBlur={() => setManualSent(manual)} />
-                        {!m.label.trim() && <small> 이름을 넣으세요.</small>}
+                        {!m.label.trim() && <span className="field-error" id={`manual-name-${mi}`}> 이름을 넣으세요.</span>}
                       </th>
                       <td />
                       {columns.map((c) => (
@@ -393,7 +394,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
             <button type="button" disabled={manual.length >= MAX_MANUAL} onClick={() => setRows([...manual, { label: "", cells: {} }])}>행 추가(직접 입력)</button>
             {manual.length >= MAX_MANUAL && " 직접 입력 행은 20개까지예요."}
           </p>
-          {itemIds.length === 0 && <p>항목을 넣으면 값이 보여요.</p>}
+          {itemIds.length === 0 && <p role="status">항목을 넣으면 값이 보여요.</p>}
           {pivot?.truncated && <p role="status">행이 많아 500개까지만 보여요.</p>}
         </section>
       )}

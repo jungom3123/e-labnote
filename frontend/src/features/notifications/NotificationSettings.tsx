@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { showError } from "../feedback/feedback";
+import { Hint } from "../nav/Hint";
 import { LoadingButton } from "../feedback/LoadingButton";
 
 export type Prefs = { muted_kinds: string[]; auto_read_processed: boolean; hide_read_after_days: number | null; grouping: "NOTE" | "TIME"; show_unread_badge: boolean };
@@ -41,16 +42,15 @@ export function NotificationSettings({ prefs, onSaved, onCancel, onClose }: { pr
       <label className="wide">
         <input type="checkbox" checked={draft.auto_read_processed} onChange={(e) => set({ auto_read_processed: e.target.checked })} /> 이미 처리됐거나 이전 버전이 된 검토 요청은 읽은 것으로 보기
       </label>
-      <label>
-        읽은 알림 숨기기
-        <select value={draft.hide_read_after_days ?? ""} onChange={(e) => set({ hide_read_after_days: e.target.value ? Number(e.target.value) : null })}>
+      <div className="field">
+        <span className="label-row"><label htmlFor="hide-read-days">읽은 알림 숨기기</label><Hint kind="info" text="숨긴 알림도 기록은 지우지 않아요. 이메일·메신저로는 보내지 않아요." /></span>
+        <select id="hide-read-days" value={draft.hide_read_after_days ?? ""} onChange={(e) => set({ hide_read_after_days: e.target.value ? Number(e.target.value) : null })}>
           <option value="">숨기지 않음</option><option value="7">7일 뒤</option><option value="30">30일 뒤</option><option value="90">90일 뒤</option>
         </select>
-      </label>
+      </div>
       <label className="wide">
         <input type="checkbox" checked={draft.show_unread_badge} onChange={(e) => set({ show_unread_badge: e.target.checked })} /> 메뉴에 안 읽은 알림 수 표시
       </label>
-      <small className="caption">숨긴 알림도 기록은 지우지 않아요. 이메일·메신저로는 보내지 않아요.</small>
       {done && <p role="status">{done}</p>}
       {error && <p role="alert">{error}</p>}
       {onClose && (
