@@ -297,7 +297,11 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
   const live = useRef(true); // 버리고 다른 표로 가면 남은 새 행을 보내지 않는다
 
   useEffect(() => { onDirty(dirty); }, [dirty]);
-  useEffect(() => { live.current = true; return () => { live.current = false; onDirty(0); }; }, []); // StrictMode의 두 번째 마운트에서 다시 켠다
+  useEffect(() => { // StrictMode의 두 번째 마운트에서 다시 켠다
+    live.current = true;
+
+    return () => { live.current = false; onDirty(0); };
+  }, []);
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const code = (serial: string) => `${table.number_prefix}${String(Number(serial)).padStart(table.serial_width, "0")}`;

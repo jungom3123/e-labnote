@@ -57,6 +57,7 @@ test("한글 화면은 앱이 제공하는 Pretendard 서체로 그린다", asyn
 // A-152: 검토 전용 체크박스와 필수 `*`가 없고, 암호를 잊었어요는 로그인 버튼 줄 오른쪽(입력칸 오른쪽 끝에 맞춤)
 test("로그인 화면: 체크박스·필수 표시 없음, 암호를 잊었어요는 로그인 오른쪽", async ({ page }) => {
   await page.goto("/");
+
   const star = (name: string) => page.locator("label").filter({ has: page.getByLabel(name, { exact: true }) })
     .evaluate((el) => getComputedStyle(el, "::after").content);
 

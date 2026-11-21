@@ -50,7 +50,14 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   // 권한 검사와 감사기록은 서버의 기존 복사 끝점이 한다(D-20). 돌려준 글은 쓰지 않는다.
   // revId는 그림을 만든 개정본: 그 사이 다른 개정본을 골라도 감사기록이 그림과 맞는다. 서버 오류는 클립보드 오류와 따로 알린다.
   async function copyOne(png: Blob, revId: string) {
-    try { await api.post("/notes/clipboard", { note_ids: [noteId], format: "IMAGE", revision_id: revId }, newRequestKey()); } catch (e) { showError(e); return; }
+    try {
+      await api.post("/notes/clipboard", { note_ids: [noteId], format: "IMAGE", revision_id: revId }, newRequestKey());
+    } catch (e) {
+      showError(e);
+
+      return;
+    }
+
     await copyDone(() => copyPng(png), "이미지를 복사했어요.");
   }
 
@@ -107,6 +114,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   const tab = useTab();
 
   useEffect(() => { tab?.setTitle("보고서"); }, []); // 예전에 저장된 탭 이름(보고서 번호)을 바꾼다
+
   return (
     <main className="page">
       <PageHead title={snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요.">

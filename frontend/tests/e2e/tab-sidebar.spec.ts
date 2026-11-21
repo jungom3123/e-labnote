@@ -371,7 +371,11 @@ test("접힌 사이드바의 탭 줄에는 아이콘만 있다", async ({ page }
 test("사이드바 접기·펴기는 폭 전환이 있고 동작 줄이기에서는 없다", async ({ page }) => {
   await loginAs(page, E2E_USER);
 
-  const motion = () => side(page).evaluate((el) => { const s = getComputedStyle(el); return `${s.transitionProperty} ${s.transitionDuration}`; });
+  const motion = () => side(page).evaluate((el) => {
+    const s = getComputedStyle(el);
+
+    return `${s.transitionProperty} ${s.transitionDuration}`;
+  });
 
   expect(await motion()).toBe("width 0.15s");
   await page.emulateMedia({ reducedMotion: "reduce" });

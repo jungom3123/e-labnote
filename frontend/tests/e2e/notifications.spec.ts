@@ -157,7 +157,7 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
 
   await member.route(NOTIFICATIONS, async (r) => {
     if (r.request().method() !== "GET") return r.continue();
-    const data = (await (await r.fetch()).json()).data.map((n: object) => ({ ...n, accessible: false, note_id: null, target_id: null, title: null, display_number: null, revision_no: null }));
+    const data = (await (await r.fetch()).json()).data.map((n: { id: string }) => ({ ...n, accessible: false, note_id: null, target_id: null, title: null, display_number: null, revision_no: null }));
 
     await r.fulfill({ json: { data } });
   });

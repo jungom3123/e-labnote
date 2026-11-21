@@ -682,6 +682,7 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     await expect(badge).toBeChecked();
     await expect(grid.getByLabel("안 읽은 알림 3건")).toBeVisible(); // 끄기 전에는 배지가 있다
     await badge.uncheck();
+
     // A-152: 설정 저장은 닫기와 같은 맨 아래 줄 오른쪽 끝, 주요 버튼
     const [close, save, hide] = [
       await dialog.getByRole("button", { name: "닫기" }).boundingBox(),

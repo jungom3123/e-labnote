@@ -47,6 +47,7 @@ export function NotificationsPage() {
 
   const unread = items.filter((n) => !n.read).length;
   const done = items.filter((n) => n.read);
+
   const sections: { name: string; list: Item[]; markable: boolean }[] = [
     { name: "시스템", list: items.filter((n) => !n.read && n.target_type !== "note_revision"), markable: true },
     { name: "보고서", list: items.filter((n) => !n.read && n.target_type === "note_revision"), markable: true },
@@ -61,7 +62,9 @@ export function NotificationsPage() {
         {prefs && <IconButton label="설정" icon={<LauncherIcon id="settings" />} popup="dialog" onClick={() => setSettings(true)} />}
       </PageHead>
       <div className="sections">
-        {sections.filter((x) => x.list.length > 0).map(({ name, list, markable }) => {
+        {sections.flatMap(({ name, list, markable }) => {
+          if (list.length === 0) return [];
+
           const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
 
           return (

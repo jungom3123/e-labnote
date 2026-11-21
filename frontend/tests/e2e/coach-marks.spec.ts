@@ -203,6 +203,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
 
     const c = coach(page);
     const controls = c.locator(".coach-controls");
+
     const inside = (b: { x: number; y: number; width: number; height: number }) => {
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.y).toBeGreaterThanOrEqual(0);

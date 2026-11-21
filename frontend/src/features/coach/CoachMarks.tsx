@@ -1,5 +1,5 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { coachLastOrder, controlsCorner, radiusPx, spotlight, stepLabel, type Spot } from "./coach";
 
 const alive = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0;

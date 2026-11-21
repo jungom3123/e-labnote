@@ -23,7 +23,11 @@ export async function apiCall(page: Page, method: string, path: string, body?: J
 
       if (ifMatch) headers.set("If-Match", ifMatch);
 
-      const res = await fetch(`/api/v1${path}`, { method, headers, body: payload });
+      const init: RequestInit = { method, headers };
+
+      if (method !== "GET") init.body = payload; // GET에는 본문을 실을 수 없다
+
+      const res = await fetch(`/api/v1${path}`, init);
 
       return { status: res.status, json: await res.json().catch(() => null) };
     },
