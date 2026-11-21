@@ -770,3 +770,31 @@ def test_diff_between_schema1_and_schema2_has_no_fake_changes(world):
     new.save()
     names = {f["field"] for f in compare_revisions(actor_for(world.writer), r1.id, new.id)["fields"]}
     assert names == set()  # 옛 대표 실험 없음 == 새 실험 없음, 대표 배합은 schema 2에 없으므로 비교하지 않는다
+
+
+def test_user_handover_lists_only_that_users_drafts_without_content(world, make_user, api):
+    from apps.core.errors import PermissionDeniedError
+    from tests.integration.test_submission import as_legacy_note
+
+    mine = create(world.writer)
+    save(world.writer, mine, {"title": "비공개 초안 제목"})
+    old = create(world.writer)
+    as_legacy_note(old.note_id, world.project)  # 프로젝트 있는 옛 노트도 나온다
+    other = create(world.admin)
+    out = notes().list_user_handover(actor_for(world.admin), world.writer.id)
+    ids = {n["note_id"] for n in out["notes"]}
+    assert str(mine.note_id) in ids and str(old.note_id) in ids and str(other.note_id) not in ids
+    assert "비공개 초안 제목" not in str(out) and out["candidates"]
+    assert next(n for n in out["notes"] if n["note_id"] == str(mine.note_id))["project_code"] is None
+    with pytest.raises(PermissionDeniedError):
+        notes().list_user_handover(actor_for(world.writer), world.writer.id)
+
+    a = api()
+    a.login("admin")
+    assert a.get(f"/api/v1/users/{world.writer.id}/handover").json()["data"]["notes"]
+    roles = a.get("/api/v1/roles").json()["data"]["users"]
+    assert next(u for u in roles if u["id"] == str(world.writer.id))["handover_count"] == 2
+    heir = make_user("heir3")
+    notes().transfer_responsibility(actor_for(world.admin), mine.note_id, heir.id, meta("퇴사"))
+    roles = a.get("/api/v1/roles").json()["data"]["users"]
+    assert next(u for u in roles if u["id"] == str(world.writer.id))["handover_count"] == 1

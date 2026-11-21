@@ -416,26 +416,35 @@ def discard_draft(actor: ActorContext, note_id, meta: CommandMeta) -> None:
         index_draft(locked)
 
 
-def list_handover(actor: ActorContext, project_id) -> dict:
-    """담당 인계 화면(AT-051). 관리자에게 작성 중 노트의 번호·작성자·담당자만 보여준다 — 초안 내용은 없다(A-29).
-    project_id가 None이면 프로젝트 없는 보고서(T32)."""
+def _handover_view(qs) -> dict:
     from apps.accounts.models import User
     from apps.authorization.models import PermissionGrant
-
-    authorize(actor, "notes.transfer", _project_ref(project_id))
 
     def person(u):
         return {"id": str(u.id), "display_name": u.display_name, "is_active": u.is_active}
 
-    qs = Note.objects.filter(project_id=project_id, lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"]) \
-        .select_related("author_user", "responsible_user").order_by("display_number")
+    qs = qs.filter(lifecycle_state="ACTIVE", workflow_state__in=["DRAFT", "RETURNED"])         .select_related("author_user", "responsible_user", "project").order_by("display_number")
     author_ids = PermissionGrant.objects.filter(action="role.author", scope_type="SYSTEM").values("user_id")
     candidates = User.objects.filter(is_active=True, id__in=author_ids).order_by("display_name")
     return {
         "notes": [{"note_id": str(n.id), "display_number": n.display_number, "workflow_state": n.workflow_state,
-                   "author": person(n.author_user), "responsible": person(n.responsible_user)} for n in qs],
+                   "author": person(n.author_user), "responsible": person(n.responsible_user),
+                   "project_code": n.project.code if n.project_id else None} for n in qs],
         "candidates": [person(u) for u in candidates],
     }
+
+
+def list_handover(actor: ActorContext, project_id) -> dict:
+    """담당 인계 화면(AT-051). 관리자에게 작성 중 노트의 번호·작성자·담당자만 보여준다 — 초안 내용은 없다(A-29).
+    project_id가 None이면 프로젝트 없는 보고서(T32)."""
+    authorize(actor, "notes.transfer", _project_ref(project_id))
+    return _handover_view(Note.objects.filter(project_id=project_id))
+
+
+def list_user_handover(actor: ActorContext, user_id) -> dict:
+    """사용자·권한 화면의 `초안 인계`(T48-o): 그 사람이 담당인 작성 중 보고서(프로젝트 무관). 내용은 없다(A-29)."""
+    authorize(actor, "notes.transfer", SYSTEM)
+    return _handover_view(Note.objects.filter(responsible_user_id=user_id))
 
 
 def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: CommandMeta) -> None:
