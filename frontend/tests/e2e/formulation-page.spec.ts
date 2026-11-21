@@ -41,10 +41,14 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
 
   await openScreen(page, "실험·원료");
   const materials = page.getByRole("region", { name: "원료" });
-  await materials.getByLabel("원료 코드").fill("AC-100");
-  await materials.getByLabel("원료명").fill("아크릴 수지");
   await materials.getByRole("button", { name: "원료 등록" }).click();
-  await expect(materials).toContainText("AC-100 · 아크릴 수지");
+
+  const matDlg = page.getByRole("dialog", { name: "원료 등록" });
+
+  await matDlg.getByLabel("원료 코드").fill("AC-100");
+  await matDlg.getByLabel("원료명").fill("아크릴 수지");
+  await matDlg.getByRole("button", { name: "등록" }).click();
+  await expect(materials).toContainText("아크릴 수지");
 
   await openProject(page, "COAT1 · 코팅");
 

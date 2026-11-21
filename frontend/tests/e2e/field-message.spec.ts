@@ -61,7 +61,9 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
   // 새 실험 양식의 이전 실험 검색
   await openScreen(page, "실험·원료");
   await expect(page.getByRole("checkbox", { name: "내 실험만" })).toHaveCount(0); // A-152
-  const form = page.getByRole("form", { name: "새 실험" });
+  await page.getByRole("button", { name: "새 실험" }).click();
+
+  const form = page.getByRole("dialog", { name: "새 실험" });
   const search = form.getByRole("combobox", { name: "이전 실험에서 불러오기" });
   const make = form.getByRole("button", { name: "만들기" });
   const makeY = (await y(make)) - (await y(search)); // 검색 칸과 만들기 버튼의 거리
@@ -71,6 +73,8 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
   await expect(search).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("listbox", { name: /제안/ })).toHaveCount(0);
   expect(Math.abs((await y(make)) - (await y(search)) - makeY)).toBeLessThanOrEqual(1);
+  await form.getByRole("button", { name: "취소" }).click();
+  await expect(form).toHaveCount(0);
 
   // 측정 결과 비교의 배합번호 검색: 옆 입력칸과 아래쪽 선이 같고 쪽 높이가 그대로다
   await openScreen(page, "측정 결과");

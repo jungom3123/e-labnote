@@ -26,7 +26,10 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
   await makeTable(page, pid, "하도", "L", 2);
 
   await openScreen(page, "실험·원료");
-  const form = page.getByRole("form", { name: "새 실험" });
+  await page.getByRole("button", { name: "새 실험" }).click();
+
+  const form = page.getByRole("dialog", { name: "새 실험" });
+
   await form.getByRole("combobox", { name: "프로젝트", exact: true }).selectOption({ label: "XPG1 · 실험 시험" });
   await form.getByLabel("실험일").fill("2026-04-01");
   await form.getByRole("button", { name: "만들기" }).click();
@@ -91,7 +94,9 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
 
   // 같은 날 두 번째 실험: 이전 실험에서 불러오기
   await page.evaluate(() => { location.hash = "#/catalog"; });
-  const form2 = page.getByRole("form", { name: "새 실험" });
+  await page.getByRole("button", { name: "새 실험" }).click();
+
+  const form2 = page.getByRole("dialog", { name: "새 실험" });
   await form2.getByRole("combobox", { name: "프로젝트", exact: true }).selectOption({ label: "XPG1 · 실험 시험" });
   await form2.getByLabel("실험일").fill("2026-04-01");
   await form2.getByRole("combobox", { name: "이전 실험에서 불러오기" }).fill("T260401");

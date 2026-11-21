@@ -2,6 +2,7 @@ import { ChangeEvent, useEffect, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { useTab } from "../workspace/Workspace";
 import { showError } from "../feedback/feedback";
+import { SortTh, useSort } from "../table/sort";
 
 type AssetRow = {
   id: string;
@@ -23,6 +24,7 @@ export function AssetsPanel() {
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { sorted, sort, toggle } = useSort<AssetRow, "name">(assets, (a) => a.display_name);
 
   const reload = () => api.get<AssetRow[]>("/assets").then(
     setAssets,
@@ -69,16 +71,31 @@ export function AssetsPanel() {
         파일 올리기 (PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하)
         <input type="file" onChange={upload} disabled={busy} accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" />
       </label>
-      <ul>
-        {assets.map((a) => (
-          <li key={a.id}>
-            {a.display_name} (v{a.version_no}) · {SCAN.get(a.scan_state ?? "PENDING")} · {EXTRACT.get(a.extraction_status ?? "NOT_REQUESTED")}
-            {a.scan_state === "CLEAN" && (
-              <> · <a href={`/api/v1/assets/${a.id}/versions/${a.version_id}/download`}>원본 내려받기</a></>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="scroll-x sticky-head">
+        <table className="data" aria-label="원본 파일">
+          <thead>
+            <tr>
+              <SortTh k="name" sort={sort} onToggle={toggle} className="fill">파일 이름</SortTh>
+              <th scope="col">버전</th><th scope="col">검사</th><th scope="col">추출</th>
+              <th scope="col" className="row-act"><span className="sr-only">원본 내려받기</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((a) => (
+              <tr key={a.id}>
+                <td className="fill">{a.display_name}</td>
+                <td>v{a.version_no}</td>
+                <td>{SCAN.get(a.scan_state ?? "PENDING")}</td>
+                <td>{EXTRACT.get(a.extraction_status ?? "NOT_REQUESTED")}</td>
+                <td className="row-act">
+                  {a.scan_state === "CLEAN" && <a href={`/api/v1/assets/${a.id}/versions/${a.version_id}/download`}>원본 내려받기</a>}
+                </td>
+              </tr>
+            ))}
+            {assets.length === 0 && <tr><td className="empty" colSpan={5}>원본 파일이 없어요.</td></tr>}
+          </tbody>
+        </table>
+      </div>
       {error && <p role="alert">{error}</p>}
     </section>
   );
