@@ -10,7 +10,7 @@ import { IconButton } from "../nav/IconButton";
 import { NOTIFICATIONS_CHANGED, NotificationLine, type Item } from "./NotificationLine";
 import { PageHead } from "../nav/PageHead";
 
-const STATE = new Map(Object.entries({ ACTION_NEEDED: "처리 필요", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", UNKNOWN: "" })); // 정보가 없는 INFO는 배지를 그리지 않는다
+const STATE = new Map(Object.entries({ ACTION_NEEDED: "", PROCESSED: "이미 처리됨", SUPERSEDED: "이전 버전(새 개정본 있음)", UNKNOWN: "" })); // 처리할 일(검토 요청 등)은 늘 처리가 필요하고, 정보가 없는 INFO도 배지를 그리지 않는다(A-170)
 
 /** 앱 내 알림: 시스템·보고서·완료 구역, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
 export function NotificationsPage() {
@@ -55,7 +55,7 @@ export function NotificationsPage() {
 
   return (
     <main className="page">
-      <PageHead title="알림 보기" coach="받은 알림을 모아 봐요." meta={<UnreadBadge badge={{ unread, show_badge: true }} />}>
+      <PageHead title="알림" coach="받은 알림을 모아 봐요." meta={<UnreadBadge badge={{ unread, show_badge: true }} />}>
         {done.length > 0 && <div className="group"><button className="danger" data-coach="읽은 알림을 목록에서 영구히 정리해요." onClick={() => setClearing(true)}>완료된 알림 정리</button></div>}
         {unread > 0 && <div className="group"><button data-coach="안 읽은 알림을 한 번에 읽음으로 바꿔요." onClick={() => markRead()}>모두 읽음</button></div>}
         {prefs && <IconButton label="설정" icon={<LauncherIcon id="settings" />} popup="dialog" onClick={() => setSettings(true)} />}
@@ -77,7 +77,7 @@ export function NotificationsPage() {
                   return (
                     <li key={n.id} className={n.read ? "read" : undefined}>
                       <NotificationLine n={n} busy={pending.has(n.id)} onRead={() => markRead([n.id])}>
-                        {state && <span className={n.state === "ACTION_NEEDED" ? "badge info" : "badge"}>{state}</span>}
+                        {state && <span className="badge">{state}</span>}
                       </NotificationLine>
                       {n.kind === "PASSWORD_RESET_REQUESTED" && n.accessible && <ResetRequest n={n} link={links[n.id] ?? null} onLink={(l) => setLinks((m) => ({ ...m, [n.id]: l }))} onDone={reload} />}
                     </li>

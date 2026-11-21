@@ -13,7 +13,7 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보�
   await page.getByLabel("프로젝트 코드").fill("E2E001");
   await page.getByLabel("프로젝트 이름").fill("시험 프로젝트");
   await page.getByLabel("생성 위치").selectOption({ label: "분석팀" });
-  await page.getByRole("button", { name: "프로젝트 생성" }).click();
+  await page.getByRole("button", { name: "프로젝트 만들기" }).click();
 
   const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
   await expect(tree.getByRole("group", { name: "분석팀" }).getByRole("button", { name: /E2E001/ })).toBeVisible();
@@ -41,20 +41,36 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
   const created = (await apiCall(admin, "POST", "/notes", { work_date: "2026-05-01" })).json.data;
   await apiCall(admin, "PATCH", `/notes/${created.note_id}/draft`, { __ifMatch: created.etag, title: "숨겨야 할 초안 제목" });
 
-  // 보고서는 프로젝트가 없어 프로젝트 화면의 "프로젝트 없는 보고서 담당 인계"에서 넘긴다(T32)
+  // 프로젝트 화면에는 인계 구역이 없다(T48-o). 사용자·권한 화면의 `초안 인계 N` 창에서 넘긴다
   await openScreen(admin, "프로젝트");
-  const section = admin.getByRole("region", { name: "프로젝트 없는 보고서 담당 인계" });
-  const box = section.getByRole("form", { name: created.draft.display_number });
-  await expect(box).toContainText(`담당 ${E2E_USER.display}`);
-  await expect(section).not.toContainText("숨겨야 할 초안 제목");
+  await expect(admin.getByRole("region", { name: /담당 인계/ })).toHaveCount(0);
+  await openScreen(admin, "사용자·권한");
+  const row = admin.getByRole("region", { name: `${E2E_USER.display} 역할` });
+  const open = row.getByRole("button", { name: `${E2E_USER.display} 초안 인계` });
+  const before = Number(((await open.textContent()) ?? "").replace(/\D/g, ""));
+
+  await open.click();
+  const dlg = admin.getByRole("dialog", { name: new RegExp(`${E2E_USER.display} 초안 인계`) });
+  const box = dlg.getByRole("form", { name: created.draft.display_number });
+  await expect(dlg).not.toContainText("숨겨야 할 초안 제목");
   await box.getByLabel("새 담당자").selectOption({ label: E2E_MEMBER.display });
   await box.getByLabel("인계 사유").fill("담당 변경");
   await box.getByRole("button", { name: "인계" }).click();
-  await expect(box).toContainText(`작성 ${E2E_USER.display} · 담당 ${E2E_MEMBER.display}`);
+  await expect(box).toHaveCount(0);
+  await dlg.getByRole("button", { name: "닫기" }).click();
+  await expect(dlg).toHaveCount(0);
+
+  const after = row.getByRole("button", { name: `${E2E_USER.display} 초안 인계` });
+
+  await expect(after).toHaveCount(before > 1 ? 1 : 0);
+
+  if (before > 1) await expect(after).toHaveText(`초안 인계 ${before - 1}`);
 
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
-  expect((await apiCall(member, "GET", `/notes/${created.note_id}/draft`)).status).toBe(200);
+  const got = (await apiCall(member, "GET", `/notes/${created.note_id}/draft`)).json.data;
+
+  expect((await apiCall(member, "PATCH", `/notes/${created.note_id}/draft`, { __ifMatch: got.etag, title: "인계 후 이어 씀" })).status).toBe(200);
 });
 
 // AT-090: 프로젝트는 누구나 만들지만 역할은 생기지 않는다. Author는 어느 프로젝트에든 쓴다. 상태 변경은 Manager만.
@@ -67,7 +83,7 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
   await openScreen(page, "프로젝트");
   await page.getByLabel("프로젝트 코드").fill("OPEN1");
   await page.getByLabel("프로젝트 이름").fill("누구나 생성");
-  await page.getByRole("button", { name: "프로젝트 생성" }).click();
+  await page.getByRole("button", { name: "프로젝트 만들기" }).click();
   const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
   await tree.getByRole("button", { name: /OPEN1/ }).click();
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
@@ -87,7 +103,7 @@ test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영�
   await openScreen(page, "프로젝트");
   const form = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "새 프로젝트", exact: true }) });
 
-  await expect(form.locator("label")).toContainText([/^프로젝트 이름/, /^프로젝트 코드/]);
+  await expect(form.locator("label")).toContainText([/^이름/, /^코드/]);
 
   const code = form.getByLabel("프로젝트 코드");
   await code.pressSequentially("ab12");
@@ -98,7 +114,7 @@ test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영�
   await expect(code).toHaveAttribute("aria-invalid", "true");
   await expect(form.getByText("영문 대문자와 숫자만 쓸 수 있어요.")).toBeVisible();
   expect(await code.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(168, 50, 42)");
-  await expect(form.getByRole("button", { name: "프로젝트 생성" })).toBeDisabled();
+  await expect(form.getByRole("button", { name: "프로젝트 만들기" })).toBeDisabled();
 
   await code.fill("AB12");
   await expect(code).not.toHaveAttribute("aria-invalid", "true");

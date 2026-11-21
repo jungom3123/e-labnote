@@ -89,7 +89,7 @@ test("입력 오류(422 + fields)는 배너가 아니라 폼 옆에 쓰고 입�
   const make = async () => {
     await page.getByLabel("프로젝트 코드").fill("FBDUP");
     await page.getByLabel("프로젝트 이름").fill("중복 시험");
-    await page.getByRole("button", { name: "프로젝트 생성" }).click();
+    await page.getByRole("button", { name: "프로젝트 만들기" }).click();
   };
 
   await make();
@@ -151,7 +151,7 @@ test("제출·승인·반려를 마치면 완료 화면이 약 3초 보이고, �
     });
     const card = await newReport(writer);
     await card.getByLabel("제목", { exact: true }).fill("완료 화면 시험");
-    await card.getByRole("checkbox", { name: "이 보고서에는 실험이 없어요" }).check();
+    await card.getByRole("checkbox", { name: "실험 없음" }).check();
     await card.getByLabel("결과 요약").fill("1200 cP");
     await card.getByRole("button", { name: "제출" }).click();
     const dialog = writer.getByRole("dialog", { name: "제출 확인" });

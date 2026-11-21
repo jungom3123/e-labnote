@@ -71,11 +71,11 @@ test("탭 목록은 ↑·↓·Home·End로 옮기고 ←·→는 받지 않는�
 
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".app-header .screen-title")).toHaveText("프로젝트");
+  await expect(page.locator("#pane-0 h1")).toHaveText("프로젝트");
 
   await tab("배합표").focus();
   await page.keyboard.press("Space");
-  await expect(page.locator(".app-header .screen-title")).toHaveText("배합표");
+  await expect(page.locator("#pane-0 h1")).toHaveText("배합표");
 });
 
 test("접힌 사이드바에서 Tab으로 닿는 요소는 모두 눈에 보인다", async ({ page }) => {
@@ -171,7 +171,7 @@ test("375px에서는 ☰ 서랍으로 탭을 고른다", async ({ page }) => {
   await expect(drawer.getByRole("tablist", { name: "열린 화면" })).toBeVisible();
   await drawer.getByRole("tab", { name: "배합표" }).click();
   await expect(drawer).toBeHidden();
-  await expect(page.locator(".app-header .screen-title")).toHaveText("배합표");
+  await expect(page.locator("#pane-0 h1")).toHaveText("배합표");
   await expect(menu).toBeFocused();
 
   await menu.click();

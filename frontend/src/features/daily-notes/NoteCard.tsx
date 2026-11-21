@@ -216,7 +216,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
     >
       <PageHead title={draft.display_number} meta={
         <>
-          <span className="name">{draft.name} (초안){draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
+          {draft.project_code && <span className="name">옛 프로젝트 {draft.project_code} · {draft.project_name}</span>}
           <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
         </>
       }>

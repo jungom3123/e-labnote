@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openScreen, setRoles, submitVia } from "./helpers";
 
 const tablist = (page: Page) => page.getByRole("tablist", { name: "열린 화면" });
 const tab = (page: Page, name: string) => tablist(page).getByRole("tab", { name, exact: true });
@@ -32,7 +32,7 @@ test("탭으로 화면을 열고 상태를 유지하며 새로 고침·닫기·�
   // 홈에는 탭 줄이 없다
   await expect(tablist(page)).toHaveCount(0);
   await page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "배합표" }).click();
-  await expect(page.locator(".app-header .screen-title")).toHaveText("배합표");
+  await expect(page.locator(".app-header .screen-title")).toHaveCount(0); // 화면 이름은 탭과 h1에만(A-164)
   await expect(tablist(page).getByRole("tab")).toHaveCount(1);
   await expect(tab(page, "배합표")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("main")).toHaveCount(1);
@@ -110,6 +110,29 @@ test("탭은 8개까지이고 넘으면 보이지 않는 가장 오래된 탭을
   await expect(page.getByRole("status").filter({ hasText: "탭이 8개를 넘어" })).toContainText("‘내 보고서’ 탭을 닫았어요.");
   await expect(tab(page, "변경 이력")).toHaveAttribute("aria-selected", "true");
   await expect(tab(page, "보고서")).toHaveCount(0);
+});
+
+// T48-b: 보고서 편집 탭은 `보고서 작성`, 제출된 보고서 열람 탭은 번호가 아니라 `보고서`
+test("보고서 탭 이름은 작성 중이면 보고서 작성, 열람이면 보고서다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await newReport(page);
+  await expect(tab(page, "보고서 작성")).toHaveAttribute("aria-selected", "true");
+
+  await setRoles(page, E2E_MEMBER.login, { approver: true });
+
+  try {
+    const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
+    const c = (await apiCall(page, "POST", "/notes", { work_date: "2026-07-03" })).json.data;
+    const s = (await apiCall(page, "PATCH", `/notes/${c.note_id}/draft`, { __ifMatch: c.etag, title: "탭 이름", result_summary: "요약", no_experiments: true })).json.data;
+
+    await submitVia(page, c.note_id, s.draft_version, m.id);
+    await go(page, `#/notes/${c.note_id}`);
+    await expect(page.getByRole("region", { name: "선택한 개정본" })).toBeVisible();
+    await expect(tab(page, "보고서")).toHaveAttribute("aria-selected", "true");
+    await expect(tablist(page).getByRole("tab", { name: /^[A-Z]+-\d{6}-\d+$/ })).toHaveCount(0);
+  } finally {
+    await setRoles(page, E2E_MEMBER.login, { author: true });
+  }
 });
 
 // AT-133: 탭 키보드·이름
@@ -197,9 +220,8 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
   await expect(tab(page, "배합표, 오른쪽")).toBeVisible();
 
   // 오른쪽 칸을 누르면 그 탭이 초점
-  await page.getByRole("tabpanel").nth(1).getByRole("heading", { name: "배합표 정리하기" }).click();
+  await page.getByRole("tabpanel").nth(1).getByRole("heading", { level: 1, name: "배합표" }).click();
   await expect.poll(() => hashOf(page)).toBe("#/formulations");
-  await expect(page.locator(".app-header .screen-title")).toHaveText("배합표");
 
   // 경계선: 키보드·버튼·끌기, 20~80에서 멈춤
   const bar = page.getByRole("separator", { name: "칸 너비" });

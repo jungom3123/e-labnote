@@ -106,9 +106,8 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
 
   return (
     <main className="page">
-      <PageHead title="배합표 정리하기" coach="프로젝트별 배합표를 정리해요." />
+      <PageHead title="배합표" coach="프로젝트별 배합표를 정리해요." />
       <section className="panel">
-        <h2>프로젝트·배합표 고르기</h2>
         <div className="field-row">
           <label>
             프로젝트
@@ -129,7 +128,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
               }} />
           )}
         </div>
-        {projectId && tables.length === 0 && <p>배합표가 없어요. 먼저 [배합표 추가]에서 표 약어를 정해 배합표를 만드세요.</p>}
+        {projectId && tables.length === 0 && <p role="status">배합표가 없어요. <Hint kind="help" text="[배합표 추가]에서 표 약어를 정해 배합표를 만드세요." /></p>}
       </section>
       {table && tables.length > 0 && (
         <>
@@ -165,7 +164,7 @@ function TableSwitcher({ tables, current, canAuthor, isOwner, busy, guard, onSwi
         <label>
           배합표
           <select aria-label="배합표 선택" value={value} onChange={(e) => onSwitch(e.target.value)}>
-            {tables.map((t) => <option key={t.id} value={t.id}>{[t.code, t.name, t.role].filter(Boolean).join(" · ")}</option>)}
+            {tables.map((t) => <option key={t.id} value={t.id}>{[t.code, t.name, t.role !== t.name && t.role].filter(Boolean).join(" · ")}</option>)}
           </select>
         </label>
       )}
@@ -376,8 +375,12 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
     <section aria-label="배합 구성" className="panel">
       <div className="panel-head">
         <h2>배합 구성</h2>
-        {writable && <LoadingButton className="primary" busy={saving} disabled={rows.length === 0 || busy} onClick={saveAll}>저장</LoadingButton>}
       </div>
+      {canWrite && !writable && table.owner && <p>이 배합표는 {table.owner.display_name}만 작성할 수 있어요. 복사해서 쓰세요.</p>}
+      {split && (
+        <p><Hint text="번호 칸을 끌어 실험의 배합 표에 놓으세요. 여러 행은 먼저 선택하세요. 키보드로는 실험 화면의 ‘배합 선택’을 써요." />{" "}
+          <span role="status">{selected.length > 0 && `선택 ${selected.length}개`}</span></p>
+      )}
       <div className="field-row">
         <div className="field">
           <label>
@@ -391,21 +394,26 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
           </label>
           <p id="table-unit-msg" className="field-msg" aria-live="polite">{writable && noUnit ? "단위를 먼저 고르세요." : ""}</p>
         </div>
+        {writable && (
+          <div className="actions">
+            <div className="group">
+              <button disabled={off || noUnit} onClick={() => setAdding(true)}>열 추가</button>
+              <button disabled={off || noUnit} onClick={addNew}>행 추가</button>
+            </div>
+            <LoadingButton className="primary" busy={saving} disabled={rows.length === 0 || busy} onClick={saveAll}>저장</LoadingButton>
+          </div>
+        )}
       </div>
-      {canWrite && !writable && table.owner && <p>이 배합표는 {table.owner.display_name}만 작성할 수 있어요. 복사해서 쓰세요.</p>}
-      {split && (
-        <p><Hint text="번호 칸을 끌어 실험의 배합 칸에 놓으세요. 여러 행은 먼저 선택하세요. 키보드로는 실험 화면의 ‘배합 고르기’를 써요." />{" "}
-          <span role="status">{selected.length > 0 && `선택 ${selected.length}개`}</span></p>
-      )}
-      <table aria-label="배합표">
+      <div className="scroll-x">
+      <table className="data" aria-label="배합표">
         <thead>
           <tr>
             {split && <th aria-label="선택" />}
             <th>배합번호</th>
-            {table.columns.map((c) => <th key={c.id}>{c.name}{c.kind === "NUMBER" && table.unit ? ` (${table.unit})` : ""}</th>)}
-            <th>비고</th>
+            {table.columns.map((c) => <th key={c.id} className={c.kind === "NUMBER" ? "num" : undefined}>{c.name}{c.kind === "NUMBER" && table.unit ? ` (${table.unit})` : ""}</th>)}
+            <th className="fill">비고</th>
             <th>버전</th>
-            <th>{writable && <button className="small" disabled={off || noUnit} onClick={() => setAdding(true)}>열 추가</button>}</th>
+            <th className="row-act"><span className="sr-only">동작</span></th>
           </tr>
         </thead>
         <tbody>
@@ -427,7 +435,7 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
             const wide = (c: Column) => ({ width: c.kind === "NUMBER" ? 88 : 128 });
 
             return (
-              <tr key={r.key}>
+              <tr key={r.key} className="editing">
                 {split && <td />}
                 <th scope="row">
                   {table.number_prefix}
@@ -435,27 +443,24 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
                     aria-invalid={r.bad.includes("serial") || (!r.error && !!msg) || undefined} onChange={(e) => patch(r.key, { serial: e.target.value })} />
                 </th>
                 {table.columns.map((c) => (
-                  <td key={c.id}>
+                  <td key={c.id} className={c.kind === "NUMBER" ? "num" : undefined}>
                     <input aria-label={`새 행 ${n} ${c.name}`} disabled={saving} value={r.cells[c.id] ?? ""} inputMode={c.kind === "NUMBER" ? "decimal" : undefined} style={wide(c)}
                       aria-invalid={r.bad.includes(c.id) || undefined} onChange={(e) => patch(r.key, { cells: { ...r.cells, [c.id]: e.target.value } })} />
                   </td>
                 ))}
-                <td><input aria-label={`새 행 ${n} 비고`} disabled={saving} value={r.remark} style={{ width: 160 }} onChange={(e) => patch(r.key, { remark: e.target.value })} /></td>
+                <td className="fill"><input aria-label={`새 행 ${n} 비고`} disabled={saving} value={r.remark} style={{ minWidth: 160 }} onChange={(e) => patch(r.key, { remark: e.target.value })} /></td>
                 <td>—</td>
-                <td>
+                <td className="row-act">
                   <button className="small" aria-label={`새 행 ${n} 취소`} disabled={saving} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>취소</button>
                   {msg && <p className="field-error" role="alert">{msg}</p>}
                 </td>
               </tr>
             );
           })}
+          {table.rows.length === 0 && rows.length === 0 && <tr><td className="empty" colSpan={table.columns.length + (split ? 5 : 4)}>행이 없어요.</td></tr>}
         </tbody>
       </table>
-      {writable && (
-        <div className="actions">
-          <button disabled={off || noUnit} onClick={addNew}>행 추가</button>
-        </div>
-      )}
+      </div>
       {adding && <ColumnDialog table={table} onClose={() => setAdding(false)} onDone={reload} />}
     </section>
   );
@@ -480,18 +485,18 @@ function RowEditor({ row, columns, run, busy, canWrite, editing, onEdit, onCopy,
   }
 
   return (
-    <tr className={editing ? undefined : "locked"}>
+    <tr className={editing ? "editing" : "locked"}>
       {drag && <td><input type="checkbox" aria-label={`${row.code} 선택`} disabled={!row.version_id} checked={drag.checked} onChange={drag.toggle} /></td>}
       <th scope="row" {...(drag && row.version_id ? { onPointerDown: drag.start, onDragStart: (e: React.DragEvent) => e.preventDefault(), className: "drag-handle" } : {})}>{row.code}</th>
       {columns.map((c) => (
-        <td key={c.id}>
+        <td key={c.id} className={c.kind === "NUMBER" ? "num" : undefined}>
           <input aria-label={`${row.code} ${c.name}`} value={cells[c.id] ?? ""} inputMode={c.kind === "NUMBER" ? "decimal" : undefined} readOnly={!editing}
             onChange={(e) => setCells({ ...cells, [c.id]: e.target.value })} style={{ width: c.kind === "NUMBER" ? 88 : 128 }} />
         </td>
       ))}
-      <td><input aria-label={`${row.code} 비고`} value={remark} readOnly={!editing} onChange={(e) => setRemark(e.target.value)} style={{ width: 160 }} /></td>
+      <td className="fill"><input aria-label={`${row.code} 비고`} value={remark} readOnly={!editing} onChange={(e) => setRemark(e.target.value)} style={{ minWidth: 160 }} /></td>
       <td>{row.version_no ? `v${row.version_no}` : "—"}</td>
-      <td>
+      <td className="row-act">
         {canWrite && (
           <span className="row-actions">
             {editing
@@ -501,7 +506,7 @@ function RowEditor({ row, columns, run, busy, canWrite, editing, onEdit, onCopy,
                   <button className="small" aria-label={`${row.code} 취소`} disabled={busy} onClick={() => { setCells(row.cells); setRemark(row.remark); onEdit(false); }}>취소</button>
                 </>
               )
-              : <button className="small" aria-label={`${row.code} 수정`} disabled={busy} onClick={() => onEdit(true)}>수정</button>}
+              : <IconButton label={`${row.code} 수정`} icon={<LauncherIcon id="edit" />} disabled={busy} onClick={() => onEdit(true)} />}
             <IconButton label={`${row.code} 복사`} icon={<LauncherIcon id="copy" />} disabled={busy || editing || !row.version_id} onClick={onCopy} />
           </span>
         )}
@@ -542,7 +547,7 @@ function PastePanel({ table, onDirty, onDone }: { table: Table; onDirty: (d: boo
   return (
     <section className="panel">
       <h2>기존 시트 붙여넣기 <Hint kind="help" text={PASTE_HINT} /></h2>
-      <label>붙여넣을 표 <textarea className="wide" value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} /></label>
+      <textarea aria-label="붙여넣을 표" className="wide" value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} />
       <div className="field-row">
         <button disabled={!text.trim()} onClick={() => runPreview()}>미리보기</button>
       </div>
@@ -556,24 +561,26 @@ function PastePanel({ table, onDirty, onDone }: { table: Table; onDirty: (d: boo
             </select>
           </label>
           <p>행 {preview.rows.length}개 · 열 {preview.columns.length}개 · 오류 행 {errors.length}개</p>
-          <table>
+          <div className="scroll-x">
+          <table className="data">
             <thead>
               <tr>
                 <th>행</th><th>{preview.number_column_name}</th>
-                {preview.columns.map((c) => <th key={c.id}>{c.name} · {c.kind === "NUMBER" ? "숫자" : "글자"}</th>)}
-                <th>비고</th><th>확인</th>
+                {preview.columns.map((c) => <th key={c.id} className={c.kind === "NUMBER" ? "num" : undefined}>{c.name} · {c.kind === "NUMBER" ? "숫자" : "글자"}</th>)}
+                <th className="fill">비고</th><th>확인</th>
               </tr>
             </thead>
             <tbody>
               {preview.rows.map((r) => (
                 <tr key={r.line}>
                   <td>{r.line}</td><td>{r.code}</td>
-                  {preview.columns.map((c) => <td key={c.id}>{r.cells[c.id]}</td>)}
-                  <td>{r.remark}</td><td>{r.error || "정상"}</td>
+                  {preview.columns.map((c) => <td key={c.id} className={c.kind === "NUMBER" ? "num" : undefined}>{r.cells[c.id]}</td>)}
+                  <td className="fill">{r.remark}</td><td>{r.error || "정상"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
           {errors.length > 0 && (
             <label><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} /> 오류 행 {errors.length}개를 건너뛰고 등록</label>
           )}

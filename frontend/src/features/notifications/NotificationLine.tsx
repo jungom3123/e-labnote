@@ -29,8 +29,8 @@ export function notificationHref(n: Item) {
 
   return !n.accessible ? null
     : report && n.note_id && n.target_id ? { to: `#/notes/${n.note_id}/revisions/${n.target_id}`, label: "보고서로 이동" }
-    : n.kind === "BACKUP_DUE" ? { to: "#/operations", label: "서버·백업 관리하기로 이동" }
-    : n.kind === "PASSWORD_RESET_REQUESTED" ? { to: "#/permissions", label: "사용자·권한 설정하기로 이동" } : null;
+    : n.kind === "BACKUP_DUE" ? { to: "#/operations", label: "서버·백업으로 이동" }
+    : n.kind === "PASSWORD_RESET_REQUESTED" ? { to: "#/permissions", label: "사용자·권한으로 이동" } : null;
 }
 
 /** 알림 한 줄의 공통 부분(li 안에 넣는다): 체크박스 라벨 → 시각 → children → 바로가기 아이콘 */

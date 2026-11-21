@@ -6,10 +6,11 @@ import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { HandoverDialog } from "./HandoverDialog";
 
 type UserRow = {
   id: string; login_name: string; display_name: string; is_active: boolean; authz_epoch: number;
-  manager: boolean; approver: boolean; author: boolean;
+  manager: boolean; approver: boolean; author: boolean; handover_count: number;
 };
 
 type RolesView = { policy_version: string; users: UserRow[] };
@@ -78,7 +79,7 @@ export function PermissionsPage() {
 
   return (
     <main className="page">
-      <PageHead title="사용자·권한 설정하기" coach="계정과 역할을 설정해요."
+      <PageHead title="사용자·권한" coach="계정과 역할을 설정해요."
         meta={<Hint kind="info" text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 보고서 작성을 맡아요. 열람은 로그인한 모두에게 열려 있어요." />} />
       <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
       <section className="panel">
@@ -86,6 +87,7 @@ export function PermissionsPage() {
         {view?.users.map((u) => (
           <UserRoles key={`${u.id}:${u.authz_epoch}`} user={u} initials={initials.get(u.id) ?? ""} issuing={issuing} deactivating={deactivating}
             onIssue={() => issueLink(u.id)} onDeactivate={(r) => deactivate(u, r)} link={resetLink?.userId === u.id ? resetLink.link : null}
+            onChanged={load}
             onSaved={async () => { setError(""); await load(); setMessage("저장했어요."); }}
             onConflict={async (text) => { setMessage(""); await load(); setError(text); }} />
         ))}
@@ -96,19 +98,47 @@ export function PermissionsPage() {
   );
 }
 
-function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivate, link, onSaved, onConflict }: {
+function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivate, link, onSaved, onConflict, onChanged }: {
   user: UserRow; initials: string; issuing: boolean; deactivating: boolean; onIssue: () => void; onDeactivate: (reason: string) => void; link: ResetLink | null;
-  onSaved: () => Promise<void>; onConflict: (text: string) => Promise<void>;
+  onSaved: () => Promise<void>; onConflict: (text: string) => Promise<void>; onChanged: () => void;
 }) {
   const [manager, setManager] = useState(user.manager);
   const [approver, setApprover] = useState(user.approver);
   const [reason, setReason] = useState("");
+  const [ini, setIni] = useState(initials);
+  const [iniKey, setIniKey] = useState(newRequestKey);
+  const [iniError, setIniError] = useState("");
   const [asking, setAsking] = useState(false);
+  const [handing, setHanding] = useState(false);
   const [key, setKey] = useState(newRequestKey);
   const name = user.display_name;
   const off = !user.is_active;
+  const handoverButton = user.handover_count > 0 && <div className="group"><button type="button" aria-label={`${name} 초안 인계`} onClick={() => setHanding(true)}>초안 인계 {user.handover_count}</button></div>;
 
+  /** 이니셜과 역할을 버튼 하나로 저장한다(A-168). 이니셜만 바꿨으면 역할은 보내지 않는다. */
   async function save() {
+    const iniChanged = !!ini.trim() && ini.trim() !== initials;
+
+    if (iniChanged) {
+      setIniError("");
+
+      try {
+        await api.patch(`/users/${user.id}`, { initials: ini.trim(), reason }, iniKey);
+        setIniKey(newRequestKey());
+      } catch (e) {
+        setIniKey(newRequestKey());
+        setIniError(errorText(e));
+
+        return;
+      }
+
+      if (manager === user.manager && approver === user.approver) {
+        await onSaved();
+
+        return;
+      }
+    }
+
     try {
       await api.put(`/users/${user.id}/roles`,
         { manager, approver, author: !approver, expected_authz_epoch: user.authz_epoch, reason }, key);
@@ -137,7 +167,7 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
           ))}
         </div>
       </div>
-      {!off && <InitialsField user={user} initials={initials} reason={reason} onSaved={onSaved} />}
+      {!off && <div className="field-row"><InitialsInput label={`${name} 이니셜`} value={ini} onChange={setIni} />{iniError && <p role="alert">{iniError}</p>}</div>}
       {!off && (
         <>
           <label>
@@ -145,12 +175,15 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
           </label>
           <div className="actions">
             <div className="group"><button type="button" className="danger" aria-label={`${name} 비활성화`} onClick={() => setAsking(true)} disabled={deactivating}>비활성화</button></div>
+            {handoverButton}
             <div className="group"><button type="button" aria-label={`${name} 재설정 링크 발급`} onClick={onIssue} disabled={issuing}>재설정 링크 발급</button></div>
             <LoadingButton aria-label={`${name} 저장`} onClick={save} disabled={!reason.trim()}>저장</LoadingButton>
           </div>
         </>
       )}
+      {off && handoverButton && <div className="actions">{handoverButton}</div>}
       {link && <ResetLinkBox link={link} />}
+      {handing && <HandoverDialog userId={user.id} name={name} onChanged={onChanged} onClose={() => setHanding(false)} />}
       {asking && (
         <ConfirmDialog title={`${name}(${user.login_name}) 계정을 비활성화할까요?`} detail="이 사용자는 더 이상 로그인할 수 없어요. 과거 기록은 그대로 남아요."
           confirmLabel="비활성화" reason={{ label: "비활성화 사유" }} onConfirm={onDeactivate} onClose={() => setAsking(false)} />
@@ -193,52 +226,21 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
 
   return (
     <section aria-label="계정 추가" className="panel">
-      <h2>계정 추가</h2>
+      <h2>계정 추가 <Hint kind="help" text="Manager가 계정을 만들고 암호 설정 링크를 전해요. 받은 사람이 링크에서 암호를 정해요." /></h2>
       <form onSubmit={submit} className="field-row">
         <label>로그인 아이디 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
         <label>닉네임 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>
         <InitialsInput label="이니셜" value={initials} onChange={setInitials} />
-        <LoadingButton className="primary" type="submit" busy={busy} disabled={!login.trim() || !display.trim()}>계정 추가</LoadingButton>
+        <LoadingButton className="primary" type="submit" busy={busy} disabled={!login.trim() || !display.trim()}>추가</LoadingButton>
       </form>
       {link && (
-        <>
-          <small>초기 암호 설정 링크예요. 본인에게 직접 전달하세요.</small>
-          <ResetLinkBox link={link} />
-        </>
+        <ResetLinkBox link={link} />
       )}
     </section>
   );
 }
 
 /** 이니셜(A-84): 보고서 번호 앞에 붙는 값. 바꿔도 이미 만든 보고서 번호는 그대로다. 변경 사유는 역할 변경과 같은 칸을 쓴다. */
-function InitialsField({ user, initials, reason, onSaved }: { user: UserRow; initials: string; reason: string; onSaved: () => Promise<void> }) {
-  const [value, setValue] = useState(initials);
-  const [error, setError] = useState("");
-  const [key, setKey] = useState(newRequestKey);
-  const name = user.display_name;
-
-  async function save() {
-    setError("");
-
-    try {
-      await api.patch(`/users/${user.id}`, { initials: value.trim(), reason }, key);
-      setKey(newRequestKey());
-      await onSaved();
-    } catch (e) {
-      setKey(newRequestKey());
-      setError(errorText(e));
-    }
-  }
-
-  return (
-    <div className="field-row">
-      <InitialsInput label={`${name} 이니셜`} value={value} onChange={setValue} />
-      <button type="button" aria-label={`${name} 이니셜 저장`} onClick={save} disabled={!reason.trim() || !value.trim() || value.trim() === initials}>이니셜 저장</button>
-      {error && <p role="alert">{error}</p>}
-    </div>
-  );
-}
-
 /** 이니셜 입력칸: 설명은 칸 밑이 아니라 라벨 옆 물음표 툴팁에 둔다(A-131). Hint가 버튼이라 라벨과 칸을 나눠 쓴다. */
 function InitialsInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const id = useId();

@@ -56,7 +56,7 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
 
   await add.getByLabel("로그인 아이디").fill("e2e-added");
   await add.getByLabel("닉네임").fill("추가된사용자");
-  await add.getByRole("button", { name: "계정 추가" }).click();
+  await add.getByRole("button", { name: "추가", exact: true }).click();
   await expect(add.getByLabel("재설정 링크")).toHaveValue(/reset-password\?uid=/);
   const card = page.getByRole("region", { name: "추가된사용자 역할" });
   await expect(card).toBeVisible();
@@ -86,16 +86,16 @@ test("Manager가 계정 추가에 이니셜을 넣고 사용자 칸에서 고치
   await add.getByLabel("닉네임").fill("이니셜사용자");
   await add.getByLabel("이니셜", { exact: true }).fill("zq");
   await expect(add.getByLabel("이니셜", { exact: true })).toHaveValue("ZQ"); // 입력을 대문자로 보인다
-  await add.getByRole("button", { name: "계정 추가" }).click();
+  await add.getByRole("button", { name: "추가", exact: true }).click();
   const card = page.getByRole("region", { name: "이니셜사용자 역할" });
 
   await expect(card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true })).toHaveValue("ZQ");
   await card.getByLabel("이니셜사용자 변경 사유").fill("이니셜 정정");
   await card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true }).fill("Q");
-  await card.getByRole("button", { name: "이니셜사용자 이니셜 저장" }).click();
+  await card.getByRole("button", { name: "이니셜사용자 저장" }).click();
   await expect(card.getByRole("alert")).toContainText("영문 대문자 2~5자로 입력하세요.");
   await card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true }).fill("zr");
-  await card.getByRole("button", { name: "이니셜사용자 이니셜 저장" }).click();
+  await card.getByRole("button", { name: "이니셜사용자 저장" }).click();
   await expect(card.getByRole("alert")).toHaveCount(0);
   await expect(card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true })).toHaveValue("ZR");
   await expect(card.getByText("ZR", { exact: true })).toHaveCount(0); // 확정 이니셜을 입력칸 밖에 다시 보여 주지 않는다(A-131)
@@ -109,13 +109,22 @@ test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아
   const card = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
   const help = /영문 2~5자/;
 
-  for (const area of [add, card]) {
-    await expect(area.getByRole("button", { name: "설명" })).toBeVisible();
-    await expect(area.getByText(help)).toBeHidden();
-  }
+  const addHelp = add.locator(".label-row").getByRole("button", { name: "설명" }); // 계정 추가 제목 옆 설명 버튼과 구별한다
 
-  await add.getByRole("button", { name: "설명" }).focus();
-  await expect(add.getByRole("tooltip")).toContainText("영문 2~5자");
+  for (const area of [addHelp, card.getByRole("button", { name: "설명" })]) await expect(area).toBeVisible();
+
+  for (const area of [add, card]) await expect(area.getByText(help)).toBeHidden();
+
+  // AT-232(A-177): 계정 추가 제목 옆 ? 툴팁이 계정 만드는 방법을 알려 준다
+  const title = add.locator("h2").getByRole("button", { name: "설명" });
+
+  await expect(title).toHaveAttribute("data-kind", "help");
+  await title.focus();
+  await expect(add.getByRole("tooltip", { name: /Manager가 계정을 만들고/ })).toHaveText("Manager가 계정을 만들고 암호 설정 링크를 전해요. 받은 사람이 링크에서 암호를 정해요.");
+  await expect(page.getByText("초기 암호 설정 링크예요")).toHaveCount(0);
+
+  await addHelp.focus();
+  await expect(add.getByRole("tooltip", { name: /영문 2~5자/ })).toContainText("영문 2~5자");
   await card.getByRole("button", { name: "설명" }).focus();
   await expect(card.getByRole("tooltip")).toContainText("이미 만든 보고서 번호는 그대로");
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Cell, Column, Experiment, ResultTable as Table } from "./api";
+import { Hint } from "../nav/Hint";
 import { ItemPicker } from "../measurements/ItemPicker";
 import { listTemplates, type TemplateSummary } from "../measurements/api";
 
@@ -37,42 +38,42 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
 
   return (
     <section aria-label="결과 데이터" className="panel">
-      <h2>결과 데이터</h2>
-      {writable ? (
-        <div className="field-row">
-          <label>측정 템플릿
-            <select value={tpl?.template_id ?? ""} disabled={working}
+      <div className="panel-head">
+        <h2>결과 데이터</h2>
+        {writable && <Hint text="배합을 넣으면 행(No.)이 생겨요. 측정 템플릿을 고르거나 ‘열 추가’로 열을 만든 뒤 값을 넣으세요." />}
+        {writable && (
+          <div className="field-row">
+            <select aria-label="측정 템플릿" value={tpl?.template_id ?? ""} disabled={working}
               onChange={(e) => {
                 const vid = e.target.value ? (templates.find((t) => t.id === e.target.value)?.latest_version_id ?? null) : null;
 
                 onColumns((cur) => ({ template_version_id: vid, extra_item_ids: extraOf(cur) }));
               }}>
-              <option value="">(없음)</option>
+              <option value="">측정 템플릿 없음</option>
               {tpl && !options.some((t) => t.id === tpl.template_id) && <option value={tpl.template_id}>{tpl.name}</option>}
               {options.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
-          </label>
-          {tpl && tpl.latest_version_no > tpl.version_no && (
-            <>
-              <span role="status">새 버전 v{tpl.latest_version_no} 있음</span>
-              {latest && <button type="button" disabled={working} onClick={() => onColumns((cur) => ({ template_version_id: latest, extra_item_ids: extraOf(cur) }))}>최신 버전으로 바꾸기</button>}
-            </>
-          )}
-          <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>열 추가</button>
-        </div>
-      ) : tpl && <p>측정 템플릿 {tpl.name} v{tpl.version_no}</p>}
+            <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>열 추가</button>
+          </div>
+        )}
+      </div>
+      {writable && tpl && tpl.latest_version_no > tpl.version_no && (
+        <p role="status">
+          새 버전 v{tpl.latest_version_no} 있음 {latest && <button type="button" disabled={working} onClick={() => onColumns((cur) => ({ template_version_id: latest, extra_item_ids: extraOf(cur) }))}>최신 버전으로 바꾸기</button>}
+        </p>
+      )}
+      {!writable && tpl && <p>측정 템플릿 {tpl.name} v{tpl.version_no}</p>}
       {writable && adding && (
         <ItemPicker taken={rt.columns.map((c) => c.item_id)} onCreated={() => undefined}
           onPick={(i) => { setAdding(false); onColumns((cur) => ({ template_version_id: cur.template?.version_id ?? null, extra_item_ids: [...new Set([...extraOf(cur), i.id])] })); }} />
       )}
-      {exp.runs.length === 0 ? <p>배합을 넣으면 행(No.)이 생겨요.</p> : rt.columns.length === 0 ? <p>측정 템플릿을 고르거나 열을 추가하세요.</p> : (
-        <div className="scroll-x">
-          <table aria-label="결과 표">
+      <div className="scroll-x">
+          <table className="data" aria-label="결과 표">
             <thead>
               <tr>
                 <th scope="col">No.</th>
                 {rt.columns.map((c) => (
-                  <th scope="col" key={c.item_id}>
+                  <th scope="col" key={c.item_id} className={c.kind === "NUMBER" ? "num" : undefined}>
                     {head(c)}
                     {writable && c.source === "EXTRA" && (
                       <> <button type="button" disabled={working} aria-label={`${c.name} 열 빼기`}
@@ -85,13 +86,13 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
             <tbody>
               {exp.runs.map((r, ri) => (
                 <tr key={r.id}>
-                  <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no} <small>{r.label}</small></th>
+                  <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no}</th>
                   {rt.columns.map((c) => {
                     const cell = rt.cells[r.id]?.[c.item_id];
                     const next = exp.runs[ri + 1];
 
                     return (
-                      <td key={c.item_id}>
+                      <td key={c.item_id} className={c.kind === "NUMBER" ? "num" : undefined}>
                         {writable
                           ? <CellInput col={c} cell={cell} label={`No.${r.run_no} ${c.name}`} id={`${r.id}:${c.item_id}`} nextId={next && `${next.id}:${c.item_id}`}
                             onSave={(v) => onCell(r.id, c.item_id, v || null)} />
@@ -102,10 +103,11 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
                   })}
                 </tr>
               ))}
+              {exp.runs.length === 0 && <tr><td className="empty" colSpan={rt.columns.length + 1}>행이 없어요.</td></tr>}
+              {exp.runs.length > 0 && rt.columns.length === 0 && <tr><td className="empty" colSpan={1}>열이 없어요.</td></tr>}
             </tbody>
           </table>
         </div>
-      )}
     </section>
   );
 }
@@ -172,7 +174,7 @@ function CellInput({ col, cell, label, id, nextId, onSave }: {
         }} />
       {list && <datalist id={list}>{col.grade_options.map((o) => <option key={o} value={o} />)}</datalist>}
       {error && <span role="alert" id={`err-${id}`} className="field-error"> {error}</span>}
-      {unsaved && !error && <small> 저장 안 됨</small>}
+      {unsaved && !error && <span role="status" className="field-error"> 저장 안 됨</span>}
     </>
   );
 }

@@ -106,7 +106,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   const snap = selected?.snapshot;
   const tab = useTab();
 
-  useEffect(() => { if (snap?.display_number) tab?.setTitle(snap.display_number); }, [snap?.display_number]);
+  useEffect(() => { tab?.setTitle("보고서"); }, []); // 예전에 저장된 탭 이름(보고서 번호)을 바꾼다
   return (
     <main className="page">
       <PageHead title={snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요.">
@@ -127,7 +127,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
               <label className="check-label">
                 <input type="radio" name={radioName} checked={selected?.id === r.id} onChange={() => pick(r.id)} />
                 <span>
-                  {[r.name ?? `v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
+                  {[`v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
                 </span>
               </label>
             </li>

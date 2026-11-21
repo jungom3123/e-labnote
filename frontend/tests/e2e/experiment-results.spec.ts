@@ -37,8 +37,10 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "결과 입력" })).json.data;
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
-  await page.getByRole("combobox", { name: "배합번호 입력" }).fill("XRT1-U-001~002");
-  await page.getByRole("button", { name: "넣기" }).click();
+  const cur = (await apiCall(page, "GET", `/experiments/${exp.id}`)).json.data;
+
+  expect((await apiCall(page, "POST", `/experiments/${exp.id}/formulation-links`, { expected_row_version: cur.row_version, slot_id: cur.slots[0].id, text: "XRT1-U-001~002" })).status).toBe(200);
+  await page.reload();
   await expect(page.getByRole("rowheader", { name: /^No\.2(\s|$)/ }).first()).toBeVisible();
 
   const section = page.getByRole("region", { name: "결과 데이터" });
@@ -100,10 +102,6 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   await page.keyboard.press("Tab");
   await expect(status(page)).toHaveText("저장됨");
 
-  // 값 있는 차시의 배합 비우기는 값을 건드리지 않는다
-  await page.getByRole("button", { name: /No\.1 .* 비우기/ }).click();
-  await expect(cell(1, "RT점도")).toHaveValue("10.7");
-
   // 차시 삭제: 결과 개수 확인 문구 → 삭제
   await page.getByRole("button", { name: "No.2 삭제" }).click();
 
@@ -116,7 +114,7 @@ test("결과 표에 템플릿을 고르고 값·한계·글자를 입력하며 �
   // 제출 뒤 다른 사용자: 글자로만 보이고 입력 없음
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("제출됨 · 모두 볼 수 있어요")).toBeVisible();
+  await expect(page.getByText(/ · 제출됨$/)).toBeVisible();
 
   const other = await (await browser.newContext()).newPage();
 

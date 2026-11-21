@@ -62,7 +62,6 @@ export function ReviewInbox() {
       <PageHead title="검토하기" coach="검토를 요청받은 보고서예요." />
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       <section className="panel">
-        <h2>검토 요청</h2>
         {items.length === 0 && <p>지정된 검토 요청이 없어요.</p>}
         <ul className="pick-list">
           {items.map((i) => (

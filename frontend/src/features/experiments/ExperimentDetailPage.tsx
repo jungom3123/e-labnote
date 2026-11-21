@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, newRequestKey } from "../../api/client";
 import { listTables, TableSummary } from "../formulation-table/api";
 import {
-  deleteRun, discardExperiment, Experiment, ExperimentSummary, getExperiment, LinkBody, linkFormulations, loadFrom, patchExperiment,
-  putResultColumns, putSlots, saveCells, Slot, submitExperiment, Unresolved,
+  deleteRun, discardExperiment, doomed, Experiment, ExperimentSummary, getExperiment, included, loadFrom, patchExperiment,
+  putResultColumns, putSlots, saveCells, selectFormulations, Slot, slotName, submitExperiment,
 } from "./api";
 import { AttachmentsArea } from "./AttachmentsArea";
 import { ExperimentCombobox } from "./ExperimentCombobox";
-import { FormulationEntry, slotName } from "./FormulationEntry";
-import { FormulationPicker, Pick } from "./FormulationPicker";
+import { FormulationSelectDialog } from "./FormulationSelectDialog";
 import { ColumnsBody, ResultTable, SaveResult } from "./ResultTable";
 import { DROP_EVENT, type DropDetail } from "../workspace/formulationDrag";
 import { Hint } from "../nav/Hint";
@@ -27,7 +26,6 @@ type Fields = Record<Field, string>;
 type Confirm = "submit" | "discard" | "load" | null;
 
 const pick4 = (e: Experiment): Fields => ({ title: e.title, purpose: e.purpose, method: e.method, conclusion: e.conclusion });
-const filled = (e: Experiment, slotId: string) => e.runs.filter((r) => r.formulations[slotId]).length;
 const msgOf = showError;
 
 /** 실험 상세(SC-15). 쓰기 버튼은 만든 사람(Author)에게만 보이며 서버가 다시 검사한다. */
@@ -40,9 +38,8 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(0);
   const [tables, setTables] = useState<TableSummary[]>([]);
-  const [picked, setPicked] = useState<Pick[]>([]);
+  const [selecting, setSelecting] = useState(false);
   const [linkMsg, setLinkMsg] = useState("");
-  const [unresolved, setUnresolved] = useState<Unresolved[]>([]);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [source, setSource] = useState<ExperimentSummary | null>(null);
   const [note, setNote] = useState("");
@@ -54,7 +51,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const seq = useRef(0);
   const tab = useTab();
   const formRef = useRef<HTMLElement>(null);
-  const placeRef = useRef<(slot: Slot, ids: string[], runId?: string, runNo?: number, fromDrop?: boolean) => Promise<boolean>>(async () => false);
+  const selectRef = useRef<(ids: string[]) => Promise<string | null>>(async () => null);
 
   const busyRef = useRef(0);
 
@@ -104,23 +101,20 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   const writable = !!exp && canWrite && exp.owner.id === userId;
 
-  useEffect(() => { if (exp) tab?.setTitle(exp.code); }, [exp?.code]);
+  useEffect(() => { if (exp) tab?.setTitle(exp.status === "DRAFT" ? "실험 작성" : "실험"); }, [exp?.status]);
 
-  // 배합표 행 끌어다 놓기(T34): 집어 놓기와 같은 place()를 부른다
+  // 배합표 행 끌어다 놓기(T34): 실험의 배합 표 어디에 놓아도 선택 반영 명령으로 넣는다
   useEffect(() => {
     const el = formRef.current;
 
     if (!el || !writable) return;
 
     const onDrop = (ev: Event) => {
-      // SAFETY: DROP_EVENT는 startFormulationDrag만 CustomEvent<DropDetail>로 보내고, target은 놓을 자리 요소다.
+      // SAFETY: DROP_EVENT는 startFormulationDrag만 CustomEvent<DropDetail>로 보낸다.
       const { items, projectId, done } = (ev as CustomEvent<DropDetail>).detail;
-      // SAFETY: 위와 같다.
-      const d = (ev.target as Element).closest<HTMLElement>("[data-formulation-drop]")?.dataset;
       const e = expRef.current;
-      const slot = e?.slots.find((x) => x.id === d?.slotId);
 
-      if (!e || !slot || busyRef.current > 0) return done(false); // 버튼과 같은 잠금
+      if (!e || busyRef.current > 0) return done(false); // 버튼과 같은 잠금
 
       if (projectId !== e.project_id) {
         setLinkMsg("다른 프로젝트의 배합은 놓을 수 없어요.");
@@ -128,11 +122,20 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         return done(false);
       }
 
-      const run = d?.runId ? e.runs.find((r) => r.id === d.runId) : undefined;
+      const have = included(e);
+      const add = items.map((i) => i.id).filter((id) => !have.includes(id));
 
-      if (d?.runId && !run) return done(false);
+      if (add.length === 0) {
+        setLinkMsg("이미 들어 있는 배합이에요.");
 
-      void placeRef.current(slot, items.map((i) => i.id), run?.id, run?.run_no, true).then(done);
+        return done(false);
+      }
+
+      void selectRef.current([...have, ...add]).then((msg) => {
+        if (msg) setLinkMsg(msg);
+
+        done(msg === null);
+      });
     };
 
     el.addEventListener(DROP_EVENT, onDrop);
@@ -226,29 +229,39 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
     return write((ver) => deleteRun(experimentId, id, ver, newRequestKey())).then((e) => { if (e) apply(e); });
   }
 
-  async function link(body: LinkBody, text: (placed: number) => string): Promise<Unresolved[] | null> {
-    const before = expRef.current ? filled(expRef.current, body.slot_id) : 0;
-    const r = await write((ver) => linkFormulations(experimentId, ver, body, newRequestKey()));
+  /** 선택 반영 명령을 보내고 화면을 맞춘다. null = 성공 또는 맨 위에 알린 실패, 글 = 입력 오류(422) 문장 */
+  async function saveSelection(ids: string[]): Promise<string | null> {
+    // SAFETY: 배합 선택은 실험이 불러와진 화면에서만 호출된다.
+    const before = expRef.current as Experiment;
+    const had = included(before);
+    const added = ids.filter((id) => !had.includes(id)).length;
+    const removed = had.filter((id) => !ids.includes(id)).length;
+    const gone = doomed(before, ids).map((r) => `No.${r.run_no}`);
+    let msg: string | null = null;
 
-    if (!r) return null;
+    const r = await write(async (ver) => {
+      try {
+        return await selectFormulations(experimentId, ver, ids, newRequestKey());
+      } catch (x) {
+        if (isFieldError(x)) {
+          msg = Object.values(x.fields).join(" ");
 
-    apply(r.experiment);
-    setUnresolved(r.unresolved);
-    setLinkMsg(text(filled(r.experiment, body.slot_id) - before));
+          return undefined;
+        }
 
-    return r.unresolved;
+        throw x;
+      }
+    });
+
+    if (!r) return msg;
+
+    apply(r);
+    setLinkMsg([added > 0 && `${added}개를 넣었어요.`, removed > 0 && `${removed}개를 뺐어요.`, gone.length > 0 && `${gone.join(", ")} 행을 지웠어요.`].filter(Boolean).join(" "));
+
+    return null;
   }
 
-  const place = async (slot: Slot, ids: string[], runId?: string, runNo?: number, fromDrop = false) => {
-    const r = await link({ slot_id: slot.id, formulation_ids: ids, run_id: runId },
-      (n) => (runId ? `No.${runNo}의 ${slotName(slot)} 칸에 놓았어요.` : `${n}개를 ${slotName(slot)} 칸에 넣었어요.`));
-
-    if (r && !fromDrop) setPicked([]); // 끌어다 놓기는 집어 둔 선택을 건드리지 않는다
-
-    return !!r;
-  };
-
-  placeRef.current = place;
+  selectRef.current = saveSelection;
 
   async function doSubmit() {
     const e = await write((ver) => submitExperiment(experimentId, ver, newRequestKey()));
@@ -296,7 +309,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   return (
     <main className="page">
-      <PageHead title={`[${exp.code}]`} coach="이 실험의 번호예요."
+      <PageHead title={exp.code} coach="이 실험의 번호예요."
         meta={<span role="status" aria-label="저장 상태" className="name">{saveState}</span>}>
         {writable && (
           <>
@@ -306,7 +319,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
           </>
         )}
       </PageHead>
-      <p>{exp.project_code} · 실험일 {exp.work_date ?? "—"} · {exp.owner.display_name} · {draft ? "초안 · 나만 볼 수 있어요" : "제출됨 · 모두 볼 수 있어요"}</p>
+      <p>실험일 {exp.work_date ?? "—"} · {exp.owner.display_name}{!draft && " · 제출됨"}</p>
       {err && (
         <p role="alert">{err} {conflict && <button type="button" onClick={() => load(true)}>다시 불러오기</button>}</p>
       )}
@@ -322,16 +335,21 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       </section>
 
       <section aria-label="배합" className="panel" ref={formRef}>
-        <h2>배합</h2>
+        <div className="panel-head">
+          <h2>배합</h2>
+          {writable && <Hint text={"‘배합 선택’에서 배합표를 고르고 넣을 배합을 체크하세요. 배합을 넣으면 행(No.)이 생겨요. 체크를 풀면 그 배합이 빠져요.\n배합표 화면과 좌우로 나눠 놓고 번호 칸을 끌어다 놓아도 돼요."} />}
+          {writable && <button type="button" disabled={working} onClick={() => setSelecting(true)}>배합 선택</button>}
+        </div>
         <p role="status" aria-label="빈 칸 경고">
           {exp.warnings.length > 0 && `배합이 빈 칸이 ${exp.warnings.length}개 있어요. 결과 입력 전에 채우세요.`}
         </p>
-        <table aria-label="시험 행">
+        <div className="scroll-x" {...(writable ? { "data-formulation-drop": "" } : {})}>
+        <table className="data" aria-label="시험 행">
           <thead>
             <tr>
               <th scope="col">No.</th>
               {exp.slots.map((s, i) => (
-                <th scope="col" key={`${s.id}:${s.name}`} {...(writable ? { "data-formulation-drop": "", "data-slot-id": s.id } : {})}>
+                <th scope="col" key={`${s.id}:${s.name}`}>
                   <input aria-label={`칸 ${i + 1} 이름`} placeholder="배합" defaultValue={s.name} readOnly={!writable} maxLength={50}
                     onBlur={(e) => {
                       const v = e.currentTarget.value;
@@ -340,7 +358,6 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                     }} />
                   {writable && (
                     <>
-                      <button type="button" disabled={working || picked.length === 0} onClick={() => place(s, picked.map((p) => p.id))}>{slotName(s)} 칸에 놓기</button>
                       {exp.slots.length > 1 && (
                         <button type="button" disabled={working} aria-label={`${slotName(s)} 칸 지우기`}
                           onClick={() => saveSlots((cur) => cur.filter((x) => x.id !== s.id))}>칸 지우기</button>
@@ -349,53 +366,40 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
                   )}
                 </th>
               ))}
-              <th scope="col">관리</th>
+              <th scope="col" className="row-act"><span className="sr-only">동작</span></th>
             </tr>
           </thead>
           <tbody>
             {exp.runs.map((r) => (
               <tr key={r.id}>
-                <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no} <small>{r.label}</small></th>
+                <th scope="row" title={`${exp.code}#${r.run_no}`}>No.{r.run_no}</th>
                 {exp.slots.map((s) => {
                   const f = r.formulations[s.id];
 
                   return (
-                    <td key={s.id} {...(writable ? { "data-formulation-drop": "", "data-slot-id": s.id, "data-run-id": r.id } : {})}>
-                      {f ? <>{f.code} v{f.version_no}{f.latest_version_no > f.version_no && ` · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
-                      {writable && f && (
-                        <> <button type="button" disabled={working} aria-label={`No.${r.run_no} ${slotName(s)} 비우기`}
-                          onClick={() => link({ slot_id: s.id, run_id: r.id, clear: true }, () => `No.${r.run_no}의 ${slotName(s)} 칸을 비웠어요.`)}>비우기</button></>
-                      )}
-                      {writable && picked.length === 1 && (
-                        <> <button type="button" disabled={working} onClick={() => place(s, [picked[0].id], r.id, r.run_no)}>No.{r.run_no} {slotName(s)}에 놓기</button></>
-                      )}
+                    <td key={s.id}>
+                      {f ? <>{f.code}{f.latest_version_no > f.version_no && ` v${f.version_no} · 새 버전 v${f.latest_version_no} 있음`}</> : "배합 없음"}
                     </td>
                   );
                 })}
-                <td>
+                <td className="row-act">
                   {writable && (
-                    <button type="button" disabled={working} aria-label={`No.${r.run_no} 삭제`}
+                    <IconButton label={`No.${r.run_no} 삭제`} icon={<LauncherIcon id="trash" />} disabled={working}
                       onClick={() => {
                         const cells = Object.keys(exp.result_table.cells[r.id] ?? {}).length;
 
                         if (cells > 0) setDelRun({ id: r.id, no: r.run_no, cells });
                         else removeRun(r.id);
-                      }}>행 삭제</button>
+                      }} />
                   )}
                 </td>
               </tr>
             ))}
-            {exp.runs.length === 0 && <tr><td colSpan={exp.slots.length + 2}>행이 없어요. 배합번호를 넣으면 행(No.)이 생겨요.</td></tr>}
+            {exp.runs.length === 0 && <tr><td className="empty" colSpan={exp.slots.length + 2}>행이 없어요.</td></tr>}
           </tbody>
         </table>
-        {writable && (
-          <>
-            <div><button type="button" disabled={working || exp.slots.length >= 6} onClick={() => saveSlots((cur) => [...cur.map((s) => ({ id: s.id, name: s.name })), { name: "" }])}>배합 칸 추가</button></div>
-            <FormulationEntry projectId={exp.project_id} slots={exp.slots} tables={tables} unresolved={unresolved}
-              onSubmit={(slot, t, tableId) => link({ slot_id: slot.id, text: t, table_id: tableId }, (n) => (n > 0 ? `${n}개를 ${slotName(slot)} 칸에 넣었어요.` : ""))} />
-            <FormulationPicker tables={tables} picked={picked} setPicked={setPicked} />
-          </>
-        )}
+        </div>
+        {selecting && <FormulationSelectDialog exp={exp} tables={tables} onSave={saveSelection} onClose={() => setSelecting(false)} />}
         <p role="status" aria-label="배합 넣기 결과">{linkMsg}</p>
         {delRun && (
           <ConfirmDialog title={`No.${delRun.no} 행을 삭제할까요?`} detail={`이 행의 결과 ${delRun.cells}개가 함께 지워져요.`} confirmLabel="삭제"

@@ -48,7 +48,7 @@ export function IncludedExperiments(props: {
         ))}
         {list.length === 0 && (
           <label className="check-label">
-            <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 이 보고서에는 실험이 없어요
+            <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 실험 없음
           </label>
         )}
       </div>

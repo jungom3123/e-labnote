@@ -232,32 +232,33 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   // 서버가 돌려준 직접 입력 행은 마지막으로 보낸(manualSent) 이름 있는 행과 같은 순서다
   const shownOf = (i: number) => (manualSent[i]?.label.trim() ? pivot?.manual_rows[manualSent.slice(0, i).filter((m) => m.label.trim()).length] : undefined);
 
+  // 저장하지 않은 변경 안내는 저장 버튼 바로 왼쪽에 둔다(남의 표면 다른 이름으로 저장 왼쪽)
+  const notice = dirty && <p role="status">저장하지 않은 변경이 있어요</p>;
+
   return (
     <main className="page">
-      <PageHead title="측정 결과 비교" coach="배합별 측정 결과를 나란히 비교해요.">
+      <PageHead title="측정 결과" coach="배합별 측정 결과를 나란히 비교해요.">
         {canWrite && loaded && own && <div className="group"><button type="button" className="danger" onClick={() => setAsking(true)}>삭제</button></div>}
         {((canWrite && loaded) || live) && (
           <div className="group">
+            {canWrite && !own && notice}
             {canWrite && loaded && <button type="button" disabled={!name.trim() || unnamed} onClick={() => save(true)}>다른 이름으로 저장</button>}
             {live && <button type="button" onClick={download}>CSV 내려받기</button>}
           </div>
         )}
-        {canWrite && own && <div className="group"><LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton></div>}
+        {canWrite && own && <div className="group">{notice}<LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton></div>}
       </PageHead>
 
       <section aria-label="저장한 표" className="panel">
         <h2>저장한 표</h2>
         <div className="field-row">
-          <label>저장한 표
-            <select value={loaded?.id ?? ""} onChange={(e) => load(e.target.value)}>
-              <option value="">(새 표)</option>
-              {list.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.owner.display_name}</option>)}
-            </select>
-          </label>
+          <select aria-label="저장한 표" value={loaded?.id ?? ""} onChange={(e) => load(e.target.value)}>
+            <option value="">(새 표)</option>
+            {list.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.owner.display_name}</option>)}
+          </select>
           {canWrite && <label>표 이름 <input data-required aria-required="true" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>}
         </div>
         {loaded && !own && <p>{loaded.owner.display_name}님의 표 · 고치려면 ‘다른 이름으로 저장’</p>}
-        {canWrite && dirty && <p role="status">저장하지 않은 변경이 있어요</p>}
         {conflict && (
           <p role="alert">다른 창에서 먼저 고쳤어요. {loaded && <button type="button" onClick={() => load(loaded.id)}>다시 불러오기</button>}</p>
         )}
@@ -265,7 +266,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       {alert && <p role="alert">{alert}</p>}
 
       <section aria-label="비교할 배합" className="panel">
-        <h2>배합</h2>
+        <h2>배합 <Hint kind="help" text="배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요." /></h2>
         <FormulationAdder taken={formulationIds} onPick={addFormulation} />
         <ul aria-label="넣은 배합" className="chip-list">
           {formulationIds.map((id) => {
@@ -305,7 +306,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         </ul>
       </section>
 
-      {!live ? <p>배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요.</p> : (
+      {live && (
         <section aria-label="비교 표 영역" className="panel">
           <h2>비교 표</h2>
           <div className="scroll-x">
@@ -342,9 +343,10 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
                       <td>직접 입력</td>
                       <th scope="row">
                         <input aria-label={`직접 입력 행 ${mi + 1} 이름`} value={m.label} maxLength={50}
+                          aria-invalid={!m.label.trim() || undefined} aria-describedby={!m.label.trim() ? `manual-name-${mi}` : undefined}
                           onChange={(e) => setManual(manual.map((x, i) => (i === mi ? { ...x, label: e.target.value } : x)))}
                           onBlur={() => setManualSent(manual)} />
-                        {!m.label.trim() && <small> 이름을 넣으세요.</small>}
+                        {!m.label.trim() && <span className="field-error" id={`manual-name-${mi}`}> 이름을 넣으세요.</span>}
                       </th>
                       <td />
                       {columns.map((c) => (
@@ -393,7 +395,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
             <button type="button" disabled={manual.length >= MAX_MANUAL} onClick={() => setRows([...manual, { label: "", cells: {} }])}>행 추가(직접 입력)</button>
             {manual.length >= MAX_MANUAL && " 직접 입력 행은 20개까지예요."}
           </p>
-          {itemIds.length === 0 && <p>항목을 넣으면 값이 보여요.</p>}
+          {itemIds.length === 0 && <p role="status">항목을 넣으면 값이 보여요.</p>}
           {pivot?.truncated && <p role="status">행이 많아 500개까지만 보여요.</p>}
         </section>
       )}

@@ -11,3 +11,6 @@ export const seoulMinute = (iso: string) => MINUTE.format(new Date(iso));
 
 /** 2026. 11. 20. 오후 6:07:48 */
 export const seoulDateTime = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: TZ });
+
+/** 오후 6:07:48 (날짜는 묶음 머리에 따로 둘 때) */
+export const seoulTime = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: TZ });

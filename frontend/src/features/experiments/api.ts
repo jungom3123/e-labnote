@@ -1,6 +1,8 @@
 import { api, type JsonBody } from "../../api/client";
 
-export type Slot = { id: string; name: string };
+export type Slot = { id: string; name: string; table_id: string | null };
+
+export const slotName = (s: Slot) => s.name || "배합";
 
 export type RunFormulation = {
   formulation_id: string; code: string; version_id: string; version_no: number; latest_version_no: number;
@@ -35,13 +37,16 @@ export type ExperimentSummary = {
   work_date: string | null; owner: { id: string; display_name: string }; run_count: number; row_version: number;
 };
 
-export type Unresolved = { text: string; reason: "NOT_FOUND" | "NO_VERSION" | "AMBIGUOUS" | "NEED_TABLE" | "BAD_RANGE"; message: string };
-
 export type FormulationHit = {
   formulation_id: string; code: string; table_id: string; table_code: string | null; table_name: string; latest_version_id: string | null; latest_version_no: number | null;
 };
 
-export type LinkBody = { slot_id: string; text?: string; table_id?: string; formulation_ids?: string[]; run_id?: string; clear?: boolean };
+/** 들어 있는 배합의 id 전부(중복 없이, 배합표 없는 옛 배합 포함). */
+export const included = (x: Experiment) => [...new Set(x.runs.flatMap((r) => Object.values(r.formulations).flatMap((f) => (f ? [f.formulation_id] : []))))];
+
+/** ids로 저장하면 지워질 행: 들어 있는 배합 가운데 하나라도 ids에 없는 행(서버 규칙과 같다). */
+export const doomed = (x: Experiment, ids: string[]) =>
+  x.runs.filter((r) => Object.values(r.formulations).some((f) => f && !ids.includes(f.formulation_id)));
 
 const e = (id: string) => `/experiments/${id}`;
 
@@ -75,8 +80,9 @@ export const loadFrom = (id: string, version: number, sourceId: string, key: str
   api.post<{ experiment: Experiment; slots_kept: boolean; columns_kept?: boolean; columns_dropped?: string[] }>(`${e(id)}/load-from`, { expected_row_version: version, source_id: sourceId }, key);
 
 
-export const linkFormulations = (id: string, version: number, body: LinkBody, key: string) =>
-  api.post<{ experiment: Experiment; unresolved: Unresolved[] }>(`${e(id)}/formulation-links`, { expected_row_version: version, ...body }, key);
+/** 배합 선택 반영 명령. ids = 저장한 뒤 실험에 들어 있어야 하는 배합 전부. */
+export const selectFormulations = (id: string, version: number, formulationIds: string[], key: string) =>
+  api.put<Experiment>(`${e(id)}/formulations`, { expected_row_version: version, formulation_ids: formulationIds }, key);
 
 
 export const deleteRun = (id: string, runId: string, version: number, key: string) =>
