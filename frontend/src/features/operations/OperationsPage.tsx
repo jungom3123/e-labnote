@@ -393,9 +393,6 @@ export function OperationsPage() {
           ))}
         </ul>
       </section>
-      <p>
-        백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행해요.
-      </p>
       {error && <p role="alert">{error}</p>}
     </main>
   );

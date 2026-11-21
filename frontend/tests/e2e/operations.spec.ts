@@ -24,6 +24,15 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await expect(page.locator("main hr")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "백업 실행" })).toHaveClass(/panel/);
 
+  // AT-215(A-161, T48-l): 파일 위치 문장은 툴팁 안까지 어디에도 없다
+  const main = page.locator("main");
+
+  for (const path of ["ops/backup/backup.sh", "ops/restore/test_restore.sh", "ops/runbooks/backup-restore.md"]) await expect(main).not.toContainText(path);
+
+  await expect(main.locator("p").filter({ hasText: /^백업은 이 화면 또는/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "백업 실행" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "작업 목록" })).toBeVisible();
+
   const member = await (await browser.newContext()).newPage();
   await loginAs(member, E2E_MEMBER);
   const ops = member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
