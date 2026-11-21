@@ -264,12 +264,12 @@ test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표�
 
   await expect(main.locator("section.panel h2")).toHaveText(["배합", "결과 데이터", "첨부"]);
 
-  for (const n of ["배합", "결과 데이터", "첨부"]) await expect(sec(n).getByRole("button", { name: "설명" })).toHaveCount(1);
+  for (const n of ["배합", "결과 데이터"]) await expect(sec(n).getByRole("button", { name: "설명" })).toHaveCount(1);
+  await expect(sec("첨부").getByRole("button", { name: "설명" })).toHaveCount(0); // T48-n: 파일 놓는 자리의 글이 같은 말을 한다
 
   expect(await tipOf(sec("배합").getByRole("button", { name: "설명" }))).toBe(
     "‘배합 선택’에서 배합표를 고르고 넣을 배합을 체크하세요. 배합을 넣으면 행(No.)이 생겨요. 체크를 풀면 그 배합이 빠져요.\n배합표 화면과 좌우로 나눠 놓고 번호 칸을 끌어다 놓아도 돼요.");
   expect(await tipOf(sec("결과 데이터").getByRole("button", { name: "설명" }))).toBe("배합을 넣으면 행(No.)이 생겨요. 측정 템플릿을 고르거나 ‘열 추가’로 열을 만든 뒤 값을 넣으세요.");
-  expect(await tipOf(sec("첨부").getByRole("button", { name: "설명" }))).toBe("파일을 고르거나 이 구역으로 끌어다 놓으세요.");
   expect(await tipOf(sec("첨부").getByRole("button", { name: "정보" }))).toBe("PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하");
   await expect(sec("첨부").locator("label", { hasText: /^파일 올리기$/ })).toHaveCount(1);
 

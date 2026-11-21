@@ -1,7 +1,9 @@
-import { ChangeEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { useTab } from "../workspace/Workspace";
 import { showError } from "../feedback/feedback";
+import { Dropzone } from "../feedback/Dropzone";
+import { Hint } from "../nav/Hint";
 import { SortTh, useSort } from "../table/sort";
 
 type AssetRow = {
@@ -44,11 +46,8 @@ export function AssetsPanel() {
     return () => clearInterval(t);
   }, [visible]);
 
-  async function upload(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-
-    if (!file) return;
+  // 실패하면 던진다: 파일 놓는 자리가 파일 이름과 함께 알린다
+  async function upload(file: File) {
     setBusy(true);
     setError("");
 
@@ -57,8 +56,6 @@ export function AssetsPanel() {
       await api.putBytes(`/assets/uploads/${id}/content`, file);
       await api.post(`/assets/uploads/${id}/complete`, {}, newRequestKey());
       await reload();
-    } catch (err) {
-      setError(showError(err));
     } finally {
       setBusy(false);
     }
@@ -67,10 +64,10 @@ export function AssetsPanel() {
   return (
     <section aria-label="원본 파일" className="panel" data-step="원본 파일">
       <h2>원본 파일</h2>
-      <label>
-        파일 올리기 (PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하)
-        <input type="file" onChange={upload} disabled={busy} accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" />
-      </label>
+      <div className="field">
+        <span className="label-row"><label htmlFor="asset-file">파일 올리기</label><Hint kind="info" id="hint-asset-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></span>
+        <Dropzone id="asset-file" accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" busy={busy} describedBy="hint-asset-file" upload={upload} />
+      </div>
       <div className="scroll-x sticky-head">
         <table className="data" aria-label="원본 파일">
           <thead>

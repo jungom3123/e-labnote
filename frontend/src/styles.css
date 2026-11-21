@@ -718,3 +718,9 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 .panel-head > :is(.field-row, .actions) { margin-left: auto; }
 /* 한 줄 양식 오른쪽 끝의 버튼 묶음(배합표 화면의 도구 줄) */
 .field-row > .actions { margin-left: auto; }
+
+/* 파일 놓는 자리(A-163): 줄 너비를 채우는 큰 영역. 평소 2px 입력 테두리색 점선, 파일을 끌어 오면 포인트색 + 포인트 옅은 면 */
+.dropzone { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-xs); padding: var(--space-xxl) var(--space-lg); border: 2px dashed var(--c-control); border-radius: var(--radius); background: var(--c-bg); text-align: center; }
+.dropzone[data-file-over] { border-color: var(--c-point); background: var(--c-point-tint); }
+.dropzone[data-disabled], .dropzone[aria-busy="true"] { background: var(--c-line); color: var(--c-text-sub); }
+.dropzone + .field-msg { white-space: pre-line; }
