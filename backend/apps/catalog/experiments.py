@@ -138,7 +138,8 @@ def _view(e: Experiment) -> dict:
     return {
         "id": str(e.id), "project_id": str(e.project_id), "project_code": e.project.code, "code": e.code, "title": e.title,
         "status": e.status, "work_date": e.work_date.isoformat() if e.work_date else None,
-        "purpose": e.purpose, "method": e.method, "conclusion": e.conclusion, "slots": e.slots,
+        "purpose": e.purpose, "method": e.method, "conclusion": e.conclusion,
+        "slots": [{"id": x["id"], "name": x["name"], "table_id": x.get("table_id")} for x in e.slots],
         "runs": out_runs, "warnings": warnings, "result_table": result_table(e),
         "attachments": [{"id": str(a.id), "asset_id": str(a.asset_version.asset_id), "asset_version_id": str(a.asset_version_id),
                          "filename": a.asset_version.original_filename, "caption": a.caption,
@@ -184,6 +185,9 @@ def _load_into(target: Experiment, src: Experiment) -> tuple:
     slots_kept, columns_kept = target.executions.exists(), has_table_samples(target)
     if not slots_kept:
         target.slots = [dict(s) for s in src.slots]
+        if target.project_id != src.project_id:  # 다른 프로젝트의 배합표를 가리키지 않게 이름만 복사한다(D-73)
+            for s in target.slots:
+                s.pop("table_id", None)
     dropped = []
     if not columns_kept:
         target.measurement_template_version_id, target.extra_item_ids, dropped = carry_columns(src)
@@ -328,7 +332,8 @@ def put_slots(actor: ActorContext, experiment_id, data: dict, expected: int, met
         if removed and ExecutionFormulation.objects.filter(execution__experiment=locked, slot_id__in=[s["id"] for s in removed]).exists():
             used = set(ExecutionFormulation.objects.filter(execution__experiment=locked).values_list("slot_id", flat=True))
             raise ValidationFailedError(fields={"slots": "배합이 들어 있는 칸은 지울 수 없어요: " + ", ".join(s["name"] or s["id"] for s in removed if s["id"] in used)})
-        new = [{"id": sid or "s" + secrets.token_hex(4), "name": name} for sid, name in req]
+        linked = {s["id"]: s["table_id"] for s in old if s.get("table_id")}  # 이름을 고쳐도 배합표 연결은 남는다(D-73)
+        new = [{"id": sid or "s" + secrets.token_hex(4), "name": name, **({"table_id": linked[sid]} if sid in linked else {})} for sid, name in req]
         if new == old:
             return e.id, locked.row_version
         locked.slots = new
@@ -517,6 +522,83 @@ def link_formulations(actor: ActorContext, experiment_id, data: dict, expected: 
     return {"experiment": get_experiment(actor, e.id), "unresolved": unresolved}
 
 
+def select_formulations(actor: ActorContext, experiment_id, data: dict, expected: int, meta: CommandMeta) -> dict:
+    """배합 선택 반영 명령(T48, D-74): `formulation_ids` = 끝난 뒤 실험에 들어 있어야 하는 배합 전부. 한 트랜잭션, 버전은 한 번.
+
+    빠지는 배합이 하나라도 든 행은 통째로 지운다(O-91). 그래서 남는 행의 칸만 비우는 일(formulation_unlinked)은 없다."""
+    e = writable(actor, experiment_id)
+    raw = data.get("formulation_ids")
+    try:
+        if not isinstance(raw, list) or not all(isinstance(i, str) for i in raw):
+            raise ValueError
+        want = {UUID(i) for i in raw}
+    except ValueError:
+        raise ValidationFailedError(fields={"formulation_ids": "배합을 다시 고르세요."})
+
+    def apply():
+        locked = _lock(e, expected)
+        links = list(ExecutionFormulation.objects.filter(execution__experiment=locked).select_related("formulation_version__formulation"))
+        now = {l.formulation_version.formulation_id for l in links}
+        drop, add = now - want, want - now
+        if not drop and not add:
+            return e.id, locked.row_version
+        if len(add) > MAX_ENTRIES:
+            raise ValidationFailedError(fields={"formulation_ids": "한 번에 100개까지 넣어요."})
+        have = {f.id: f for f in Formulation.objects.filter(id__in=add).select_related("table")}
+        if len(have) != len(add):
+            raise NotFoundError()
+        if any(f.table is None or f.table.project_id != locked.project_id for f in have.values()):
+            raise ValidationFailedError(fields={"formulation_ids": "이 프로젝트 배합표의 배합만 넣을 수 있어요."})
+        latest = {}
+        for v in FormulationVersion.objects.filter(formulation_id__in=add).order_by("version_no"):
+            latest[v.formulation_id] = v
+        novalue = [f.code for f in have.values() if f.id not in latest]
+        if novalue:
+            raise ValidationFailedError(fields={"formulation_ids": "값이 없는 배합이에요(번호만 있음): " + ", ".join(novalue)})
+
+        # 1·2. 빠지는 배합이 든 행은 통째로(결과 값 포함) 지운다. 지우기를 넣기보다 먼저 해야 새 배합이 그 행의 결과 값을 물려받지 않는다.
+        hit = {l.execution_id for l in links if l.formulation_version.formulation_id in drop}
+        for run in locked.executions.filter(id__in=hit).order_by("run_no"):
+            _delete_run(actor, locked, run, meta)
+
+        # 3. 넣기: 배합표 순서대로, 배합표마다 칸을 찾고(없으면 만들고) 그 칸이 빈 행부터 채운다.
+        old_slots, slots = locked.slots, [dict(s) for s in locked.slots]
+        used = set(ExecutionFormulation.objects.filter(execution__experiment=locked).values_list("slot_id", flat=True))
+        groups = {}
+        for f in sorted(have.values(), key=lambda f: (f.table.table_position, f.seq)):
+            groups.setdefault(f.table, []).append(f)
+        for table, fs in groups.items():
+            slot = next((s for s in slots if s.get("table_id") == str(table.id)), None)
+            if slot is None:
+                loose = [s for s in slots if not s.get("table_id")]
+                slot = (next((s for s in loose if s["name"].strip() == table.name), None)
+                        or next((s for s in loose if not s["name"].strip() and s["id"] not in used), None))
+                if slot is None:
+                    if len(slots) >= MAX_SLOTS:
+                        raise ValidationFailedError(fields={"slots": "배합 칸은 6개까지예요. 안 쓰는 칸을 지운 뒤 다시 고르세요."})
+                    slot = {"id": "s" + secrets.token_hex(4), "name": ""}
+                    slots.append(slot)
+                slot["name"] = slot["name"].strip() or table.name[:MAX_SLOT_NAME]
+                slot["table_id"] = str(table.id)
+            runs = list(locked.executions.order_by("run_no"))
+            filled = set(ExecutionFormulation.objects.filter(execution__in=runs, slot_id=slot["id"]).values_list("execution_id", flat=True))
+            empty = [r for r in runs if r.id not in filled]
+            parts = []
+            for f in fs:
+                r = empty.pop(0) if empty else _new_run(actor, locked)
+                ExecutionFormulation.objects.create(execution=r, slot_id=slot["id"], formulation_version=latest[f.id])
+                parts.append(f"{slot['id']}:{_label(latest[f.id])}")
+            _ev(actor, "experiment.formulation_linked", locked, meta, "", _clip(parts))
+        if slots != old_slots:
+            locked.slots = slots
+            locked.save(update_fields=["slots"])
+            _ev(actor, "experiment.slots_changed", locked, meta, " | ".join(s["name"] for s in old_slots), " | ".join(s["name"] for s in slots))
+        return e.id, _bump(locked)
+
+    run_once(actor, "experiments.select_formulations", str(e.id), meta, {"v": expected, "f": sorted(str(i) for i in want)}, apply)
+    return get_experiment(actor, e.id)
+
+
 def _new_run(actor, locked: Experiment, executed=None) -> ExecutionRecord:
     locked.run_seq += 1
     return ExecutionRecord.objects.create(experiment=locked, run_no=locked.run_seq, created_by_id=actor.user_id,
@@ -542,6 +624,22 @@ def _set_one(actor, locked, run, slot_id, version, meta):
     return locked.id, _bump(locked)
 
 
+def _delete_run(actor, locked: Experiment, run: ExecutionRecord, meta) -> None:
+    """행 하나와 그 결과 값·표용 시료·배합 연결을 지우고 감사기록을 남긴다. 옛 시료·로트 기록이 있으면 StateConflictError. 버전은 부른 쪽이 올린다."""
+    samples = list(Sample.objects.filter(execution=run))
+    if run.materials.exists() or not all(s.is_table for s in samples):  # A-80: 표용 시료의 값은 함께 지운다
+        raise StateConflictError("옛 시료나 로트 기록이 있는 행은 지울 수 없어요.")
+    results = MeasurementResult.objects.filter(sample__in=samples)
+    n = results.count()
+    results.delete()
+    Sample.objects.filter(id__in=[s.id for s in samples]).delete()
+    codes = dict(ExecutionFormulation.objects.filter(execution=run).values_list("slot_id", "formulation_version__formulation__code"))
+    name = " / ".join(codes.get(s["id"], "—") for s in locked.slots)
+    ExecutionFormulation.objects.filter(execution=run).delete()
+    run.delete()
+    _ev(actor, "experiment.run_deleted", locked, meta, f"{locked.code}#{run.run_no} {name}" + (f" (결과 {n}개)" if n else ""), "")
+
+
 def delete_run(actor: ActorContext, experiment_id, run_id, expected: int, meta: CommandMeta) -> dict:
     e = writable(actor, experiment_id)
     run = e.executions.filter(id=uuid_of(run_id, "run_id")).first()
@@ -550,18 +648,7 @@ def delete_run(actor: ActorContext, experiment_id, run_id, expected: int, meta: 
 
     def apply():
         locked = _lock(e, expected)
-        samples = list(Sample.objects.filter(execution=run))
-        if run.materials.exists() or not all(s.is_table for s in samples):  # A-80: 표용 시료의 값은 함께 지운다
-            raise StateConflictError("옛 시료나 로트 기록이 있는 행은 지울 수 없어요.")
-        results = MeasurementResult.objects.filter(sample__in=samples)
-        n = results.count()
-        results.delete()
-        Sample.objects.filter(id__in=[s.id for s in samples]).delete()
-        codes = dict(ExecutionFormulation.objects.filter(execution=run).values_list("slot_id", "formulation_version__formulation__code"))
-        name = " / ".join(codes.get(s["id"], "—") for s in locked.slots)
-        ExecutionFormulation.objects.filter(execution=run).delete()
-        run.delete()
-        _ev(actor, "experiment.run_deleted", e, meta, f"{e.code}#{run.run_no} {name}" + (f" (결과 {n}개)" if n else ""), "")
+        _delete_run(actor, locked, run, meta)
         return e.id, _bump(locked)
 
     run_once(actor, "experiments.run_delete", str(e.id), meta, {"v": expected, "r": str(run.id)}, apply)

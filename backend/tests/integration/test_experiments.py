@@ -96,7 +96,7 @@ def test_fields_can_be_empty_and_updates_are_audited_without_text(world):
     w, a = world.writer, actor_for(world.writer)
     eid = make(w, world)
     e = view(w, eid)
-    assert e["status"] == "DRAFT" and e["title"] == e["purpose"] == "" and e["slots"] == [{"id": "s1", "name": ""}]
+    assert e["status"] == "DRAFT" and e["title"] == e["purpose"] == "" and e["slots"] == [{"id": "s1", "name": "", "table_id": None}]
     assert ex().update_experiment(a, eid, {"purpose": "비밀 본문 123"}, 0, meta()).version == 1
     ev = audit(eid, "experiment.updated")[-1]
     assert ev.before_ref.startswith("purpose#") and ev.after_ref.startswith("purpose#") and ev.after_ref.endswith("/9")
@@ -157,7 +157,7 @@ def test_copy_from_and_load_from(world):
     ExecutionRecord.objects.create(experiment_id=dst, executed_date="2026-04-01", run_no=1, created_by_id=w.id)
     Experiment.objects.filter(id=dst).update(slots=[{"id": "s1", "name": "내것"}])
     out = ex().load_from(a, dst, str(src), 1, meta())
-    assert out["slots_kept"] is True and out["experiment"]["slots"] == [{"id": "s1", "name": "내것"}]
+    assert out["slots_kept"] is True and out["experiment"]["slots"] == [{"id": "s1", "name": "내것", "table_id": None}]
 
 
 # ---- 폐기 (O-34) ----
