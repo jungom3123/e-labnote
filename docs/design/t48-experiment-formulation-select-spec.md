@@ -1,8 +1,8 @@
 # T48 배합 선택 창·탭 이름·설명글 정리·표 디자인·실험·원료 목록 구현 명세
 
-> 설계 제안 · 작성 2026-11-21(T48, 책임자 결정 반영, 미구현) · 갱신: 2026-11-21 · 관련: [DESIGN.md](../../DESIGN.md), [T47 명세](t47-formulation-notifications-tone-spec.md), [T34 명세](t34-workspace-tabs-spec.md), [T30 명세](t30-experiment-page-spec.md), [T31 명세](t31-experiment-results-spec.md), [T29 명세](t29-formulation-page-spec.md), [기능 명세](../product/functional-spec.md), [결정 기록](../decisions/decision-log.md), [인수 시험](../testing/acceptance-and-operations.md), [API·권한](api-and-permissions.md)
+> 설계 제안 · 작성 2026-11-21(T48, 책임자 결정 반영, 미구현) · 갱신: 2026-11-21(14장 추가: T48-l·T48-m·T48-n) · 관련: [DESIGN.md](../../DESIGN.md), [T47 명세](t47-formulation-notifications-tone-spec.md), [T34 명세](t34-workspace-tabs-spec.md), [T30 명세](t30-experiment-page-spec.md), [T31 명세](t31-experiment-results-spec.md), [T29 명세](t29-formulation-page-spec.md), [기능 명세](../product/functional-spec.md), [결정 기록](../decisions/decision-log.md), [인수 시험](../testing/acceptance-and-operations.md), [API·권한](api-and-permissions.md)
 
-프론트엔드 개발자와 백엔드 개발자가 이 문서만 보고 구현하기 위한 작업 지시서다. 책임자가 2026-11-21에 정한 것은 10장의 **A-153~A-160** 초안에, 구현 방법은 **설계 제안 D-73~D-81**에, 책임자 판단이 필요한 것은 **결정 필요 O-91~O-97**(임시 기준 포함)에 적었다. 이 번호들은 결정 기록에 아직 없다(마무리 단위에서 옮긴다). 요구사항에 없어 이 문서가 정한 것은 **(가정)** 으로 표시했다. 줄 번호는 `feat/report-edit-ux`의 918e147 기준이며 조금 어긋날 수 있다(컴포넌트·글자로 찾는다). 아직 아무것도 구현·실행하지 않았다.
+프론트엔드 개발자와 백엔드 개발자가 이 문서만 보고 구현하기 위한 작업 지시서다. 책임자가 2026-11-21에 정한 것은 10장의 **A-153~A-160** 초안에, 구현 방법은 **설계 제안 D-73~D-81**에, 책임자 판단이 필요한 것은 **결정 필요 O-91~O-97**(임시 기준 포함)에 적었다. 이 번호들은 결정 기록에 아직 없다(마무리 단위에서 옮긴다). 같은 날 더해진 요청 셋(서버·백업 문구, 전체 보기 화면, 파일 놓는 자리)은 14장에 따로 적었다 — **A-161~A-163**, **D-82~D-84**, **O-98~O-102**, **AT-215~AT-218**. 요구사항에 없어 이 문서가 정한 것은 **(가정)** 으로 표시했다. 줄 번호는 `feat/report-edit-ux`의 918e147 기준이며 조금 어긋날 수 있다(컴포넌트·글자로 찾는다). 아직 아무것도 구현·실행하지 않았다.
 
 이 문서에서 쓰는 말:
 
@@ -22,7 +22,7 @@
 - **자료 표**: 자료를 행과 열로 보여 주는 표(4.9의 목록). 보고서 본문 안의 표는 자료 표가 아니다.
 - **도구 줄**: 배합표 화면에서 표 바로 위의 한 줄(왼쪽 `단위`, 오른쪽 `열 추가`·`행 추가`·`저장`).
 - **구역**: 위 1px 선이 있는 `.panel` + `h2`. **구역 머리**: `h2`와 그 오른쪽 끝 버튼이 있는 줄(`.panel-head`). **화면 머리**: `h1`이 있는 줄(`.page-head`).
-- **작업 단위**: 이 작업을 나눈 조각(T48-a ~ T48-k).
+- **작업 단위**: 이 작업을 나눈 조각(T48-a ~ T48-n. T48-l·T48-m·T48-n은 14장).
 - **Aside 점검**: Aside 브라우저로 실제 화면을 열어 DOM 좌표·계산된 스타일을 재는 일(A-135).
 
 ## 1. 목표와 끝난 모습
@@ -466,6 +466,10 @@ main.page
 ### 4.11 T48-k 마무리 문서
 
 9.2의 T48-k 줄과 10.5.
+
+### 4.12 T48-l · T48-m · T48-n
+
+14장에 적는다(2026-11-21에 더해진 요청).
 
 ## 5. 설명글 분류표(T48-g)
 
@@ -948,3 +952,543 @@ main.page
 4. e2e는 고정 포트(8000·5173)를 써서 한 번에 한 사람만 돌린다. 개발 서버는 이미 떠 있다(띄우거나 내리지 않는다).
 5. **작업 단위마다의 완료 조건**: ① 자기 인수 시험을 먼저 넣어 실패를 확인한 뒤 통과 ② 7.1·7.2에서 자기 몫의 확인 통과 ③ 회귀 통과 — 프론트엔드는 `screen-consistency`·`field-button-align`·`flat-design`·`step-sidebar`·`coach-marks`·`reflow`·`tooltip-required`와 `npm run typecheck && npm run lint && npm run test:unit`, 백엔드는 `cd backend && .venv/Scripts/python -m pytest -q` ④ 화면 단위는 7.3의 Aside 점검 값 기록.
 6. **마무리(T48-k)**: 둘을 합친 뒤 `cd frontend && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e`, `pytest -q`, 6.2의 문장 대조(서버의 422 글 = 화면에 보이는 글), Aside 점검, 문서 갱신(10.5). 실행하지 않은 시험을 통과했다고 쓰지 않는다.
+
+## 14. 추가 작업 단위: 서버·백업 문구 · 전체 보기 화면 · 파일 놓는 자리 (T48-l · T48-m · T48-n)
+
+책임자가 2026-11-21에 더한 요청 셋이다(확정: A-161~A-163). 앞 장들과 같은 규칙으로 적었다 — 구현 방법은 설계 제안 D-82~D-84, 책임자 판단이 필요한 것은 결정 필요 O-98~O-102, 이 문서가 정한 것은 **(가정)**. 줄 번호는 2026-11-21 작업 폴더 기준이다. 아직 아무것도 구현·실행하지 않았다.
+
+이 장에서 쓰는 말:
+
+- **전체 보기 화면**: 새 화면 `#/overview`. 화면 이름과 런처 타일 이름은 `전체 보기` **(가정: 이름과 주소)**.
+- **트리**: 전체 보기 화면의 구역 하나에 든 계층 목록 하나(`role="tree"`).
+- **항목**: 트리의 한 줄(`role="treeitem"`). **묶음**: 자식을 가진 항목. 자료가 아니라 이름만 있는 묶음(`실험`, `배합표`)도 있다.
+- **파일 놓는 자리**: 파일을 끌어다 놓거나 `찾아보기`로 고르는 큰 영역(컴포넌트 `Dropzone`, CSS `.dropzone`).
+- **전체 보기 끝점**: `GET /api/v1/overview`.
+
+### 14.1 지금 상태
+
+- **서버·백업 화면** — `features/operations/OperationsPage.tsx`: 397~399줄에 `main.page`의 직계 문단 `백업은 이 화면 또는 <code>ops/backup/backup.sh</code>, 복구 시험은 <code>ops/restore/test_restore.sh</code>와 절차서(<code>ops/runbooks/backup-restore.md</code>)로 수행해요.`가 있다. 5장의 분류표에는 이 문단이 없었다(고침으로 5.2의 46번에 더했다). 이 글자를 찾는 e2e는 없다(확인함). 화면 머리는 309줄 `<PageHead title="서버·백업 관리하기" coach="서버 상태와 백업을 관리해요." />`이고 오른쪽 버튼이 없다. 구역은 `data-section`으로 표시한다(311·332·383줄).
+- **트리 부품**: 코드에 `role="tree"`·`treeitem`이 없다(확인함). 프로젝트 화면(`ProjectsPage.tsx` 64~83줄)의 폴더 묶음은 `nav` + `role="group"` + `h3` + 고르는 버튼(`button.pick`)이라 펼침·화살표 이동이 없다. 트리는 새로 만든다.
+- **런처**: `features/home/registry.ts`의 `LAUNCHER` 12개. 순서는 서버의 `LAUNCHER_IDS`(`backend/apps/accounts/home_layout.py` 7~8줄)와 같아야 한다. 서버는 저장된 순서에 없는 ID를 맨 끝에 붙여 돌려주고(14줄), 모르는 ID를 저장하려 하면 거절한다(27줄). 타일 그림은 `features/home/icons.tsx`의 `DRAWINGS`(`Record<LauncherId | …>` — ID를 더하면 그림이 없을 때 타입 검사가 실패한다). 탭 이름과 상단 줄 제목은 `screenTitle`이 런처의 `label`에서 가져온다(`TopBar.tsx` 18줄).
+- **화면 경로**: `main.tsx` 153~187줄이 주소 글자를 정확히 견줘 화면을 고른다. `#/projects`·`#/formulations`·`#/catalog`는 뒤에 붙는 값이 없다 — 프로젝트·배합표·원료 하나를 고른 채로 여는 주소는 없다(배합표 화면의 고른 프로젝트·배합표는 컴포넌트 상태다, `FormulationTablePage.tsx` 37~39줄).
+- **열람 규칙이 걸리는 곳(서버)**:
+  - 실험: `apps/catalog/experiments.py` 36~38줄 `visible(actor)` — 제출됨 또는 내가 만든 초안, 폐기는 뺀다. `list_experiments(actor)`(156~174줄)가 이것을 쓰고 실험일 최근 순 200건을 준다.
+  - 보고서: `apps/notes/services.py` 237~294줄 `list_reports(actor, params)` — 폐기를 빼고, 제출 개정본이 있는 보고서(모두) + 내가 담당·작성한 보고서. 남의 작업 초안은 제목도 싣지 않는다. 최근 200건(`MAX_REPORTS`).
+  - 프로젝트: `apps/projects/services.py` 57줄 `list_projects(actor)` — 전부(보관 포함), 공용 프로젝트 먼저·코드 순.
+  - 배합표: `apps/imports/table.py` 314~319줄 `list_tables` — 프로젝트의 배합표 전부. 배합에는 초안이 없다(A-69).
+  - 원료: `apps/catalog/services.py` 94~105줄 `list_materials(actor)` — 전부, 코드 순.
+- **파일 입력 두 곳**(`frontend/src`에서 `type="file"`은 이 둘뿐이다):
+  - `features/experiments/AttachmentsArea.tsx`(T48-f가 고치는 중인 모습): 구역(`section`)에 `onDragOver`·`onDrop`이 있어 구역 어디에 놓아도 올라간다(54~55줄). `첨부` 제목 옆 `?`(58줄), `.field` 안에 라벨 `파일 올리기` + `i` + `input#attach-file`(61~65줄). 올리는 함수는 `upload(files: FileList | null)`(24~39줄)이고 첫 파일만 올린다.
+  - `features/assets/AssetsPanel.tsx`: 라벨 안의 파일 입력(68~71줄, T48-j가 `.field` + 라벨 + `i` 모양으로 바꾼다). 올리는 함수는 `upload(e: ChangeEvent)`(45~63줄)이고 첫 파일만 올린다. 끌어다 놓기는 없다.
+  - 두 곳의 `accept`는 같다: `.pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg`. 형식·크기는 서버가 검사하고 화면은 서버의 오류를 보인다.
+  - 기존 e2e 셋이 `getByLabel(/파일 올리기/).setInputFiles(…)`로 올린다(`assets.spec.ts` 10줄, `experiment-page.spec.ts` 85줄, `extraction-preview.spec.ts` 10줄).
+
+### 14.2 T48-l 서버·백업 문구(A-161)
+
+`OperationsPage.tsx` 397~399줄의 `<p>…</p>`를 통째로 지운다. 그 자리에 다른 것을 두지 않는다(툴팁도 없다).
+
+- T48-g와의 관계: T48-g는 이 파일에서 18번(카드 설명 → `i`)과 39번(`백업 실행`의 방법 → `?`)을 고친다. 이 문단은 T48-g의 몫이 아니고(5.2의 46번), 옮기지 않고 지운다. 같은 파일이므로 T48-g가 병합된 뒤에 한다(T48-g를 맡은 사람이 이어서 해도 된다).
+- 지우지 않는 것: `ops/backup/backup.sh`·`ops/restore/test_restore.sh`·`ops/runbooks/backup-restore.md` 파일, `백업 실행` 구역, 오류 문단(400줄).
+- 시험: `frontend/tests/e2e/operations.spec.ts`에 AT-215의 단언을 더한다(먼저 넣어 실패를 확인한다).
+- 완료 조건: AT-215 통과, `screen-consistency`의 `서버·백업`과 `step-sidebar`·`coach-marks`가 그대로 통과.
+
+### 14.3 T48-m 전체 보기 화면(A-162, D-82·D-83)
+
+#### 14.3.1 끝난 모습
+
+```
+main.page
+├─ PageHead  title="전체 보기"  coach="프로젝트·작성자·원료별로 기록을 한눈에 봐요."
+├─ p[role="alert"](읽기 실패)
+├─ section.panel[aria-label="프로젝트"][data-section="프로젝트"]
+│   ├─ h2#overview-projects `프로젝트`
+│   ├─ p[role="status"]  `실험은 최근 200건만 보여요.` · `배합은 5000건까지만 보여요.`      ← truncated일 때만
+│   └─ ul.tree[role="tree"][aria-labelledby="overview-projects"]      ← 없으면 대신 p[role="status"] `프로젝트가 없어요.`
+├─ section.panel[aria-label="작성자"][data-section="작성자"]
+│   ├─ h2#overview-authors `작성자`
+│   ├─ p[role="status"]  `보고서는 최근 200건만 보여요.`                                  ← truncated일 때만
+│   └─ ul.tree[role="tree"][aria-labelledby="overview-authors"]       ← 없으면 `보고서가 없어요.`
+└─ section.panel[aria-label="원료"][data-section="원료"]
+    ├─ h2#overview-materials `원료`
+    └─ ul.tree[role="tree"][aria-labelledby="overview-materials"]     ← 없으면 `원료가 없어요.`
+```
+
+- 책임자가 말한 맨 위 묶음 셋(프로젝트·작성자·원료)을 **화면의 구역 셋**으로 그린다 **(가정: 트리 하나의 맨 위 항목 셋이 아니라 구역 셋 + 구역마다 트리 하나 — 모든 화면의 공통 배치(구역 + `h2`)를 따르고, 진행 순서 사이드바의 구역 목차로 건너갈 수 있다)**. 구역은 접지 않는다(DESIGN.md `접기 금지`).
+- 구역 표시는 `data-section`(서버·백업 화면과 같은 구역 목차 방식) **(가정)**.
+- 읽는 동안에는 화면 머리만 그린다(구역 셋은 응답이 온 뒤에) **(가정)**.
+
+**트리에 그리는 것**
+
+| 트리 | 단계 | 항목의 글 | 뒤에 붙는 보조 글 | 누르면 가는 곳 |
+|---|---|---|---|---|
+| 프로젝트 | 1 | `{프로젝트 코드} · {프로젝트 이름}` | 보관이면 `보관` | `#/projects` (O-99) |
+| 프로젝트 | 2 | 묶음 `실험` | 자식 수 | — (펼치고 접기만) |
+| 프로젝트 | 3 | `{실험번호} {제목}`(제목이 비면 실험번호만) | `{실험일}`, 초안이면 ` · 작성 중` **(가정: 글)** | `#/experiments/{id}` |
+| 프로젝트 | 2 | 묶음 `배합표` | 자식 수 | — |
+| 프로젝트 | 3 | `[표 코드, 이름, 역할]` 중 있는 것을 ` · `로 이은 글(배합표 화면의 선택칸과 같다) | 자식 수 | `#/formulations` (O-99) |
+| 프로젝트 | 4 | `{배합번호}` | — | `#/formulations` (O-99) |
+| 작성자 | 1 | `{이름}` | 자식 수 | — |
+| 작성자 | 2 | `{보고서 번호} {보고서 이름}` | 상태 글(보고서 목록과 같은 글 — `ReportsPage.tsx`의 `STATE`) | 내가 고칠 수 있는 초안(`has_my_draft && workflow_state === "DRAFT"`)이면 `#/reports/{note_id}`, 아니면 `#/notes/{note_id}`(보고서 목록 113줄과 같은 규칙) |
+| 원료 | 1 | `{원료 코드} · {원료명}` | — | `#/catalog` (O-99) |
+
+- 프로젝트 아래의 `실험`·`배합표` 두 묶음은 자식이 없어도 늘 그린다(보조 글 `0`, 화살표 없음) **(가정)**. 작성자는 보이는 보고서가 하나 이상인 사람만 온다(서버가 그렇게 준다).
+- 원료 아래에 로트를 두지 않는다 **(가정 — O-100)**. 재고 수량·입출고·보관 위치는 싣지 않는다(범위 밖).
+- 프로젝트를 폴더로 묶지 않는다(요청에 없다) **(가정)**. 배합표가 없는 옛 배합(`옛 자료실 배합`)은 트리에 없다 **(가정)**.
+- 처음에는 모든 묶음이 접혀 있다 **(가정)**. 펼친 상태는 컴포넌트 상태다 — 탭을 오가도 남고(A-98), 탭의 `새로 고침`과 브라우저 새로 고침에서는 처음으로 돌아간다. 저장하지 않는다 **(가정)**.
+
+**자료 읽기**: 화면이 그려질 때 `getOverview()`를 **한 번** 부른다(`useEffect(…, [])`). 주기 요청·탭이 다시 보일 때의 다시 읽기·화면 안의 다시 읽기 버튼은 없다. 탭의 `새로 고침`은 작업 공간이 화면을 다시 그리므로(`Workspace.tsx`의 `refresh`) 그때 다시 읽힌다. 실패하면 `showError(e)`와 `p[role="alert"]`(다른 화면과 같다).
+
+**들어가는 길 둘**
+
+1. 런처 타일: `registry.ts`의 `LauncherId`에 `"overview"`를 더하고 `LAUNCHER` 맨 끝에 `{ id: "overview", label: "전체 보기", href: "#/overview" }`를 더한다(`needs` 없음 — 로그인한 사람 모두. `review` 없음 — 검토 전용(휴대폰) 세션에서는 프로젝트·실험·원료 화면처럼 흐리게 보이고 열리지 않는다 **(가정)**). 자리는 맨 끝이다 **(가정: 이미 순서를 저장한 사람에게도 서버가 맨 끝에 붙여 주므로 모두에게 같은 자리)**. `icons.tsx`의 `DRAWINGS`에 그림 `overview`를 더한다(다른 타일과 같은 선 그림: 가지가 갈라지는 계층 모양) **(가정: 그림은 프론트엔드 개발자가 그리고 Aside 점검에서 48px·24px로 뜻이 읽히는지 본다)**.
+2. 서버·백업 화면: `PageHead`의 오른쪽 자리(다른 화면이 머리 버튼을 넣는 방식 그대로 `.actions`)에 링크 상자 `<a className="button" href="#/overview">전체 보기</a>`를 둔다(DESIGN.md의 "버튼처럼 보이는 이동 링크"). 이 화면에 주요 버튼(`백업`)이 이미 있으므로 주요 모양으로 하지 않는다.
+
+`main.tsx`: `if (h === "#/overview") return <OverviewPage />;` 한 줄(다른 화면 줄 옆). 탭 이름·상단 줄 제목은 런처의 `label`에서 저절로 `전체 보기`가 된다.
+
+#### 14.3.2 API 계약 — `GET /overview` (새로 만든다)
+
+공통 규칙은 6장의 **공통**과 같다(경로 앞 `/api/v1`, 성공 본문 `{ "data": …, "meta": {} }`, 오류 본문 `{ "error": { "code", "message", "fields", "request_id" } }`).
+
+| 항목 | 내용 |
+|---|---|
+| 권한 | 로그인한 사람 모두. 서버는 기존 목록 서비스가 하는 검사(`notes.read`, `catalog.read`)를 그대로 거친다. 역할(Manager·Approver·Author)에 따라 내용이 달라지지 않는다. 사람에 따라 달라지는 것은 자기 초안뿐이다 |
+| 요청 | 매개변수·본문 없음. 읽기 전용이라 `X-CSRFToken`·`Idempotency-Key`가 필요 없다 |
+| 성공 | 200, `data` = 아래 표 |
+| 감사기록 | 남기지 않는다(다른 목록 조회와 같다) |
+
+`data`:
+
+| 필드 | 타입 | 뜻 |
+|---|---|---|
+| `projects` | 프로젝트[] | 프로젝트 목록과 같은 순서(공용 프로젝트 먼저, 코드 순). 보관 프로젝트도 온다 |
+| `projects[].id` | string(UUID) | |
+| `projects[].code`, `projects[].name` | string | |
+| `projects[].status` | `"ACTIVE"` \| `"ARCHIVED"` | |
+| `projects[].experiments` | `{ id: string, code: string, title: string, status: "DRAFT" \| "SUBMITTED", work_date: string(YYYY-MM-DD) \| null, owner: { id: string, display_name: string } }[]` | 그 프로젝트의 실험. 실험 목록과 같은 순서(실험일 최근 순). `DRAFT`는 요청한 사람이 만든 것만 온다. 폐기한 실험은 없다. `code`는 실험번호 |
+| `projects[].tables` | `{ id: string, code: string \| null, name: string, role: string, formulations: { id: string, code: string }[] }[]` | 그 프로젝트의 배합표(배합표 순서)와 배합표마다의 배합(표에 들어온 순서). `formulations[].code`는 배합번호. 값이 없는 배합(번호만 있음)도 온다 |
+| `authors` | `{ id: string, display_name: string, reports: 보고서[] }[]` | 보고서의 최초 작성자별 묶음. 이름 순 **(가정)**. 요청한 사람에게 보이는 보고서가 하나도 없는 사람은 없다 |
+| 보고서 | `{ note_id: string, display_number: string, name: string, workflow_state: string, has_my_draft: boolean }` | 보고서 목록(`list_reports`)의 같은 이름 필드와 값·뜻이 같다. 순서도 보고서 목록과 같다(최근 순) |
+| `materials` | `{ id: string, code: string, name: string }[]` | 원료 전부, 원료 코드 순 |
+| `truncated` | `{ experiments: boolean, reports: boolean, formulations: boolean }` | 한도에 걸려 일부만 실렸으면 참 |
+
+**무엇이 실리는가**(새 규칙 없음 — 기존 서비스의 결과 그대로)
+
+- 실험 = `list_experiments(actor)`가 주는 것(제출됨 + 내가 만든 초안, 최근 200건).
+- 보고서 = `list_reports(actor, {"scope": "all"})`가 주는 것(제출 개정본이 있는 보고서 + 내가 담당·작성한 보고서, 최근 200건). 내가 넘겨받은 보고서는 최초 작성자 아래에 실리고 `has_my_draft`가 참이다.
+- 프로젝트 = `list_projects(actor)`, 원료 = `list_materials(actor)`.
+- 배합표·배합 = 전부(배합에는 초안이 없다). 배합표가 없는 옛 배합은 싣지 않는다.
+
+**한도** **(가정 — O-98)**
+
+| 종류 | 한도 | 넘으면 |
+|---|---|---|
+| 실험 | 최근 200건(전체에서) | 받은 것이 200건이면 `truncated.experiments` = 참(딱 200건인 경우도 참이 된다) |
+| 보고서 | 최근 200건(전체에서) | 같은 방식으로 `truncated.reports` |
+| 배합 | 5,000건(프로젝트 순서 → 배합표 순서 → 표에 들어온 순서로 채운다) | 5,001번째부터 싣지 않고 `truncated.formulations` = 참 |
+| 프로젝트·배합표·원료 | 없음(전부) | — |
+
+**오류**
+
+| 상황 | 응답 |
+|---|---|
+| 로그인하지 않음 | 403 `AUTHENTICATION_REQUIRED` |
+| `notes.read` 또는 `catalog.read`가 없음(지금 권한 표에서는 로그인한 사람 모두에게 있다) | 403 `PERMISSION_DENIED` |
+| `GET`이 아닌 메서드 | 405(프레임워크 기본) |
+
+없는 것을 가리키는 값이 요청에 없으므로 404·422는 없다.
+
+#### 14.3.3 백엔드 작업 — T48-m의 서버 몫
+
+1. 새 파일 `backend/apps/search/overview.py` **(가정: 여러 앱의 자료를 읽어 모으는 조회라 `apps/search`에 둔다. 이 앱은 이미 다른 앱을 함수 안에서 가져다 쓴다. 아키텍처 문서의 의존 규칙과 맞지 않으면 맞는 앱으로 옮긴다 — 경로와 응답은 그대로)**:
+
+   ```python
+   FORMULATION_CAP = 5000
+   LIST_CAP = 200  # list_experiments·list_reports가 자르는 건수와 같아야 한다(truncated 판정용)
+
+   def overview(actor: ActorContext) -> dict:
+       """전체 보기 트리(A-162). 기존 목록 서비스의 결과를 프로젝트별·작성자별로 묶는다. 가시성 규칙을 새로 쓰지 않는다."""
+   ```
+
+   - 다른 앱은 함수 안에서 가져온다(이 앱의 방식): `apps.projects.services.list_projects`, `apps.catalog.experiments.list_experiments`, `apps.notes.services.list_reports`, `apps.catalog.services.list_materials`, `apps.catalog.models.FormulationTable`·`Formulation`.
+   - 실험은 `project_id`로, 보고서는 `author.id`로 묶는다. 묶은 뒤에는 14.3.2의 필드만 남긴다(목록 서비스가 주는 나머지 키 — `row_version`, `run_count`, `title`, `updated_at` 등 — 는 싣지 않는다).
+   - 배합표: 한 번의 쿼리로 전부 읽는다. 조건과 순서는 `apps/imports/table.py`의 `_tables()`가 프로젝트 하나에 쓰는 것과 같게 한다(프로젝트별로 `list_tables`를 되풀이해 부르지 않는다).
+   - 배합: 한 번의 쿼리로 `table`이 있는 것만, `id`·`code`·`table_id`만, 프로젝트 → `table_position` → `seq` 순으로 `FORMULATION_CAP + 1`건까지 읽어 넘쳤는지 본다.
+   - 쿼리 수는 프로젝트·배합표·작성자 수와 무관해야 한다(AT-216 ⑩).
+2. `backend/apps/search/api.py`: 뷰 하나와 경로 하나.
+
+   ```python
+   @api_view(["GET"])
+   def overview_view(request):
+       return ok(overview(actor_of(request)))
+   # urlpatterns: path("overview", overview_view),
+   ```
+
+3. `backend/apps/accounts/home_layout.py` 7~8줄: `LAUNCHER_IDS`의 맨 끝에 `"overview"`.
+4. 시험(먼저 넣어 실패를 확인한다): 새 파일 `backend/tests/integration/test_overview.py`(AT-216 ①~⑪ — 사용자 둘과 실험·보고서 자료 준비는 기존 실험·보고서 통합 시험의 방식), `backend/tests/integration/test_home_layout.py`의 `DEFAULT`(12줄)에 `"overview"`를 더하고 AT-216 ⑫.
+5. 모델·마이그레이션·권한 코드·감사 코드는 건드리지 않는다. 새 문장은 없다(오류는 공통 응답).
+
+#### 14.3.4 프론트엔드 작업 — T48-m의 화면 몫
+
+**`features/overview/api.ts`**
+
+```ts
+export type Overview = {
+  projects: {
+    id: string; code: string; name: string; status: "ACTIVE" | "ARCHIVED";
+    experiments: { id: string; code: string; title: string; status: "DRAFT" | "SUBMITTED"; work_date: string | null; owner: { id: string; display_name: string } }[];
+    tables: { id: string; code: string | null; name: string; role: string; formulations: { id: string; code: string }[] }[];
+  }[];
+  authors: { id: string; display_name: string; reports: { note_id: string; display_number: string; name: string; workflow_state: string; has_my_draft: boolean }[] }[];
+  materials: { id: string; code: string; name: string }[];
+  truncated: { experiments: boolean; reports: boolean; formulations: boolean };
+};
+export const getOverview = () => api.get<Overview>("/overview");
+```
+
+**`features/overview/Tree.tsx`**
+
+```tsx
+export type TreeNode = {
+  id: string;            // 트리 안에서 하나뿐인 값(예: `p:{프로젝트 id}`, `p:{프로젝트 id}:exp`, `e:{실험 id}`)
+  label: string;         // 항목의 글
+  note?: string;         // 뒤에 붙는 보조 글(자식 수, 상태, 실험일)
+  href?: string;         // 누르면 가는 주소. 없으면 펼치고 접기만
+  children?: TreeNode[]; // 있으면 묶음. 빈 배열이면 화살표 없는 항목
+};
+export function Tree(props: { labelledBy: string; nodes: TreeNode[] }): JSX.Element;
+```
+
+그리는 모양:
+
+```
+ul.tree[role="tree"][aria-labelledby]
+└─ li[role="treeitem"][aria-level][aria-label="{label}{note가 있으면 ', ' + note}"][tabIndex=0 또는 -1]
+   │  [aria-expanded="true"|"false"]            ← 자식이 하나 이상일 때만. 자식이 없으면 속성을 달지 않는다
+   ├─ div.tree-row
+   │   ├─ span.tree-toggle[aria-hidden="true"]   `▸`(접힘) · `▾`(펼침) · 빈 글자(자식 없음)
+   │   ├─ a[href][tabIndex=-1] {label}          ← href가 없으면 span
+   │   └─ span.tree-note {note}
+   └─ ul[role="group"]                           ← 펼쳤을 때만 그린다(접힌 묶음의 자식은 DOM에 없다)
+```
+
+- 화살표 글자는 `▸`·`▾` **(가정: 정렬 머리글의 ▲·▼와 같은 글자 방식. 서체에 없어 깨지면 Aside 점검에서 `icons.tsx`의 `up`·`down`으로 바꾼다)**. 방향은 `aria-expanded`와 글자로 말한다(색만으로 알리지 않는다).
+- 마우스: 화살표나 줄의 빈 곳을 누르면 그 묶음을 펼치고 접는다(포커스도 그 항목으로 옮긴다). 글(링크)을 누르면 그 주소로 간다 — 보통 링크라 주소가 바뀌고 작업 공간이 그 화면의 탭을 연다(이미 열려 있으면 그 탭으로 간다). 전체 보기 탭은 남는다.
+- 키보드(WAI-ARIA 트리 방식): 트리 하나에 Tab 정지점은 하나다(포커스를 가진 항목만 `tabIndex=0`, 처음에는 첫 항목). `↓`·`↑` 보이는 항목의 다음·이전, `→` 접힌 묶음이면 펼치고 펼친 묶음이면 첫 자식으로, `←` 펼친 묶음이면 접고 아니면 부모로, `Home`·`End` 보이는 첫·끝 항목, `Enter` 주소가 있으면 그 주소로 가고(`location.hash = href`) 없으면 펼치고 접는다. `Space`는 `Enter`와 같다 **(가정)**. 글자를 쳐서 찾기·`*`로 모두 펼치기는 없다(범위 밖).
+- 여러 개 고르기가 없으므로 `aria-selected`·`aria-multiselectable`을 달지 않는다.
+- 접힌 묶음의 자식을 DOM에 그리지 않으므로 자료가 많아도 처음 그리는 줄 수는 맨 위 항목 수다.
+
+**`features/overview/OverviewPage.tsx`**: 14.3.1의 뼈대. `Overview`를 14.3.1의 표대로 `TreeNode[]` 셋으로 바꾸는 순수 함수 하나(`toTrees(data)`)와 화면. 보고서의 상태 글은 `ReportsPage.tsx`의 `STATE`를 가져다 쓴다(그 파일에서는 `STATE` 앞에 `export`만 더한다).
+
+**고치는 기존 파일**: 14.3.1의 "들어가는 길 둘"과 `main.tsx` 한 줄.
+
+#### 14.3.5 CSS — `styles.css` 맨 끝에 블록 하나(T48-m)
+
+있는 토큰만 쓴다(`--row-h`는 T48-i가 더한 것).
+
+```css
+/* 전체 보기 트리(A-162): 줄 높이 --row-h, 한 단계 들여쓰기 --space-lg. 상자·선·그림자 없음 */
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul { padding-left: var(--space-lg); }
+.tree li + li { margin-top: 0; }
+.tree-row { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--row-h); }
+.tree-toggle { flex: none; width: var(--space-xl); text-align: center; cursor: pointer; }
+.tree-note { color: var(--c-text-sub); font-size: var(--font-label); }
+.tree [role="treeitem"]:focus-visible { outline: none; }
+.tree [role="treeitem"]:focus-visible > .tree-row { outline: 2px solid var(--c-point); outline-offset: 2px; }
+```
+
+- 포커스 링은 항목 전체(자식 포함)가 아니라 그 항목의 줄에만 그린다.
+- 긴 글은 줄바꿈한다(가로로 넘기지 않는다). 375px에서 가장 깊은 단계(배합)의 들여쓰기는 16px × 3이다.
+
+#### 14.3.6 시험
+
+- **pytest**(서버 몫): 14.3.3의 4번.
+- **e2e 새 파일** `frontend/tests/e2e/overview.spec.ts`: AT-217. 사용자 둘이 필요한 단계(남의 초안이 보이지 않음)는 기존 e2e가 다른 사용자로 보는 방식 그대로 한다. 요청 수는 `page.on("request")`로 `/api/v1/overview`를 센다.
+- **고쳐야 하는 기존 e2e**:
+
+| 파일 | 고칠 것 |
+|---|---|
+| `home-launcher.spec.ts` | 타일 수 12 → 13(16·25·31·52·126·382·640·727·765줄 근처의 `toHaveCount(12)`), 검토 전용 세션에서 흐린 타일에 `전체 보기`가 더해짐, 792~801줄 "역할에 따라 … 만 흐려진다"의 목록은 그대로(전체 보기는 흐려지지 않는다) — 그 시험에 `전체 보기`가 흐리지 않다는 단언을 더한다 |
+| `reflow.spec.ts` 6줄, `coach-marks.spec.ts` 235줄 | 화면 주소 목록에 `#/overview` |
+| `step-sidebar.spec.ts` 116줄 | 화면별 첫 구역 목록에 `["#/overview", "프로젝트"]` |
+| `screen-consistency.spec.ts`의 `SCREENS` | `{ name: "전체 보기", batch: "B", go: url("#/overview"), gap16: true }`(머리 아래 문단이 없다). AT-211의 "화면 15개"는 그 시험이 도는 화면 전부를 뜻한다 |
+| `operations.spec.ts` | 화면 머리의 `전체 보기` 링크(AT-217) |
+
+  화면 목록을 도는 시험이 화면에 요구하는 것(`PageHead`의 `coach`, 구역 표시)은 그 시험 안의 다른 화면과 같은 방식으로 채운다.
+- **단위 시험**: `registry.ts`·`icons.tsx`를 보는 vitest가 있으면 13개에 맞춘다. `Tree`의 키보드 이동은 e2e로 본다(따로 단위 시험을 만들지 않는다).
+- **완료 조건**: AT-216(서버 몫)·AT-217(화면 몫) 통과, 13장 5번의 회귀 통과, 14.6의 Aside 점검 값 기록.
+
+### 14.4 T48-n 파일 놓는 자리(A-163, D-84)
+
+#### 14.4.1 컴포넌트 — 새 파일 `features/feedback/Dropzone.tsx` **(가정: 자리 — 로딩 버튼·확인 창과 같은 공통 부품 폴더)**
+
+```tsx
+/** 파일 놓는 자리(A-163). 파일 하나를 받아 onFile로 넘긴다. 올리는 일은 쓰는 쪽이 한다. */
+export function Dropzone(props: {
+  id: string;            // 숨긴 파일 입력의 id. 바깥의 <label htmlFor>가 이 id를 가리킨다
+  accept: string;        // 파일 입력의 accept 그대로
+  busy: boolean;         // 올리는 중
+  disabled?: boolean;    // 올리기 말고 다른 일을 하는 중 등
+  describedBy?: string;  // 형식·크기를 말하는 `i` 툴팁의 id
+  onFile: (file: File) => void;
+}): JSX.Element;
+```
+
+그리는 모양(조각 둘을 돌려준다):
+
+```
+div.dropzone[data-dropzone][aria-busy="true"(올리는 중)][data-disabled(쓸 수 없음)][data-file-over(파일을 끌어 온 동안)]
+├─ span   `파일을 끌어다 놓거나 `                       ← 끌어 온 동안에는 이 줄 전체 대신 span `여기에 놓으세요.`
+├─ LoadingButton.text[type="button"]  `찾아보기`        ← 누르면 숨긴 입력의 click(). busy면 로딩 모양, disabled면 비활성
+└─ input#{id}.sr-only[type="file"][tabIndex=-1][accept][disabled][aria-describedby]
+p.field-msg#{id}-msg[aria-live="polite"]               ← 평소 비어 있다(안내 자리)
+```
+
+- `찾아보기`는 있는 글자 버튼(`button.text`: 포인트 글자, hover 밑줄 — 링크 모양)이다. 새 링크 모양을 만들지 않는다. `aria-describedby`로 `describedBy`와 `{id}-msg`를 잇는다.
+- 파일 입력은 `sr-only`로 숨기고 Tab 순서에서 뺀다(`tabIndex=-1`). 라벨(`label[htmlFor]`)에는 그대로 묶여 있다 — 라벨을 눌러도 파일 고르는 창이 열리고, 기존 시험의 `getByLabel(/파일 올리기/).setInputFiles(…)`가 그대로 된다. 영역에 `aria-label="파일 올리기"`를 달지 않는다(같은 이름이 둘이 되어 그 시험들이 깨진다).
+- 입력에 `multiple`을 달지 않는다(고르는 창에서는 하나만). 고른 뒤 `value`를 비운다(같은 파일을 다시 고를 수 있게 — 지금 코드와 같다).
+- 끌어다 놓기: 끄는 것이 파일일 때만(`dataTransfer.types`에 `Files`) 받는다. `dragenter`·`dragover`에서 `preventDefault()`와 `data-file-over` 붙이기, `dragleave`(영역 밖으로 나갈 때)와 `drop`에서 떼기. `drop`에서 파일이 하나면 `onFile(file)`, 둘 이상이면 올리지 않고 안내 자리에 `파일은 한 번에 하나씩 올리세요.` **(가정 — O-102)**. 다음에 파일을 받으면 안내를 지운다.
+- `busy`이거나 `disabled`면 놓아도 받지 않는다(`data-file-over`도 붙이지 않는다).
+- 영역의 빈 곳을 눌러도 아무 일이 없다(파일 고르는 창은 `찾아보기`와 라벨만 연다) **(가정)**.
+- 영역 안의 글 `파일을 끌어다 놓거나 찾아보기`는 그 컨트롤의 글이지 설명글이 아니다(A-157의 검사 대상 `small`·`.caption`·입력칸 아래 문단이 아니다 — `span`이고 `.dropzone` 안에 있다). 영역 안에 다른 설명을 쓰지 않는다.
+
+#### 14.4.2 쓰는 곳 둘
+
+**실험 화면의 `첨부`** — `features/experiments/AttachmentsArea.tsx`(T48-f가 끝난 모습 위에)
+
+```
+section.panel[aria-label="첨부"][data-step="첨부"]              ← 구역의 onDragOver·onDrop을 지운다
+├─ h2 `첨부`                                                   ← 제목 옆 `?`를 지운다(div.panel-head도 필요 없으면 h2만)
+├─ div.field                                                   ← 쓸 수 있는 사람에게만(지금 그대로)
+│   ├─ span.label-row( label[htmlFor="attach-file"] `파일 올리기` + Hint kind="info" id="hint-attach-file" )
+│   └─ Dropzone id="attach-file" accept=… busy={busy} describedBy="hint-attach-file" onFile={upload}
+└─ ul(첨부 목록) · p[role="alert"]
+```
+
+- `upload(files: FileList | null)`을 `upload(file: File)`로 바꾼다. 안의 올리는 순서(`uploadAttachment` → `addAttachment`)와 오류 처리(`showError`)는 그대로다.
+- 구역 전체에 놓기는 없어진다 — 파일 놓는 자리에만 놓는다 **(가정)**. `첨부` 제목 옆 `?`(`파일을 고르거나 이 구역으로 끌어다 놓으세요.`)는 영역 안의 글이 같은 말을 하므로 지운다(4.6의 9번을 대체).
+- `i`의 글(`PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하`)과 `accept`는 그대로다.
+- `첨부 지우기`를 하는 동안에도 `busy`가 참이라 파일 놓는 자리가 올리는 중 모양이 된다(지금도 그동안 파일 입력이 비활성이다) — 그대로 둔다 **(가정)**.
+
+**실험·원료 화면의 `원본 파일`** — `features/assets/AssetsPanel.tsx`(T48-j가 끝난 모습 위에)
+
+```
+section.panel[aria-label="원본 파일"][data-step="원본 파일"]
+├─ h2 `원본 파일`
+├─ div.field
+│   ├─ span.label-row( label[htmlFor="asset-file"] `파일 올리기` + Hint kind="info" id="hint-asset-file" )
+│   └─ Dropzone id="asset-file" accept=… busy={busy} describedBy="hint-asset-file" onFile={upload}
+└─ div.scroll-x.sticky-head > table.data[aria-label="원본 파일"]   ← T48-j 그대로
+```
+
+- `upload(e: ChangeEvent<HTMLInputElement>)`를 `upload(file: File)`로 바꾼다(46~49줄의 파일 꺼내기만 없어진다). 올리는 순서(업로드 세션 → 바이트 → 완료 → 다시 읽기)와 2초마다 다시 읽기는 그대로다.
+- 입력의 id는 T48-j가 정한 것이 있으면 그것을 쓴다(`asset-file`은 없을 때의 이름).
+
+#### 14.4.3 CSS — `styles.css` 맨 끝에 블록 하나(T48-n)
+
+있는 토큰만 쓴다. 새 값은 없다(더 큰 영역이 필요하면 O-101).
+
+```css
+/* 파일 놓는 자리(A-163): 줄 너비를 채우는 큰 영역. 평소 2px 입력 테두리색 점선, 파일을 끌어 오면 포인트색 + 포인트 옅은 면 */
+.dropzone { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-xs); padding: var(--space-xxl) var(--space-lg); border: 2px dashed var(--c-control); border-radius: var(--radius); background: var(--c-bg); text-align: center; }
+.dropzone[data-file-over] { border-color: var(--c-point); background: var(--c-point-tint); }
+.dropzone[data-disabled], .dropzone[aria-busy="true"] { background: var(--c-line); color: var(--c-text-sub); }
+```
+
+- 끌어 온 상태는 색(테두리·면)과 **글**(`여기에 놓으세요.`)로 알린다(색만으로 알리지 않는다). 테두리 굵기가 같아 끌어 올 때 배치가 흔들리지 않는다.
+- 높이: 위아래 여백 32px + 글자 버튼 32px + 테두리 4px = PC에서 100px, 767px 이하에서는 버튼이 44px이라 112px.
+- 대비: 포인트 글자(`찾아보기`) / 포인트 옅은 면 5.46:1, 보조 글자색 / 선·면색 5.47:1, 입력 테두리색 / 바탕 4.19:1(DESIGN.md의 표).
+
+#### 14.4.4 시험
+
+- **e2e 새 파일** `frontend/tests/e2e/dropzone.spec.ts`: AT-218. 놓기는 `DataTransfer`에 파일을 담아 `dragenter`·`dragover`·`drop` 이벤트를 영역에 보낸다. 파일 고르는 창은 `page.waitForEvent("filechooser")`.
+- **고쳐야 하는 기존 e2e**: `experiment-page.spec.ts` 267줄 근처(`첨부`의 `설명` 툴팁 글을 보는 단언)를 "`첨부` 구역에 `설명` 버튼 0개"로 바꾼다. 269줄(라벨 글이 정확히 `파일 올리기`)과 293줄(`끌어다 놓아도 돼요` 글자가 툴팁 밖에 없음)은 그대로 통과한다.
+- **고치지 않아도 통과해야 하는 것**: `assets.spec.ts` 10~23줄, `experiment-page.spec.ts` 85줄, `extraction-preview.spec.ts` 10줄(모두 `getByLabel(/파일 올리기/).setInputFiles`), `screen-consistency`의 `실험`·`실험(행·열 있음)`·`실험·원료`(`fieldCaptions` 빈 배열, 구역 간격), `captions.test.ts`(새 `small`·`.caption` 없음), `tone.test.ts`(새 문장 둘은 부드러운 말투).
+- **완료 조건**: AT-218 통과, 13장 5번의 회귀 통과, 14.6의 Aside 점검 값 기록.
+
+### 14.5 DESIGN.md에 넣을 문장(초안, 마무리 단위가 옮긴다)
+
+- **`컴포넌트`에 새 항목 `파일 놓는 자리`를 더한다**(`입력` 다음):
+  - "파일을 올리는 곳은 모두 같은 **파일 놓는 자리**(`Dropzone`, `.dropzone`)다(A-163). 줄 너비를 채우는 큰 영역이고, 2px `control` 점선 테두리 + 6px + 바탕색 면, 위아래 여백 32px이다. 영역 가운데에 `파일을 끌어다 놓거나 찾아보기`를 쓴다. `찾아보기`는 글자 버튼(포인트 글자, hover 밑줄)이고 누르면 파일 고르는 창이 열린다. 영역에 파일을 놓으면 바로 올린다."
+  - "파일을 영역 위로 끌어 오면 테두리가 포인트색, 면이 포인트 옅은 면이 되고 글이 `여기에 놓으세요.`로 바뀐다(색만으로 알리지 않는다)."
+  - "올리는 동안 `찾아보기`는 로딩 버튼이고 영역은 `line` 면 + `text-sub` 글자이며 놓아도 받지 않는다. 쓸 수 없을 때도 같은 면이다."
+  - "받는 형식·크기는 라벨 `파일 올리기` 옆 `i`에 둔다. 영역 안에 다른 설명을 쓰지 않는다. 문제(파일 여러 개를 놓음)는 영역 아래 안내 자리에 알린다."
+  - "파일 입력(`input[type="file"]`)을 화면에 그대로 드러내지 않는다. 입력은 숨기되 라벨에 묶어 둔다(라벨을 눌러도 열린다). 키보드로는 `찾아보기`에 선다."
+- **`컴포넌트`에 새 항목 `트리`를 더한다**(`표·지표` 다음):
+  - "계층이 있는 자료는 트리로 보인다(A-162). 줄 높이는 `--row-h`, 한 단계 들여쓰기는 16px이고 상자·선·그림자가 없다. 묶음은 줄 앞의 화살표(접힘 `▸`, 펼침 `▾`)와 `aria-expanded`로 펼침을 말하고, 묶음의 자식 수는 이름 뒤에 보조 글자색 숫자로 쓴다."
+  - "항목의 글은 그 항목의 화면으로 가는 링크다. 갈 화면이 없는 묶음은 글자다."
+  - "키보드는 WAI-ARIA 트리 방식이다: 트리 하나에 Tab 정지점 하나, `↑`·`↓` 이동, `→` 펼치기·첫 자식, `←` 접기·부모, `Home`·`End`, `Enter` 열기. 포커스 링은 그 항목의 줄에만 그린다."
+  - "화면의 맨 위 묶음은 트리의 항목이 아니라 구역(`h2`)으로 나눈다."
+- **`머리줄·메뉴·탭`의 끌어다 놓기 강조 항목에 더한다**: "파일을 놓는 자리는 평소에도 점선이므로 끌어 온 상태를 색과 글로 알린다(`파일 놓는 자리`)."
+- **런처 타일 항목**: 타일 수를 적은 곳이 있으면 13개로.
+
+### 14.6 화면 확인(Aside 점검, A-135)
+
+새 빌드인지 먼저 확인한 뒤(홈에 `전체 보기` 타일이 있으면 새 빌드다) 1440×900과 375px에서 잰다.
+
+| 작업 단위 | 재는 것 |
+|---|---|
+| T48-l | 서버·백업 화면의 마지막 구역(`대기·실패 작업`) 아래에 문단이 없는지, 화면 맨 아래 여백이 다른 화면과 같은지 |
+| T48-m | 홈 타일 13개의 줄 배치(1440·375), 타일 그림이 48px·팝오버 24px에서 읽히는지(사람이 본다), 세 구역의 간격(구역 사이 16px + 선 + 24px, 제목과 트리 8px), 항목 줄 높이 44px, 들여쓰기 16px씩, 화살표 글자가 깨지지 않는지, 포커스 링이 줄에만 그려지는지, 375px에서 가장 깊은 항목이 가로로 넘치지 않는지, 서버·백업 화면 머리의 `전체 보기` 링크가 `h1`과 같은 줄 오른쪽 끝인지, 좌우 분할에서 한쪽에 전체 보기·다른 쪽에 연 화면이 보이는지 |
+| T48-n | 두 화면에서 영역의 폭 = 구역의 폭, 높이(1440에서 100px, 375에서 112px), 테두리 2px 점선과 색, 글과 `찾아보기`가 가운데 한 줄인지(375px에서 줄이 꺾여도 가운데), 파일을 끌어 올 때 테두리·면·글이 바뀌고 배치가 흔들리지 않는지, 올리는 중의 면과 로딩 표시, `i`가 라벨 바로 옆인지, 포커스 링이 `찾아보기`에 그려지는지 |
+
+### 14.7 위험 요소
+
+| 위험 | 대비 |
+|---|---|
+| 전체 보기 끝점이 남의 초안을 흘린다 | 가시성 규칙을 새로 쓰지 않고 기존 목록 서비스의 결과만 묶는다(D-82). AT-216 ①·②·④가 남의 초안 실험·보고서가 응답 어디에도 없음을 본다. 배합표·배합을 읽는 두 쿼리만 새것이고 배합에는 초안이 없다 |
+| 실험·보고서가 "전체에서 최근 200건"이라 오래된 프로젝트·오래 안 쓴 사람의 것이 트리에서 빠지고, "전체"라는 이름과 어긋난다 | 넘으면 구역 위에 알린다(`truncated`). 목록 화면도 같은 한도다. 소규모 실험실에서 언제 넘는지는 재 보지 않았다 — O-98 |
+| 응답 하나에 배합 수천 건이 실려 느려질 수 있다 | 필드를 id·번호로 줄이고 5,000건에서 자른다. 접힌 묶음의 자식은 그리지 않는다. 응답 시간은 재지 않았다(목표 값 없음) |
+| 프로젝트·배합표·배합·원료를 눌러도 고른 것 없이 그 화면이 열려, 눌러 봐야 소용이 적다 | 지금 앱에 그런 주소가 없다. 실험·보고서는 바로 열린다. O-99 |
+| 런처 ID가 서버와 화면에서 어긋나면(한쪽만 배포) 순서 저장이 거절되거나 타일이 안 보인다 | 화면은 모르는 ID를 건너뛰고 서버는 없는 ID를 맨 끝에 붙인다. 서버 몫과 화면 몫을 같은 배포에 넣는다(T48-k) |
+| 타일이 12 → 13개가 되어 타일 수·순서를 세는 기존 e2e 여러 곳이 깨진다 | 14.3.6의 표. `home-launcher.spec.ts`를 통째로 돌려 확인한다 |
+| `features/home/icons.tsx`·`AttachmentsArea.tsx`·`screen-consistency.spec.ts`·`experiment-page.spec.ts`는 지금 다른 작업(T48-f 등)이 고치는 중이다 | 9.2의 순서(그 작업이 병합된 뒤). 먼저 시작하지 않는다 |
+| 트리의 키보드 동작을 직접 만든다(코드에 처음) | WAI-ARIA 작성 지침의 트리 방식 그대로, 기능을 줄였다(고르기·글자 찾기 없음). AT-217이 키마다 본다. 화면 낭독기로는 확인하지 않는다(확인한 환경은 Chromium뿐) |
+| 화살표 글자 `▸`·`▾`가 서체에 없어 다른 서체로 그려지거나 깨질 수 있다 | Aside 점검에서 본다. 깨지면 있는 아이콘으로 바꾼다 |
+| 파일 놓는 자리 밖(화면의 다른 곳)에 파일을 놓으면 브라우저가 그 파일을 열어 화면을 떠난다. 큰 영역이 생겨 끌어다 놓는 일이 늘면 빗나가는 일도 는다 | 지금도 같은 동작이다(실험 화면은 구역 밖, 실험·원료 화면은 어디든). T48-n은 막지 않는다(요청에 없다) — 책임자가 원하면 창 전체에서 파일 놓기의 기본 동작을 막는 것을 따로 정한다 |
+| 실험 화면에서 `첨부` 구역 어디에나 놓던 것이 영역에만 되도록 좁아진다 | 영역이 구역 폭 전체이고 글이 자리를 말한다. AT-218이 제목에 놓으면 요청이 없음을 본다 |
+| 숨긴 파일 입력에 화면 낭독기의 탐색 커서가 닿을 수 있다(Tab으로는 닿지 않는다) | 입력이 라벨(`파일 올리기`)에 묶여 있어 이름이 있고 눌러도 같은 창이 열린다 |
+| `styles.css`의 맨 끝을 T48-m과 T48-n이 함께 고친다 | 블록이 서로 다른 선택자다. 나중에 병합하는 쪽이 앞 블록 뒤에 붙인다(9.2) |
+
+### 14.8 범위 밖(요청에 없어 하지 않는 것)
+
+- 전체 보기 화면의 찾기·거르기·정렬, 모두 펼치기·모두 접기, 펼친 상태 저장, 글자를 쳐서 찾기, 항목의 오른쪽 누름 메뉴, 트리에서 바로 만들기·고치기·지우기·옮기기.
+- 주기적으로 다시 읽기, 다른 사람이 바꾼 것을 바로 보이기.
+- 원료 아래 로트(O-100), 시료·결과·원본 파일·폴더·템플릿·측정 항목을 트리에 넣기, 재고 수량·입출고·보관 위치.
+- 프로젝트·배합표·배합·원료를 고른 채로 여는 주소(O-99), 묶음을 펼칠 때만 읽는 방식·페이지 나누기(O-98).
+- 검토 전용(휴대폰) 세션에서 전체 보기 열기.
+- 파일 여러 개를 한 번에 올리기(O-102), 올리는 진행률 표시, 화면에서 형식·크기를 미리 검사하기(서버가 검사한다), 붙여넣기로 올리기, 폴더 올리기.
+- 창 전체에서 파일 놓기의 기본 동작 막기, 보고서 본문 편집기 등 다른 곳에 파일 놓는 자리 두기(파일 입력은 두 곳뿐이다).
+- 백업·복구 스크립트와 절차서 고치기, 서버·백업 화면의 다른 글 고치기(T48-g의 몫은 5장).
+
+### 14.9 다른 장에 더할 글(마무리 단위 T48-k가 각 장으로 옮긴다)
+
+아래 '고침 n'은 1~13장의 해당 자리에 넣을 글이다. 1·2·3·7번 고침(상태 줄·머리 문단·쓰는 말·4.12)은 이미 반영했다.
+
+#### 고침 4 — 1장 목록, 10번 항목 바로 아래에 더한다
+
+```
+11. 서버·백업 화면(`#/operations`) 맨 아래에 백업·복구 스크립트와 절차서의 파일 위치를 적은 문장이 없다(14장).
+12. 로그인한 사람 모두가 `전체 보기` 화면(`#/overview`)에서 프로젝트·작성자·원료를 트리로 보고, 항목을 눌러 그 항목의 화면을 탭으로 연다. 남의 초안은 보이지 않는다(14장).
+13. 파일 올리기 두 곳(실험 화면의 `첨부`, 실험·원료 화면의 `원본 파일`)이 같은 파일 놓는 자리다: 큰 영역 안에 `파일을 끌어다 놓거나 찾아보기`가 있고, 놓거나 `찾아보기`로 고르면 올라간다(14장).
+```
+
+#### 고침 5 — 3.1의 첫 문장(120줄)
+
+`` `styles.css`는 **T48-i만 고친다.** `` → `` `styles.css`는 **T48-i만 고친다**(T48-m·T48-n은 T48-i의 블록 뒤에 자기 블록 하나씩만 덧붙인다 — 14.3.5·14.4.3). ``
+
+#### 고침 6 — 4.6 표의 9번 행, `가는 곳` 칸 끝에 덧붙인다
+
+`` `파일을 고르거나 이 구역으로 끌어다 놓으세요.` `` 뒤에: ` **(T48-n이 이 툴팁을 없앤다 — 영역 안의 글이 같은 말을 한다. 14.4)**`
+
+#### 고침 7 — 4.11 뒤(5장 앞)에 새 절을 더한다
+
+```
+### 4.12 T48-l · T48-m · T48-n
+
+14장에 적는다(2026-11-21에 더해진 요청).
+```
+
+#### 고침 8 — 5.2 표, 45번 행 바로 아래에 행을 더한다
+
+```
+| 46 | `operations/OperationsPage.tsx:398` | `백업은 이 화면 또는 ops/backup/backup.sh, 복구 시험은 ops/restore/test_restore.sh와 절차서(ops/runbooks/backup-restore.md)로 수행해요.` | **삭제**(A-161). 툴팁으로 옮기지 않는다 — 사용자는 절차만 따르면 되고 파일 위치를 알 필요가 없다. T48-g는 이 문단을 건드리지 않는다(화면 맨 아래 `main.page`의 직계 문단이라 5.3의 두 검사에 걸리지 않는다) | T48-l |
+```
+
+#### 고침 9 — 9.1의 두 항목
+
+- `화면 코드에 새 숫자를 쓰지 않는다. `styles.css`는 T48-i만 고친다.` → `화면 코드에 새 숫자를 쓰지 않는다. `styles.css`는 T48-i만 고친다(T48-m·T48-n은 맨 끝에 자기 블록만 덧붙인다).`
+- 9.1 목록 맨 끝에 세 항목을 더한다:
+
+```
+- **전체 보기 화면은 읽기만 한다.** 서버는 끝점 하나(`GET /overview`)가 기존 목록 서비스들을 불러 모으고, 무엇이 보이는지는 그 서비스들의 규칙을 그대로 쓴다(새 가시성 규칙을 만들지 않는다). 화면은 받은 것을 그리기만 하고 권한을 판단하지 않는다.
+- **트리는 `features/overview/Tree.tsx` 한 곳.** 다른 화면이 트리를 쓰게 되면 그때 공통 자리로 옮긴다.
+- **파일을 고르고 놓는 일은 `features/feedback/Dropzone.tsx` 한 곳.** 올리는 순서(업로드 세션 → 바이트 → 완료)는 지금처럼 쓰는 쪽(`AttachmentsArea`·`AssetsPanel`)이 맡는다. 화면에 `input[type="file"]`을 따로 그리지 않는다.
+```
+
+#### 고침 10 — 9.2 표
+
+T48-k 행을 아래로 바꾸고, 그 아래에 네 행을 더한다.
+
+```
+| **T48-k 마무리**(한 사람) | — | 전부(T48-l·T48-m·T48-n 포함) | 전체 `npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e`, `pytest -q`, Aside 점검 기록 · 문서(이 명세 밖의 파일은 책임 세션이 고친다): 10.5 | 전체 통과, 문서 갱신 |
+| **T48-l 서버·백업 문구** | 프론트엔드 | T48-g(같은 파일) | `features/operations/OperationsPage.tsx`(398줄 근처의 문단 하나) · 시험: `operations.spec.ts`(추가) | AT-215 통과 |
+| **T48-m 전체 보기 화면 — 서버 몫** | 백엔드 | 없음 | `apps/search/overview.py`(새 파일), `apps/search/api.py`, `apps/accounts/home_layout.py` · 시험: `tests/integration/test_overview.py`(새 파일), `tests/integration/test_home_layout.py` | AT-216 통과, `pytest -q` 전체 통과 |
+| **T48-m 전체 보기 화면 — 화면 몫** | 프론트엔드 | T48-i(토큰 `--row-h`), T48-l(같은 파일 `OperationsPage.tsx`), `features/home/icons.tsx`를 지금 고치고 있는 작업의 병합, 서버 몫(e2e를 돌릴 때) | `features/overview/OverviewPage.tsx`·`Tree.tsx`·`api.ts`(새 파일 셋), `features/home/registry.ts`, `features/home/icons.tsx`(그림 `overview` 하나), `main.tsx`(경로 한 줄), `features/operations/OperationsPage.tsx`(화면 머리의 링크 하나), `features/reports/ReportsPage.tsx`(`STATE`에 `export`만), `styles.css`(맨 끝 블록) · 시험: `overview.spec.ts`(새 파일), `home-launcher.spec.ts`, `reflow.spec.ts`, `coach-marks.spec.ts`, `step-sidebar.spec.ts`, `screen-consistency.spec.ts`, `operations.spec.ts` | AT-217 통과 |
+| **T48-n 파일 놓는 자리** | 프론트엔드 | T48-f(같은 파일 `AttachmentsArea.tsx`), T48-j(같은 파일 `AssetsPanel.tsx`) | `features/feedback/Dropzone.tsx`(새 파일), `features/experiments/AttachmentsArea.tsx`, `features/assets/AssetsPanel.tsx`, `styles.css`(맨 끝 블록) · 시험: `dropzone.spec.ts`(새 파일), `experiment-page.spec.ts`(`첨부`의 `설명` 툴팁을 보는 267줄 근처) | AT-218 통과 |
+```
+
+#### 고침 11 — 9.2 "동시에 할 수 있는 것"
+
+마지막 항목 `- T48-g는 프론트엔드의 다른 작업 단위가 모두 끝난 뒤에 한다. T48-k는 맨 마지막이다.`를 아래 네 항목으로 바꾼다.
+
+```
+- T48-g는 T48-a·c·e·f·i·j가 모두 끝난 뒤에 한다.
+- **T48-l·T48-m·T48-n은 T48-a~T48-j가 끝난 뒤, T48-k 앞에 한다.** T48-m의 서버 몫만은 처음부터 다른 모든 작업 단위와 동시에 한다(프론트엔드 파일과 겹치지 않는다).
+- 셋 사이에서 겹치는 소스 파일: `OperationsPage.tsx`(T48-g → T48-l → T48-m의 화면 몫, 이 순서로만), `styles.css`의 맨 끝(T48-m과 T48-n이 각자 블록을 덧붙인다 — 나중에 병합하는 쪽이 앞 블록 뒤에 붙인다). T48-n과 T48-m의 화면 몫은 그 밖의 소스 파일이 겹치지 않아 두 사람이 동시에 할 수 있다. 시험 파일 `screen-consistency.spec.ts`는 T48-g와 T48-m이 함께 고친다(T48-g 뒤에 T48-m).
+- T48-k는 맨 마지막이다.
+```
+
+#### 고침 12 — 10.1 표, A-160 행 바로 아래에 세 행
+
+```
+| A-161 | 확정(2026-11-21) | **서버·백업 화면 맨 아래의 문장을 지운다**: `백업은 이 화면 또는 ops/backup/backup.sh, 복구 시험은 ops/restore/test_restore.sh와 절차서(ops/runbooks/backup-restore.md)로 수행해요.` 툴팁으로 옮기지 않는다 | 책임자 결정. 사용자는 절차만 따르면 되고 파일 위치를 알 필요가 없다. 스크립트·절차서 파일은 그대로 둔다(화면의 글만 지운다). A-157의 분류(5.2의 46번)로는 삭제. 반영: T48-l, AT-215 |
+| A-162 | 확정(2026-11-21) | **모든 기록을 트리로 보는 화면을 둔다.** ① 맨 위 묶음은 셋: 프로젝트(프로젝트마다 그 실험, 그 배합표와 배합표마다의 배합), 작성자(사람마다 그 사람의 보고서), 원료 ② 로그인한 사람 모두가 본다. 무엇이 보이는지는 지금의 열람 규칙 그대로다(남의 초안만 빼고 전부 — A-52·A-69) ③ 홈 런처 타일 하나와 서버·백업 화면의 버튼 하나로 들어간다 ④ 자료는 화면에 들어올 때와 탭의 `새로 고침`을 누를 때만 읽는다(주기 요청 없음, A-98) ⑤ 항목을 누르면 그 항목의 화면이 작업 공간 탭으로 열린다 ⑥ 화살표로 펼치고 접으며 키보드로 다닌다 | 책임자 결정. 화면·타일 이름 `전체 보기`, 주소 `#/overview`, 원료 아래에 로트를 두지 않는 것은 이 명세의 가정이다. 재고 수량·보관 위치는 싣지 않는다(범위 밖). 구현은 D-82·D-83, 남은 판단은 O-98~O-100. 반영: T48-m, AT-216·AT-217 |
+| A-163 | 확정(2026-11-21) | **파일 올리기는 공통 파일 놓는 자리 하나로 한다.** 큰 영역 안에 `파일을 끌어다 놓거나 찾아보기`를 쓰고, `찾아보기`는 링크 모양이며 누르면 운영체제의 파일 고르는 창이 열린다. 영역에 파일을 놓으면 올라간다. 실험 화면의 `첨부`와 실험·원료 화면의 `원본 파일` 두 곳에 쓴다 | 책임자 결정. 받는 형식·크기는 라벨 옆 `i`로 남긴다(A-157). T48-f가 `첨부` 제목 옆에 둔 `?`(`파일을 고르거나 이 구역으로 끌어다 놓으세요.`)와 구역 전체에 놓기는 없어진다. O-96 ②의 "파일 입력을 구역에 남긴다"는 그 자리에 파일 놓는 자리를 두는 것으로 바뀐다. 구현은 D-84, 남은 판단은 O-101·O-102. 반영: T48-n, AT-218, DESIGN.md |
+```
+
+#### 고침 13 — 10.2 표, D-81 행 바로 아래에 세 행
+
+```
+| D-82 | 전체 보기의 자료(A-162 ①②④): 읽기 전용 끝점 하나 `GET /overview`가 트리 전체를 한 번에 돌려준다. 서버는 기존 목록 서비스(프로젝트 목록, 실험 목록, 보고서 목록, 원료 목록)를 그대로 불러 프로젝트별·작성자별로 묶고, 배합표와 배합만 따로 두 번 읽는다. 필드는 트리를 그리고 여는 데 필요한 것뿐이다(id, 코드·번호, 제목·이름, 상태, 작성자). 한도는 실험·보고서가 목록 화면과 같은 최근 200건, 배합 5,000건이고 넘으면 `truncated`로 알린다 | 가시성 규칙을 새로 쓰지 않으니 남의 초안이 새는 길이 생기지 않는다(목록 화면에 보이는 것 = 트리에 보이는 것). 쿼리 수가 프로젝트·배합표 수와 무관하다. 조정: 한도 O-98, 원료 아래 로트 O-100 |
+| D-83 | 전체 보기 화면(A-162 ③⑤⑥): 새 화면 `#/overview`, 런처 ID `overview`(목록의 맨 끝, 역할 조건 없음), 서버·백업 화면 머리의 링크 상자(`a.button`) `전체 보기`. 맨 위 묶음 셋은 화면의 구역 셋(`h2` `프로젝트`·`작성자`·`원료`)이고 구역마다 WAI-ARIA 트리 하나(`role="tree"`·`treeitem`·`group`, `aria-expanded`, 한 트리에 Tab 정지점 하나, ↑↓←→·Home·End·Enter). 항목은 링크이고 누르면 주소가 바뀌어 작업 공간이 탭을 연다. 자료는 화면이 그려질 때 한 번만 읽는다 | 코드에 트리 부품이 없다(프로젝트 화면의 폴더 묶음은 `nav` + `role="group"` + 고르는 버튼이라 펼침·화살표 이동이 없다). 구역 + `h2`는 모든 화면의 공통 배치다. 탭의 `새로 고침`이 화면을 다시 그리므로 따로 다시 읽기 버튼이 필요 없다. 조정: 항목을 고른 채로 여는 주소 O-99 |
+| D-84 | 파일 놓는 자리(A-163): 공통 컴포넌트 `Dropzone` 하나. 2px 입력 테두리색 점선 + 6px + 위아래 여백 32px의 영역, 안에 글과 글자 버튼 `찾아보기`, 숨긴 파일 입력(라벨 `파일 올리기`에 묶인 채). 끌어 오면 포인트색 테두리 + 포인트 옅은 면 + 글 `여기에 놓으세요.`. 올리는 동안 `찾아보기`는 로딩 버튼. 여러 파일을 놓으면 올리지 않고 안내 자리에 알린다. 올리는 순서는 쓰는 쪽이 지금 코드 그대로 맡는다 | 있는 토큰과 있는 부품(글자 버튼, 로딩 버튼, 안내 자리, `Hint`)만 쓴다. 숨긴 입력이 라벨에 묶여 있어 기존 시험(`getByLabel(/파일 올리기/).setInputFiles`)이 그대로 통과한다. 조정: 영역의 크기 O-101, 여러 파일 O-102 |
+```
+
+#### 고침 14 — 10.3 표, O-97 행 바로 아래에 다섯 행
+
+```
+| O-98 | 전체 보기 트리에 싣는 양의 한도. 실험과 보고서는 지금 목록 서비스가 최근 200건까지만 준다(전체에서 200건이라, 오래된 프로젝트의 실험은 트리에서 빠질 수 있다) | 임시 기준(T48에 적용): 실험·보고서는 최근 200건, 배합은 5,000건, 프로젝트·배합표·원료는 전부. 넘으면 구역 위에 `최근 200건만 보여요.`처럼 알린다. 더 필요하면 묶음을 펼칠 때 그 묶음만 읽는 방식으로 다시 설계한다 | 책임자가 화면을 본 뒤 | 프로젝트 책임자 |
+| O-99 | 프로젝트·배합표·배합·원료 항목을 눌렀을 때 **그 항목이 골라진 채로** 화면을 열지. 지금 앱에는 그런 주소가 없다(`#/projects`·`#/formulations`·`#/catalog`는 고른 것 없이 열린다) | 임시 기준(T48에 적용): 고른 것 없이 그 화면을 연다. 실험과 보고서만 그 항목의 화면이 바로 열린다 | T48-m 뒤 | 프로젝트 책임자 |
+| O-100 | 원료 아래에 로트를 보일지 | 임시 기준(T48에 적용): 보이지 않는다(원료까지만). 로트는 실험·원료 화면에서 원료를 고르면 보인다 | T48-m 시작 전 | 프로젝트 책임자 |
+| O-101 | 파일 놓는 자리의 크기. "큰 영역"을 위아래 여백 32px(있는 토큰 `--space-xxl`)로 읽었다 — PC에서 높이 약 100px. 더 크게 하려면 새 높이 값이 필요하다 | 임시 기준(T48에 적용): 위아래 여백 32px, 폭은 구역 폭 전체. 새 토큰을 만들지 않는다 | T48-n 시작 전(DESIGN.md의 "새 값은 먼저 묻는다") | 프로젝트 책임자 |
+| O-102 | 파일 여러 개를 한 번에 놓거나 골랐을 때. 지금 코드는 첫 파일만 올리고 나머지는 말없이 버린다 | 임시 기준(T48에 적용): 하나도 올리지 않고 영역 아래 안내 자리에 `파일은 한 번에 하나씩 올리세요.`. 파일 고르는 창은 하나만 고르게 한다 | T48-n 시작 전 | 프로젝트 책임자 |
+```
+
+#### 고침 15 — 10.4 표와 10.5
+
+10.4 표, AT-214 행 바로 아래에 네 행:
+
+```
+| AT-215 | P2 | NFR-006 | 서버·백업 화면의 파일 위치 문장 삭제 (A-161) (T48) | Manager로 `#/operations`: `main` 안에 글자 `ops/backup/backup.sh`·`ops/restore/test_restore.sh`·`ops/runbooks/backup-restore.md`가 0곳(툴팁 안 포함)이고 `백업은 이 화면 또는`으로 시작하는 문단 0개; `백업 실행` 구역과 `대기·실패 작업` 구역은 그대로 보임 | 미실행 · e2e `operations.spec.ts` |
+| AT-216 | P0 | FR-032, NFR-008 | 전체 보기 끝점의 가시성·모양 (A-162, 규칙 6) (T48) | 사용자 갑·을, 프로젝트 둘(하나는 보관), 배합표·배합, 원료를 만든 뒤 을이 `GET /overview`: ① 갑이 만든 **초안 실험이 어디에도 없음**, 갑이 제출한 실험은 그 프로젝트 아래에 있음, 을 자신의 초안 실험은 `status` `DRAFT`로 있음 ② 갑이 쓰는 중인(제출한 적 없는) **보고서가 어디에도 없음**, 갑이 제출한 보고서는 `authors`의 갑 아래에 있음, 을 자신의 초안 보고서는 을 아래에 `has_my_draft: true`로 있음 ③ 폐기한 실험·보고서 없음 ④ 응답 전체에 다른 사람의 초안 제목 글자가 없음(응답 글자 전체에서 찾는다) ⑤ 역할이 하나도 없는 로그인 사용자도 200이고 Manager와 같은 프로젝트·원료를 받음 ⑥ 로그인하지 않으면 403 `AUTHENTICATION_REQUIRED` ⑦ 보관 프로젝트가 `status` `ARCHIVED`로 있음 ⑧ 배합표는 배합표 순서, 배합은 표에 들어온 순서, 배합표가 없는 옛 배합은 없음 ⑨ 필드가 14.3.2의 표와 같고 그 밖의 키가 없음(재고 수량·보관 위치·본문 없음) ⑩ 프로젝트 1개일 때와 3개일 때 쿼리 수가 같음 ⑪ 배합 한도를 2로 바꿔 배합 3개 → 배합 2개만 오고 `truncated.formulations`가 참 ⑫ 런처 기본 순서의 맨 끝이 `overview`이고, 이전에 저장한 순서를 읽으면 `overview`가 맨 끝에 붙음 | 미실행 · pytest `test_overview.py`, `test_home_layout.py` |
+| AT-217 | P2 | FR-032, NFR-006 | 전체 보기 화면 (A-162) (T48) | 홈의 타일이 13개이고 `전체 보기`가 역할 없는 사용자에게도 흐리지 않음; 누르면 `#/overview`, 선택된 탭의 글 `전체 보기`; `h2`가 차례로 `프로젝트`·`작성자`·`원료`이고 구역마다 `role="tree"` 하나; 프로젝트 항목은 접힌 채(`aria-expanded="false"`)이고 화살표를 누르면 `실험`·`배합표` 묶음이 보임; 실험 항목을 누르면 `#/experiments/{id}` 탭이 새로 열리고 `전체 보기` 탭이 남아 있으며 돌아오면 펼친 상태 그대로; 내 초안 보고서는 `#/reports/{id}`로, 제출된 보고서는 `#/notes/{id}`로 감; 다른 사용자로 보면 앞 사용자의 초안 실험·초안 보고서 항목 0개; 키보드: Tab 한 번에 트리의 한 항목만 포커스, ↓·↑로 보이는 항목을 오가고, →로 펼치고 한 번 더 →로 첫 자식, ←로 접고 한 번 더 ←로 부모, Home·End, Enter로 실험이 열림; 화면을 연 뒤 3초 동안 `GET /api/v1/overview` 요청이 1번뿐; 다른 탭에서 실험을 만들어도 트리에 없고 탭의 `새로 고침` 뒤에 있으며 그때 요청이 1번 늘어남; Manager의 `#/operations` 화면 머리에 `전체 보기` 링크가 있고 누르면 `#/overview`; 375px에서 가로로 넘치지 않고 항목 줄 높이 44px 이상; `screen-consistency`의 `전체 보기` 통과 | 미실행 · e2e `overview.spec.ts`, `home-launcher.spec.ts`, `operations.spec.ts`, `screen-consistency.spec.ts`, `reflow.spec.ts` |
+| AT-218 | P2 | FR-030, NFR-006 | 파일 놓는 자리 (A-163) (T48) | 실험 화면 `첨부`와 실험·원료 화면 `원본 파일`에서: `[data-dropzone]`이 하나이고 그 글이 `파일을 끌어다 놓거나 찾아보기`; 폭 = 구역의 폭(±1px), 테두리 2px 점선·색 = `--c-control`의 계산 값; 화면에 보이는 `input[type="file"]` 0개; `button` `찾아보기`를 누르면 파일 고르는 창 이벤트가 생기고 키보드(Tab으로 포커스 → Enter)로도 같음; Tab 정지점은 `찾아보기` 하나(숨긴 입력에는 서지 않음); `getByLabel(/파일 올리기/)`가 숨긴 입력 하나만 찾고 거기에 파일을 넣으면 목록에 그 파일이 생김; 영역에 파일 하나를 놓으면(`drop` 이벤트) 올리는 요청이 가고 목록에 생김; 파일을 끌어 영역 위에 오면 `data-file-over`가 붙고 테두리 색 = `--c-point`, 배경 = `--c-point-tint`의 계산 값, 글이 `여기에 놓으세요.`이고 떠나면 돌아옴; 파일 둘을 놓으면 요청 0번이고 안내 자리에 `파일은 한 번에 하나씩 올리세요.`; 올리는 요청을 붙잡아 둔 동안 `찾아보기`가 비활성 + `aria-busy="true"`이고 그동안 놓은 파일은 요청 0번; 라벨 글이 정확히 `파일 올리기`이고 옆 `정보` 버튼의 글이 `PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하`; 실험 화면 `첨부` 제목 옆 `설명` 버튼 0개이고 `첨부` 제목에 파일을 놓으면 요청 0번; 읽기만 하는 사람의 실험 화면에는 `[data-dropzone]` 0개; 375px에서 가로로 넘치지 않고 `찾아보기`의 높이 44px 이상; `screen-consistency`의 `fieldCaptions`가 두 화면에서 빈 배열 | 미실행 · e2e `dropzone.spec.ts`, `experiment-page.spec.ts`, `assets.spec.ts`, `screen-consistency.spec.ts` |
+```
+
+10.5 "고칠 문서" 표에 세 행을 더한다(`DESIGN.md` 행 위):
+
+```
+| `docs/design/api-and-permissions.md` | (위 행에 더해) 14.3.2의 `GET /overview` |
+| 홈 런처 명세(`docs/design/`의 home-launcher 명세)와 `docs/product/functional-spec.md` | 런처 타일 13개(`overview` 맨 끝, 역할 조건 없음), 새 화면 `전체 보기`, 서버·백업 화면 머리의 링크, 파일 올리기 두 곳의 파일 놓는 자리, 서버·백업 화면 맨 아래 문장 삭제 |
+| `docs/testing/acceptance-and-operations.md` | (위 행에 더해) AT-209의 "세 `h2` 옆에 `설명` 버튼"을 "`배합`·`결과 데이터` 두 `h2`"로(`첨부`의 `?`는 AT-218로 없어짐) |
+```
+
+10.5의 `DESIGN.md` 행 `11장` → `11장과 14.5`.
+
+10.5 "이전 결정에서 없어지는 것" 표에 세 행을 더한다:
+
+```
+| T48-f(4.6의 9번, AT-209) | `첨부` 제목 옆 `?` 툴팁(`파일을 고르거나 이 구역으로 끌어다 놓으세요.`)과 `첨부` 구역 어디에나 파일을 놓는 것 → 파일 놓는 자리에만 놓는다(A-163) |
+| O-96 ②, 4.10(`원본 파일`의 파일 올리기) | 눈에 보이는 `input[type="file"]` → 파일 놓는 자리(라벨과 `i`는 그대로) |
+| 홈 런처 명세(A-44) | 타일 12개 → 13개 |
+```
+
+#### 고침 16 — 13장
+
+6번 항목을 아래 두 항목으로 바꾼다.
+
+```
+6. **추가 작업 단위(14장)**: 먼저 정할 것은 O-100(T48-m 전)·O-101·O-102(T48-n 전)이고, 답이 없으면 임시 기준으로 만든다. 백엔드 개발자는 T48-d 다음에 바로 T48-m의 서버 몫을 한다(프론트엔드를 기다리지 않는다). 프론트엔드 개발자는 T48-g까지 끝난 뒤 **T48-l → T48-n → T48-m의 화면 몫** 순서로 한다(한 줄 삭제가 먼저, 이미 끝난 T48-f·T48-j 위에 얹는 것이 다음, 서버 몫을 기다리는 가장 큰 것이 마지막). 두 사람이면 T48-l 뒤에 T48-n과 T48-m의 화면 몫을 나눠 동시에 한다(겹치는 것은 `styles.css`의 맨 끝뿐). T48-m의 화면 몫은 14.3.2의 계약만 보고 만들고, AT-217은 서버 몫이 병합된 서버에서 돌린다. 완료 조건은 5번과 같다.
+7. **마무리(T48-k)**: 둘을 합친 뒤 `cd frontend && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e`, `pytest -q`, 6.2의 문장 대조(서버의 422 글 = 화면에 보이는 글), Aside 점검(7.3과 14.6), 문서 갱신(10.5). 실행하지 않은 시험을 통과했다고 쓰지 않는다.
+```
