@@ -39,8 +39,10 @@ export function AuditPage() {
       {error && <p role="alert">{error}</p>}
       <section className="panel">
         <h2>기록</h2>
-        <table aria-label="감사 이벤트">
-          <thead><tr><th>시각</th><th>행위자</th><th>동작</th><th>대상</th><th>사유</th></tr></thead>
+        {/* 안에 누를 것이 없는 표라, 휴대폰에서 가로로 넘길 때 키보드로도 스크롤하도록 감싼 상자가 포커스를 받는다 */}
+        <div className="scroll-x" role="region" aria-label="기록 표" tabIndex={0}>
+        <table className="data" aria-label="감사 이벤트">
+          <thead><tr><th>시각</th><th>행위자</th><th>동작</th><th>대상</th><th className="fill">사유</th></tr></thead>
           <tbody>
             {events.map((e, i) => (
               <Fragment key={e.id}>
@@ -51,12 +53,13 @@ export function AuditPage() {
                 <td>{e.actor_name ?? "(로그인 전)"}</td>
                 <td>{e.action}</td>
                 <td>{e.resource_type}:{e.resource_id.slice(0, 8)}</td>
-                <td>{e.reason}</td>
+                <td className="fill">{e.reason}</td>
               </tr>
               </Fragment>
             ))}
           </tbody>
         </table>
+        </div>
       </section>
     </main>
   );
