@@ -148,9 +148,13 @@ test("탭 목록은 키보드로 열고 새로 고치고 닫는다", async ({ pa
   await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", await tab(page, "배합표").getAttribute("id") ?? "");
   await expect(tab(page, "배합표")).toHaveAttribute("aria-controls", "pane-0");
 
+  // tablist의 자식은 탭뿐이다(ARIA). 새로 고침·닫기는 같은 사이드바의 옆 열에 있다
+  await expect(list.getByRole("button")).toHaveCount(0);
+  const side = page.getByRole("complementary", { name: "사이드바" });
+
   for (const n of ["프로젝트", "실험·원료", "배합표"]) {
-    await expect(list.getByRole("button", { name: `${n} 새로 고침` })).toHaveAttribute("tabindex", "-1");
-    await expect(list.getByRole("button", { name: `${n} 탭 닫기` })).toHaveAttribute("tabindex", "-1");
+    await expect(side.getByRole("button", { name: `${n} 새로 고침` })).toHaveAttribute("tabindex", "-1");
+    await expect(side.getByRole("button", { name: `${n} 탭 닫기` })).toHaveAttribute("tabindex", "-1");
   }
 
   // Tab 한 번에 선택된 탭, 화살표는 포커스만

@@ -50,6 +50,7 @@ export function ResetPasswordPage() {
   }
 
   return (
+    <main>
     <form onSubmit={submit} className="auth-box">
       <h1>새 암호 설정</h1>
       <label>
@@ -63,5 +64,6 @@ export function ResetPasswordPage() {
       {error && <p role="alert">{error}</p>}
       <LoadingButton type="submit" className="primary" busy={busy}>암호 설정</LoadingButton>
     </form>
+    </main>
   );
 }
