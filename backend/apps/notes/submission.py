@@ -113,7 +113,7 @@ def _check_reviewer(note: Note, reviewer_id, submitter_id):
     try:
         authorize(AC(reviewer.id, "", SessionMode.WORKSPACE, reviewer.authz_epoch), "notes.review", _project_ref(note))
     except PermissionDeniedError:
-        raise ValidationFailedError(fields={"reviewer_id": "검토 권한(Approver)이 있는 활성 사용자를 지정하세요."})
+        raise ValidationFailedError(fields={"reviewer_id": "검토자인 활성 사용자를 지정하세요."})
     return reviewer
 
 

@@ -111,7 +111,7 @@ def list_roles(actor: ActorContext) -> dict:
 def assert_manager_remains() -> None:
     """활성 Manager 행을 잠근 뒤 센다 — 동시에 서로를 해제해도 0명이 되지 않는다."""
     if not list(PermissionGrant.objects.select_for_update().filter(action=ROLE_MANAGER, user__is_active=True).values_list("id", flat=True)):
-        raise StateConflictError("마지막 Manager는 대체 Manager 없이 해제할 수 없어요.")
+        raise StateConflictError("마지막 관리자는 대체 관리자 없이 해제할 수 없어요.")
 
 
 def _parse_roles(data) -> tuple:
@@ -123,7 +123,7 @@ def _parse_roles(data) -> tuple:
     if errors:
         raise ValidationFailedError(fields=errors)
     if data["approver"] == data["author"]:
-        raise ValidationFailedError(fields={"author": "Author와 Approver 중 하나만 고르세요."})
+        raise ValidationFailedError(fields={"author": "작성자와 검토자 중 하나만 고르세요."})
     return data["manager"], data["approver"], data["author"]
 
 

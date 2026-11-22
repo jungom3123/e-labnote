@@ -168,7 +168,7 @@ def create_note(actor: ActorContext, data: DraftCreateInput, meta: CommandMeta) 
     def apply():
         initials = User.objects.filter(id=actor.user_id).values_list("initials", flat=True).first() or ""
         if not initials:
-            raise ValidationFailedError(fields={"initials": "이니셜이 없어 보고서 번호를 만들 수 없어요. Manager에게 이니셜 지정을 요청하세요."})
+            raise ValidationFailedError(fields={"initials": "이니셜이 없어 보고서 번호를 만들 수 없어요. 관리자에게 이니셜 지정을 요청하세요."})
         day = today_seoul()
         counter, _ = ReportCounter.objects.select_for_update().get_or_create(initials=initials, day=day)
         while True:  # 옛 노트와 우연히 같은 글자면 빈 번호까지 올린다. 최종 보장은 UNIQUE
@@ -460,7 +460,7 @@ def transfer_responsibility(actor: ActorContext, note_id, to_user_id, meta: Comm
     if to_user is None:
         raise ValidationFailedError(fields={"to_user_id": "활성 사용자에게만 인계할 수 있어요."})
     if not has_role(to_user.id, "role.author"):
-        raise ValidationFailedError(fields={"to_user_id": "Author에게만 인계할 수 있어요."})
+        raise ValidationFailedError(fields={"to_user_id": "작성자에게만 인계할 수 있어요."})
     with transaction.atomic():
         locked = Note.objects.select_for_update().get(id=note.id)
         ResponsibilityTransfer.objects.create(

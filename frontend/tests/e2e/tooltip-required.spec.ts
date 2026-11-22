@@ -26,9 +26,9 @@ test("툴팁 아이콘은 설명(?)과 정보(i) 둘로 나뉘고 서로 그림�
 
   // 포커스로 보이고 Esc로 닫힌다(그대로)
   await info.focus();
-  await expect(page.getByRole("tooltip", { name: /Manager는 사용자·권한·서버 관리/ })).toBeVisible();
+  await expect(page.getByRole("tooltip", { name: /관리자는 사용자·권한·서버 관리/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip", { name: /Manager는/ })).toBeHidden();
+  await expect(page.getByRole("tooltip", { name: /관리자는/ })).toBeHidden();
 
   // 설명: 배합표의 붙여넣기 구역
   await openScreen(page, "배합표");
@@ -91,7 +91,7 @@ test("옮긴 설명글은 구역 제목·라벨 옆 툴팁 안에만 있다", as
 
   await openScreen(page, "실험·원료");
   expect(await tip(page.locator(".page-head"), "info")).toBe("원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요.");
-  await expect(page.locator("main.page > p")).toHaveCount(0);
+  await expect(page.locator(".page > p")).toHaveCount(0);
 
   await openScreen(page, "서버·백업");
   expect(await tip(page.locator('section[aria-label="백업 실행"] h2'), "help")).toContain("외장 하드를 연결하고");
