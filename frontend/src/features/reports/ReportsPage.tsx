@@ -103,20 +103,21 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         <h2>보고서</h2>
       {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없어요." : "보고서가 없어요. ‘새 보고서’로 시작하세요."}</p>}
       {rows && rows.length > 0 && (
-        <table aria-label="보고서">
+        <div className="scroll-x">
+        <table className="data" aria-label="보고서">
           <thead>
-            <tr><th>번호</th><th>이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
+            <tr><th>번호</th><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.note_id}>
                 <td>{r.display_number}</td>
-                <td><a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{r.name}</a></td>
+                <td className="fill"><a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{r.name}</a></td>
                 <td>{STATE.get(r.workflow_state) ?? r.workflow_state}</td>
                 <td>{r.author.display_name}</td>
                 <td>{r.created_date}</td>
                 <td>{seoulDay(r.updated_at)}</td>
-                {hasActions && <td>
+                {hasActions && <td className="row-act">
                   {r.has_my_draft && r.workflow_state === "RETURNED" && <button onClick={() => reopen(r.note_id)}>{r.display_number} 다시 작성</button>}
                   {r.has_my_draft && r.workflow_state === "FINALIZED" && <a href={`#/reports/${r.note_id}`}>{r.display_number} 정정</a>}
                 </td>}
@@ -124,6 +125,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       </section>
     </main>

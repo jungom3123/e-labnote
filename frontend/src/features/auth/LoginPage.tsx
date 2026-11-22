@@ -52,6 +52,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
 
   if (resetting) {
     return (
+      <main>
       <form onSubmit={requestReset} className="auth-box">
         <h1>암호 재설정 요청</h1>
         <label>
@@ -63,10 +64,12 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
         <LoadingButton type="submit" className="primary" busy={busy}>재설정 요청</LoadingButton>
         <button type="button" onClick={() => switchView(false)}>로그인으로 돌아가기</button>
       </form>
+      </main>
     );
   }
 
   return (
+    <main>
     <form onSubmit={submit} className="auth-box">
       <h1>케미존 전자연구노트</h1>
       <label>
@@ -83,5 +86,6 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
         <button type="button" className="text" onClick={() => switchView(true)}>암호를 잊었어요</button>
       </div>
     </form>
+    </main>
   );
 }
