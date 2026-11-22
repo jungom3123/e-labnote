@@ -278,7 +278,10 @@ test("상단 줄 아이콘 버튼은 이름·44px·툴팁을 갖는다", async (
   }
 
   await expect(page.getByRole("tooltip")).toHaveCount(0);
+  // 설정 버튼은 화면 설정을 다 읽을 때까지 비활성이라, 포커스가 실제로 간 뒤에 Tab을 누른다
+  await expect(settingsBtn(page)).toBeEnabled();
   await settingsBtn(page).focus();
+  await expect(settingsBtn(page)).toBeFocused();
   await page.keyboard.press("Tab"); // 사이드바 다음 Tab은 머리줄 첫 버튼인 홈
   await expect(home).toBeFocused();
   await expect(page.getByRole("tooltip", { name: "홈" })).toBeVisible();
