@@ -44,7 +44,7 @@ export function HandoverDialog({ userId, name, onChanged, onClose }: { userId: s
   return (
     <dialog ref={dialog} className="modal" aria-labelledby={id} onClose={onClose}>
       <div className="modal-body">
-        <h2 id={id}>{name} 초안 인계 <Hint text="작성 중인 보고서를 다른 Author에게 넘겨요. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않아요." /></h2>
+        <h2 id={id}>{name} 초안 인계 <Hint text="작성 중인 보고서를 다른 작성자에게 넘겨요. 최초 작성자는 그대로 남고, 초안 내용은 여기서 보이지 않아요." /></h2>
         {view?.notes.length === 0 && <p>넘길 작성 중 보고서가 없어요.</p>}
         {view?.notes.map((n) => (
           <form key={n.note_id} aria-label={n.display_number} onSubmit={(e) => transfer(e, n.note_id)} className="field-row">

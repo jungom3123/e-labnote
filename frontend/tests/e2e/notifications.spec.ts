@@ -108,7 +108,7 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   await apiCall(member, "PUT", "/notifications/preferences", { ...prefs, show_unread_badge: true, auto_read_processed: false });
   await openScreen(member, "알림");
 
-  const headBadge = member.locator("main.page .page-head").getByLabel(/안 읽은 알림 \d+건/);
+  const headBadge = member.locator(".page .page-head").getByLabel(/안 읽은 알림 \d+건/);
   const bellBadge = member.locator(".app-header").getByLabel(/안 읽은 알림 \d+건/);
   const count = async (l: typeof headBadge) => Number((await l.textContent())!.trim());
 
@@ -122,7 +122,7 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   await expect(member.getByText(/^안 읽은 알림 \d+건$/)).toHaveCount(0);
   await expect(member.getByText(/^알림 \d+건/)).toHaveCount(0);
   await expect(member.getByText("안내", { exact: true })).toHaveCount(0);
-  expect(await member.locator("main.page section ul").first().evaluate((e) => getComputedStyle(e).listStyleType)).toBe("none");
+  expect(await member.locator(".page section ul").first().evaluate((e) => getComputedStyle(e).listStyleType)).toBe("none");
 
   // AT-183: 보고서 구역의 h2는 `보고서` 하나, 줄 글에 종류·번호·제목·버전, 시각 형식
   const group = member.getByRole("region", { name: "보고서", exact: true });
@@ -180,7 +180,7 @@ test("알림 화면: h1 옆 배지, 읽음 체크박스, 묶음 머리 줄의 �
   expect(await doneItem.locator(".check-text").evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("line-through");
   await expect(headBadge).toHaveText(new RegExp(`^\\s*${before - 1}$`));
   await expect(bellBadge).toHaveText(new RegExp(`^\\s*${before - 1}$`));
-  expect(await member.locator("main.page section").last().getAttribute("aria-label")).toBe("완료"); // 맨 아래 구역
+  expect(await member.locator(".page section").last().getAttribute("aria-label")).toBe("완료"); // 맨 아래 구역
 
   // AT-186: 완료된 알림 정리 — 모두 읽음보다 왼쪽, 취소는 그대로, 정리하면 구역·버튼이 사라지고 새로고침해도 없다
   const clear = member.getByRole("button", { name: "완료된 알림 정리" });

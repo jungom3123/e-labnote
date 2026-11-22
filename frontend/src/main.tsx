@@ -163,7 +163,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === h && !i.review) || h.startsWith("#/experiments/") || h.startsWith("#/reports/"));
     const author = rolesOf(caps).author;
 
-    if (blocked) return <main className="page"><p>이 화면은 검토 전용 모드에서 열 수 없어요.</p></main>;
+    if (blocked) return <div className="page"><p>이 화면은 검토 전용 모드에서 열 수 없어요.</p></div>;
 
     if (h === "#/reviews") return <ReviewInbox />;
 

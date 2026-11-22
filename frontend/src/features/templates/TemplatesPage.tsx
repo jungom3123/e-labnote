@@ -25,7 +25,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
   }, []);
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="템플릿" coach="보고서 틀과 측정 항목을 만들고 고쳐요." />
       <section aria-label="보고서 템플릿" className="panel">
         <h2>보고서 템플릿 <Hint kind="info" text="새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요." /></h2>
@@ -63,7 +63,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
         {error && <p role="alert">{error}</p>}
       </section>
       <MeasurementTemplatesPanel canWrite={canWrite} />
-    </main>
+    </div>
   );
 }
 

@@ -150,7 +150,7 @@ def test_set_roles_error_matrix(api, make_user):
         assert a.put(path, missing, key=f"3{k}").status_code == 422
     for both in (True, False):  # Author와 Approver는 정확히 하나만 (AT-089)
         res = a.put(path, roles_body(approver=both, author=both), key=f"x{both}")
-        assert res.status_code == 422 and res.json()["error"]["fields"] == {"author": "Author와 Approver 중 하나만 고르세요."}
+        assert res.status_code == 422 and res.json()["error"]["fields"] == {"author": "작성자와 검토자 중 하나만 고르세요."}
     assert a.put(f"/api/v1/users/{uuid.uuid4()}/roles", roles_body(), key="4").status_code == 404
     assert a.put(f"/api/v1/users/{gone.id}/roles", roles_body(), key="5").status_code == 409
     assert a.put(path, roles_body(epoch=9), key="6").status_code == 409

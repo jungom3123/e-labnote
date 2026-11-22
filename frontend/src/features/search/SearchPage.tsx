@@ -62,7 +62,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
   }
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="보고서 찾기" coach="보고서를 찾는 화면이에요." />
       <section className="panel">
       <form onSubmit={run} className="field-row">
@@ -104,7 +104,7 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
           </ol>
         </section>
       )}
-    </main>
+    </div>
   );
 }
 

@@ -290,11 +290,11 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
     setSource(null);
   }
 
-  if (state === "loading") return <main className="page"><p role="status">불러오는 중…</p></main>;
+  if (state === "loading") return <div className="page"><p role="status">불러오는 중…</p></div>;
 
-  if (state === "missing") return <main className="page"><p role="alert">찾을 수 없어요.</p><a href="#/catalog">실험 목록</a></main>;
+  if (state === "missing") return <div className="page"><p role="alert">찾을 수 없어요.</p><a href="#/catalog">실험 목록</a></div>;
 
-  if (state === "error" || !exp) return <main className="page"><p role="alert">실험을 불러오지 못했어요.</p><button onClick={() => load()}>다시 불러오기</button></main>;
+  if (state === "error" || !exp) return <div className="page"><p role="alert">실험을 불러오지 못했어요.</p><button onClick={() => load()}>다시 불러오기</button></div>;
 
   const working = busy > 0;
 
@@ -308,7 +308,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   );
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title={exp.code} coach="이 실험의 번호예요."
         meta={<span role="status" aria-label="저장 상태" className="name">{saveState}</span>}>
         {writable && (
@@ -432,6 +432,6 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
           }]}
           onFinish={async () => { await doLoad(); setSource(null); setConfirm(null); }} onCancel={() => { setSource(null); setConfirm(null); }} />
       )}
-    </main>
+    </div>
   );
 }

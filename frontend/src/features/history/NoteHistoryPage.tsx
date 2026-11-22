@@ -116,7 +116,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   useEffect(() => { tab?.setTitle("보고서"); }, []); // 예전에 저장된 탭 이름(보고서 번호)을 바꾼다
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title={snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요.">
         {revisions.length > 0 && !reviewOnly && (
           <div className="group">
@@ -218,7 +218,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       <CommentThread noteId={noteId} userId={userId} userName={userName} revisions={revisions} />
       {picks && <ImagePickDialog images={picks.images} onCopy={(png) => copyOne(png, picks.revId)} onClose={() => setPicks(null)} />}
       {copying && <CopyDialog noteId={noteId} onMade={setMade} onClose={() => setCopying(false)} />}
-    </main>
+    </div>
   );
 }
 

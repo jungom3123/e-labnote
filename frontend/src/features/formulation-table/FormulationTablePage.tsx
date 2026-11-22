@@ -105,7 +105,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   const guard = (go: () => void) => { if (dirty > 0) setDiscard(() => go); else go(); };
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="배합표" coach="프로젝트별 배합표를 정리해요." />
       <section className="panel">
         <div className="field-row">
@@ -142,7 +142,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
       {discard && (
         <ConfirmDialog title={`저장하지 않은 행 ${dirty}개를 버릴까요?`} confirmLabel="버리기" onClose={() => setDiscard(null)} onConfirm={() => discard()} />
       )}
-    </main>
+    </div>
   );
 }
 

@@ -171,8 +171,11 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   const find = page.locator("section.panel").filter({ has: page.getByLabel("검색어") });
 
   await expect(find.getByLabel("검색어")).toBeVisible();
-  await expect(find.getByLabel("from", { exact: true })).toHaveAttribute("type", "date");
-  await expect(find.getByLabel("to", { exact: true })).toHaveAttribute("type", "date");
+  // 날짜 범위는 보이는 이름 없이 `~`로 잇는다(이름은 낭독기용)
+  await expect(find.getByLabel("만든 날 시작", { exact: true })).toHaveAttribute("type", "date");
+  await expect(find.getByLabel("만든 날 끝", { exact: true })).toHaveAttribute("type", "date");
+  await expect(find.getByRole("group", { name: "만든 날" })).toHaveText("~");
+  await expect(find.getByText(/^(from|to)$/)).toHaveCount(0);
   await expect(find.getByText("내 것만")).toHaveCount(0);
   await expect(find.getByRole("checkbox")).toHaveCount(0);
   await page.getByLabel("작성자").selectOption({ label: E2E_USER.display });
@@ -256,10 +259,10 @@ test("서버가 이니셜 없음으로 거부하면 새 보고서 화면이 안�
   await loginAs(page, E2E_USER);
   await page.route(/\/api\/v1\/notes$/, (route) =>
     route.request().method() === "POST"
-      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. Manager에게 이니셜 지정을 요청하세요." } } }) })
+      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. 관리자에게 이니셜 지정을 요청하세요." } } }) })
       : route.continue(),
   );
   await page.goto("/#/daily");
   await page.getByRole("button", { name: "새 보고서" }).click();
-  await expect(page.getByRole("alert")).toContainText("Manager에게 이니셜 지정을 요청하세요.");
+  await expect(page.getByRole("alert")).toContainText("관리자에게 이니셜 지정을 요청하세요.");
 });

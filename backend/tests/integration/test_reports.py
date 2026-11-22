@@ -270,7 +270,7 @@ def test_no_initials_blocks_creation_only(world):
     n = Note.objects.count()
     with pytest.raises(ValidationFailedError) as e:
         create(world.writer)
-    assert e.value.fields == {"initials": "이니셜이 없어 보고서 번호를 만들 수 없어요. Manager에게 이니셜 지정을 요청하세요."}
+    assert e.value.fields == {"initials": "이니셜이 없어 보고서 번호를 만들 수 없어요. 관리자에게 이니셜 지정을 요청하세요."}
     assert Note.objects.count() == n and not ReportCounter.objects.filter(initials="").exists()
     cur = fresh(world.writer, v)
     assert submit(world, cur).version == 1  # 이미 있는 초안의 제출은 이니셜과 무관

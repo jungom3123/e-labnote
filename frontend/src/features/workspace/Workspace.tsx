@@ -200,7 +200,7 @@ const SIDE = ["왼쪽", "오른쪽"];
 
 /** 칸(들). 숨은 탭도 마운트한 채 두고(문서 밖 포털), 보이는 탭만 칸에 붙인다(3.3). */
 export function Workspace({ w, render }: { w: WorkspaceApi; render: (hash: string) => ReactNode }) {
-  const area = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLElement>(null);
   const slots = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const panes = [useRef<HTMLElement>(null), useRef<HTMLElement>(null)];
   const attached = useRef<(string | null)[]>([null, null]);
@@ -286,11 +286,11 @@ export function Workspace({ w, render }: { w: WorkspaceApi; render: (hash: strin
     );
   };
 
-  // shortcut: 분할 중에는 보이는 <main>이 둘이다(각각 이름 붙은 tabpanel 안). 접근성 점검에서 걸리면 화면의 <main>을 div로 바꾸고 칸을 main으로(spec 3.3)
+  // 작업 공간 전체가 본문 영역(main) 하나다. 분할해도 main은 하나이고, 화면은 그 안의 tabpanel 칸에 그린다(spec 3.3)
   return (
     <>
       {w.show && (
-        <div ref={area} className={w.split ? "workspace split" : "workspace"} style={{ gridTemplateColumns: w.split ? `${w.ws.ratio}fr 8px ${100 - w.ws.ratio}fr` : undefined }}>
+        <main ref={area} className={w.split ? "workspace split" : "workspace"} style={{ gridTemplateColumns: w.split ? `${w.ws.ratio}fr 8px ${100 - w.ws.ratio}fr` : undefined }}>
           {paneOf(0)}
           {w.split && (
             <div className="splitter">
@@ -303,7 +303,7 @@ export function Workspace({ w, render }: { w: WorkspaceApi; render: (hash: strin
             </div>
           )}
           {w.split && paneOf(1)}
-        </div>
+        </main>
       )}
       {portals}
     </>

@@ -37,8 +37,8 @@
   --font-label: 14px; --line-label: 21px;
   --font-cell-s: 12px; --font-cell-l: 18px; --font-cell-xl: 24px;
 
-  /* Toss Product Sans는 배포 권리가 확인되지 않아 설치하지 않는다. 있으면 쓰고, 없으면 앱이 직접 제공하는 Pretendard(OFL)로 대체. */
-  --font-sans: "Toss Product Sans", "Pretendard Variable", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
+  /* 서체는 앱이 직접 제공하는 Pretendard(OFL) 하나. 뒤는 불러오기 전·실패 때만 쓰는 대체 서체 */
+  --font-sans: "Pretendard Variable", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -68,6 +68,8 @@ label:not(.tool-select):has(> input:not([type="checkbox"], [type="radio"]), > se
 /* 입력칸 + 버튼 한 줄(A-125): 라벨이 위로 쌓인 입력칸과 버튼의 아래쪽 선을 맞추고 사이를 띄운다. 안내 문단은 줄 전체를 쓴다 */
 .field-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-md); }
 .field-row > :is(p, small, .caption) { flex-basis: 100%; }
+/* 날짜 범위: 두 날짜 칸을 `~`로 잇는다(보이는 이름 없음). 줄 안에서 입력칸 아래 선에 맞는다 */
+.date-range { display: flex; align-items: center; gap: var(--space-md); }
 
 input, select, textarea {
   font: inherit;
@@ -383,6 +385,8 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
   .field > :is(input, select) { width: 100%; }
   /* 한 줄 양식의 칸도 줄 너비를 채운다(버튼은 글자 길이만큼, 남는 너비는 칸이 가져간다) */
   .field-row > :is(label, .field):not(.check-label) { flex: 1 1 12rem; }
+  .field-row > .date-range { flex: 1 1 100%; min-width: 0; }
+  .date-range > input { flex: 1; min-width: 0; width: 0; } /* 날짜 칸의 고유 너비(약 160px)가 320px에서 줄을 밀어내지 않게 */
   /* 자료 표는 칸을 줄바꿈하지 않고 표가 가로로 넘긴다(글자가 한 자씩 꺾이지 않게). 본문 표는 사용자 내용이라 그대로 */
   main :is(th, td) { white-space: nowrap; }
   :is(.rich-body, .note-body) :is(th, td) { white-space: normal; }

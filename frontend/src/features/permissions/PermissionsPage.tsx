@@ -78,9 +78,9 @@ export function PermissionsPage() {
   }
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="사용자·권한" coach="계정과 역할을 설정해요."
-        meta={<Hint kind="info" text="Manager는 사용자·권한·서버 관리, Approver는 모든 프로젝트의 검토·승인, Author는 모든 프로젝트의 보고서 작성을 맡아요. 열람은 로그인한 모두에게 열려 있어요." />} />
+        meta={<Hint kind="info" text="관리자는 사용자·권한·서버 관리, 검토자는 모든 프로젝트의 검토·승인, 작성자는 모든 프로젝트의 보고서 작성을 맡아요. 열람은 로그인한 모두에게 열려 있어요." />} />
       <AddUser onStart={() => setMessage("")} onCreated={created} onError={setError} />
       <section className="panel">
         <h2>사용자</h2>
@@ -94,7 +94,7 @@ export function PermissionsPage() {
       </section>
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
-    </main>
+    </div>
   );
 }
 
@@ -146,8 +146,8 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
     } catch (e) {
       setKey(newRequestKey());
 
-      // 마지막 Manager 보호 등 서버 문구는 그대로, epoch 충돌은 다시 읽은 뒤 안내한다
-      const epochConflict = e instanceof ApiError && e.code === "STATE_CONFLICT" && !e.message.includes("Manager");
+      // 마지막 관리자 보호 등 서버 문구는 그대로, epoch 충돌은 다시 읽은 뒤 안내한다
+      const epochConflict = e instanceof ApiError && e.code === "STATE_CONFLICT" && !e.message.includes("마지막 관리자");
 
       await onConflict(epochConflict ? "다른 관리자가 먼저 변경했어요. 최신 내용을 다시 불러왔으니 확인 후 저장하세요." : errorText(e));
     }
@@ -157,9 +157,9 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
     <section aria-label={`${name} 역할`} className="panel quiet">
       <h3>{name} ({user.login_name}){off ? " · 비활성" : ""}</h3>
       <div className="field-row">
-        <label className="check-label"><input type="checkbox" aria-label={`${name} Manager`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> Manager</label>
+        <label className="check-label"><input type="checkbox" aria-label={`${name} 관리자`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> 관리자</label>
         <div role="radiogroup" aria-label={`${name} 역할`} className="field-row">
-          {([["Author", false], ["Approver", true]] as const).map(([label, value]) => (
+          {([["작성자", false], ["검토자", true]] as const).map(([label, value]) => (
             <label key={label} className="check-label">
               <input type="radio" name={`role-${user.id}`} aria-label={`${name} ${label}`} checked={approver === value} disabled={off}
                 onChange={() => setApprover(value)} /> {label}
@@ -226,7 +226,7 @@ function AddUser({ onStart, onCreated, onError }: { onStart: () => void; onCreat
 
   return (
     <section aria-label="계정 추가" className="panel">
-      <h2>계정 추가 <Hint kind="help" text="Manager가 계정을 만들고 암호 설정 링크를 전해요. 받은 사람이 링크에서 암호를 정해요." /></h2>
+      <h2>계정 추가 <Hint kind="help" text="관리자가 계정을 만들고 암호 설정 링크를 전해요. 받은 사람이 링크에서 암호를 정해요." /></h2>
       <form onSubmit={submit} className="field-row">
         <label>로그인 아이디 <input data-required required autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
         <label>닉네임 <input data-required required autoComplete="off" value={display} onChange={(e) => setDisplay(e.target.value)} /></label>

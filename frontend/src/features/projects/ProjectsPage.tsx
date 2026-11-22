@@ -57,7 +57,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const groups: { id: string | null; name: string }[] = [...folders, { id: null, name: "미분류" }];
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="프로젝트" coach="프로젝트와 담당자를 관리해요." />
       <section className="panel">
         <h2 className="sr-only">폴더</h2>
@@ -109,7 +109,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
       </section>
       {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} isManager={isManager} />}
       {error && <p role="alert">{error}</p>}
-    </main>
+    </div>
   );
 }
 

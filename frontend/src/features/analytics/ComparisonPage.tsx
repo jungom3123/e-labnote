@@ -236,7 +236,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   const notice = dirty && <p role="status">저장하지 않은 변경이 있어요</p>;
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="측정 결과" coach="배합별 측정 결과를 나란히 비교해요.">
         {canWrite && loaded && own && <div className="group"><button type="button" className="danger" onClick={() => setAsking(true)}>삭제</button></div>}
         {((canWrite && loaded) || live) && (
@@ -427,7 +427,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         <ConfirmDialog title="저장하지 않은 변경을 버릴까요?" detail="버리고 다른 표를 열어요." confirmLabel="버리고 열기"
           onConfirm={() => load(discarding, true)} onClose={() => setDiscarding(null)} />
       )}
-    </main>
+    </div>
   );
 }
 

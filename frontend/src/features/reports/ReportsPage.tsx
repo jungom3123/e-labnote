@@ -77,7 +77,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const hasActions = !!rows?.some(reopenable); // 버튼이 하나도 없으면 빈 `작업` 열을 두지 않는다
 
   return (
-    <main className="page reports">
+    <div className="page reports">
       <PageHead title="내 보고서" coach="보고서 목록이에요." />
       {canWrite && (
         <div className="fab-dock">
@@ -94,8 +94,12 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
             {[...authors].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label>from <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label>
-        <label>to <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label>
+        {/* 날짜 범위는 보이는 이름 없이 `~`로 잇는다. 이름은 낭독기용 aria-label로만 */}
+        <div role="group" aria-label="만든 날" className="date-range">
+          <input type="date" aria-label="만든 날 시작" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          <span aria-hidden="true">~</span>
+          <input type="date" aria-label="만든 날 끝" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        </div>
         </div>
       </section>
       {error && <p role="alert">{error}</p>}
@@ -128,6 +132,6 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </div>
       )}
       </section>
-    </main>
+    </div>
   );
 }

@@ -178,6 +178,24 @@ def test_audit_scope_is_separated(world, make_user):
     assert queries.list_events(actor_for(world.reader), {"project_id": str(world.project)})
 
 
+def test_audit_events_carry_readable_target_labels(world):
+    """변경 이력 화면은 ID 대신 보고서 번호·실험 번호를 보인다. 승인(개정본 대상)도 보고서 번호다."""
+    from apps.audit import queries
+    from apps.catalog.models import Experiment
+    from apps.notes.models import Note
+    from tests.conftest import new_experiment
+
+    finalized(world)
+    new_experiment(world.admin, world.project, title="이름 확인")
+    events = queries.list_events(actor_for(world.admin), {})
+    by_action = {e["action"]: e for e in events}
+
+    submitted, approved, created = by_action["note.submitted"], by_action["review.approved"], by_action["experiment.created"]
+    number = Note.objects.get(id=submitted["resource_id"]).display_number
+    assert submitted["resource_label"] == number and approved["resource_label"] == number
+    assert created["resource_label"] == Experiment.objects.get(id=created["resource_id"]).code
+
+
 def test_audit_api_is_read_only(api, world):
     a = api()
     a.login("admin")
