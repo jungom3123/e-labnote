@@ -37,8 +37,8 @@
   --font-label: 14px; --line-label: 21px;
   --font-cell-s: 12px; --font-cell-l: 18px; --font-cell-xl: 24px;
 
-  /* Toss Product Sans는 배포 권리가 확인되지 않아 설치하지 않는다. 있으면 쓰고, 없으면 앱이 직접 제공하는 Pretendard(OFL)로 대체. */
-  --font-sans: "Toss Product Sans", "Pretendard Variable", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
+  /* 서체는 앱이 직접 제공하는 Pretendard(OFL) 하나. 뒤는 불러오기 전·실패 때만 쓰는 대체 서체 */
+  --font-sans: "Pretendard Variable", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }

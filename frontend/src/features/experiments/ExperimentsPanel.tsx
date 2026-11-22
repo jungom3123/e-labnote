@@ -106,7 +106,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
               <SortTh k="date" sort={sort} onToggle={toggle}>실험일</SortTh>
               <SortTh k="owner" sort={sort} onToggle={toggle}>작성자</SortTh>
               <SortTh k="status" sort={sort} onToggle={toggle}>상태</SortTh>
-              <SortTh k="runs" sort={sort} onToggle={toggle} className="num">No. 수</SortTh>
+              <SortTh k="runs" sort={sort} onToggle={toggle} className="num">시험 수</SortTh>
             </tr>
           </thead>
           <tbody>
