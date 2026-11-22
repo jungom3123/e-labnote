@@ -37,7 +37,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
   const options = templates.filter((t) => t.active && t.latest_version_id);
 
   return (
-    <section aria-label="결과 데이터" className="panel" data-step="결과 데이터">
+    <section aria-label="결과 데이터" className="panel">
       <div className="panel-head">
         <h2>결과 데이터</h2>
         {writable && <Hint text="배합을 넣으면 행(No.)이 생겨요. 측정 템플릿을 고르거나 ‘열 추가’로 열을 만든 뒤 값을 넣으세요." />}

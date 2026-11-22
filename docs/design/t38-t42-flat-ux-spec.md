@@ -1,6 +1,6 @@
 # T38~T42 플랫 디자인·화면 공통 UX 구현 명세
 
-> 설계 제안(책임자 결정 2026-11-17 반영 — A-107~A-118, 구현 전) · 갱신: 2026-11-17 · 관련: [결정 기록 A-107~A-118·D-43~D-47](../decisions/decision-log.md), [DESIGN.md](../../DESIGN.md)(T38에서 다시 씀), [구현 계획 T38~T42](../plans/implementation-plan.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md), [T34 작업 공간 명세](t34-workspace-tabs-spec.md), [홈 런처 설계](home-launcher-spec.md), [T37 명세](t37-result-table-format-spec.md)
+> 설계 제안(책임자 결정 2026-11-17 반영 — A-107~A-118, 구현 전) · 갱신: 2026-11-21 · 관련: [결정 기록 A-107~A-118·D-43~D-47](../decisions/decision-log.md), [DESIGN.md](../../DESIGN.md)(T38에서 다시 씀), [구현 계획 T38~T42](../plans/implementation-plan.md), [추적표](../plans/traceability.md), [인수 시험](../testing/acceptance-and-operations.md), [T34 작업 공간 명세](t34-workspace-tabs-spec.md), [홈 런처 설계](home-launcher-spec.md), [T37 명세](t37-result-table-format-spec.md)
 
 프론트엔드 개발자가 T38 → T42를 **차례로** 구현하기 위한 작업 지시서다. 책임자가 정한 것은 2장의 A-107~A-118 문장뿐이고, 값·이름·구현 방법은 **설계 제안**(D-43~D-47)이다. 코드 식별자는 영문 그대로 쓴다. 코드 확인은 2026-11-17 `feat/t38-flat-design`(= `main` b928ced) 기준이다. 아직 아무것도 구현·실행하지 않았다.
 
@@ -346,6 +346,8 @@ CSS만 바꾼다(`AllScreensPopover.tsx` 변경 없음).
 
 ## 6. T41 진행 순서 사이드바 (A-108, D-46)
 
+> **A-153으로 대체(2026-11-20, T50 구현):** 진행 순서·구역 목차 사이드바(`StepSidebar`·`PageShell`·`steps.ts`·`data-step`·`data-section`)는 삭제됐고 그 자리에 열린 탭을 둔 탭 사이드바가 들어갔다. 이 장은 옛 설계 기록이다. 지금 구조는 [T50 명세](t50-tab-sidebar-spec.md).
+
 ### 6.1 구조
 
 ```
@@ -426,6 +428,8 @@ PageShell  (main.tsx가 홈과 각 탭 화면을 감싼다 — Workspace.tsx는 
 | 검토 전용 막힘 화면 등 글 한 줄 화면 | `main.tsx` | 없음(사이드바에는 `사용 방법`만) |
 
 ## 7. T42 사용 방법 코치마크 (A-114, D-47)
+
+> **A-153으로 일부 대체(2026-11-20, T50 구현):** `사용 방법` 버튼은 탭 사이드바 아래 묶음으로 옮겼고 돌 대상은 사이드바 + 초점 칸이다(진행 순서 사이드바에 달던 `data-coach`는 없어졌다). 아래 규약 가운데 사이드바에 관한 부분은 옛 설계 기록이다. [T50 명세](t50-tab-sidebar-spec.md) 5.6.
 
 ### 7.1 규약
 

@@ -130,9 +130,14 @@ test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아
 
   await expect(card).not.toContainText("이니셜 없음");
 
-  const bottoms = await add.locator("form").evaluate((f) => [...f.querySelectorAll("input, button[type=submit]")].map((e) => e.getBoundingClientRect().bottom));
+  // 같은 줄(세로로 겹치는 칸)끼리 아래 선이 맞는다. 폭이 모자라면 칸이 다음 줄로 넘어가는 것은 괜찮다(리눅스 글꼴은 입력칸이 더 넓다)
+  const misaligned = await add.locator("form").evaluate((f) => {
+    const boxes = [...f.children].map((c) => ({ box: c.getBoundingClientRect(), bottom: (c.matches("button") ? c : c.querySelector("input"))!.getBoundingClientRect().bottom }));
 
-  expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(1);
+    return boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap((b) => (a.box.top < b.box.bottom && b.box.top < a.box.bottom && Math.abs(a.bottom - b.bottom) > 1 ? [`${a.bottom} ≠ ${b.bottom}`] : [])));
+  });
+
+  expect(misaligned).toEqual([]);
 
   const centers = await card.locator("input[type=checkbox], input[type=radio]").evaluateAll((l) => l.map((e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2));
 

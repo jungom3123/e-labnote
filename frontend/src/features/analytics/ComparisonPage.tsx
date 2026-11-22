@@ -249,7 +249,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         {canWrite && own && <div className="group">{notice}<LoadingButton type="button" className="primary" disabled={!name.trim() || unnamed} onClick={() => save(false)}>저장</LoadingButton></div>}
       </PageHead>
 
-      <section aria-label="저장한 표" className="panel" data-step="저장한 표">
+      <section aria-label="저장한 표" className="panel">
         <h2>저장한 표</h2>
         <div className="field-row">
           <select aria-label="저장한 표" value={loaded?.id ?? ""} onChange={(e) => load(e.target.value)}>
@@ -265,7 +265,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       </section>
       {alert && <p role="alert">{alert}</p>}
 
-      <section aria-label="비교할 배합" className="panel" data-step="배합">
+      <section aria-label="비교할 배합" className="panel">
         <h2>배합 <Hint kind="help" text="배합번호를 넣으면 그 배합으로 한 실험 결과가 모여요." /></h2>
         <FormulationAdder taken={formulationIds} onPick={addFormulation} />
         <ul aria-label="넣은 배합" className="chip-list">
@@ -279,7 +279,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
         </ul>
       </section>
 
-      <section aria-label="비교할 항목" className="panel" data-step="항목">
+      <section aria-label="비교할 항목" className="panel">
         <h2>항목</h2>
         <ItemPicker canCreate={false} taken={itemIds} onCreated={() => undefined} onPick={(i) => addItems([{ id: i.id, label: head(i) }])} />
         {available.length > 0 && (
@@ -307,7 +307,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       </section>
 
       {live && (
-        <section aria-label="비교 표 영역" className="panel" data-step="비교 표">
+        <section aria-label="비교 표 영역" className="panel">
           <h2>비교 표</h2>
           <div className="scroll-x">
             <table aria-label="비교 표">
@@ -401,7 +401,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       )}
 
       {pivot && pivot.excluded.length > 0 && (
-        <section aria-label="뺀 행" className="panel" data-step="뺀 행">
+        <section aria-label="뺀 행" className="panel">
           <h2>뺀 행</h2>
           <ul className="chip-list">
             {pivot.excluded.map((x) => (

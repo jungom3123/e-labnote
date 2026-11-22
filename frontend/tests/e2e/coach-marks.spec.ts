@@ -5,6 +5,17 @@ import { apiCall, createProject, loginAs, newReport } from "./helpers";
 const hashOf = (page: Page) => page.evaluate(() => location.hash);
 const coach = (page: Page) => page.getByRole("dialog", { name: "사용 방법" });
 const progress = (c: Locator) => c.locator(".coach-count");
+const side = (page: Page) => page.getByRole("complementary", { name: "사이드바" });
+const help = (page: Page) => side(page).getByRole("button", { name: "사용 방법" });
+const menu = (page: Page) => page.locator(".app-header").getByRole("button", { name: "메뉴" });
+
+/** 사용 방법을 시작한다. 좁은 화면(767px 이하)에서는 서랍을 거친다. */
+async function startTour(page: Page) {
+  if (page.viewportSize()!.width <= 767) {
+    await menu(page).click();
+    await page.getByRole("dialog", { name: "메뉴" }).getByRole("button", { name: "사용 방법" }).click();
+  } else await help(page).click();
+}
 
 async function go(page: Page, hash: string) {
   await page.evaluate((h) => { location.hash = h; }, hash);
@@ -60,7 +71,7 @@ test("사용 방법: 대상 모양 강조·이전/다음·키보드·포커스 �
   await loginAs(page, E2E_USER);
   await newReport(page);
 
-  const start = page.getByRole("button", { name: "사용 방법" });
+  const start = help(page);
   const c = coach(page);
   const first = page.locator("[data-coach]").first();
   const last = page.locator("[data-coach]:visible").last();
@@ -145,11 +156,11 @@ test("사용 방법: 대상 모양 강조·이전/다음·키보드·포커스 �
 
   // 어두운 부분을 눌러도 닫히지 않고 뒤 화면 버튼은 눌리지 않는다
   await start.click();
-  const out = (await page.getByRole("button", { name: "로그아웃" }).boundingBox())!;
+  const out = (await side(page).getByRole("button", { name: "로그아웃" }).boundingBox())!;
 
   await page.mouse.click(out.x + out.width / 2, out.y + out.height / 2);
   await expect(c).toBeVisible();
-  await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
+  await expect(side(page).getByRole("button", { name: "로그아웃" })).toBeVisible();
   await page.keyboard.press("Escape");
 });
 
@@ -161,7 +172,7 @@ test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => 
   const save = page.locator('[data-coach="지금까지 쓴 내용을 저장해요."]');
   const c = coach(page);
 
-  await page.getByRole("button", { name: "사용 방법" }).click();
+  await help(page).click();
   await stepTo(page, "지금까지 쓴 내용을 저장해요.");
   const radius = await save.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
   const hb = await hole(c);
@@ -172,7 +183,7 @@ test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => 
   await page.keyboard.press("Escape");
 
   await go(page, "#/daily");
-  await page.getByRole("button", { name: "사용 방법" }).click();
+  await help(page).click();
   await stepTo(page, "새 보고서를 시작해요.");
   const fab = (await page.locator("button.fab[data-coach]").boundingBox())!;
   const hf = await hole(c);
@@ -188,10 +199,11 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
     await loginAs(page, E2E_USER);
     await page.goto("/#/daily");
     await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "사용 방법" }).click();
+    await startTour(page);
 
     const c = coach(page);
     const controls = c.locator(".coach-controls");
+
     const inside = (b: { x: number; y: number; width: number; height: number }) => {
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.y).toBeGreaterThanOrEqual(0);
@@ -235,16 +247,17 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   const hashes = ["#/", "#/daily", "#/search", "#/reviews", "#/notifications", "#/projects", "#/formulations", "#/analytics", "#/catalog", "#/templates", "#/permissions", "#/audit", "#/operations", "#/overview",
     `#/reports/${noteId}`, `#/experiments/${exp.id}`, `#/notes/${noteId}`];
 
-  // 홈: 머리줄의 사용 방법, 닫으면 그 버튼으로 포커스가 돌아온다
+  // 홈: 사이드바의 사용 방법, 닫으면 그 버튼으로 포커스가 돌아온다
   await go(page, "#/");
-  await page.locator(".app-header").getByRole("button", { name: "사용 방법" }).click();
+  await help(page).click();
   await expect(coach(page)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".app-header").getByRole("button", { name: "사용 방법" })).toBeFocused();
+  await expect(help(page)).toBeFocused();
 
   for (const hash of hashes) {
     await go(page, hash);
-    await page.getByRole("button", { name: "사용 방법" }).click();
+    await expect(page.locator("#pane-0 [data-coach]:visible, main.page.home [data-coach]:visible").first(), hash).toBeVisible(); // 다 읽기 전 화면에는 대상이 없다
+    await help(page).click();
     await expect(coach(page), hash).toBeVisible();
     expect(await walk(page), hash).toBeGreaterThanOrEqual(1);
   }
@@ -255,19 +268,26 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   const right = page.getByRole("tabpanel").nth(1);
-  const visible = await right.locator("[data-coach]").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).length);
+  await right.locator("button:visible, a:visible").first().focus(); // 오른쪽 칸이 초점 칸이 된다
+  await expect(page.locator("#pane-1")).toHaveAttribute("data-focus", "");
 
-  await right.getByRole("button", { name: "사용 방법" }).click();
+  const visible = await page.locator("#pane-1 [data-coach]").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).length);
+
+  expect(await side(page).locator("[data-coach]").count()).toBe(0); // 사이드바는 설명하지 않는다
+  await help(page).click();
   await expect(progress(coach(page))).toHaveText(new RegExp(`^1 / ${visible}$`));
-  expect(await walk(page)).toBe(visible);
-  await expect(right.getByRole("button", { name: "사용 방법" })).toBeFocused();
+  expect(await walk(page)).toBe(visible); // 초점 칸(오른쪽)의 것만
+  await expect(help(page)).toBeFocused();
 
   // 칸 배율(zoom)이 있어도 구멍이 대상에 맞는다
   for (let k = 0; k < 2; k++) await page.getByRole("group", { name: "오른쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
 
-  await right.getByRole("button", { name: "사용 방법" }).click();
-  await page.keyboard.press("ArrowRight");
-  const zoomed = right.locator("[data-coach]:visible").nth(1);
+  const zoomed = (await right.locator("[data-coach]:visible").first().elementHandle())!; // 안내가 열린 뒤에는 칸이 가려질 수 있어 먼저 잡는다
+
+  await help(page).click();
+
+  await stepTo(page, (await zoomed.getAttribute("data-coach"))!);
+
   const zb = (await zoomed.boundingBox())!;
   const zh = await hole(coach(page));
 
@@ -275,23 +295,21 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "좌우 분할" }).click();
 
-  // 휴대폰(띠): 버튼이 있고 조작이 화면 안
+  // 휴대폰: 서랍의 사용 방법, 조작이 화면 안, 닫으면 메뉴 버튼으로 포커스
   await page.setViewportSize({ width: 375, height: 700 });
   await go(page, "#/projects");
-  const phone = page.getByRole("button", { name: "사용 방법" });
-
-  await expect(phone).toBeInViewport();
-  await phone.click();
-  const nb = (await coach(page).getByRole("button", { name: "다음" }).boundingBox())!;
+  await startTour(page);
+  const nb = (await coach(page).getByRole("button", { name: /다음|마침/ }).boundingBox())!;
 
   expect(nb.x).toBeGreaterThanOrEqual(0);
   expect(nb.x + nb.width).toBeLessThanOrEqual(375);
   expect(nb.y + nb.height).toBeLessThanOrEqual(700);
   await walk(page);
+  await expect(menu(page)).toBeFocused();
 
   // 동작 줄이기에서도 같다
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await phone.click();
+  await startTour(page);
   await expect(coach(page)).toBeVisible();
   await walk(page);
 });
@@ -302,7 +320,7 @@ test("사용 방법: 사라진 대상은 건너뛰고 화면이 바뀌면 닫힌
   await newReport(page);
   const c = coach(page);
 
-  await page.getByRole("button", { name: "사용 방법" }).click();
+  await help(page).click();
   const n = +(await progress(c).innerText()).split(" / ")[1];
 
   expect(n).toBeGreaterThanOrEqual(3);
@@ -312,25 +330,25 @@ test("사용 방법: 사라진 대상은 건너뛰고 화면이 바뀌면 닫힌
 
   await go(page, "#/projects");
   await expect(c).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "사용 방법" })).toBeFocused();
+  await expect(help(page)).toBeFocused();
 });
 
-test("사용 방법: 375px 띠에서 현재 단계가 사용 방법 버튼에 가려지지 않는다", async ({ page }) => {
+test("사용 방법: 375px 서랍에서 시작해도 마지막 단계까지 화면 안에서 간다", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await loginAs(page, E2E_USER);
-  const card = await newReport(page);
-  const bar = page.getByRole("navigation", { name: "진행 순서" });
+  await newReport(page);
+  await startTour(page);
 
-  await card.locator(".ProseMirror").focus(); // 맨 끝 단계(본문)
-  const cur = bar.locator('[aria-current="step"]');
-  const help = bar.getByRole("button", { name: "사용 방법" });
+  const c = coach(page);
 
-  await expect(cur).toContainText("본문");
-  await expect.poll(async () => {
-    const [a, b, n] = [(await cur.boundingBox())!, (await help.boundingBox())!, (await bar.boundingBox())!];
+  await expect(c).toBeVisible();
 
-    return a.x + a.width <= b.x + 1 && a.x >= n.x - 1;
-  }).toBe(true);
+  const tip = (await c.locator(".coach-tip").boundingBox())!;
+
+  expect(tip.x).toBeGreaterThanOrEqual(0);
+  expect(tip.x + tip.width).toBeLessThanOrEqual(375);
+  await walk(page);
+  await expect(menu(page)).toBeFocused();
 });
 
 test("사용 방법: 화면 크기만 한 큰 대상에서도 설명 글이 화면 안에 있고 어둡게 칠해진다", async ({ page }) => {
@@ -339,7 +357,7 @@ test("사용 방법: 화면 크기만 한 큰 대상에서도 설명 글이 화�
   await page.goto("/#/daily");
   await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
   await page.locator("main.page").evaluate((el) => el.setAttribute("data-coach", "큰 대상이에요."));
-  await page.getByRole("button", { name: "사용 방법" }).click();
+  await help(page).click();
 
   const c = coach(page);
 

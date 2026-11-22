@@ -56,7 +56,7 @@ export function OverviewPage() {
   const t = toTrees(data);
 
   const part = (key: string, title: string, nodes: TreeNode[], empty: string) => (
-    <section className="panel" aria-label={title} data-section={title}>
+    <section className="panel" aria-label={title}>
       <h2 id={`overview-${key}`}>{title}</h2>
       {nodes.length ? <Tree labelledBy={`overview-${key}`} nodes={nodes} /> : <p role="status">{empty}</p>}
     </section>

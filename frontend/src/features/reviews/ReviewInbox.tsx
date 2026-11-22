@@ -61,7 +61,7 @@ export function ReviewInbox() {
     <main className="page">
       <PageHead title="검토하기" coach="검토를 요청받은 보고서예요." />
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
-      <section className="panel" data-step="검토 요청">
+      <section className="panel">
         {items.length === 0 && <p>지정된 검토 요청이 없어요.</p>}
         <ul className="pick-list">
           {items.map((i) => (
@@ -72,7 +72,7 @@ export function ReviewInbox() {
         </ul>
       </section>
       {detail && snap && (
-        <section aria-label="검토 대상" className="panel" data-step="검토 대상">
+        <section aria-label="검토 대상" className="panel">
           <h2>{snap.display_number} v{detail.revision.revision_no} · {snap.title}</h2>
           <p>업무일 {snap.work_date} · 작성 {snap.author.display_name} · 제출 {snap.submitted_by.display_name}{snap.handed_over ? " (인계 후 제출)" : ""}</p>
           {snap.amendment_reason && <p>정정 사유: {snap.amendment_reason}</p>}
@@ -83,7 +83,7 @@ export function ReviewInbox() {
             <ul aria-label="첨부">{snap.attachments.map((a) => <li key={a.sha256}>{a.filename} · {a.caption} · sha256 {a.sha256.slice(0, 12)}…</li>)}</ul>
           )}
           <small className="caption">스냅샷 지문 {detail.revision.snapshot_hash.slice(0, 16)}…</small>
-          <div className="actions" data-step="결정">
+          <div className="actions">
             <LoadingButton className="danger" onClick={() => setReturning(true)} disabled={busy}>반려</LoadingButton>
             <LoadingButton className="primary" data-coach="이 개정본을 승인해요." onClick={() => submit("APPROVE")} disabled={busy}>승인</LoadingButton>
           </div>

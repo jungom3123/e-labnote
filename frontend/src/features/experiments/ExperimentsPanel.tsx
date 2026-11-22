@@ -87,7 +87,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
         <h2>실험</h2>
         {canWrite && <button type="button" onClick={() => setCreating(true)}>새 실험</button>}
       </div>
-      <div data-step="실험 찾기" className="field-row">
+      <div className="field-row">
         <label>프로젝트
           <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
             <option value="">전체</option>

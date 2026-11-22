@@ -47,6 +47,7 @@ export function NotificationsPage() {
 
   const unread = items.filter((n) => !n.read).length;
   const done = items.filter((n) => n.read);
+
   const sections: { name: string; list: Item[]; markable: boolean }[] = [
     { name: "시스템", list: items.filter((n) => !n.read && n.target_type !== "note_revision"), markable: true },
     { name: "보고서", list: items.filter((n) => !n.read && n.target_type === "note_revision"), markable: true },
@@ -60,8 +61,10 @@ export function NotificationsPage() {
         {unread > 0 && <div className="group"><button data-coach="안 읽은 알림을 한 번에 읽음으로 바꿔요." onClick={() => markRead()}>모두 읽음</button></div>}
         {prefs && <IconButton label="설정" icon={<LauncherIcon id="settings" />} popup="dialog" onClick={() => setSettings(true)} />}
       </PageHead>
-      <div className="sections" data-section="알림 목록">
-        {sections.filter((x) => x.list.length > 0).map(({ name, list, markable }) => {
+      <div className="sections">
+        {sections.flatMap(({ name, list, markable }) => {
+          if (list.length === 0) return [];
+
           const unreadIds = list.filter((n) => !n.read).map((n) => n.id);
 
           return (

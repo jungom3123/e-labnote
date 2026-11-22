@@ -47,7 +47,7 @@ export function AttachmentsArea({ exp, writable, onChange }: { exp: Experiment; 
   }
 
   return (
-    <section aria-label="첨부" className="panel" data-step="첨부">
+    <section aria-label="첨부" className="panel">
       <h2>첨부{writable && <> <Hint kind="info" id="hint-attach-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></>}</h2>
       {writable && (
         <div className="field">

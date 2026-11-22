@@ -59,7 +59,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   return (
     <main className="page">
       <PageHead title="프로젝트" coach="프로젝트와 담당자를 관리해요." />
-      <section className="panel" data-step="프로젝트">
+      <section className="panel">
         <nav aria-label="프로젝트 폴더" className="stack">
           {groups.map((g) => {
             const items = projects.filter((p) => p.folder_id === g.id);
@@ -85,7 +85,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
           <LoadingButton type="submit" busy={busy}>폴더 추가</LoadingButton>
         </form>
       </section>
-      <section className="panel" data-step="새 프로젝트">
+      <section className="panel">
         <h2>새 프로젝트</h2>
         <form onSubmit={addProject} className="stack">
           <label>이름 <input aria-label="프로젝트 이름" data-required name="name" required maxLength={200} /></label>
@@ -118,7 +118,7 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
   const [changing, setChanging] = useState<{ to: ProjectStatus; label: string } | null>(null);
 
   return (
-    <section aria-label="프로젝트 상세" className="panel" data-step="프로젝트 상세">
+    <section aria-label="프로젝트 상세" className="panel">
       <h2>{project.name}</h2>
       <p>{project.code}{project.status !== "ACTIVE" && ` · ${STATUS_LABEL[project.status]}`}</p>
       <div className="field-row">

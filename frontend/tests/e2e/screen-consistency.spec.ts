@@ -131,7 +131,7 @@ type Metrics = {
   h1Count: number; h1InHead: boolean; h1: string[]; head: { x: number; y: number; w: number; h: number; bt: string; bb: string } | null;
   cardBorders: string[]; firstPanel: { top: number; bt: string } | null; headBottom: number;
   details: number; badStyle: string[]; iconProblems: string[]; primaries: number;
-  sectionGaps: string[]; groupGaps: string[]; formGroupGaps: string[]; leftBorders: string[]; marks: string[]; rowBottoms: string[]; checks: string[]; fieldCaptions: string[];
+  sectionGaps: string[]; groupGaps: string[]; formGroupGaps: string[]; leftBorders: string[]; rowBottoms: string[]; checks: string[]; fieldCaptions: string[];
 };
 
 async function measure(page: Page): Promise<Metrics> {
@@ -209,14 +209,6 @@ async function measure(page: Page): Promise<Metrics> {
     const formGroupGaps = [...main.querySelectorAll(".panel.form-groups")].flatMap((e) => (getComputedStyle(e).rowGap === "32px" ? [] : [`${desc(e)} row-gap=${getComputedStyle(e).rowGap}`]));
     const leftBorders = [...main.querySelectorAll(".panel")].flatMap((e) => (getComputedStyle(e).borderLeftWidth === "0px" ? [] : [`${desc(e)} bl=${getComputedStyle(e).borderLeftWidth}`]));
 
-    const marks = [...document.querySelectorAll(".step-sidebar .step-mark")].flatMap((e, i) => {
-      const r = e.getBoundingClientRect();
-      const ok = (e.textContent === String(i + 1) && !e.querySelector("svg")) || (e.textContent === "" && !!e.querySelector("svg"));
-
-      return Math.abs(r.width - 24) > 0.5 || Math.abs(r.height - 24) > 0.5 || getComputedStyle(e).borderRadius !== "50%" || !ok
-        ? [`#${i + 1} ${r.width}x${r.height} radius=${getComputedStyle(e).borderRadius} text="${e.textContent}"`] : [];
-    });
-
     const bottom = (e: Element) => e.getBoundingClientRect().bottom;
 
     // T48-g(A-176, D-79): 입력칸 안·바로 아래의 설명글은 안내 자리·오류·상태·경고 띠만 허용한다
@@ -255,7 +247,7 @@ async function measure(page: Page): Promise<Metrics> {
     });
 
     return {
-      sectionGaps, groupGaps, formGroupGaps, leftBorders, marks, rowBottoms, checks, fieldCaptions,
+      sectionGaps, groupGaps, formGroupGaps, leftBorders, rowBottoms, checks, fieldCaptions,
       h1Count: h1s.length, h1InHead: !!head, h1: cs(h1 ?? null, "font-size", "line-height", "font-weight"),
       head: hr ? { x: hr.x, y: hr.y, w: hr.width, h: hr.height, bt: cs(head, "border-top-width")[0], bb: cs(head, "border-bottom-width")[0] } : null,
       cardBorders: [...main.querySelectorAll(".note-card")].flatMap((c) => cs(c, "border-top-width", "border-bottom-width")),
@@ -322,13 +314,23 @@ for (const s of SCREENS) {
     expect.soft(m.groupGaps, "구역 안 묶음 사이 32px").toEqual([]);
     expect.soft(m.formGroupGaps, "입력 묶음 row-gap 32px").toEqual([]);
     expect.soft(m.leftBorders, "구역 왼쪽 선 없음").toEqual([]);
-    expect.soft(m.marks, "사이드바 표시 24px 원 + 숫자").toEqual([]);
     expect.soft(m.rowBottoms, "한 줄 입력칸 아래 선").toEqual([]);
     expect.soft(m.checks, "체크박스·라디오 18px·글자 위치").toEqual([]);
     expect.soft(m.fieldCaptions, "입력칸 아래 설명글").toEqual([]);
 
+    // 머리줄은 한 줄(안내 줄은 제외): 연결 신호까지 같은 줄에 있다
+    const oneRow = (p: Page) => p.evaluate(() => {
+      const head = document.querySelector(".app-header")!;
+      const notice = head.querySelector(":scope > .notice")?.getBoundingClientRect().height ?? 0;
+
+      return head.getBoundingClientRect().height - notice;
+    });
+
+    expect(await oneRow(page), "머리줄 한 줄(1280px)").toBeLessThanOrEqual(70);
+
     // 375px: 누르는 영역 44px, 가로 넘침 없음
     await page.setViewportSize({ width: 375, height: 800 });
+    await expect(page.locator(".app-header").getByRole("button", { name: "메뉴" })).toBeVisible(); // 좁은 화면으로 바뀐 뒤에 잰다
     await expect(page.locator("main.page h1").first()).toBeVisible();
 
     const small = await page.evaluate(() => {
@@ -341,22 +343,15 @@ for (const s of SCREENS) {
           ? [`${e.tagName.toLowerCase()} ${e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 20)} h=${r.height}`] : [];
       });
 
-      // 머리줄은 제목 길이와 상관없이 두 줄: 이름·로그아웃·연결 신호는 늘 알림 아이콘 아래 줄
-      const head = document.querySelector(".app-header")!;
-      const bell = head.querySelector<HTMLElement>('[aria-controls="notification-popover"]')!.getBoundingClientRect();
-
-      const second = [head.querySelector(".user"), [...head.querySelectorAll("button")].find((b) => b.textContent === "로그아웃"), head.querySelector(".signal")]
-        .flatMap((e) => (e && e.getBoundingClientRect().top < bell.bottom ? [e.textContent?.trim() ?? ""] : []));
-
       // 자료 표 칸은 한 줄(글자가 한 자씩 꺾이지 않게 표가 가로로 넘긴다)
       const wrapping = [...main.querySelectorAll("th, td")].filter((c) => !c.closest(".rich-body, .note-body") && getComputedStyle(c).whiteSpace !== "nowrap").length;
 
-      return { short, second, wrapping, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      return { short, wrapping, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
 
     expect(small.short, "44px 미만 누르는 영역").toEqual([]);
     expect(small.over, "가로 넘침").toBeLessThanOrEqual(1);
-    expect(small.second, "머리줄 둘째 줄(이름·로그아웃·연결 신호)").toEqual([]);
     expect(small.wrapping, "줄바꿈되는 표 칸").toBe(0);
+    expect(await oneRow(page), "머리줄 한 줄(375px)").toBeLessThanOrEqual(70);
   });
 }

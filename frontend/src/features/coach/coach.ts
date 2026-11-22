@@ -20,6 +20,7 @@ export const radiusPx = (css: string, screenWidth: number, scale: number) => {
 };
 
 export type Corner = "br" | "bl" | "tr" | "tl";
+
 type Rect = { x: number; y: number; width: number; height: number };
 
 const EDGE = 24;

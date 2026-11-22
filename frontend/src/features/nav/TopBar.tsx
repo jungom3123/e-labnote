@@ -9,8 +9,9 @@ import { NotificationBell } from "./NotificationBell";
 import { useHeaderHeight } from "./useHeaderHeight";
 
 type Props = {
-  hash: string; items: LauncherItem[] | null; badge: Unread | null; userName: string; onLogout: () => void;
-  block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void; children?: ReactNode; // 둘째 줄(탭 줄, A-96)
+  hash: string; items: LauncherItem[] | null; badge: Unread | null;
+  block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void;
+  menu?: ReactNode; tools?: ReactNode; children?: ReactNode; // menu: 휴대폰 ☰(맨 앞), tools: 보기 도구, children: 안내 줄
 };
 
 /** 화면 이름: 레지스트리 라벨, 그 밖의 주소는 열람·작성·실험. */
@@ -21,19 +22,19 @@ export function screenTitle(hash: string) {
 /** 탭 이름(T48-b). 보고서 열람 탭은 `보고서`다. */
 export const tabTitle = (hash: string) => (hash.startsWith("#/notes/") ? "보고서" : screenTitle(hash));
 
-/** 2단계 화면 상단 줄. 화면 이름은 탭과 h1이 보이므로 두지 않는다(A-164). 이동은 아이콘만, 로그아웃은 일부러 글자 버튼. */
-export function TopBar({ hash, items, badge, userName, onLogout, block, onBlocked, children }: Props) {
+/** 2단계 화면 상단 줄. 화면 이름은 탭과 h1이 보이므로 두지 않는다(A-164). 이동은 아이콘만(계정·로그아웃은 사이드바). */
+export function TopBar({ hash, items, badge, block, onBlocked, menu, tools, children }: Props) {
   const head = useRef<HTMLElement>(null);
 
   useHeaderHeight(head);
 
   return (
     <header className="app-header" ref={head}>
+      {menu}
       <IconButton label="홈" icon={<LauncherIcon id="home" />} href="#/" />
       <AllScreensPopover hash={hash} items={items} badge={badge} block={block} onBlocked={onBlocked} />
+      {tools}
       <NotificationBell hash={hash} badge={badge} />
-      <span className="user">{userName}님</span>
-      <button onClick={onLogout}>로그아웃</button>
       <ConnectionSignal />
       {children}
     </header>

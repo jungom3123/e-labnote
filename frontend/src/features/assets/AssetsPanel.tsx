@@ -62,7 +62,7 @@ export function AssetsPanel() {
   }
 
   return (
-    <section aria-label="원본 파일" className="panel" data-step="원본 파일">
+    <section aria-label="원본 파일" className="panel">
       <h2>원본 파일 <Hint kind="info" id="hint-asset-file" text="PDF·DOCX·XLSX·CSV·TXT·PNG·JPEG, 50 MiB 이하" /></h2>
       <div className="field">
         <label htmlFor="asset-file" className="sr-only">파일 올리기</label>

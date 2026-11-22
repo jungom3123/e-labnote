@@ -301,7 +301,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
   const draft = exp.status === "DRAFT";
 
   const text = (f: Field, label: string) => (
-    <label data-step={label}>{label}
+    <label>{label}
       <textarea rows={4} readOnly={!writable} value={fields[f]} maxLength={20000}
         onChange={(e) => setFields({ ...fields, [f]: e.target.value })} onBlur={() => saveField(f)} className="wide" />
     </label>
@@ -326,7 +326,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       {note && <p role="status" aria-label="불러오기 결과">{note}</p>}
 
       <section className="panel form-groups">
-        <label data-step="제목" data-coach="실험 제목을 써요.">제목
+        <label data-coach="실험 제목을 써요.">제목
           <input className="wide" readOnly={!writable} value={fields.title} maxLength={300} onChange={(e) => setFields({ ...fields, title: e.target.value })} onBlur={() => saveField("title")} />
         </label>
         {text("purpose", "목적")}
@@ -334,7 +334,7 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
         {text("conclusion", "고찰 및 결론")}
       </section>
 
-      <section aria-label="배합" className="panel" ref={formRef} data-step="배합">
+      <section aria-label="배합" className="panel" ref={formRef}>
         <div className="panel-head">
           <h2>배합</h2>
           {writable && <Hint text={"‘배합 선택’에서 배합표를 고르고 넣을 배합을 체크하세요. 배합을 넣으면 행(No.)이 생겨요. 체크를 풀면 그 배합이 빠져요.\n배합표 화면과 좌우로 나눠 놓고 번호 칸을 끌어다 놓아도 돼요."} />}

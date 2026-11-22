@@ -107,7 +107,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   return (
     <main className="page">
       <PageHead title="배합표" coach="프로젝트별 배합표를 정리해요." />
-      <section className="panel" data-step="프로젝트·배합표 고르기">
+      <section className="panel">
         <div className="field-row">
           <label>
             프로젝트
@@ -297,7 +297,11 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
   const live = useRef(true); // 버리고 다른 표로 가면 남은 새 행을 보내지 않는다
 
   useEffect(() => { onDirty(dirty); }, [dirty]);
-  useEffect(() => { live.current = true; return () => { live.current = false; onDirty(0); }; }, []); // StrictMode의 두 번째 마운트에서 다시 켠다
+  useEffect(() => { // StrictMode의 두 번째 마운트에서 다시 켠다
+    live.current = true;
+
+    return () => { live.current = false; onDirty(0); };
+  }, []);
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const code = (serial: string) => `${table.number_prefix}${String(Number(serial)).padStart(table.serial_width, "0")}`;
@@ -372,7 +376,7 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
   };
 
   return (
-    <section aria-label="배합 구성" className="panel" data-step="배합 구성">
+    <section aria-label="배합 구성" className="panel">
       <div className="panel-head">
         <h2>배합 구성</h2>
       </div>
@@ -545,7 +549,7 @@ function PastePanel({ table, onDirty, onDone }: { table: Table; onDirty: (d: boo
   }
 
   return (
-    <section className="panel" data-step="기존 시트 붙여넣기">
+    <section className="panel">
       <h2>기존 시트 붙여넣기 <Hint kind="help" text={PASTE_HINT} /></h2>
       <textarea aria-label="붙여넣을 표" className="wide" value={text} rows={6} onChange={(e) => { setText(e.target.value); setPreview(null); }} />
       <div className="field-row">

@@ -42,7 +42,7 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   const now = new Date();
 
   return (
-    <section aria-label="의견" className="panel" data-section="의견">
+    <section aria-label="의견" className="panel">
       <h2>의견 <Hint kind="info" text="확정 본문과 별도로 남아요." /></h2>
       <ol className="comments" aria-label="의견 목록" ref={list}>
         {(items ?? []).map((c) => (

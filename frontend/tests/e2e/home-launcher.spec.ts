@@ -3,6 +3,9 @@ import { LAUNCHER } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
+/** 사이드바 아래의 설정 버튼(옛 홈 머리줄 `화면 설정`, T50). */
+const settingsBtn = (page: Page) => page.getByRole("complementary", { name: "사이드바" }).getByRole("button", { name: "설정", exact: true });
+
 // AT-082: 로그인하면 1단계 홈, 타일로 2단계 화면, 홈 버튼으로 돌아온다.
 test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
@@ -10,7 +13,7 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await expect(page).toHaveURL(/\/(#\/)?$/);
   await expect(page.getByText(`${E2E_USER.display}님`)).toBeVisible();
   await expect(page.getByText(/\d{4}년 \d{1,2}월 \d{1,2}일 .요일/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "화면 설정" })).toBeVisible();
+  await expect(settingsBtn(page)).toBeVisible();
 
   const grid = page.getByRole("navigation", { name: "모든 화면" });
   await expect(grid.getByRole("link")).toHaveCount(13); // E2E_USER는 관리자
@@ -36,7 +39,6 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await write.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
   await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면이에요.")).toBeVisible();
   await expect(phone).toHaveURL(/\/(#\/)?$/);
-  await expect(phone.getByRole("button", { name: "화면 설정" })).toHaveCount(0);
 
   await phone.goto("/#/daily");
   await expect(phone.getByText("이 화면은 검토 전용 모드에서 열 수 없어요.")).toBeVisible();
@@ -276,7 +278,8 @@ test("상단 줄 아이콘 버튼은 이름·44px·툴팁을 갖는다", async (
   }
 
   await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await page.keyboard.press("Tab"); // 첫 Tab은 홈 버튼
+  await settingsBtn(page).focus();
+  await page.keyboard.press("Tab"); // 사이드바 다음 Tab은 머리줄 첫 버튼인 홈
   await expect(home).toBeFocused();
   await expect(page.getByRole("tooltip", { name: "홈" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -329,7 +332,7 @@ const restoreDefaults = (page: Page) => apiCall(page, "PUT", "/me/home-layout", 
 
 /** 화면 설정 → [홈 아이콘 순서 변경]으로 홈 그리드를 편집 모드로 바꾼다. */
 async function enterEdit(page: Page) {
-  await page.getByRole("button", { name: "화면 설정" }).click();
+  await settingsBtn(page).click();
   const dialog = page.getByRole("dialog", { name: "화면 설정" });
 
   await dialog.getByRole("button", { name: "홈 아이콘 순서 변경" }).click();
@@ -471,7 +474,7 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     expect((await put).postDataJSON().hidden).toEqual([]);
     await expect(page.getByRole("status").filter({ hasText: "홈 아이콘 순서를 저장했어요." })).toBeVisible();
     await expect(edit).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "화면 설정" })).toBeFocused();
+    await expect(settingsBtn(page)).toBeFocused();
 
     await page.reload();
     const grid = page.getByRole("navigation", { name: "모든 화면" });
@@ -537,7 +540,7 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     // [취소]는 버리고 나가며 포커스는 [화면 설정]으로
     await edit.getByRole("button", { name: "취소" }).click();
     await expect(edit).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "화면 설정" })).toBeFocused();
+    await expect(settingsBtn(page)).toBeFocused();
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
     await expect(grid.getByRole("link")).toHaveText(LINK_LABELS);
@@ -664,7 +667,7 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     expect((await restoreDefaults(page)).status).toBe(200);
     await page.goto("/#/");
 
-    const open = page.getByRole("button", { name: "화면 설정" });
+    const open = settingsBtn(page);
     const dialog = page.getByRole("dialog", { name: "화면 설정" });
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
@@ -679,6 +682,7 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     await expect(badge).toBeChecked();
     await expect(grid.getByLabel("안 읽은 알림 3건")).toBeVisible(); // 끄기 전에는 배지가 있다
     await badge.uncheck();
+
     // A-152: 설정 저장은 닫기와 같은 맨 아래 줄 오른쪽 끝, 주요 버튼
     const [close, save, hide] = [
       await dialog.getByRole("button", { name: "닫기" }).boundingBox(),
@@ -690,10 +694,9 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     expect(save!.x).toBeGreaterThan(close!.x + close!.width);
     expect(Math.abs(save!.x + save!.width - (hide!.x + hide!.width))).toBeLessThanOrEqual(1);
     await expect(dialog.getByRole("button", { name: "설정 저장" })).toHaveClass(/primary/);
-    await dialog.getByRole("button", { name: "설정 저장" }).click();
-    await expect(dialog.getByRole("status").filter({ hasText: "알림 설정을 저장했어요." })).toBeVisible();
-    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "설정 저장" }).click(); // 저장하면 창이 닫히고 스낵바로 알린다
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("알림 설정을 저장했어요.")).toBeVisible();
     await expect(open).toBeFocused();
 
     await page.goto("/#/notifications");
@@ -763,7 +766,7 @@ test("layout load failure", async ({ page }) => {
 
   await expect(page.getByText("화면 설정을 불러오지 못해 기본 배치로 보여 줘요.")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link")).toHaveCount(13);
-  await page.getByRole("button", { name: "화면 설정" }).click();
+  await settingsBtn(page).click();
   await expect(page.getByRole("dialog", { name: "화면 설정" }).getByRole("button", { name: "홈 아이콘 순서 변경" })).toBeDisabled();
 });
 
@@ -779,7 +782,7 @@ test("배치를 읽는 동안에는 화면 설정을 열 수 없다", async ({ p
   });
   await loginAs(page, E2E_USER);
 
-  const open = page.getByRole("button", { name: "화면 설정" });
+  const open = settingsBtn(page);
 
   await expect(open).toBeDisabled();
   release();

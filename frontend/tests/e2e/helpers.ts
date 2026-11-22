@@ -6,7 +6,7 @@ export async function loginAs(page: Page, user: { login: string; password: strin
   await page.getByLabel("로그인 아이디").fill(user.login);
   await page.getByLabel("암호").fill(user.password);
   await page.getByRole("button", { name: "로그인" }).click();
-  await page.getByRole("button", { name: "로그아웃" }).waitFor();
+  await page.locator(".app-header").waitFor();
 }
 
 /** 화면 밖 준비 작업: 같은 세션·CSRF로 API를 호출한다. */
@@ -23,7 +23,11 @@ export async function apiCall(page: Page, method: string, path: string, body?: J
 
       if (ifMatch) headers.set("If-Match", ifMatch);
 
-      const res = await fetch(`/api/v1${path}`, { method, headers, body: payload });
+      const init: RequestInit = { method, headers };
+
+      if (method !== "GET") init.body = payload; // GET에는 본문을 실을 수 없다
+
+      const res = await fetch(`/api/v1${path}`, init);
 
       return { status: res.status, json: await res.json().catch(() => null) };
     },

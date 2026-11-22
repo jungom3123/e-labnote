@@ -96,7 +96,7 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
 test("프로젝트 코드 안내는 자리를 비워 두어 아래 칸이 움직이지 않는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "프로젝트");
-  const form = page.locator('[data-step="새 프로젝트"]');
+  const form = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "새 프로젝트", exact: true }) });
   const code = form.getByLabel("프로젝트 코드");
   const place = form.getByLabel("생성 위치");
   // 위 목록이 늦게 그려져도 흔들리지 않게 코드 칸과 아래 칸의 거리를 잰다

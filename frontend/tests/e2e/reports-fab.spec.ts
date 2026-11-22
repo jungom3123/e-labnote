@@ -37,10 +37,10 @@ test("내 보고서의 새 보고서 버튼은 목록이 짧아도 화면 오른
   await page.getByPlaceholder("제목·번호·본문").fill("");
 
   // 키보드: 제목 다음 첫 Tab 대상이 이 버튼이다(목록 줄을 지나지 않는다)
-  await page.getByRole("heading", { name: "내 보고서", level: 1 }).evaluate((h) => {
-    (h as HTMLElement).tabIndex = -1;
-    (h as HTMLElement).focus();
-    (h as HTMLElement).removeAttribute("tabindex");
+  await page.getByRole("heading", { name: "내 보고서", level: 1 }).evaluate((h: HTMLElement) => {
+    h.tabIndex = -1;
+    h.focus();
+    h.removeAttribute("tabindex");
   });
   await page.keyboard.press("Tab");
   await expect(fab).toBeFocused();
@@ -97,7 +97,11 @@ test("좌우 분할에서는 자기 칸의 오른쪽 아래에 머문다", async
   // 목록을 비워 짧게 만들면 칸이 2px라도 스크롤하지 않는다(칸 너비 767px 이하 공식)
   await right.getByPlaceholder("제목·번호·본문").fill("없는-보고서-zzqx");
   await expect(right.getByText("조건에 맞는 보고서가 없어요.")).toBeVisible();
-  expect(await right.evaluate((el) => { const p = el.closest(".pane") as HTMLElement; return p.scrollHeight - p.clientHeight; })).toBeLessThanOrEqual(0);
+  expect(await right.evaluate((el) => {
+    const p = el.closest<HTMLElement>(".pane")!;
+
+    return p.scrollHeight - p.clientHeight;
+  })).toBeLessThanOrEqual(0);
 
   const pane = (await right.boundingBox())!;
 

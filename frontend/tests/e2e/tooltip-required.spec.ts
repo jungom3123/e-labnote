@@ -33,7 +33,7 @@ test("툴팁 아이콘은 설명(?)과 정보(i) 둘로 나뉘고 서로 그림�
   // 설명: 배합표의 붙여넣기 구역
   await openScreen(page, "배합표");
   await page.getByLabel("프로젝트").selectOption({ label: "TIP1 · 툴팁 시험" });
-  const paste = page.locator('[data-step="기존 시트 붙여넣기"]').getByRole("button", { name: "설명" });
+  const paste = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: /^기존 시트 붙여넣기/ }) }).getByRole("button", { name: "설명" });
 
   await expect(paste).toHaveAttribute("data-kind", "help");
   expect(await paste.locator("svg").innerHTML()).toContain(HELP);
@@ -85,19 +85,19 @@ test("옮긴 설명글은 구역 제목·라벨 옆 툴팁 안에만 있다", as
   const tip = (area: ReturnType<typeof page.locator>, kind: "help" | "info") => area.locator(`button.hint[data-kind="${kind}"]`).first().evaluate((b) => document.getElementById(b.getAttribute("aria-describedby")!)!.textContent);
 
   await openScreen(page, "템플릿");
-  expect(await tip(page.locator('[data-step="보고서 템플릿"] h2'), "info")).toBe("새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요.");
-  expect(await tip(page.locator('[data-step="측정 항목"] h2'), "info")).toContain("실험 결과 표의 열 하나예요");
-  expect(await tip(page.locator('[data-step="측정 템플릿"] h2'), "info")).toContain("측정 항목을 순서대로 묶은 세트예요");
+  expect(await tip(page.locator('section[aria-label="보고서 템플릿"] h2'), "info")).toBe("새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요.");
+  expect(await tip(page.locator('section[aria-label="측정 항목"] h2'), "info")).toContain("실험 결과 표의 열 하나예요");
+  expect(await tip(page.locator('section[aria-label="측정 템플릿"] h2'), "info")).toContain("측정 항목을 순서대로 묶은 세트예요");
 
   await openScreen(page, "실험·원료");
   expect(await tip(page.locator(".page-head"), "info")).toBe("원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요.");
   await expect(page.locator("main.page > p")).toHaveCount(0);
 
   await openScreen(page, "서버·백업");
-  expect(await tip(page.locator('[data-section="백업 실행"] h2'), "help")).toContain("외장 하드를 연결하고");
+  expect(await tip(page.locator('section[aria-label="백업 실행"] h2'), "help")).toContain("외장 하드를 연결하고");
   expect(await tip(page.getByRole("region", { name: "용량" }).locator("h3"), "info")).toContain("디스크가 얼마나 찼는지");
 
   await openScreen(page, "알림");
-  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: "설정", exact: true }).click(); // 사이드바의 `설정`(화면 설정)과 구분한다
   expect(await tip(page.getByRole("dialog", { name: "알림 설정" }).locator(".label-row").filter({ hasText: "읽은 알림 숨기기" }), "info")).toBe("숨긴 알림도 기록은 지우지 않아요. 이메일·메신저로는 보내지 않아요.");
 });

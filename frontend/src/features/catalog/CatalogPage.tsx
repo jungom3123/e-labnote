@@ -69,7 +69,7 @@ function AddDialog({ title, fields, onSubmit, onClose }: {
 
 function Panel({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="panel" data-step={title}>
+    <section aria-label={title} className="panel">
       <div className="panel-head">
         <h2>{title}{hint && <> <Hint kind="info" text={hint} /></>}</h2>
         {action}

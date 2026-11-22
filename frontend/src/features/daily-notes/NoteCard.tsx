@@ -241,16 +241,16 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
           <button aria-describedby="hint-note-reload" onClick={reloadFromServer}>서버 최신본 열기</button> <Hint kind="info" id="hint-note-reload" text="내 입력은 복구 안내로 보관돼요." />
         </div>
       )}
-      <label data-step="제목" data-coach="보고서 제목을 써요.">제목 <input data-required aria-required="true" value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} className="wide" /></label>
+      <label data-coach="보고서 제목을 써요.">제목 <input data-required aria-required="true" value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} className="wide" /></label>
       <IncludedExperiments draft={draft} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
         onNoExperiments={(noExperiments) => edit({ noExperiments })} onAdd={() => setExcerpting(true)} onRemove={removeIncluded} />
-      <label data-step="결과 요약" data-coach="결과를 한두 줄로 요약해요.">결과 요약 <textarea data-required aria-required="true" value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} className="wide" /></label>
-      <div data-step="본문">
+      <label data-coach="결과를 한두 줄로 요약해요.">결과 요약 <textarea data-required aria-required="true" value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} className="wide" /></label>
+      <div>
         <span className="field-label">본문</span>
         <RichBody value={form.body} cursorRef={cursor} onImportTable={() => setImporting(true)} importDisabled={status === "saving" || status === "conflict"} onChange={(body) => edit({ body })} onComposing={(c) => queue.current?.setComposing(c)} />
       </div>
       {(draft.attachments ?? []).length > 0 && (
-        <section aria-label="첨부" data-step="첨부">
+        <section aria-label="첨부">
           <span className="field-label">첨부</span>
           {draft.attachments!.map((a) => (
             <div key={a.id} className="actions">
@@ -306,7 +306,7 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
   }
 
   return (
-    <article aria-label={`보고서 ${draft.display_number}`} className="note-card locked" data-section="보고서">
+    <article aria-label={`보고서 ${draft.display_number}`} className="note-card locked">
       <PageHead title={draft.display_number} meta={
         <>
           <span className="name">{draft.name}{draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>

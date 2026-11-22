@@ -10,7 +10,7 @@ const ROOT = join(__dirname, "..");
 const ALLOWED: [string, string, string][] = [
   ["features/experiments/ResultTable.tsx", "집계 제외", "값마다 달라지는 상태"],
   ["features/auth/ResetLinkBox.tsx", "한 번만 표시돼요", "O-99 임시 기준: 지금 한 번만 보이는 값에 붙은 경고"],
-  ["features/workspace/TabBar.tsx", "SIDE[pane]", "탭이 어느 칸에 보이는지(상태)"],
+  ["features/workspace/TabSidebar.tsx", "SIDE[pane]", "탭이 어느 칸에 보이는지(상태)"],
   ["features/operations/OperationsPage.tsx", "검사 엔진", "자료 값"],
   ["features/operations/OperationsPage.tsx", "m.last_duration_seconds", "자료 값"],
   ["features/operations/OperationsPage.tsx", "m.duration_seconds", "자료 값"],

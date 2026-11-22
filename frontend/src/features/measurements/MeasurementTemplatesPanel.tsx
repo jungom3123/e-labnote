@@ -39,7 +39,7 @@ function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; 
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
-    <section aria-label="측정 항목" className="panel" data-step="측정 항목">
+    <section aria-label="측정 항목" className="panel">
       <h2>측정 항목 <Hint kind="info" text="실험 결과 표의 열 하나예요(이름·단위·종류). 연구실 공통으로 써요." /></h2>
       <ul aria-label="측정 항목 목록">
         {items.map((i) => (
@@ -137,7 +137,7 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
   const toggle = async (id: string) => setOpen(open?.id === id ? null : await getTemplate(id));
 
   return (
-    <section aria-label="측정 템플릿" className="panel" data-step="측정 템플릿">
+    <section aria-label="측정 템플릿" className="panel">
       <h2>측정 템플릿 <Hint kind="info" text="측정 항목을 순서대로 묶은 세트예요. 실험 결과 표의 열 구성이 되고, 고치면 새 버전이 돼요." /></h2>
       <ul aria-label="측정 템플릿 목록">
         {templates.map((t) => (

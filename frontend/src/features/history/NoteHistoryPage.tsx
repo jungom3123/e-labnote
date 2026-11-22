@@ -50,7 +50,14 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   // 권한 검사와 감사기록은 서버의 기존 복사 끝점이 한다(D-20). 돌려준 글은 쓰지 않는다.
   // revId는 그림을 만든 개정본: 그 사이 다른 개정본을 골라도 감사기록이 그림과 맞는다. 서버 오류는 클립보드 오류와 따로 알린다.
   async function copyOne(png: Blob, revId: string) {
-    try { await api.post("/notes/clipboard", { note_ids: [noteId], format: "IMAGE", revision_id: revId }, newRequestKey()); } catch (e) { showError(e); return; }
+    try {
+      await api.post("/notes/clipboard", { note_ids: [noteId], format: "IMAGE", revision_id: revId }, newRequestKey());
+    } catch (e) {
+      showError(e);
+
+      return;
+    }
+
     await copyDone(() => copyPng(png), "이미지를 복사했어요.");
   }
 
@@ -107,6 +114,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   const tab = useTab();
 
   useEffect(() => { tab?.setTitle("보고서"); }, []); // 예전에 저장된 탭 이름(보고서 번호)을 바꾼다
+
   return (
     <main className="page">
       <PageHead title={snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요.">
@@ -119,7 +127,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       </PageHead>
       {made && <p role="status">{made}</p>}
       {error && <p role="alert">{error}</p>}
-      <section className="panel" data-section="개정본" data-view-only>
+      <section className="panel" data-view-only>
         <h2>개정본</h2>
         <ul aria-label="개정본" className="check-list" data-coach="개정본을 고르면 그 내용을 봐요.">
           {revisions.map((r) => (
@@ -135,7 +143,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         </ul>
       </section>
       {selected && snap && (
-        <section ref={shown} aria-label="선택한 개정본" className="panel" data-section="선택한 개정본">
+        <section ref={shown} aria-label="선택한 개정본" className="panel">
           <h2>{selected.name ?? `v${selected.revision_no} · ${snap.title}`}</h2>
           <p>업무일 {snap.work_date} · {snap.project && `${snap.project.code} · `}{snap.author.display_name}</p>
           <p>{experimentsLine(snap)}</p>
@@ -156,7 +164,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         </section>
       )}
       {selected && snap && (
-        <section aria-label="공유" className="panel" data-section="공유">
+        <section aria-label="공유" className="panel">
           <h2>공유</h2>
           <div className="actions"><div className="group">
             <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId, selected.id)]), "이 버전 링크를 복사했어요.")}>이 버전 링크 복사</button>
@@ -172,7 +180,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
         </section>
       )}
       {revisions.length > 1 && (
-        <section className="panel" data-section="버전 비교">
+        <section className="panel">
           <h2>버전 비교</h2>
           <div className="field-row" data-view-only>
             <label>비교 기준

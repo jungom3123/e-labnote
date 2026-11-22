@@ -1,4 +1,5 @@
-import { StrictMode, useEffect, useRef, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
@@ -24,13 +25,16 @@ import { SearchPage } from "./features/search/SearchPage";
 import { OperationsPage } from "./features/operations/OperationsPage";
 import { OverviewPage } from "./features/overview/OverviewPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
+import { CoachMarks } from "./features/coach/CoachMarks";
 import { HomePage } from "./features/home/HomePage";
+import { ScreenSettingsDialog } from "./features/home/ScreenSettingsDialog";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
 import { tabTitle, TopBar } from "./features/nav/TopBar";
-import { TabBar } from "./features/workspace/TabBar";
+import { SidebarDrawer } from "./features/nav/SidebarDrawer";
+import { TabSidebar } from "./features/workspace/TabSidebar";
+import { ViewTools } from "./features/workspace/ViewTools";
 import { clearWorkspace, useWorkspace, Workspace } from "./features/workspace/Workspace";
-import { PageShell } from "./features/sidebar/PageShell";
 import { dismiss, snackbar } from "./features/feedback/feedback";
 import { Feedback, Snackbar } from "./features/feedback/FeedbackHost";
 
@@ -51,9 +55,6 @@ function useHash() {
 
   return hash;
 }
-
-/** 화면이 있으면 왼쪽 사이드바와 함께 그린다(로그인 전 화면에는 두지 않는다). */
-const screenShell = (screen: ReactNode) => screen && <PageShell>{screen}</PageShell>;
 
 function App() {
   return <><Feedback /><Gate /></>;
@@ -85,6 +86,11 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const [badge, setBadge] = useState<{ unread: number; show_badge: boolean } | null>(null);
   // 홈 그리드와 "모든 화면" 팝오버가 같은 배치를 쓰도록 한 번만 읽는다
   const layout = useHomeLayout();
+  const [settings, setSettings] = useState(false);
+  const [tour, setTour] = useState<HTMLElement | null>(null); // 사용 방법이 도는 범위
+  const [launcherEdit, setLauncherEdit] = useState(false); // 설정에서 홈 편집 모드를 요청했다
+  const [editing, setEditing] = useState(false); // 홈이 편집 모드다
+  const menuAfterRoute = useRef(false); // 서랍에서 탭을 골랐다: 화면이 바뀐 뒤 새로 그려진 ☰으로 포커스를 돌린다
 
   // 4초 안내(흐린 타일·탭 한도·탭 새로 고침이 같이 쓴다) = 스낵바
   const flash = snackbar;
@@ -113,6 +119,14 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   };
 
   useEffect(() => { loadCaps(); }, [hash]);
+  useEffect(() => {
+    if (menuAfterRoute.current) document.querySelector<HTMLElement>('.app-header [aria-label="메뉴"]')?.focus();
+
+    menuAfterRoute.current = false;
+
+    // 홈을 떠나면 편집 모드도 끝난다(HomePage가 사라져 끝 알림이 오지 않는다)
+    if (hash !== "" && hash !== "#/") setEditing(false);
+  }, [hash]);
   useEffect(() => {
     // 화면을 옮길 때마다, 알림 화면에서 읽음 처리를 할 때마다 안 읽은 알림 수를 다시 읽는다(설정에서 끌 수 있음)
     const load = () => api.get<{ unread: number; show_badge: boolean }>("/notifications/summary").then(setBadge, () => setBadge(null));
@@ -198,13 +212,39 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     </p>
   );
 
+  // 창·사용 방법이 닫히면 포커스를 연 버튼으로 돌린다. 좁은 화면에서는 서랍이 닫혀 있어 ☰으로 간다
+  const refocus = (foot: "help" | "settings") => setTimeout(() => document.querySelector<HTMLElement>(ws.narrow ? '.app-header [aria-label="메뉴"]' : `#tab-sidebar [data-foot="${foot}"]`)?.focus(), 0);
+
+  // 범위: 초점 칸, 홈이면 홈 본문. 사이드바는 설명하지 않는다
+  const startTour = () => setTour(home ? document.querySelector<HTMLElement>("main.page.home") : document.getElementById(`pane-${ws.split ? ws.ws.focus : 0}`));
+
+  const reorder = () => {
+    setSettings(false);
+    setLauncherEdit(true);
+
+    if (!home) location.hash = "#/";
+  };
+
+  const closeSettings = () => { setSettings(false); refocus("settings"); };
+  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
+  const drawer = ws.narrow && <SidebarDrawer>{(close) => bar(close)}</SidebarDrawer>;
+
   return (
     <>
-      {/* 화면에서는 안내를 머리줄 안에 둬 사이드바 높이(--header-h)에 들어가게 한다 */}
-      {!home && <TopBar hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} userName={me.display_name} onLogout={onLogout} block={block} onBlocked={onBlocked}><TabBar w={ws} />{notice}</TopBar>}
-      {home && notice}
-      {home && <HomePage me={me} reviewOnly={reviewOnly} badge={badge} onLogout={onLogout} layout={layout} ready={ready} block={block} onBlocked={onBlocked} />}
-      <Workspace w={ws} render={(h) => screenShell(screenFor(h))} />
+      <div className="app-frame">
+        {!ws.narrow && bar()}
+        <div className="app-main">
+          {/* 화면에서는 안내를 머리줄 안에 둬 머리줄 높이(--header-h)에 들어가게 한다 */}
+          {!home && <TopBar hash={hash} items={ready ? orderedItems(layout.layout) : null} badge={badge} block={block} onBlocked={onBlocked} menu={drawer} tools={<ViewTools w={ws} />}>{notice}</TopBar>}
+          {home && notice}
+          {home && <HomePage reviewOnly={reviewOnly} badge={badge} layout={layout} ready={ready} block={block} onBlocked={onBlocked} menu={drawer} editRequested={launcherEdit} onEditStarted={() => { setLauncherEdit(false); setEditing(true); }} onEditEnded={() => { setEditing(false); refocus("settings"); }} />}
+          <Workspace w={ws} render={(h) => screenFor(h)} />
+        </div>
+      </div>
+      {settings && !reviewOnly && (
+        <ScreenSettingsDialog failed={layout.failed} anchor={ws.narrow ? null : document.querySelector<HTMLElement>('#tab-sidebar [data-foot="settings"]')} onReorder={reorder} onClose={closeSettings} />
+      )}
+      {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); refocus("help"); }} />, document.body)}
       <Snackbar />
     </>
   );

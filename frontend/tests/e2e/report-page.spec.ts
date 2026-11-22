@@ -168,7 +168,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await page.getByPlaceholder("제목·번호·본문").fill("");
 
   // T48-a: 찾기 칸 이름은 검색어·작성자·from·to, `내 것만`은 없다
-  const find = page.locator("[data-section='찾기']");
+  const find = page.locator("section.panel").filter({ has: page.getByLabel("검색어") });
 
   await expect(find.getByLabel("검색어")).toBeVisible();
   await expect(find.getByLabel("from", { exact: true })).toHaveAttribute("type", "date");
