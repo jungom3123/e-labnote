@@ -259,7 +259,7 @@ test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표�
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-05-03", title: "설명글" })).json.data;
 
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
-  const main = page.locator("main.page");
+  const main = page.locator(".page");
   const sec = (name: string) => page.getByRole("region", { name, exact: true });
 
   await expect(main.locator("section.panel h2")).toHaveText(["배합", "결과 데이터", /^첨부/]);
@@ -309,5 +309,5 @@ test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표�
   await loginAs(other, E2E_MEMBER);
   await other.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
   await expect(other.getByRole("region", { name: "결과 데이터" })).toBeVisible();
-  await expect(other.locator("main.page").getByRole("button", { name: "설명" })).toHaveCount(0);
+  await expect(other.locator(".page").getByRole("button", { name: "설명" })).toHaveCount(0);
 });

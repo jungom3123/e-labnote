@@ -306,10 +306,10 @@ export function OperationsPage() {
     }
   }
 
-  if (!dash) return <main className="page">{error && <p role="alert">{error}</p>}</main>;
+  if (!dash) return <div className="page">{error && <p role="alert">{error}</p>}</div>;
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="서버·백업" coach="서버 상태와 백업을 관리해요."><a className="button" href="#/overview">전체 보기</a></PageHead>
       <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version} · 점검 {seoulDateTime(lastChecked(dash.cards))}{dash.maintenance && " · 점검 중"}</p>
       <section className="panel">
@@ -395,6 +395,6 @@ export function OperationsPage() {
         </ul>
       </section>
       {error && <p role="alert">{error}</p>}
-    </main>
+    </div>
   );
 }

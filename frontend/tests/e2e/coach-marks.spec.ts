@@ -356,7 +356,7 @@ test("사용 방법: 화면 크기만 한 큰 대상에서도 설명 글이 화�
   await loginAs(page, E2E_USER);
   await page.goto("/#/daily");
   await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
-  await page.locator("main.page").evaluate((el) => el.setAttribute("data-coach", "큰 대상이에요."));
+  await page.locator(".page").evaluate((el) => el.setAttribute("data-coach", "큰 대상이에요."));
   await help(page).click();
 
   const c = coach(page);

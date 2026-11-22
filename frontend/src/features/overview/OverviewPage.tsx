@@ -51,7 +51,7 @@ export function OverviewPage() {
 
   const head = <PageHead title="전체 보기" coach="프로젝트·작성자·원료별로 기록을 한눈에 봐요." />;
 
-  if (!data) return <main className="page">{head}{error && <p role="alert">{error}</p>}</main>;
+  if (!data) return <div className="page">{head}{error && <p role="alert">{error}</p>}</div>;
 
   const t = toTrees(data);
 
@@ -63,11 +63,11 @@ export function OverviewPage() {
   );
 
   return (
-    <main className="page">
+    <div className="page">
       {head}
       {part("projects", "프로젝트", t.projects, "프로젝트가 없어요.")}
       {part("authors", "작성자", t.authors, "보고서가 없어요.")}
       {part("materials", "원료", t.materials, "원료가 없어요.")}
-    </main>
+    </div>
   );
 }

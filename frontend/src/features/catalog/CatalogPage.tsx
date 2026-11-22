@@ -91,7 +91,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
   const post = (path: string, data: JsonBody, key: string, reload: () => void) => api.post(path, data, key).then(reload);
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="실험·원료" coach="실험과 원료·로트를 등록해요." meta={<Hint kind="info" text="원료·로트·배합·문서의 출처 관계만 관리해요. 재고 수량·보관 위치는 다루지 않아요." />} />
 
       <ExperimentsPanel canWrite={canWrite} />
@@ -164,6 +164,6 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
         <AddDialog title="로트 등록" fields={[["code", "공급사 로트"]]} onClose={() => setDialog(null)}
           onSubmit={(d, key) => post("/material-lots", { material_id: materialId, supplier_lot_code: d.code.trim() }, key, reloadLots)} />
       )}
-    </main>
+    </div>
   );
 }

@@ -15,9 +15,9 @@ export function ReportEditPage({ noteId, userId }: { noteId: string; userId: str
   }, [noteId]);
 
   return (
-    <main className="page">
+    <div className="page">
       {failed && <p>볼 수 없는 보고서예요. <a href="#/daily">목록으로</a></p>}
       {draft && <NoteCard initial={draft} userId={userId} projects={projects} />}
-    </main>
+    </div>
   );
 }

@@ -58,7 +58,7 @@ export function ReviewInbox() {
   const snap = detail?.revision.snapshot;
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="검토하기" coach="검토를 요청받은 보고서예요." />
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       <section className="panel">
@@ -94,6 +94,6 @@ export function ReviewInbox() {
           )}
         </section>
       )}
-    </main>
+    </div>
   );
 }

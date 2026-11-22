@@ -42,7 +42,7 @@ const SCREENS: Screen[] = [
   { name: "템플릿", batch: "A", go: url("#/templates"), gap16: true },
   {
     name: "알림", batch: "A", go: url("#/notifications"), optionalPanel: true,
-    ready: async (page) => { await expect(page.locator("main.page section.panel").first()).toBeVisible(); },
+    ready: async (page) => { await expect(page.locator(".page section.panel").first()).toBeVisible(); },
     user: E2E_MEMBER, seed: async (page) => { await submittedNote(page); await submittedNote(page); }, // 검토 요청 알림 두 묶음
   },
   {
@@ -136,7 +136,7 @@ type Metrics = {
 
 async function measure(page: Page): Promise<Metrics> {
   return page.evaluate(() => {
-    const main = document.querySelector("main.page")!;
+    const main = document.querySelector(".page")!;
 
     const visible = (e: Element) => {
       const r = e.getBoundingClientRect();
@@ -271,7 +271,7 @@ for (const s of SCREENS) {
 
     if (!reference) {
       await page.goto("/#/daily");
-      await expect(page.locator("main.page h1")).toHaveText("내 보고서");
+      await expect(page.locator(".page h1")).toHaveText("내 보고서");
       const m = await measure(page);
 
       reference = { x: m.head!.x, y: m.head!.y, w: m.head!.w, h: m.head!.h };
@@ -285,7 +285,7 @@ for (const s of SCREENS) {
     }
 
     await s.go(page);
-    await expect(page.locator("main.page h1").first()).toBeVisible();
+    await expect(page.locator(".page h1").first()).toBeVisible();
     await s.ready?.(page);
     const m = await measure(page);
 
@@ -331,10 +331,10 @@ for (const s of SCREENS) {
     // 375px: 누르는 영역 44px, 가로 넘침 없음
     await page.setViewportSize({ width: 375, height: 800 });
     await expect(page.locator(".app-header").getByRole("button", { name: "메뉴" })).toBeVisible(); // 좁은 화면으로 바뀐 뒤에 잰다
-    await expect(page.locator("main.page h1").first()).toBeVisible();
+    await expect(page.locator(".page h1").first()).toBeVisible();
 
     const small = await page.evaluate(() => {
-      const main = document.querySelector("main.page")!;
+      const main = document.querySelector(".page")!;
 
       const short = [...main.querySelectorAll<HTMLElement>("button, a.button, td > a, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])")].flatMap((e) => {
         const r = e.getBoundingClientRect();

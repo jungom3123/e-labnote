@@ -41,7 +41,7 @@ test("전체 보기는 프로젝트·작성자·원료를 트리로 보이고 �
   await expect(page).toHaveURL(/#\/overview$/);
   await expect(page.getByRole("heading", { name: "전체 보기", level: 1 })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "열린 화면" }).getByRole("tab", { name: "전체 보기", exact: true })).toBeVisible();
-  await expect(page.locator("main.page section.panel h2")).toHaveText(["프로젝트", "작성자", "원료"]);
+  await expect(page.locator(".page section.panel h2")).toHaveText(["프로젝트", "작성자", "원료"]);
   await expect(page.getByRole("tree")).toHaveCount(3);
 
   const first = reqs.length; // 개발 빌드의 StrictMode는 효과를 두 번 돌려 1~2번이다

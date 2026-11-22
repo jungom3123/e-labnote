@@ -55,7 +55,7 @@ export function NotificationsPage() {
   ];
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="알림" coach="받은 알림을 모아 봐요." meta={<UnreadBadge badge={{ unread, show_badge: true }} />}>
         {done.length > 0 && <div className="group"><button className="danger" data-coach="읽은 알림을 목록에서 영구히 정리해요." onClick={() => setClearing(true)}>완료된 알림 정리</button></div>}
         {unread > 0 && <div className="group"><button data-coach="안 읽은 알림을 한 번에 읽음으로 바꿔요." onClick={() => markRead()}>모두 읽음</button></div>}
@@ -106,7 +106,7 @@ export function NotificationsPage() {
             }
           }} />
       )}
-    </main>
+    </div>
   );
 }
 
