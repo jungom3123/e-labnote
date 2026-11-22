@@ -130,6 +130,10 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
 
   // 관리자: 감사 조회
   await openScreen(writer, "변경 이력");
-  await expect(writer.getByRole("table", { name: "감사 이벤트" })).toContainText("note.submitted");
-  await expect(writer.getByRole("table", { name: "감사 이벤트" })).toContainText("review.returned");
+  // 동작은 한국어 이름, 코드는 칸의 title에 남고, 대상은 보고서 번호로 보인다(A-185)
+  const audit = writer.getByRole("table", { name: "감사 이벤트" });
+
+  await expect(audit.locator('td[title="note.submitted"]').first()).toHaveText("제출");
+  await expect(audit.locator('td[title="review.returned"]').first()).toHaveText("반려");
+  await expect(audit.getByRole("cell", { name: /^보고서 [A-Z]+-\d{6}-\d+$/ }).first()).toBeVisible();
 });

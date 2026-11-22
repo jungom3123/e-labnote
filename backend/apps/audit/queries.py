@@ -29,6 +29,36 @@ def _project_resource_ids(project_id: UUID) -> set:
     )
 
 
+def _labels(events) -> dict:
+    """화면에 보일 대상 이름(번호·코드·이름). 종류마다 한 번 조회하고, 모르는 종류나 지워진 대상은 빠진다(화면이 ID 앞부분을 쓴다)."""
+    from apps.accounts.models import User
+    from apps.analytics.models import SavedComparison
+    from apps.assets.models import AssetVersion
+    from apps.catalog.models import Experiment, Formulation, FormulationTable, Material
+    from apps.comments.models import Comment
+    from apps.measurements.models import MeasurementItem, MeasurementTemplate
+    from apps.notes.models import Note, NoteRevision
+    from apps.projects.models import Folder, Project
+
+    fields = {
+        "note": (Note, "display_number"), "note_revision": (NoteRevision, "note__display_number"),
+        "comment": (Comment, "note__display_number"), "experiment": (Experiment, "code"), "project": (Project, "code"),
+        "user": (User, "display_name"), "material": (Material, "code"), "formulation": (Formulation, "code"),
+        "formulation_table": (FormulationTable, "name"), "folder": (Folder, "name"), "comparison": (SavedComparison, "name"),
+        "measurement_item": (MeasurementItem, "name"), "measurement_template": (MeasurementTemplate, "name"),
+        "asset_version": (AssetVersion, "original_filename"),
+    }
+    ids: dict = {}
+    for e in events:
+        if e.resource_type in fields:
+            ids.setdefault(e.resource_type, set()).add(e.resource_id)
+    labels = {}
+    for rtype, rids in ids.items():
+        model, field = fields[rtype]
+        labels.update({(rtype, rid): text for rid, text in model.objects.filter(id__in=rids).values_list("id", field)})
+    return labels
+
+
 def list_events(actor: ActorContext, filters: dict) -> list:
     """SYSTEM audit.read는 전체, PROJECT audit.read는 그 프로젝트 자원의 이벤트만."""
     from apps.accounts.models import User
@@ -66,10 +96,11 @@ def list_events(actor: ActorContext, filters: dict) -> list:
     qs = qs.exclude(resource_type="asset_version", resource_id__in=hidden_versions(actor.user_id).values("id"))
     events = list(qs.order_by("-at")[:PAGE])
     names = dict(User.objects.filter(id__in={e.actor_id for e in events if e.actor_id}).values_list("id", "display_name"))
+    labels = _labels(events)
     return [
         {"id": str(e.id), "at": e.at.isoformat(), "actor_id": str(e.actor_id) if e.actor_id else None,
          "actor_name": names.get(e.actor_id), "action": e.action, "resource_type": e.resource_type,
-         "resource_id": str(e.resource_id), "reason": e.reason, "before_ref": e.before_ref, "after_ref": e.after_ref,
+         "resource_id": str(e.resource_id), "resource_label": labels.get((e.resource_type, e.resource_id)), "reason": e.reason, "before_ref": e.before_ref, "after_ref": e.after_ref,
          "request_id": e.request_id}
         for e in events
     ]

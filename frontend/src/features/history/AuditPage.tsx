@@ -4,8 +4,9 @@ import { listProjects, Project } from "../projects/api";
 import { showError } from "../feedback/feedback";
 import { PageHead } from "../nav/PageHead";
 import { seoulDay, seoulTime } from "../dates/seoul";
+import { actionLabel, targetLabel } from "./auditLabels";
 
-type Event = { id: string; at: string; actor_name: string | null; action: string; resource_type: string; resource_id: string; reason: string };
+type Event = { id: string; at: string; actor_name: string | null; action: string; resource_type: string; resource_id: string; resource_label: string | null; reason: string };
 
 /** 업무 감사 조회(읽기 전용). 시스템 전체는 SYSTEM 권한, 프로젝트는 그 프로젝트 권한으로 본다. */
 export function AuditPage() {
@@ -26,7 +27,7 @@ export function AuditPage() {
   }, [scope]);
 
   return (
-    <main className="page">
+    <div className="page">
       <PageHead title="변경 이력" coach="누가 무엇을 바꿨는지 봐요." />
       <section className="panel">
         <label data-coach="볼 범위를 골라요.">범위
@@ -51,8 +52,8 @@ export function AuditPage() {
               <tr>
                 <td>{seoulTime(e.at)}</td>
                 <td>{e.actor_name ?? "(로그인 전)"}</td>
-                <td>{e.action}</td>
-                <td>{e.resource_type}:{e.resource_id.slice(0, 8)}</td>
+                <td title={e.action}>{actionLabel(e.action)}</td>
+                <td>{targetLabel(e.resource_type, e.resource_id, e.resource_label)}</td>
                 <td className="fill">{e.reason}</td>
               </tr>
               </Fragment>
@@ -61,6 +62,6 @@ export function AuditPage() {
         </table>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
