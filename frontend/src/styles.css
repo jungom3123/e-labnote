@@ -359,6 +359,11 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 .status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-lg); }
 .status-card { border-left: 1px solid var(--c-line); padding: 0 0 0 var(--space-lg); display: grid; gap: var(--space-xs); align-content: start; color: var(--c-text); min-width: 0; }
 .status-card .badge { justify-self: start; }
+/* 경고·실패·미점검 칸(A-211): 왼쪽 굵은 선(4px)으로 색과 모양을 함께 */
+.status-card.attention { border-left: 4px solid var(--c-control); padding-left: calc(var(--space-lg) - 3px); }
+.status-card.attention.warn { border-left-color: var(--c-warning); }
+.status-card.attention.failed { border-left-color: var(--c-danger); }
+.ops-summary small { color: var(--c-text-sub); }
 .status-card small { color: var(--c-text-sub); }
 .metric-value { font-size: var(--font-display); line-height: var(--line-display); font-weight: 600; }
 .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xs) var(--space-md); font-size: var(--font-label); line-height: var(--line-label); }

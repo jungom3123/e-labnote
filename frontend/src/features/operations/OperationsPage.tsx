@@ -311,12 +311,25 @@ export function OperationsPage() {
   return (
     <div className="page">
       <PageHead title="서버·백업" coach="서버 상태와 백업을 관리해요."><a className="button" href="#/overview">전체 보기</a></PageHead>
-      <p role="status" aria-label="전체 상태">전체: {LABEL[dash.overall]} · 앱 버전 {dash.app_version} · 점검 {seoulDateTime(lastChecked(dash.cards))}{dash.maintenance && " · 점검 중"}</p>
+      {/* 맨 위 요약 띠(A-211): 전체 상태 + 상태별 수 + 문제 칸 이름. 문제가 있으면 경고 띠 */}
+      {(() => {
+        const bad = dash.cards.filter((c) => c.status !== "OK");
+        const count = (s: Status) => dash.cards.filter((c) => c.status === s).length;
+        const parts = (["OK", "WARN", "FAILED", "UNCHECKED"] as const).flatMap((s) => (count(s) ? [`${LABEL[s]} ${count(s)}`] : []));
+
+        return (
+          <p role="status" aria-label="전체 상태" className={`notice ops-summary ${dash.overall === "OK" ? "info" : dash.overall === "FAILED" ? "danger" : "warn"}`}>
+            <strong>전체: {LABEL[dash.overall]}{bad.length > 0 && ` · 주의 ${bad.length}건`}</strong> · {parts.join(" · ")}
+            {bad.length > 0 && <> — {bad.map((c) => c.title).join(", ")}</>}
+            <br /><small>앱 버전 {dash.app_version} · 점검 {seoulDateTime(lastChecked(dash.cards))}{dash.maintenance && " · 점검 중"}</small>
+          </p>
+        );
+      })()}
       <section className="panel">
         <h2>상태</h2>
         <div className="status-grid">
         {dash.cards.map((c) => (
-          <section key={c.key} aria-label={c.title} className="status-card">
+          <section key={c.key} aria-label={c.title} className={c.status === "OK" ? "status-card" : `status-card attention ${c.status.toLowerCase()}`}>
             <h3>{c.title} <Hint kind="info" text={HELP.get(c.key) ?? ""} /></h3>
             <span className={BADGE[c.status]}>{LABEL[c.status]}</span>
             {c.status !== "OK" && <p>{c.message}</p>}

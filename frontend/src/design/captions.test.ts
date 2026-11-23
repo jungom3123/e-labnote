@@ -20,6 +20,7 @@ const ALLOWED: [string, string, string][] = [
   ["features/operations/OperationsPage.tsx", "기다리는 작업 없음", "상태"],
   ["features/operations/OperationsPage.tsx", "처리기 응답 기록 없음", "상태"],
   ["features/operations/OperationsPage.tsx", "{x.path}", "자료 값(폴더 경로)"],
+  ["features/operations/OperationsPage.tsx", "앱 버전 {dash.app_version}", "자료 값(앱 버전·점검 시각, A-211)"],
   ["features/reviews/ReviewInbox.tsx", "스냅샷 지문", "자료 값"],
   ["features/formulation-table/MaterialCombobox.tsx", "m.supplier_name", "제안 목록의 자료 값"],
   ["features/formulation-table/FormulationTablePage.tsx", "배합표 {counts", "자료 값(배합표 수, A-208)"],
