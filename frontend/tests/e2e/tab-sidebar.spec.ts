@@ -37,6 +37,14 @@ test("탭은 왼쪽 사이드바에 세로로 한 줄씩 생긴다", async ({ pa
   expect(b.x).toBe(a.x);
   await expect(side(page).getByRole("button", { name: "배합표 새로 고침" })).toBeVisible();
   await expect(side(page).getByRole("button", { name: "배합표 탭 닫기" })).toBeVisible();
+
+  // 선택하지 않은 탭 줄은 버튼을 숨기고 마우스를 올리면 보인다(A-193)
+  const others = side(page).locator(".tab-act-row:not([data-selected])").first();
+
+  await expect(others.locator(".tab-act").first()).toHaveCSS("opacity", "0");
+  await others.hover();
+  await expect(others.locator(".tab-act").first()).toHaveCSS("opacity", "1");
+  await page.mouse.move(800, 400);
   await expect(side(page).getByText("2/8")).toBeVisible();
   await expect(page.locator(".app-header").getByRole("tablist")).toHaveCount(0);
   expect((await page.locator(".app-header").boundingBox())!.height).toBeLessThanOrEqual(70);

@@ -1,4 +1,4 @@
-import { useEffect, useId, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import type { Me } from "../auth/session";
 import { LauncherIcon } from "../home/icons";
 import { toggleSidebar, useSidebarFolded } from "./sidebarState";
@@ -23,6 +23,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
   const storedFold = useSidebarFolded();
   const folded = storedFold && !drawer;
   const { tabs } = w.ws;
+  const [hot, setHot] = useState<string | null>(null); // 마우스를 올리거나 키보드로 간 탭: 그 줄의 새로 고침·닫기를 보인다(A-193)
   const entry = tabs.find((t) => t.key === w.activeKey) ?? tabs[0];
 
   // 선택 탭이 바뀌면 목록 안에서 보이게 한다
@@ -94,7 +95,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
   }
 
   return (
-    <aside id="tab-sidebar" className="tab-sidebar" aria-label="사이드바" data-folded={folded ? "" : undefined}>
+    <aside id="tab-sidebar" className="tab-sidebar" aria-label="사이드바" data-folded={folded ? "" : undefined} data-drawer={drawer ? "" : undefined}>
       <div className="tab-sidebar-head">
         <span className="tab-sidebar-title">열린 화면</span>
         <span className="tab-sidebar-count">{tabs.length}/{MAX_TABS}</span>
@@ -120,7 +121,8 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
               return (
                   <button key={t.key} type="button" role="tab" data-selected={selected ? "" : undefined} id={tabDomId(t.key)} aria-selected={selected} aria-controls={w.show && w.view.includes(t.key) ? `pane-${w.view.indexOf(t.key)}` : undefined}
                     tabIndex={t === entry ? 0 : -1} aria-label={pane >= 0 ? `${t.title}, ${SIDE[pane]}` : undefined} aria-keyshortcuts="Delete R" aria-describedby={help} title={folded ? t.title : undefined}
-                    onClick={() => { location.hash = t.hash; onClose?.(); }} onKeyDown={(e) => onKey(e, i)}>
+                    onClick={() => { location.hash = t.hash; onClose?.(); }} onKeyDown={(e) => onKey(e, i)}
+                    onMouseEnter={() => setHot(t.key)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(t.key)} onBlur={() => setHot(null)}>
                     <LauncherIcon id={tabIcon(t.hash)} />
                     <span className="tab-title">{t.title}</span>
                     {pane >= 0 && <small>{SIDE[pane]}</small>}
@@ -130,7 +132,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
           </div>
           <div className="tab-acts">
             {tabs.map((t, i) => (
-              <span key={t.key} className="tab-act-row" data-selected={t.key === w.activeKey ? "" : undefined}>
+              <span key={t.key} className="tab-act-row" data-selected={t.key === w.activeKey ? "" : undefined} data-hot={t.key === hot ? "" : undefined}>
                 <button type="button" className="tab-act" aria-label={`${t.title} 새로 고침`} tabIndex={-1} onClick={() => w.refresh(t.key)}>
                   <LauncherIcon id="refresh" />
                 </button>
