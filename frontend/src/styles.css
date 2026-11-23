@@ -680,6 +680,16 @@ html:has(dialog.coach[open]) [data-coach] { scroll-margin: 0; } /* 사용 방법
 .wrap-any { overflow-wrap: anywhere; }
 .field-row > .grow { flex: 1; min-width: 0; }
 .auth-box { display: grid; gap: var(--space-md); max-width: 320px; margin: 15vh auto; padding: 0 var(--space-lg); }
+/* 로그인 두 칸(A-200): 왼쪽 paper 소개 칸, 오른쪽 폼. 767px 이하 한 칸(소개가 위) */
+.auth-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100dvh; }
+.auth-intro { display: grid; align-content: center; gap: var(--space-md); padding: var(--space-xxl); background: var(--c-paper); border-right: 1px solid var(--c-line); color: var(--c-text-sub); }
+.auth-intro .auth-app { font-size: var(--font-display); line-height: var(--line-display); font-weight: 600; color: var(--c-text); }
+.auth-split > .auth-box { align-self: center; width: 100%; margin: 0 auto; }
+@media (max-width: 767px) {
+  .auth-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth-intro { padding: var(--space-xl) var(--space-lg); border-right: 0; border-bottom: 1px solid var(--c-line); }
+  .auth-split > .auth-box { align-self: start; padding-top: var(--space-xl); }
+}
 /* 로그인 줄: 로그인 왼쪽, 암호를 잊었어요는 글 끝을 입력칸 오른쪽 선에 맞춘다(A-152) */
 .auth-actions { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
 .auth-actions button.text { padding-right: 0; }

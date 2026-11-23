@@ -1,7 +1,20 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, type ReactNode } from "react";
 import { api, ApiError } from "../../api/client";
 import { login, Me } from "./session";
 import { LoadingButton } from "../feedback/LoadingButton";
+
+/** 로그인·암호 재설정 공통 틀(A-200): 왼쪽 소개 칸 + 오른쪽 폼. 휴대폰에서는 소개가 위로 접힌다 */
+function AuthFrame({ children }: { children: ReactNode }) {
+  return (
+    <main className="auth-split">
+      <section className="auth-intro" aria-labelledby="auth-app">
+        <p id="auth-app" className="auth-app">케미존 전자연구노트</p>
+        <p>실험·배합·결과를 기록하고 검토 받는 연구실 노트예요.</p>
+      </section>
+      {children}
+    </main>
+  );
+}
 
 export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
   const [resetting, setResetting] = useState(false);
@@ -52,7 +65,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
 
   if (resetting) {
     return (
-      <main>
+      <AuthFrame>
       <form onSubmit={requestReset} className="auth-box">
         <h1>암호 재설정 요청</h1>
         <label>
@@ -64,14 +77,14 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
         <LoadingButton type="submit" className="primary" busy={busy}>재설정 요청</LoadingButton>
         <button type="button" onClick={() => switchView(false)}>로그인으로 돌아가기</button>
       </form>
-      </main>
+      </AuthFrame>
     );
   }
 
   return (
-    <main>
+    <AuthFrame>
     <form onSubmit={submit} className="auth-box">
-      <h1>케미존 전자연구노트</h1>
+      <h1>로그인</h1>
       <label>
         로그인 아이디
         <input name="login_name" autoComplete="username" required className="wide" />
@@ -86,6 +99,6 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
         <button type="button" className="text" onClick={() => switchView(true)}>암호를 잊었어요</button>
       </div>
     </form>
-    </main>
+    </AuthFrame>
   );
 }
