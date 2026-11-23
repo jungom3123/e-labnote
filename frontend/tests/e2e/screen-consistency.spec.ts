@@ -207,7 +207,14 @@ async function measure(page: Page): Promise<Metrics> {
       });
 
     const formGroupGaps = [...main.querySelectorAll(".panel.form-groups")].flatMap((e) => (getComputedStyle(e).rowGap === "32px" ? [] : [`${desc(e)} row-gap=${getComputedStyle(e).rowGap}`]));
-    const leftBorders = [...main.querySelectorAll(".panel")].flatMap((e) => (getComputedStyle(e).borderLeftWidth === "0px" ? [] : [`${desc(e)} bl=${getComputedStyle(e).borderLeftWidth}`]));
+
+    // 구역 = 흰 면 + 1px 선(A-195). 구역 안의 구역·조용한 묶음은 면·옆 선이 없다(상자 안에 상자 금지)
+    const leftBorders = [...main.querySelectorAll(".panel")].flatMap((e) => {
+      const want = e.matches(".quiet") || e.parentElement?.closest(".panel") ? "0px" : "1px";
+      const bl = getComputedStyle(e).borderLeftWidth;
+
+      return bl === want ? [] : [`${desc(e)} bl=${bl} want=${want}`];
+    });
 
     const bottom = (e: Element) => e.getBoundingClientRect().bottom;
 

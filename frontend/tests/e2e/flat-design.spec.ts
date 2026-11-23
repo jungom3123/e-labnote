@@ -42,7 +42,7 @@ async function submittedNote(page: Page) {
   }
 }
 
-test("AT-150 화면이 플랫이다: 바닥 면 그림자 없음(떠 있는 팝오버만), 흰 바탕, 위 선만 있는 구역", async ({ page }) => {
+test("AT-150 화면이 플랫이다: 바닥 면 그림자 없음(떠 있는 팝오버만), 흰 바탕, paper 위 흰 면 구역", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await expect(page.locator("body")).toHaveCSS("background-color", WHITE);
   await noShadows(page, ".app-header, button, input, .launcher-tile");
@@ -63,7 +63,7 @@ test("AT-150 화면이 플랫이다: 바닥 면 그림자 없음(떠 있는 팝�
   await page.goto(`/#/experiments/${exp.id}`);
   const panel = page.locator(".panel").first();
   await expect(panel).toBeVisible();
-  expect(await style(panel, ["box-shadow", "border-top-left-radius", "background-color", "border-top-width", "padding-top"])).toEqual(["none", "0px", "rgba(0, 0, 0, 0)", "1px", "24px"]);
+  expect(await style(panel, ["box-shadow", "border-top-left-radius", "background-color", "border-top-width", "padding-top"])).toEqual(["none", "10px", WHITE, "1px", "24px"]); // 구역 = paper 위 흰 면(A-195)
 
   for (const route of ["#/reviews", "#/operations"]) {
     await page.goto(`/${route}`);

@@ -191,7 +191,8 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   const sb = (await save.boundingBox())!;
   const sec = (await page.getByRole("region", { name: "배합 구성" }).boundingBox())!;
 
-  expect(Math.abs(sb.x + sb.width - (sec.x + sec.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(sb.x + sb.width - ((await g.boundingBox())!.x + (await g.boundingBox())!.width))).toBeLessThanOrEqual(1); // 구역 안쪽 끝 = 표 오른쪽 끝(구역은 흰 면 + 안쪽 24px, A-195)
+  expect(sb.x + sb.width).toBeLessThan(sec.x + sec.width);
   expect(sb.y + sb.height).toBeLessThanOrEqual((await g.boundingBox())!.y);
 
   // 값을 넣고 행을 떠나도 서버에 가지 않는다. 일련번호는 1, 2, (7로 고친 뒤) 8

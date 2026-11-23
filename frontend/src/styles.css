@@ -19,6 +19,7 @@
   --c-warning-tint: color-mix(in srgb, var(--c-warning) 10%, var(--c-bg));
   --c-point-press: color-mix(in srgb, var(--c-point) 85%, var(--c-text));
   --c-shade: color-mix(in srgb, var(--c-text) 60%, transparent); /* 창 뒤 배경 */
+  --c-paper: color-mix(in srgb, var(--c-line) 50%, var(--c-bg)); /* 본문 바탕(구역 흰 면 아래), A-195 */
 
   --space-xs: 4px;
   --space-sm: 6px;
@@ -243,10 +244,11 @@ button.fab[aria-busy="true"]::before { left: calc(50% - 10px); top: calc(50% - 1
 /* 목록에서 고르는 버튼은 긴 이름·상태를 자르지 않는다 */
 button.pick { white-space: normal; text-align: left; }
 
-/* 구역은 상자가 아니라 위 선이다 */
-.panel { border-top: 1px solid var(--c-line); border-radius: 0; padding: var(--space-xl) 0 0; display: grid; gap: var(--space-md); background: none; }
+/* 구역은 paper 바탕 위의 흰 면이다(A-195). 구역 안의 구역은 면 없이 위 선만(상자 안에 상자 금지) */
+.panel { border: 1px solid var(--c-line); border-radius: var(--radius-lg); padding: var(--space-xl); display: grid; gap: var(--space-md); background: var(--c-bg); }
+.panel .panel:not(.quiet) { border-width: 1px 0 0; border-radius: 0; padding: var(--space-xl) 0 0; background: none; }
 /* 구역 안의 작은 묶음: 선 없이 제목(h3)과 간격으로만 나눈다(왼쪽 세로선은 쓰지 않는다, A-130) */
-.panel.quiet { border-top: 0; padding: 0; }
+.panel.quiet { border: 0; border-radius: 0; padding: 0; background: none; }
 /* 세로로 쌓는 구역·양식 안의 버튼은 글자 길이만큼만(가로로 늘이지 않는다) */
 :is(.panel, form, .page) > :is(button, a.button) { justify-self: start; }
 .row { display: flex; gap: var(--space-md); align-items: end; flex-wrap: wrap; }
@@ -560,7 +562,7 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .tab-host { display: block; container-type: inline-size; } /* 화면 안 position: fixed 요소(.hint-tip)의 기준 상자를 예전 .shell과 같게 */
 /* 탭 사이드바(T50): 앱 왼쪽 전체 높이. 폭은 펼침 240px·접힘 56px */
 .app-frame { display: grid; grid-template-columns: auto 1fr; align-items: start; }
-.app-main { grid-column: 2; min-width: 0; }
+.app-main { grid-column: 2; min-width: 0; min-height: 100dvh; background: var(--c-paper); } /* 본문 바탕 paper, 사이드바·머리줄은 바탕색(A-195) */
 .tab-sidebar { position: sticky; top: 0; width: 240px; height: 100dvh; display: flex; flex-direction: column; overflow: clip; overflow-clip-margin: 4px; background: var(--c-bg); border-right: 1px solid var(--c-line); } /* 폭이 바뀌는 동안 글자가 칸 쪽으로 넘치지 않게. 포커스 링(2px+2px)은 남긴다 */
 @media (prefers-reduced-motion: no-preference) { .tab-sidebar { transition: width 150ms ease-out; } }
 .tab-sidebar[data-folded] { width: 56px; }

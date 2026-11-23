@@ -84,7 +84,7 @@ test("배합표의 자료 표 규칙과 도구 줄이 PC 폭에서 지켜진다"
   expect((await measure(page)).bg[0]).toBe(LINE);
   await grid(page).getByRole("button", { name: "DT1-U-001 취소" }).click();
 
-  // 도구 줄: 단위 · 열 추가 · 행 추가 · 저장이 한 줄, 표 바로 위, 저장 오른쪽 끝 = 구역 오른쪽 끝
+  // 도구 줄: 단위 · 열 추가 · 행 추가 · 저장이 한 줄, 표 바로 위, 저장 오른쪽 끝 = 구역 안쪽 오른쪽 끝(= 표 오른쪽 끝, 구역은 흰 면 + 안쪽 24px, A-195)
   const section = page.getByRole("region", { name: "배합 구성" });
   const unit = (await section.getByLabel("단위").boundingBox())!;
   const add = (await section.getByRole("button", { name: "열 추가", exact: true }).boundingBox())!;
@@ -98,7 +98,8 @@ test("배합표의 자료 표 규칙과 도구 줄이 PC 폭에서 지켜진다"
   expect(unit.x).toBeLessThan(add.x);
   expect(add.x).toBeLessThan(row.x);
   expect(row.x).toBeLessThan(save.x);
-  expect(Math.abs(save.x + save.width - (sec.x + sec.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(save.x + save.width - (tbl.x + tbl.width))).toBeLessThanOrEqual(1);
+  expect(tbl.x + tbl.width).toBeLessThan(sec.x + sec.width);
   expect(save.y + save.height).toBeLessThanOrEqual(tbl.y);
   await expect(section.locator(".panel-head").getByRole("button")).toHaveCount(0);
   await expect(grid(page).getByRole("button", { name: "열 추가" })).toHaveCount(0);

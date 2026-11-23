@@ -45,10 +45,10 @@ const on = (fg: string, bg: string, m: Map<string, string> = decls) => ratio(res
 const darkBlock = /:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
 const dark = new Map<string, string>([...decls, ...[...darkBlock.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((x): [string, string] => [x[1], x[2].trim()])]);
 
-const COLORS = ["--c-bg", "--c-text", "--c-line", "--c-point", "--c-danger", "--c-success", "--c-warning", "--c-text-sub", "--c-control", "--c-point-tint", "--c-danger-tint", "--c-success-tint", "--c-warning-tint", "--c-point-press", "--c-shade"];
+const COLORS = ["--c-bg", "--c-text", "--c-line", "--c-point", "--c-danger", "--c-success", "--c-warning", "--c-text-sub", "--c-control", "--c-point-tint", "--c-danger-tint", "--c-success-tint", "--c-warning-tint", "--c-point-press", "--c-shade", "--c-paper"];
 
 describe("색 토큰", () => {
-  it(":root의 색 변수는 15개뿐이다", () => {
+  it(":root의 색 변수는 16개뿐이다", () => {
     expect([...decls.keys()].filter((k) => k.startsWith("--c-")).sort()).toEqual([...COLORS].sort());
     expect([...decls.keys()].filter((k) => /porcelain|ink|graphite|reagent|iron-oxide|green|--color-|shadow(?!-float$)/.test(k))).toEqual([]);
   });
@@ -68,6 +68,13 @@ describe("색 토큰", () => {
     expect(on("--c-point", "--c-point-tint")).toBeGreaterThanOrEqual(4.5);
     expect(on("--c-danger", "--c-danger-tint")).toBeGreaterThanOrEqual(4.5);
     expect(on("--c-text", "--c-point-tint")).toBeGreaterThanOrEqual(13);
+  });
+
+  it("본문 바탕 paper 위 글자·보조 글자·포인트·입력 테두리 대비(A-195)", () => {
+    expect(on("--c-text", "--c-paper")).toBeGreaterThanOrEqual(13);
+    expect(on("--c-text-sub", "--c-paper")).toBeGreaterThanOrEqual(4.5);
+    expect(on("--c-point", "--c-paper")).toBeGreaterThanOrEqual(4.5);
+    expect(on("--c-control", "--c-paper")).toBeGreaterThanOrEqual(3);
   });
 
   it("상태 2색(성공·경고)이 바탕과 자기 옅은 면 위에서 4.5:1 이상이다(A-189)", () => {
