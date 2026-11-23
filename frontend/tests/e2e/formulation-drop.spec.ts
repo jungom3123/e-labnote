@@ -192,6 +192,8 @@ test("행이 없는 배합 표의 빈 행에도 배합을 끌어다 놓는다", 
   await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
+  await page.keyboard.press("Escape"); // 보기 메뉴(A-192)가 왼쪽 칸 위쪽을 덮으므로 닫고 끈다
+  await expect(page.getByRole("button", { name: "보기", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요")).toBeVisible();
   await drag(page, rowOf(page, "DRP4-U-001"), page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요"));
   await expect(result(page)).toHaveText("1개를 넣었어요.");
