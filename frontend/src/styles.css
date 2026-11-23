@@ -298,6 +298,9 @@ button.pick { white-space: normal; text-align: left; }
 /* 포함한 실험: 불러오기 → 고른 실험(또는 안내) → 없음 체크를 한 줄에 */
 .included { display: grid; gap: var(--space-md); }
 .included-field { display: grid; gap: var(--space-xs); }
+.included-empty { padding: var(--space-lg); justify-content: flex-start; gap: var(--space-md); color: var(--c-text-sub); } /* 실험 넣을 자리(A-205) */
+.included-empty .included-icon { display: inline-grid; color: var(--c-text-sub); }
+.included-empty .included-icon svg { width: var(--space-xl); height: var(--space-xl); }
 .included-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
 
 .dialog { border: 1px solid var(--c-control); border-radius: var(--radius-lg); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--c-bg); }

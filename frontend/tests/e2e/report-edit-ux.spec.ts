@@ -51,10 +51,14 @@ test("보고서 머리 아래에 구분선이 있고 포함한 실험 구역은 
   await expect(included.getByText("포함한 실험", { exact: true })).toHaveCount(0);
   expect(await included.evaluate((s) => getComputedStyle(s).borderLeftWidth)).toBe("0px");
   await expect(included.locator(".field-label")).toHaveText("실험"); // 제목·결과 요약과 같은 라벨 위계
-  const row = included.locator(".included-row");
+  // A-205: 빈 상태는 점선 칸(아이콘 + 안내 + 글자 버튼), 실험 없음 체크는 칸 아래 따로
+  const empty = included.locator(".included-empty");
 
-  await expect(row.locator("> *")).toHaveText(["실험 불러오기", "실험을 아직 고르지 않았어요", "실험 없음"]); // 버튼 → 안내 → 없음 체크
-  await expect(row.getByRole("checkbox", { name: "실험 없음" })).toBeVisible();
+  await expect(empty).toContainText("실험을 아직 고르지 않았어요");
+  await expect(empty.getByRole("button", { name: "실험 불러오기" })).toHaveText("실험 불러오기");
+  expect(await empty.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe("dashed");
+  await expect(empty.getByRole("checkbox", { name: "실험 없음" })).toHaveCount(0);
+  await expect(included.getByRole("checkbox", { name: "실험 없음" })).toBeVisible();
   await expect(included.getByRole("button")).toHaveText(["실험 불러오기"]);
   await expect(card.getByRole("button", { name: "배합표 불러오기" })).toBeVisible();
   await expect(included.getByRole("button", { name: "배합표 불러오기" })).toHaveCount(0); // 본문 구역에 있다
@@ -70,7 +74,9 @@ test("불러오기 버튼은 글자 없는 아이콘이고 툴팁이 뜨며 배�
   const tools = card.getByRole("toolbar", { name: "본문 서식" });
   const table = tools.getByRole("button", { name: "배합표 불러오기" });
 
-  for (const [button, text] of [[exp, "실험 불러오기"], [table, "배합표 불러오기"]] as const) {
+  await expect(exp).toHaveText("실험 불러오기"); // 빈 상태에서는 점선 칸의 글자 버튼(A-205)
+
+  for (const [button, text] of [[table, "배합표 불러오기"]] as const) {
     await expect(button.locator("svg")).toHaveCount(1);
     await expect(button.getByRole("tooltip")).toBeHidden();
     await button.hover();

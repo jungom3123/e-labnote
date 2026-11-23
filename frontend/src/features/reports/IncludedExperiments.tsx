@@ -38,20 +38,28 @@ export function IncludedExperiments(props: {
     <section aria-label="포함한 실험" className="included">
       <div className="included-field">
       <span className="field-label">실험</span>
+      {/* 아직 실험이 없으면 넣을 자리가 보이는 점선 칸 + 글자 버튼(A-205). 넣으면 목록 줄로 바뀐다 */}
+      {list.length === 0 ? (
+        <div className="dropzone included-empty">
+          <span className="included-icon" aria-hidden="true">{ADD_EXPERIMENT_ICON}</span>
+          <span>{status}</span>
+          <button type="button" className="text" onClick={props.onAdd} disabled={props.disabled}>실험 불러오기</button>
+        </div>
+      ) : (
       <div className="included-row">
         <IconButton label="실험 불러오기" icon={ADD_EXPERIMENT_ICON} onClick={props.onAdd} disabled={props.disabled} />
-        {list.length === 0 && <span>{status}</span>}
         {list.map((x) => (
           <span key={x.id}>{expNo(x)} {x.title}{" "}
             <button type="button" className="text small" aria-label={`${expNo(x)} 빼기`} onClick={() => setConfirming({ id: x.id, label: expNo(x) })} disabled={props.disabled}>빼기</button>
           </span>
         ))}
-        {list.length === 0 && (
-          <label className="check-label">
-            <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 실험 없음
-          </label>
-        )}
       </div>
+      )}
+      {list.length === 0 && (
+        <label className="check-label">
+          <input type="checkbox" checked={props.noExperiments} onChange={(e) => props.onNoExperiments(e.target.checked)} /> 실험 없음
+        </label>
+      )}
       </div>
       {list.map((x) => (
         <div key={x.id}>
