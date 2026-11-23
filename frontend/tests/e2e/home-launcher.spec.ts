@@ -814,3 +814,30 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
   await expect(grid.getByRole("link", { name: "서버·백업" })).not.toHaveAttribute("aria-disabled", /.*/);
   await expect(grid.getByRole("link", { name: /^내 보고서/ }) /* 할 일 상태 줄이 이름 뒤에 붙는다(A-197) */).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 보고서만 흐림
 });
+
+// A-213: 목록 첫 등장은 30ms 간격 순차 페이드(8번째부터 같이), 투명도만, 동작 줄이기에서는 없다
+test("목록 첫 등장 순차 페이드는 30ms 간격이고 8번째부터 같으며 동작 줄이기에서는 없다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  const delays = () => page.evaluate(() => {
+    const ul = document.createElement("ul");
+
+    ul.className = "stagger-in";
+    ul.innerHTML = "<li></li>".repeat(10);
+    document.body.append(ul);
+    const out = [...ul.children].map((li) => [getComputedStyle(li).animationName, getComputedStyle(li).animationDelay].join(" "));
+
+    ul.remove();
+
+    return out;
+  });
+
+  const d = await delays();
+
+  expect(d[0]).toBe("item-in 0s");
+  expect(d[1]).toBe("item-in 0.03s");
+  expect(d[7]).toBe("item-in 0.21s");
+  expect(d[9]).toBe("item-in 0.21s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect((await delays())[1]).toMatch(/^none /);
+});

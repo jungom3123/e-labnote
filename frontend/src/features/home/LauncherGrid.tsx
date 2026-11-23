@@ -1,5 +1,6 @@
 import { LauncherIcon } from "./icons";
 import { LAUNCHER_GROUPS, type Block, type LauncherItem } from "./registry";
+import { useFirstRender } from "../feedback/useFirstRender";
 
 export type Unread = { unread: number; show_badge: boolean };
 
@@ -26,8 +27,10 @@ export function LockMark() {
 }
 
 export function LauncherGrid({ items, current, compact, badge, block, onBlocked, grouped, status }: Props) {
+  const first = useFirstRender(true) && !compact; // 홈 첫 등장만 순서대로(팝오버는 그대로)
+
   const tiles = (list: LauncherItem[], cls: string) => (
-    <ul className={cls}>
+    <ul className={first ? `${cls} stagger-in` : cls}>
         {list.map((i) => {
           const blocked = !!block(i);
 

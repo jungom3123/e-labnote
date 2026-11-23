@@ -7,6 +7,7 @@ import { LoadingButton } from "../feedback/LoadingButton";
 import { LauncherIcon } from "../home/icons";
 import { PageHead } from "../nav/PageHead";
 import { seoulDay } from "../dates/seoul";
+import { useFirstRender } from "../feedback/useFirstRender";
 
 export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
 
@@ -78,6 +79,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
     }
   }
 
+  const first = useFirstRender(!!rows?.length); // 목록 첫 등장만 순서대로(A-213)
   const filtered = q.trim() || authorId || dateFrom || dateTo;
   const reopenable = (r: ReportRow) => r.has_my_draft && (r.workflow_state === "RETURNED" || r.workflow_state === "FINALIZED");
   const hasActions = !!rows?.some(reopenable); // 버튼이 하나도 없으면 빈 `작업` 열을 두지 않는다
@@ -121,7 +123,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
           <thead>
             <tr><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
           </thead>
-          <tbody>
+          <tbody className={first ? "stagger-in" : undefined}>
             {rows.map((r) => (
               <tr key={r.note_id}>
                 <td className="fill name-cell">

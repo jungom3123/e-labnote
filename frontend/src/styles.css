@@ -37,6 +37,7 @@
   /* 움직임(A-212~A-215): 허용 목록의 시간·곡선. 동작 줄이기에서는 쓰지 않는다 */
   --motion-screen: 160ms;
   --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
+  --motion-step: 30ms; /* 목록 첫 등장 간격(A-213). 한 항목 페이드는 3칸(90ms), 8번째까지 합쳐 300ms */
   --row-h: 44px; /* 자료 표 행 높이 = 모바일 누르는 대상 */
   --table-max-h: 70dvh; /* 머리 행을 고정한 표 상자의 높이 한도 */
 
@@ -631,6 +632,18 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .tab-host { display: block; container-type: inline-size; }
 /* 화면 전환(A-212): 탭 화면이 칸에 붙을 때마다 160ms 페이드 + 아래 4px에서 올라옴 */
 @media (prefers-reduced-motion: no-preference) { .tab-host { animation: screen-in var(--motion-screen) var(--ease-out-cubic); } }
+/* 목록 첫 등장(A-213): 처음 그릴 때만 항목이 30ms 간격으로 페이드, 9번째부터는 8번째와 함께. 투명도만(자리는 움직이지 않는다) */
+@media (prefers-reduced-motion: no-preference) {
+  .stagger-in > * { animation: item-in calc(var(--motion-step) * 3) ease-out backwards; }
+  .stagger-in > :nth-child(2) { animation-delay: var(--motion-step); }
+  .stagger-in > :nth-child(3) { animation-delay: calc(var(--motion-step) * 2); }
+  .stagger-in > :nth-child(4) { animation-delay: calc(var(--motion-step) * 3); }
+  .stagger-in > :nth-child(5) { animation-delay: calc(var(--motion-step) * 4); }
+  .stagger-in > :nth-child(6) { animation-delay: calc(var(--motion-step) * 5); }
+  .stagger-in > :nth-child(7) { animation-delay: calc(var(--motion-step) * 6); }
+  .stagger-in > :nth-child(n + 8) { animation-delay: calc(var(--motion-step) * 7); }
+}
+@keyframes item-in { from { opacity: 0; } }
 @keyframes screen-in { from { opacity: 0; transform: translateY(var(--space-xs)); } } /* 화면 안 position: fixed 요소(.hint-tip)의 기준 상자를 예전 .shell과 같게 */
 /* 탭 사이드바(T50): 앱 왼쪽 전체 높이. 폭은 펼침 240px·접힘 56px */
 .app-frame { display: grid; grid-template-columns: auto 1fr; align-items: start; }
