@@ -1,5 +1,5 @@
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { LAUNCHER } from "../../src/features/home/registry";
+import { LAUNCHER, LAUNCHER_GROUPS } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
 import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
@@ -328,7 +328,8 @@ const ALL_IDS = LAUNCHER.map((i) => i.id);
 const LABELS = LAUNCHER.map((i) => i.label);
 
 // 홈 그리드의 알림 링크에는 안 읽은 수 배지 글자가 붙을 수 있다
-const LINK_LABELS = LABELS.map((l) => (l === "알림" ? /^알림/ : l));
+// 홈은 기록·실험·관리 묶음 순서로 보이고(A-197), 타일 글에는 배지·한 줄 상태가 붙을 수 있다
+const LINK_LABELS = LAUNCHER_GROUPS.flatMap((g) => LAUNCHER.filter((i) => i.group === g)).map((i) => new RegExp(`^${i.label}`));
 
 /** 저장된 배치를 기본값으로 되돌린다(다른 시험에 영향 없게). */
 const restoreDefaults = (page: Page) => apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: [] });
@@ -349,29 +350,6 @@ async function enterEdit(page: Page) {
 
 const tiles = (edit: Locator) => edit.getByRole("list").getByRole("button");
 
-/** 라벨이 줄을 바꾼 자리 바로 앞 글자들(단어 중간에서 꺾이지 않았는지 보려고). */
-const breaksIn = (label: Locator) => label.evaluate((el) => {
-  const out: string[] = [];
-  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  let prev: { ch: string; top: number } | null = null;
-
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    for (let k = 0; k < n.textContent!.length; k++) {
-      const r = document.createRange();
-
-      r.setStart(n, k);
-      r.setEnd(n, k + 1);
-      const top = Math.round(r.getBoundingClientRect().top);
-
-      if (prev && top > prev.top + 2) out.push(prev.ch);
-
-      prev = { ch: n.textContent![k], top };
-    }
-  }
-
-  return out;
-});
-
 /** 첫 줄에 놓인 타일 수 = 열 수. */
 async function columns(links: Locator) {
   const ys = await links.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -379,49 +357,39 @@ async function columns(links: Locator) {
   return ys.filter((y) => y === ys[0]).length;
 }
 
-// A-45: 데스크톱 홈 그리드는 4열 × 4행(타일 13개)으로 알림 패널 앞 영역을 채우고, 좁으면 3열·2열.
-test("홈 그리드는 데스크톱 4열로 영역을 채우고 좁으면 3열·2열이 된다", async ({ page }) => {
+// A-197: 홈 런처는 기록·실험·관리 묶음의 가로 타일(72px)이고, PC 첫 화면에 13개와 최근 알림이 스크롤 없이 다 보인다
+test("홈 런처는 묶음별 가로 타일이고 첫 화면에 다 보이며 좁으면 2열이 된다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await loginAs(page, E2E_USER);
-  const links = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link");
+  const nav = page.getByRole("navigation", { name: "모든 화면" });
+  const links = nav.getByRole("link");
 
   await expect(links).toHaveCount(13);
-  expect(await columns(links)).toBe(4);
+  await expect(nav.getByRole("heading", { level: 2 })).toHaveText(["기록", "실험", "관리"]);
+  await expect(nav.getByRole("region", { name: "관리" }).getByRole("link")).toHaveText(["사용자·권한", "변경 이력", "서버·백업"]);
+
   const first = (await links.nth(0).boundingBox())!;
-  const fifth = (await links.nth(4).boundingBox())!;
-  const fourth = (await links.nth(3).boundingBox())!;
-  const last = (await links.nth(12).boundingBox())!;
-  const panel = (await page.getByRole("region", { name: "최근 알림" }).boundingBox())!;
+  const second = (await links.nth(1).boundingBox())!;
 
-  expect(fifth.y).toBeGreaterThanOrEqual(first.y + first.height);
-  expect(Math.abs(fifth.x - first.x)).toBeLessThan(2);
-  // 오른쪽 끝이 알림 패널 바로 앞(페이지 간격 24px), 4행이 머리줄 아래 남은 높이를 채운다
-  expect(panel.x - (fourth.x + fourth.width)).toBeGreaterThanOrEqual(0);
-  expect(panel.x - (fourth.x + fourth.width)).toBeLessThanOrEqual(32);
-  expect(last.y + last.height).toBeGreaterThan(800 - 40);
-  expect(last.y + last.height).toBeLessThanOrEqual(800);
-  await expect(links.first().locator("svg")).toHaveCSS("width", "48px");
-  await expect(links.first().locator(".launcher-label")).toHaveCSS("font-size", "20px");
+  expect(first.height).toBeGreaterThanOrEqual(72);
+  expect(first.height).toBeLessThanOrEqual(80);
+  expect(Math.abs(second.y - first.y)).toBeLessThan(2); // 가로로 나란히
+  const [icon, label] = [(await links.first().locator("svg").boundingBox())!, (await links.first().locator(".launcher-label").boundingBox())!];
 
-  // 태블릿 폭도 라벨 20px(A-45). 좁은 칸에서는 띄어쓰기·가운뎃점 뒤에서만 줄을 바꾸고 넘치지 않는다
-  for (const width of [1023, 900, 768]) {
+  expect(icon.x + icon.width).toBeLessThanOrEqual(label.x); // 아이콘 왼쪽 + 이름
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(800);
+  await expect(page.getByRole("region", { name: "최근 알림" })).toBeInViewport();
+
+  // 좁은 폭에서도 이름이 넘치지 않고, 휴대폰은 2열 + 알림 패널이 런처 아래
+  for (const width of [1023, 768, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect.poll(() => columns(links)).toBe(3);
 
-    for (const label of await links.locator(".launcher-label").all()) {
-      await expect(label).toHaveCSS("font-size", "20px");
-
-      for (const ch of await breaksIn(label)) expect(["·", " "]).toContain(ch);
-      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    }
+    for (const label of await links.locator(".launcher-label").all()) expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 
-  await page.setViewportSize({ width: 900, height: 800 });
-  await expect.poll(() => columns(links)).toBe(3);
-  await page.setViewportSize({ width: 375, height: 812 });
   await expect.poll(() => columns(links)).toBe(2);
-  // 휴대폰 폭에서는 알림 패널이 그리드 아래로
   expect((await page.getByRole("region", { name: "최근 알림" }).boundingBox())!.y).toBeGreaterThan((await links.last().boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
 
 // AT-083: 편집 모드에서 아이콘을 끌어 옮기고 [완료]로 저장한다. 홈·팝오버가 같은 순서.
@@ -482,8 +450,11 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await page.reload();
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
-    await expect(grid.getByRole("link").first()).toHaveText("측정 결과");
-    await expect(grid.getByRole("link").nth(1)).toHaveText("내 보고서");
+    // 홈에서는 묶음 안에서 순서를 따른다(측정 결과는 실험 묶음 맨 앞)
+    const exp = grid.getByRole("region", { name: "실험" }).getByRole("link");
+
+    await expect(exp.first()).toHaveText("측정 결과");
+    await expect(exp.nth(1)).toHaveText("프로젝트");
 
     // 팝오버도 같은 순서
     await page.goto("/#/search");
@@ -801,7 +772,7 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
   await stub(none);
   await loginAs(page, E2E_USER);
   const grid = page.getByRole("navigation", { name: "모든 화면" });
-  const dimmed = async () => (await grid.getByRole("link").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-disabled") === "true").map((e) => e.textContent?.trim()))).sort();
+  const dimmed = async () => (await grid.getByRole("link").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-disabled") === "true").map((e) => e.querySelector(".launcher-label")?.textContent?.trim()))).sort();
 
   await expect(grid.getByRole("link", { name: "서버·백업" })).toHaveAttribute("aria-disabled", "true");
   expect(await dimmed()).toEqual(["검토하기", "내 보고서", "사용자·권한", "서버·백업"].sort());

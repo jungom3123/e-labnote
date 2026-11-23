@@ -5,6 +5,7 @@ import { LauncherEditor } from "./LauncherEditor";
 import { LauncherGrid, type Unread } from "./LauncherGrid";
 import type { useHomeLayout } from "./layout";
 import { RecentNotifications } from "./RecentNotifications";
+import { useTodayCounts } from "./counts";
 import { orderedItems, type Block, type LauncherItem } from "./registry";
 
 type Props = {
@@ -25,6 +26,9 @@ export function HomePage({ reviewOnly, badge, layout, ready, block, onBlocked, m
   const [saved, setSaved] = useState("");
   const head = useRef<HTMLElement>(null);
   const wasEditing = useRef(false);
+  const counts = useTodayCounts(reviewOnly);
+  // 한 줄 상태(A-197): 할 일이 있을 때만. 알림 수는 타일 배지가 이미 보인다
+  const status = (i: LauncherItem) => (i.id === "daily" && counts.drafts ? `작성 중 ${counts.drafts}` : i.id === "reviews" && counts.reviews ? `검토 대기 ${counts.reviews}` : null);
   useHeaderHeight(head);
 
   useEffect(() => {
@@ -57,7 +61,7 @@ export function HomePage({ reviewOnly, badge, layout, ready, block, onBlocked, m
           {editing && !reviewOnly ? (
             <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
           ) : (
-            ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} />
+            ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} grouped status={status} />
           )}
           {/* 늘 두어야 저장 안내가 읽힌다 */}
           <p role="status" className="launcher-saved">{saved}</p>

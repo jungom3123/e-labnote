@@ -1,5 +1,5 @@
 import { LauncherIcon } from "./icons";
-import type { Block, LauncherItem } from "./registry";
+import { LAUNCHER_GROUPS, type Block, type LauncherItem } from "./registry";
 
 export type Unread = { unread: number; show_badge: boolean };
 
@@ -12,6 +12,7 @@ export function UnreadBadge({ badge, id }: { badge: Unread | null; id?: string }
 type Props = {
   items: LauncherItem[]; current?: string; compact?: boolean; badge: Unread | null;
   block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void;
+  grouped?: boolean; status?: (i: LauncherItem) => string | null; // 홈: 기록·실험·관리 묶음의 가로 타일과 한 줄 상태(A-197)
 };
 
 /** 타일 라벨. 가운뎃점 뒤에 줄바꿈 자리(<wbr>)를 줘 keep-all에서도 "사용자·/권한"으로만 꺾인다. 이름은 그대로 읽힌다. */
@@ -24,12 +25,10 @@ export function LockMark() {
   return <span className="launcher-lock"><LauncherIcon id="lock" /></span>;
 }
 
-export function LauncherGrid({ items, current, compact, badge, block, onBlocked }: Props) {
-  return (
-    <nav aria-label="모든 화면">
-      {/* 숨김이 없고(A-45) 쓸 수 없는 화면도 흐리게 보이므로(A-46) 빈 상태가 없다 */}
-      <ul className={compact ? "launcher launcher-compact" : "launcher"}>
-        {items.map((i) => {
+export function LauncherGrid({ items, current, compact, badge, block, onBlocked, grouped, status }: Props) {
+  const tiles = (list: LauncherItem[], cls: string) => (
+    <ul className={cls}>
+        {list.map((i) => {
           const blocked = !!block(i);
 
           // 흐린 타일도 링크로 남겨 Tab으로 닿고 이름이 그대로 읽힌다. 누르면 이동 대신 안내(A-46)
@@ -41,11 +40,23 @@ export function LauncherGrid({ items, current, compact, badge, block, onBlocked 
                 <TileLabel text={i.label} />
                 {i.badge && <UnreadBadge badge={badge} />}
                 {blocked && <LockMark />}
+                {status?.(i) && <small className="launcher-status">{status(i)}</small>}
               </a>
             </li>
           );
         })}
-      </ul>
+    </ul>
+  );
+
+  return (
+    <nav aria-label="모든 화면">
+      {/* 숨김이 없고(A-45) 쓸 수 없는 화면도 흐리게 보이므로(A-46) 빈 상태가 없다 */}
+      {grouped ? LAUNCHER_GROUPS.map((g) => (
+        <section key={g} className="launcher-group" aria-labelledby={`launcher-group-${g}`}>
+          <h2 id={`launcher-group-${g}`}>{g}</h2>
+          {tiles(items.filter((i) => i.group === g), "launcher launcher-wide")}
+        </section>
+      )) : tiles(items, compact ? "launcher launcher-compact" : "launcher")}
     </nav>
   );
 }
