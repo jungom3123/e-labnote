@@ -13,7 +13,17 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await expect(page).toHaveURL(/\/(#\/)?$/);
   await expect(page.getByText(`${E2E_USER.display}님`)).toBeVisible();
   await expect(page.getByText(/\d{4}년 \d{1,2}월 \d{1,2}일 .요일/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("오늘 할 일"); // 날짜는 h1이 아니다(A-198)
   await expect(settingsBtn(page)).toBeVisible();
+
+  // 할 일 요약 칩: 숫자와 함께, 누르면 그 화면(A-198)
+  const chips = page.getByRole("navigation", { name: "할 일 요약" });
+
+  await expect(chips.getByRole("link", { name: /^작성 중 보고서 \d+$/ })).toBeVisible();
+  await expect(chips.getByRole("link", { name: /^안 읽은 알림 \d+$/ })).toBeVisible();
+  await chips.getByRole("link", { name: /^작성 중 보고서/ }).click();
+  await expect(page).toHaveURL(/#\/daily$/);
+  await page.getByRole("link", { name: "홈", exact: true }).click();
 
   const grid = page.getByRole("navigation", { name: "모든 화면" });
   await expect(grid.getByRole("link")).toHaveCount(13); // E2E_USER는 관리자
@@ -92,7 +102,7 @@ test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다
   const denied = phone.getByText("접근 권한이 없는 화면이에요.");
 
   await expect(grid.getByRole("link", { name: "검토하기" })).toHaveAttribute("aria-disabled", "true");
-  await grid.getByRole("link", { name: "내 보고서", exact: true }).click({ force: true });
+  await grid.getByRole("link", { name: /^내 보고서/ }) /* 할 일 상태 줄이 이름 뒤에 붙는다(A-197) */.click({ force: true });
   await expect(mode).toBeVisible();
   await phone.waitForTimeout(3000);
   await grid.getByRole("link", { name: "검토하기" }).click({ force: true });
@@ -790,7 +800,7 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
     await expect(grid.getByRole("link", { name: open })).not.toHaveAttribute("aria-disabled", /.*/);
     await expect(grid.getByRole("link", { name: "사용자·권한" })).toHaveAttribute("aria-disabled", "true");
 
-    if (roles.approver) await expect(grid.getByRole("link", { name: "내 보고서", exact: true })).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
+    if (roles.approver) await expect(grid.getByRole("link", { name: /^내 보고서/ }) /* 할 일 상태 줄이 이름 뒤에 붙는다(A-197) */).toHaveAttribute("aria-disabled", "true"); // Approver 전용은 쓰기 불가
   }
 
   await page.unroute("**/api/v1/me/capabilities");
@@ -798,5 +808,5 @@ test("역할에 따라 보고서·검토하기·사용자·권한·서버·백�
   await page.reload();
   await expect(grid.getByRole("link", { name: "사용자·권한" })).not.toHaveAttribute("aria-disabled", /.*/);
   await expect(grid.getByRole("link", { name: "서버·백업" })).not.toHaveAttribute("aria-disabled", /.*/);
-  await expect(grid.getByRole("link", { name: "내 보고서", exact: true })).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 보고서만 흐림
+  await expect(grid.getByRole("link", { name: /^내 보고서/ }) /* 할 일 상태 줄이 이름 뒤에 붙는다(A-197) */).toHaveAttribute("aria-disabled", "true"); // Author가 아니면 보고서만 흐림
 });

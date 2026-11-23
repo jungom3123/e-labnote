@@ -50,13 +50,20 @@ export function HomePage({ reviewOnly, badge, layout, ready, block, onBlocked, m
     <>
       <header className="app-header home-head" ref={head}>
         {menu}
-        <h1 className="home-date">{TODAY.format(new Date())}</h1>
+        <h1>오늘 할 일</h1>
+        <span className="home-date">{TODAY.format(new Date())}</span>
         <span className="home-actions">
           <ConnectionSignal />
         </span>
       </header>
       {layout.failed && <p className="notice info">화면 설정을 불러오지 못해 기본 배치로 보여 줘요.</p>}
       <main className="page home">
+        {/* 오늘 할 일 요약(A-198): 기존 API 숫자, 못 읽은 숫자(권한 없음)는 칩을 그리지 않는다 */}
+        <nav className="today-chips" aria-label="할 일 요약">
+          {!reviewOnly && counts.drafts !== null && <a className="chip" href="#/daily">작성 중 보고서 <b>{counts.drafts}</b></a>}
+          {counts.reviews !== null && <a className="chip" href="#/reviews">검토 대기 <b>{counts.reviews}</b></a>}
+          {badge && <a className="chip" href="#/notifications">안 읽은 알림 <b>{badge.unread}</b></a>}
+        </nav>
         <div className="home-launcher">
           {editing && !reviewOnly ? (
             <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
