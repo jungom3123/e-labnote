@@ -1,6 +1,10 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-11-22 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-11-23 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-11-23
+
+- 도구: `redesign-board/` 리디자인 비교판 추가. 실제 화면을 영역별 카드로 나눠 AS-IS↔TO-BE를 밀어서 비교하고, 레퍼런스·DESIGN.md 규칙 전·후·Claude 요청 프롬프트를 상세 창에서 본다. 앱 코드는 바꾸지 않았다(`node redesign-board/serve.mjs` → http://localhost:4600).
 
 ## 2026-11-22
 - 변경: 프런트엔드 개선 변경안 결정 반영(A-183~A-188) — 보고서 목록 날짜 범위는 라벨 없이 `~`로 잇고, 화면·서버 문장의 역할 이름은 `관리자`·`작성자`·`검토자`, 변경 이력 표는 동작을 한국어 이름으로·대상을 종류 + 번호·이름으로 보인다(서버 `GET /audit-events`에 `resource_label` 추가). 실험 목록 머리글 `No. 수`는 `시험 수`. 본문 영역 `main`은 작업 공간 하나로(화면은 `div.page`, axe `region` 위반 해소), 글꼴 목록에서 `Toss Product Sans`를 빼 Pretendard 하나로.

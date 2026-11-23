@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ELN 리디자인 비교판</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="wordmark" href="./">
+        <strong>REDESIGN</strong>
+        <small>케미존 ELN · AS-IS → TO-BE</small>
+      </a>
+      <nav class="side-nav" aria-label="보기">
+        <button class="side-link" data-view="all">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>전체</span><b id="countAll"></b>
+        </button>
+        <button class="side-link" data-view="picked">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+          <span>고른 변경</span><b id="countPicked"></b>
+        </button>
+        <button class="side-link" data-view="design">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>
+          <span>DESIGN.md 바뀜</span><b id="countDesign"></b>
+        </button>
+        <div class="nav-divider"></div>
+        <p class="side-heading">영역</p>
+        <div id="areaNav"></div>
+      </nav>
+    </aside>
+
+    <div class="site-column">
+      <header class="topbar">
+        <div class="title-block">
+          <h1 id="viewTitle">전체</h1>
+          <p id="viewDescription"></p>
+        </div>
+        <label class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+          <input id="search" type="search" placeholder="화면·문제·레퍼런스로 찾기" autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+      </header>
+
+      <main>
+        <section class="filter-row" aria-label="거르기">
+          <span class="filter-label">영향</span>
+          <div class="chips" data-filter="impact"></div>
+          <span class="filter-label">종류</span>
+          <div class="chips" data-filter="kind"></div>
+        </section>
+        <div class="grid" id="grid"></div>
+        <p class="empty" id="empty" hidden>조건에 맞는 카드가 없습니다.</p>
+      </main>
+    </div>
+  </div>
+
+  <div class="tray" id="tray" hidden>
+    <span><b id="trayCount">0</b>개 골랐어요</span>
+    <button class="ghost" id="trayClear">비우기</button>
+    <button class="primary" id="trayPrompt">프롬프트 보기</button>
+  </div>
+
+  <dialog class="detail" id="detail" aria-labelledby="dTitle">
+    <div class="d-head">
+      <div class="d-crumb"><span id="dArea"></span><span id="dId"></span><span class="d-pos" id="dPos"></span></div>
+      <h2 id="dTitle"></h2>
+      <div class="d-nav">
+        <button class="icon" id="dPrev" aria-label="이전 카드"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="icon" id="dNext" aria-label="다음 카드"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="icon" id="dClose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <div class="d-body">
+      <div class="d-stage-col">
+        <div class="segmented" role="group" aria-label="비교 방식" id="dModes">
+          <button data-mode="slide" class="active">밀어서 비교</button>
+          <button data-mode="side">나란히</button>
+          <button data-mode="asis">AS-IS</button>
+          <button data-mode="tobe">TO-BE</button>
+        </div>
+        <div class="d-stage" id="dStage"></div>
+        <p class="d-hint">사진 위 손잡이를 좌우로 밀면 AS-IS ↔ TO-BE가 바뀝니다. 사진 밖에서 좌우로 밀거나 ← → 키로 다음 카드.</p>
+      </div>
+      <div class="d-info" id="dInfo">
+        <div class="tabs" role="tablist" id="dTabs"></div>
+        <div class="tab-panel" id="dPanel"></div>
+      </div>
+    </div>
+    <div class="d-foot">
+      <span class="d-foot-note" id="dNote"></span>
+      <button class="primary" id="dPick"></button>
+    </div>
+  </dialog>
+
+  <dialog class="prompt" id="promptDialog" aria-labelledby="pTitle">
+    <div class="d-head">
+      <div class="d-crumb"><span>Claude에게 보낼 요청</span></div>
+      <h2 id="pTitle">고른 변경으로 수정 요청</h2>
+      <div class="d-nav"><button class="icon" id="pClose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    </div>
+    <div class="p-body">
+      <ol class="p-list" id="pList"></ol>
+      <pre class="code" id="pText"></pre>
+    </div>
+    <div class="d-foot">
+      <span class="d-foot-note">복사해서 Claude Code 새 대화에 그대로 붙여 넣으세요.</span>
+      <button class="primary" id="pCopy">프롬프트 복사</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>
