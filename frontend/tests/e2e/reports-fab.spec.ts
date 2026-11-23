@@ -1,6 +1,6 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, loginAs } from "./helpers";
+import { apiCall, loginAs, openView } from "./helpers";
 
 const near = (a: number, b: number) => expect(Math.abs(a - b), `${a} ≈ ${b}`).toBeLessThanOrEqual(2);
 
@@ -89,6 +89,7 @@ test("좌우 분할에서는 자기 칸의 오른쪽 아래에 머문다", async
   await loginAs(page, E2E_USER);
   await page.goto("/#/daily");
   await page.evaluate(() => { location.hash = "#/projects"; });
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
 
   const right = page.getByRole("tabpanel").nth(1);
@@ -109,6 +110,8 @@ test("좌우 분할에서는 자기 칸의 오른쪽 아래에 머문다", async
   await expect(page.getByRole("tabpanel").nth(0).getByRole("button", { name: "새 보고서", exact: true })).toHaveCount(0);
 
   // 칸 배율 150%에서도 칸 안에 있다
+  await openView(page);
+
   for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "확대" }).nth(1).click();
 
   const zoomed = (await right.boundingBox())!;

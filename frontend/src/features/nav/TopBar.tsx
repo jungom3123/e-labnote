@@ -33,7 +33,7 @@ export function TopBar({ hash, items, badge, block, onBlocked, menu, tools, chil
       {menu}
       <IconButton label="홈" icon={<LauncherIcon id="home" />} href="#/" />
       <AllScreensPopover hash={hash} items={items} badge={badge} block={block} onBlocked={onBlocked} />
-      {tools}
+      {tools /* 보기 메뉴: 알림 바로 왼쪽(A-192) */}
       <NotificationBell hash={hash} badge={badge} />
       <ConnectionSignal />
       {children}

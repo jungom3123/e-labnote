@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openScreen, setRoles, submitVia, openView } from "./helpers";
 
 const tablist = (page: Page) => page.getByRole("tablist", { name: "열린 화면" });
 const tab = (page: Page, name: string) => tablist(page).getByRole("tab", { name, exact: true });
@@ -215,9 +215,12 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
 
   const split = page.getByRole("button", { name: "좌우 분할" });
 
+  await openView(page);
   await expect(split).toBeDisabled();
   await go(page, "#/projects");
+  await openView(page);
   await expect(split).toBeEnabled();
+  await openView(page);
   await split.click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   await expect(tab(page, "프로젝트, 왼쪽")).toBeVisible();
@@ -261,10 +264,15 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
   const title = leftPane.getByRole("button", { name: "폴더 추가" });
   const before = (await title.boundingBox())!.width;
 
+  await openView(page);
+
   for (let i = 0; i < 4; i++) await left.getByRole("button", { name: "축소" }).click();
 
+  await openView(page);
   await expect(left.getByRole("button", { name: "왼쪽 칸 배율 100%로 되돌리기, 지금 60%" })).toBeVisible();
+  await openView(page);
   await expect(left.getByRole("button", { name: "축소" })).toBeDisabled();
+  await openView(page);
   await expect(right.getByRole("button", { name: /지금 100%/ })).toBeVisible();
   expect((await title.boundingBox())!.width).toBeLessThan(before * 0.7);
 
@@ -273,21 +281,26 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
   await code.click(); // 좌표로 누른다: zoom 안에서도 맞아야 한다
   await page.keyboard.type("ZZ");
   await expect(code).toHaveValue("ZZ");
+  await openView(page);
   await left.getByRole("button", { name: /100%로 되돌리기/ }).click();
+  await openView(page);
   await expect(left.getByRole("button", { name: "왼쪽 칸 배율 100%로 되돌리기, 지금 100%" })).toBeVisible();
 
   // 새로 고쳐도 칸·배율 유지, 분할을 풀면 초점 칸의 탭만 남고 다른 탭은 탭 목록에
   await page.getByRole("button", { name: "배합표 새로 고침" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
+  await openView(page);
   await split.click();
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
   await expect(tablist(page).getByRole("tab")).toHaveCount(2);
   await expect(tab(page, "프로젝트")).toHaveAttribute("aria-selected", "true"); // 마지막에 누른 칸(왼쪽)의 탭
 
   // 휴대폰 폭: 한 칸, 보기 도구 없음, 가로 넘침 없음. 넓히면 분할이 돌아온다
+  await openView(page);
   await split.click();
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "보기", exact: true })).toHaveCount(0);
   await expect(split).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -302,6 +315,7 @@ test("탭 상태는 sessionStorage에만 주소·이름·보기 설정으로 남
   await go(page, "#/projects");
   await go(page, "#/catalog");
   await go(page, "#/formulations");
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
 
   const bar = page.getByRole("separator", { name: "칸 너비" });
@@ -311,12 +325,14 @@ test("탭 상태는 sessionStorage에만 주소·이름·보기 설정으로 남
   for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
 
   await expect(bar).toHaveAttribute("aria-valuenow", "70");
+  await openView(page);
   await page.getByRole("group", { name: "왼쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
 
   await page.reload();
   await expect(tablist(page).getByRole("tab")).toHaveCount(3);
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   await expect(page.getByRole("separator", { name: "칸 너비" })).toHaveAttribute("aria-valuenow", "70");
+  await openView(page);
   await expect(page.getByRole("group", { name: "왼쪽 칸 배율" }).getByRole("button", { name: /지금 90%/ })).toBeVisible();
 
   const keys = await stored();
@@ -424,7 +440,9 @@ test("좌우 분할은 아이콘이고 배율은 한 상자 안의 − 100% + �
 
   const split = page.getByRole("button", { name: "좌우 분할" });
 
+  await openView(page);
   await expect(split.locator("svg")).toHaveCount(1);
+  await openView(page);
   expect((await split.innerText()).trim()).toBe("");
 
   const group = page.getByRole("group", { name: "배율" });
@@ -437,6 +455,8 @@ test("좌우 분할은 아이콘이고 배율은 한 상자 안의 − 100% + �
   await plus.click();
   await expect(reset).toHaveText("110%");
 
+  await openView(page);
   await split.click();
+  await openView(page);
   await expect(split).toHaveAttribute("aria-pressed", "true");
 });

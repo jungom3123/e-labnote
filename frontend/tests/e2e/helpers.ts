@@ -1,6 +1,13 @@
 import { expect, Page } from "@playwright/test";
 import type { JsonBody } from "../../src/api/client";
 
+/** 머리줄 보기 메뉴(A-192)를 연다(이미 열렸으면 그대로). 분할·배율 버튼은 이 안에 있다. */
+export async function openView(page: Page) {
+  const b = page.getByRole("button", { name: "보기", exact: true });
+
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}
+
 export async function loginAs(page: Page, user: { login: string; password: string }) {
   await page.goto("/");
   await page.getByLabel("로그인 아이디").fill(user.login);

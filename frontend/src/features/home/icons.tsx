@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LauncherId } from "./registry";
 
 // 24x24 선 그림. 색은 currentColor, 장식이므로 스크린리더에서 숨긴다.
-export type IconId = LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import" | "open" | "menu" | "trash" | "edit";
+export type IconId = LauncherId | "home" | "grid" | "lock" | "download" | "check" | "sidebar" | "help" | "split" | "view" | "plus" | "settings" | "refresh" | "up" | "down" | "copy" | "import" | "open" | "menu" | "trash" | "edit";
 
 const DRAWINGS: Record<IconId, ReactNode> = {
   daily: <><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" /><path d="M13 3l4 4v1" /><path d="M12 21l1-4 6-6 3 3-6 6z" /></>,
@@ -23,6 +23,7 @@ const DRAWINGS: Record<IconId, ReactNode> = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   sidebar: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  view: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16" /><path d="M15.5 10.5l2 2-2 2" opacity=".55" /></>,
   split: <><rect x="3" y="5" width="8" height="14" rx="1.5" /><rect x="13" y="5" width="8" height="14" rx="1.5" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><path d="M12 17h.01" /></>,
   home: <><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-5h4v5" /></>,

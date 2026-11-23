@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openView } from "./helpers";
 
 const hashOf = (page: Page) => page.evaluate(() => location.hash);
 const coach = (page: Page) => page.getByRole("dialog", { name: "사용 방법" });
@@ -265,6 +265,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   // 분할: 누른 칸의 대상만 돈다
   await go(page, "#/projects");
   await go(page, "#/operations");
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   const right = page.getByRole("tabpanel").nth(1);
@@ -280,6 +281,8 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await expect(help(page)).toBeFocused();
 
   // 칸 배율(zoom)이 있어도 구멍이 대상에 맞는다
+  await openView(page);
+
   for (let k = 0; k < 2; k++) await page.getByRole("group", { name: "오른쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
 
   const zoomed = (await right.locator("[data-coach]:visible").first().elementHandle())!; // 안내가 열린 뒤에는 칸이 가려질 수 있어 먼저 잡는다
@@ -293,6 +296,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
 
   expectGrown(zh, zb, 1280, 720);
   await page.keyboard.press("Escape");
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
 
   // 휴대폰: 서랍의 사용 방법, 조작이 화면 안, 닫으면 메뉴 버튼으로 포커스

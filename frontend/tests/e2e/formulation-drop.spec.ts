@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs } from "./helpers";
+import { apiCall, createProject, loginAs, openView } from "./helpers";
 
 const hashOf = (page: Page) => page.evaluate(() => location.hash);
 
@@ -82,6 +82,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
 
   await go(page, `#/experiments/${eid}`);
   await expect(page.getByRole("heading", { name: /^DRP1-T260601/ })).toBeVisible();
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
 
@@ -163,6 +164,8 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await expect(rowOf(page, "DRP1-U-004")).toBeVisible();
 
   const zoom = async (side: string, times: number) => {
+    await openView(page);
+
     for (let i = 0; i < times; i++) await page.getByRole("group", { name: `${side} 칸 배율` }).getByRole("button", { name: "축소" }).click();
   };
 
@@ -186,6 +189,7 @@ test("행이 없는 배합 표의 빈 행에도 배합을 끌어다 놓는다", 
   await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "DRP4 · 빈 표 시험" });
   await expect(rowOf(page, "DRP4-U-001")).toBeVisible();
   await go(page, `#/experiments/${eid}`);
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   await expect(page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요")).toBeVisible();
