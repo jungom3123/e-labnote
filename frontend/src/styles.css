@@ -244,6 +244,13 @@ button.fab[aria-busy="true"]::before { left: calc(50% - 10px); top: calc(50% - 1
 .page-head h1 { min-width: 0; overflow-wrap: anywhere; }
 .page-head > .crumb { flex-basis: 100%; margin: 0 0 calc(-1 * var(--space-md)); font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
 .page-head > .crumb a { color: inherit; }
+.page-head > .sub { flex-basis: 100%; margin: calc(-1 * var(--space-md)) 0 0; font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); } /* h1 아래 한 줄(A-206) */
+.page-head:has(> .sub) > .actions { min-height: var(--row-h); }
+/* 공유 메뉴(A-206): 버튼 아래 오른쪽에 붙는 떠 있는 면, 복사 4개는 세로 */
+.share-anchor { position: relative; display: inline-flex; }
+.share-menu { position: absolute; top: calc(100% + var(--space-xs)); right: 0; z-index: 20; padding: var(--space-md); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius-lg); box-shadow: var(--shadow-float); }
+.share-menu > .group { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.share-menu > .group > .hint-wrap { align-self: flex-end; }
 .page-head:has(> .crumb) > .actions { min-height: var(--row-h); } /* 경로 줄 아래 머리 줄도 다른 화면 머리와 같은 44px */
 /* 보고서 작성 머리(A-203): 스크롤해도 위에 붙는다. 저장 상태는 h1 옆 보조 글자 */
 .note-card > .page-head { position: sticky; top: var(--header-h, 0px); z-index: 5; background: var(--c-paper); }

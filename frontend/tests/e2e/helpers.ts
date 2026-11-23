@@ -8,6 +8,13 @@ export async function openView(page: Page) {
   if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
 }
 
+/** 보고서 열람 머리의 공유 메뉴(A-206)를 연다(이미 열렸으면 그대로). 복사 4개는 이 안에 있다. */
+export async function openShare(page: Page) {
+  const b = page.getByRole("button", { name: "공유", exact: true });
+
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}
+
 export async function loginAs(page: Page, user: { login: string; password: string }) {
   await page.goto("/");
   await page.getByLabel("로그인 아이디").fill(user.login);

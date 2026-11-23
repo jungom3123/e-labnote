@@ -14,7 +14,7 @@ export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "�
 const BADGE = new Map(Object.entries({ SUBMITTED: "info", RETURNED: "danger", FINALIZED: "ok" }));
 
 /** 첫 판(_V1)은 이름에 붙이지 않는다(V2부터만 보인다) */
-const shortName = (name: string) => name.replace(/_V1$/, "");
+export const shortName = (name: string) => name.replace(/_V1$/, "");
 
 /** 보고서 목록(A-56·A-86): 제목·번호·본문 글자, 작성자, 만든 날로 찾는다. 프로젝트로는 거르지 않는다. */
 export function ReportsPage({ canWrite }: { canWrite: boolean }) {

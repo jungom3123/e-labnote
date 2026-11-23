@@ -206,7 +206,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 
   await expect(list).toContainText("v1 · 승인");
   await expect(list).toContainText("v2 · 검토 대기");
-  await expect(page.getByRole("region", { name: "선택한 개정본" }).getByRole("heading", { level: 2 })).toContainText("코팅 점도 정리_V"); // 제목은 개정본 줄이 아니라 h2에(A-170)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("코팅 점도 정리"); // 이름은 h1(A-206) // 제목은 개정본 줄이 아니라 h2에(A-170)
 
   // 둘째 보고서는 같은 이니셜·같은 날이면 번호가 이어지고, 남의 초안은 다른 사용자 목록에 없다
   const second = (await (await newReport(page)).getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, decideVia, loginAs, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, decideVia, loginAs, openScreen, setRoles, submitVia, openShare } from "./helpers";
 
 test("개정본·서명·변경 비교·의견 이력과 감사 조회", async ({ browser }) => {
   const writer = await (await browser.newContext()).newPage();
@@ -29,7 +29,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
 
   // 작성자: 이력 화면
   await writer.goto(`/#/notes/${noteId}`);
-  await expect(writer.getByRole("heading", { level: 1, name: created.draft.display_number, exact: true })).toBeVisible();
+  await expect(writer.locator(".page-head .sub")).toContainText(created.draft.display_number); // 번호는 h1 아래 한 줄 맨 앞(A-206)
   const list = writer.getByRole("list", { name: "개정본" });
   await expect(list).toContainText("v1 · 반려");
   await expect(list).toContainText("v2 · 승인");
@@ -42,22 +42,23 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await expect(list.getByRole("radio").nth(1)).toBeChecked();
   await expect(list).toHaveCSS("list-style-type", "none");
   await expect(list).not.toContainText("제출");
-  await expect(current.getByRole("heading", { level: 2, name: "점도 측정_V2", exact: true })).toBeVisible();
-  const share = writer.getByRole("region", { name: "공유" });
-  await expect(share.getByRole("heading", { level: 2, name: "공유" })).toBeVisible();
+  // A-206: h1은 보고서 이름, 개정본 구역 h2는 버전. 복사 4개는 머리의 공유 메뉴 안(공유 구역은 없다)
+  await expect(writer.getByRole("heading", { level: 1 })).toHaveText("점도 측정_V2");
+  await expect(current.getByRole("heading", { level: 2 })).toHaveText("v2");
+  await expect(writer.getByRole("region", { name: "공유" })).toHaveCount(0);
+  await openShare(writer);
+  const menu = writer.locator(".page-head .share-menu");
 
   for (const name of ["이 버전 링크 복사", "현재 보고서 링크 복사", "텍스트 복사", "이미지 복사"]) {
-    await expect(share.getByRole("button", { name })).toHaveCount(1);
+    await expect(menu.getByRole("button", { name })).toHaveCount(1);
     await expect(current.getByRole("button", { name })).toHaveCount(0);
   }
 
-  const [cb, sb, mb] = [await current.boundingBox(), await share.boundingBox(), await writer.getByRole("region", { name: "의견", exact: true }).boundingBox()];
-  expect(sb!.y).toBeGreaterThanOrEqual(cb!.y + cb!.height - 1);
-  expect(mb!.y).toBeGreaterThanOrEqual(sb!.y + sb!.height - 1);
+  await writer.keyboard.press("Escape");
   await expect(writer.getByRole("button", { name: "내려받기" })).toBeVisible();
   await expect(writer.getByRole("button", { name: "내보내기" })).toHaveCount(0);
   await list.getByRole("radio").nth(0).click();
-  await expect(current.getByRole("heading", { level: 2, name: "점도 측정_V1", exact: true })).toBeVisible();
+  await expect(writer.getByRole("heading", { level: 1 })).toHaveText("점도 측정");
   await list.getByRole("radio").nth(1).click();
   await expect(current).toContainText("1250 cP");
   // 개정본 고르기는 저장할 입력이 아니다: 탭 새로 고침이 묻지 않는다

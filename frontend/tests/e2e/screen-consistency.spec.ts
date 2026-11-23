@@ -137,13 +137,12 @@ type Metrics = {
 async function measure(page: Page): Promise<Metrics> {
   return page.evaluate(() => {
     // 보고서 작성 머리 위의 경로 줄(A-203)은 머리 높이에서 뺀다: 줄 높이 + 줄 사이 + 아래 여백(음수)
-    const crumbH = (head: Element) => {
-      const c = head.querySelector(":scope > .crumb");
+    // 보고서 열람 머리 아래 한 줄(A-206)도 같다: 줄 높이 + 줄 사이 + 위 여백(음수)
+    const crumbH = (head: Element) => [...head.querySelectorAll(":scope > .crumb, :scope > .sub")].reduce((sum, c) => {
+      const cs = getComputedStyle(c);
 
-      if (!c) return 0;
-
-      return c.getBoundingClientRect().height + parseFloat(getComputedStyle(head).rowGap) + parseFloat(getComputedStyle(c).marginBottom);
-    };
+      return sum + c.getBoundingClientRect().height + parseFloat(getComputedStyle(head).rowGap) + parseFloat(cs.marginBottom) + parseFloat(cs.marginTop);
+    }, 0);
 
     const main = document.querySelector(".page")!;
 
