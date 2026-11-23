@@ -1,5 +1,5 @@
 /*
- * 디자인 토큰: 프로젝트 루트 DESIGN.md(Flat Five) 값만 사용한다. 그림자 없음, 둥글기 6px 하나.
+ * 디자인 토큰: 프로젝트 루트 DESIGN.md(Flat Five) 값만 사용한다. 그림자는 떠 있는 것만, 둥글기는 작은 것 6px·큰 면 10px.
  * 이름 붙인 5색(바탕·글자·선·면·포인트·위험)과 상태 2색(성공·경고, 배지·띠·연결 신호 전용, A-189), 이들을 color-mix로 섞은 파생 색만 쓴다. 대비 계산은 src/design/tokens.test.ts가 고정한다.
  * 상태는 색만으로 말하지 않는다: 배지·띠에는 늘 글자가 있고, 연결 신호의 주의는 빈 원으로 모양을 달리한다.
  */
@@ -30,7 +30,8 @@
   --gap-section: var(--space-lg); /* 구역 사이(그 뒤에 구역의 위 선 1px + 위 여백 24px) */
   --gap-group: var(--space-xxl); /* 구역 안 묶음 사이 */
 
-  --radius: 6px;
+  --radius: 6px; /* 버튼·입력·배지·툴팁·띠 */
+  --radius-lg: 10px; /* 큰 면: 구역 면·카드·타일·창·팝오버 */
   --shadow-float: 0 8px 24px color-mix(in srgb, var(--c-text) 12%, transparent); /* 떠 있는 것(팝오버·모달·툴팁·스낵바)만, A-190 */
   --row-h: 44px; /* 자료 표 행 높이 = 모바일 누르는 대상 */
   --table-max-h: 70dvh; /* 머리 행을 고정한 표 상자의 높이 한도 */
@@ -192,7 +193,7 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 /* "모든 화면" 팝오버: 헤더 바로 아래 트리거 쪽에 붙는 작은 면. 1px 테두리 + 떠 있는 그림자 */
 .all-screens {
   position: absolute; top: 100%; left: var(--space-xl); width: min(100vw - 32px, 560px); max-height: 80vh; overflow-y: auto;
-  padding: var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow-float);
+  padding: var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: var(--shadow-float);
 }
 @media (prefers-reduced-motion: no-preference) {
   .all-screens { transform-origin: top left; animation: zoom-in 150ms ease-out; }
@@ -268,10 +269,10 @@ button.pick { white-space: normal; text-align: left; }
 .included-field { display: grid; gap: var(--space-xs); }
 .included-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
 
-.dialog { border: 1px solid var(--c-control); border-radius: var(--radius); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--c-bg); }
+.dialog { border: 1px solid var(--c-control); border-radius: var(--radius-lg); padding: var(--space-lg); display: grid; gap: var(--space-md); background: var(--c-bg); }
 
 /* 내보내기 창(네이티브 dialog): 본문과 아래 줄을 옅은 선으로 나눈다 */
-dialog.modal { padding: 0; box-shadow: var(--shadow-float); border: 1px solid var(--c-control); border-radius: var(--radius); background: var(--c-bg); color: var(--c-text); width: min(360px, calc(100vw - 32px)); }
+dialog.modal { padding: 0; box-shadow: var(--shadow-float); border: 1px solid var(--c-control); border-radius: var(--radius-lg); background: var(--c-bg); color: var(--c-text); width: min(360px, calc(100vw - 32px)); }
 dialog.modal.wizard { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
 dialog.modal.wizard[open] { display: flex; flex-direction: column; }
 .wizard-head { display: flex; align-items: baseline; gap: var(--space-lg); padding: var(--space-xl) var(--space-xl) 0; }
@@ -413,7 +414,7 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 .launcher-tile {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md);
   min-height: 112px; padding: var(--space-lg); text-align: center; text-decoration: none; color: var(--c-text);
-  background: var(--c-bg); border: 1px solid var(--c-line); border-radius: var(--radius);
+  background: var(--c-bg); border: 1px solid var(--c-line); border-radius: var(--radius-lg);
   white-space: normal; overflow: visible; /* 편집 모드에서는 <button>이므로 전역 nowrap을 풀어 A-45 줄바꿈을 지킨다 */
 }
 .launcher-tile:hover .launcher-label { color: var(--c-point-press); }
@@ -609,7 +610,7 @@ body[data-dragging] { user-select: none; cursor: grabbing; }
 dialog.coach { inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: transparent; color: var(--c-text); overflow: visible; }
 dialog.coach .coach-shade { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 dialog.coach::backdrop { background: transparent; }
-.coach-tip { visibility: hidden; position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: var(--space-12) var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
+.coach-tip { visibility: hidden; position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: var(--space-12) var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius-lg); }
 .coach-controls { position: fixed; right: 24px; bottom: 24px; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-md) var(--space-12); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }
 .coach-controls[data-corner$="l"] { right: auto; left: 24px; }
 .coach-controls[data-corner^="t"] { bottom: auto; top: 24px; }
@@ -692,7 +693,7 @@ tr.locked input { border-color: transparent; background: none; }
 .row-actions { display: inline-flex; align-items: center; gap: var(--space-xs); }
 
 /* T47 알림 팝오버: 머리줄 아래 오른쪽에 붙는 면. 1px 테두리 + 떠 있는 그림자 */
-.notification-popover { position: absolute; top: 100%; right: var(--space-xl); width: min(100vw - 32px, 560px); max-height: 80vh; overflow-y: auto; padding: var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow-float); }
+.notification-popover { position: absolute; top: 100%; right: var(--space-xl); width: min(100vw - 32px, 560px); max-height: 80vh; overflow-y: auto; padding: var(--space-lg); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: var(--shadow-float); }
 @media (prefers-reduced-motion: no-preference) { .notification-popover { transform-origin: top right; animation: zoom-in 150ms ease-out; } }
 @media (max-width: 640px) { .notification-popover { left: 0; right: 0; width: auto; } }
 .notification-popover .check-list > li { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--space-md); }

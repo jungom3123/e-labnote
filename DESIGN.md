@@ -26,7 +26,7 @@ typography:
     body-strong: { size: 16px, line-height: 24px, weight: 600 }
     small: { size: 14px, line-height: 21px, weight: 400 }
 spacing: { xs: 4px, sm: 6px, md: 8px, 12: 12px, lg: 16px, xl: 24px, xxl: 32px }
-rounded: { default: 6px, circle: 50% }
+rounded: { default: 6px, large: 10px, circle: 50% }
 shadows: { float: '0 8px 24px color-mix(in srgb, text 12%, transparent)' }
 ---
 
@@ -48,7 +48,7 @@ shadows: { float: '0 8px 24px color-mix(in srgb, text 12%, transparent)' }
 
 1. **색은 이름 붙인 5색과 상태 2색뿐.** 나머지는 이 색들을 섞어서(`color-mix`) 만든다. 새 색상(hue)을 만들지 않는다. 상태 2색(성공·경고)은 배지·알림 띠·연결 신호에만 쓴다(A-189).
 2. **그림자는 떠 있는 것에만 한 단계.** 팝오버·모달·툴팁·스낵바는 1px `control` 선 + `--shadow-float`. 바닥 면(구역·카드·버튼·입력)에는 그림자가 없다(A-190).
-3. **둥글기는 6px 하나.** 원(아바타·상태 점·단계 아이콘)만 50%. 구역·카드에는 둥글기가 없다.
+3. **둥글기는 두 단계.** 작은 것(버튼·입력·배지·툴팁·띠) 6px, 큰 면(구역 면·카드·타일·창·팝오버) 10px. 원(아바타·상태 점·단계 아이콘)만 50%.
 4. **강조는 포인트 하나.** 링크·주요 버튼·포커스 링·선택 상태·완료 표시는 `point`. 위험·오류·경고는 `danger`.
 5. **상태는 글자나 모양으로도 말한다.** 정보(포인트)·성공·경고·위험 네 상태를 색으로 나누지만, 배지·띠에는 늘 글자가 있고 연결 신호의 주의는 빈 원(테두리만)으로 모양을 달리한다.
 6. **움직임은 허용 목록만**(런처 팝오버 확대 150ms, 탭 사이드바 접기·펴기 폭 150ms, 설정 말풍선 열기·닫기 150ms, 스낵바, 완료 화면, 로딩 회전, A-155). hover는 색만 바뀐다. `prefers-reduced-motion: reduce`에서는 모든 움직임을 끈다.
@@ -132,7 +132,7 @@ shadows: { float: '0 8px 24px color-mix(in srgb, text 12%, transparent)' }
 | 종류 | 값 |
 |---|---|
 | 그림자 | 떠 있는 것(팝오버·모달·툴팁·스낵바)만 `--shadow-float: 0 8px 24px color-mix(in srgb, var(--c-text) 12%, transparent)` |
-| 둥글기 | 6px 하나(버튼·입력·창·배지·툴팁·띠). 원은 50% |
+| 둥글기 | `--radius`: 6px(버튼·입력·배지·툴팁·띠), `--radius-lg`: 10px(구역 면·카드·타일·창·팝오버). 원은 50% |
 | 높이 | 버튼·입력 40px, 작은 버튼 32px, 767px 이하 누르는 대상 44px |
 
 ## 컴포넌트
