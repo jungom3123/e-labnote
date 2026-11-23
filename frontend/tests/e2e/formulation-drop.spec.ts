@@ -81,7 +81,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await expect(pick(page, "DRP1-U-001")).toHaveCount(0); // 한 칸일 때는 선택 칸이 없다
 
   await go(page, `#/experiments/${eid}`);
-  await expect(page.getByRole("heading", { name: /^DRP1-T260601/ })).toBeVisible();
+  await expect(page.locator(".page-head .sub", { hasText: /^DRP1-T260601/ })).toBeVisible(); // 번호는 h1 아래 정보 줄 맨 앞(A-207)
   await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
@@ -208,14 +208,14 @@ test("작성자가 아니면 배합 칸에 놓을 자리가 없다", async ({ pa
   await expect(page.locator("[data-formulation-drop]")).toHaveCount(1);
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText(/ · 제출됨$/)).toBeVisible();
+  await expect(page.locator(".page-head .badge.ok")).toHaveText("제출됨");
 
   const ctx = await browser.newContext();
   const m = await ctx.newPage();
 
   await loginAs(m, E2E_MEMBER);
   await go(m, `#/experiments/${eid}`);
-  await expect(m.getByText(/ · 제출됨$/)).toBeVisible();
+  await expect(m.locator(".page-head .badge.ok")).toHaveText("제출됨");
   await expect(m.locator("[data-formulation-drop]")).toHaveCount(0);
   await ctx.close();
 });

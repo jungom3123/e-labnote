@@ -36,7 +36,7 @@ test("실험을 만들고 배합 선택 창·첨부를 쓰고 이전 실험에�
 
   await expect(page).toHaveURL(/#\/experiments\//);
   await expect(page.getByRole("heading", { name: "XPG1-T260401", exact: true })).toBeVisible();
-  await expect(page.getByText("실험일 2026-04-01 · 시험연구원", { exact: true })).toBeVisible(); // T48-c: 프로젝트 코드·공개 범위 글 없음
+  await expect(page.locator(".page-head .sub")).toHaveText(/ · 실험일 2026-04-01 · 시험연구원$/); // 번호가 맨 앞(A-207) // T48-c: 프로젝트 코드·공개 범위 글 없음
   await expect(page.getByRole("tablist", { name: "열린 화면" }).getByRole("tab", { name: "실험 작성", exact: true })).toHaveAttribute("aria-selected", "true"); // T48-b
 
   await page.getByLabel("목적").fill("도막 접착력 확인");
@@ -127,11 +127,12 @@ test("실험 초안은 작성자만 보고 제출하면 모두 읽으며 키보�
   await page.evaluate((id) => { location.hash = `#/experiments/${id}`; }, exp.id);
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText("실험일 2026-05-02 · 시험연구원 · 제출됨", { exact: true })).toBeVisible();
+  await expect(page.locator(".page-head .sub")).toHaveText(/ · 실험일 2026-05-02 · 시험연구원$/);
+  await expect(page.locator(".page-head .badge.ok")).toHaveText("제출됨"); // 상태는 h1 옆 배지(A-207)
   await expect(page.getByRole("tablist", { name: "열린 화면" }).getByRole("tab", { name: "실험", exact: true })).toHaveAttribute("aria-selected", "true"); // 제출하면 탭 이름이 바뀐다
 
   await other.reload();
-  await expect(other.getByText(/ · 제출됨$/)).toBeVisible();
+  await expect(other.locator(".page-head .badge.ok")).toHaveText("제출됨");
   await expect(other.getByLabel("목적")).toHaveAttribute("readonly", "");
   await expect(other.getByRole("button", { name: "배합 선택" })).toHaveCount(0);
   await expect(other.getByRole("button", { name: /^제출/ })).toHaveCount(0);
@@ -302,7 +303,7 @@ test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표�
   // 읽기만 하는 사람: 제출 뒤 다른 사용자는 설명 버튼 0개
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText(/제출됨$/)).toBeVisible();
+  await expect(page.locator(".page-head .badge.ok")).toHaveText("제출됨");
 
   const other = await (await browser.newContext()).newPage();
 
