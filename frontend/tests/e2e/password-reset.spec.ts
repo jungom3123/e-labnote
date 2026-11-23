@@ -1,6 +1,6 @@
 import { expect, Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen } from "./helpers";
+import { apiCall, loginAs, openScreen, openUser } from "./helpers";
 
 const NEW_PASSWORD = "synthetic-E2E-reset-2026-new";
 
@@ -15,6 +15,7 @@ async function setPassword(page: Page, url: string, password: string) {
 test("Manager가 발급한 링크로 새 암호를 정하고, 같은 링크는 다시 쓸 수 없다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
+  await openUser(page, E2E_MEMBER.display); // 편집 창 안(A-210)
   await page.getByRole("button", { name: `${E2E_MEMBER.display} 재설정 링크 발급` }).click();
   const url = await page.getByLabel("재설정 링크", { exact: true }).inputValue();
   await expect(page.getByText("이 링크는 지금 한 번만 표시돼요.")).toBeVisible();

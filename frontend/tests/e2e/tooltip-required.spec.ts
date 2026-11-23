@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport, openScreen, openProjectDialog } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openScreen, openProjectDialog, openAddUser } from "./helpers";
 
 const DANGER = "rgb(168, 50, 42)";
 const HELP = "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3"; // ? 아이콘
@@ -16,13 +16,18 @@ test("툴팁 아이콘은 설명(?)과 정보(i) 둘로 나뉘고 서로 그림�
   // 정보: 사용자·권한 화면 머리. 설명: 같은 화면의 이니셜
   await openScreen(page, "사용자·권한");
   const info = page.locator(".page-head").getByRole("button", { name: "정보" });
-  const initials = page.getByRole("region", { name: "계정 추가" }).locator(".label-row").getByRole("button", { name: "설명" });
 
   await expect(info).toHaveAttribute("data-kind", "info");
-  await expect(initials).toHaveAttribute("data-kind", "help");
   expect(await info.locator("svg").innerHTML()).toContain(INFO);
+
+  // 이니셜 칸은 계정 추가 창 안(A-210)
+  const initials = (await openAddUser(page)).locator(".label-row").getByRole("button", { name: "설명" });
+
+  await expect(initials).toHaveAttribute("data-kind", "help");
   expect(await initials.locator("svg").innerHTML()).toContain(HELP);
   expect(await info.locator("svg").innerHTML()).not.toBe(await initials.locator("svg").innerHTML());
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: /^계정 추가/ })).toHaveCount(0);
 
   // 포커스로 보이고 Esc로 닫힌다(그대로)
   await info.focus();

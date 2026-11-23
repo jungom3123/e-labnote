@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, setRoles, openProjectDialog } from "./helpers";
+import { apiCall, loginAs, openScreen, setRoles, openProjectDialog, openUser } from "./helpers";
 
 test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보관할 수 있다", async ({ page }) => {
   await loginAs(page, E2E_USER);
@@ -57,7 +57,7 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
   await openScreen(admin, "프로젝트");
   await expect(admin.getByRole("region", { name: /담당 인계/ })).toHaveCount(0);
   await openScreen(admin, "사용자·권한");
-  const row = admin.getByRole("region", { name: `${E2E_USER.display} 역할` });
+  const row = await openUser(admin, E2E_USER.display); // 편집 창 안(A-210)
   const open = row.getByRole("button", { name: `${E2E_USER.display} 초안 인계` });
   const before = Number(((await open.textContent()) ?? "").replace(/\D/g, ""));
 

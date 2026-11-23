@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen } from "./helpers";
+import { apiCall, loginAs, openScreen, openUser, openAddUser } from "./helpers";
 
 const role = (name: string) => ({ name: `${E2E_MEMBER.display} ${name}` });
 
@@ -8,7 +8,7 @@ const role = (name: string) => ({ name: `${E2E_MEMBER.display} ${name}` });
 test("Manager가 사유와 함께 Approver로 바꾸고 새로고침 뒤에도 유지된다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
-  const card = page.getByRole("region", { name: `${E2E_MEMBER.display} 역할` });
+  const card = await openUser(page, E2E_MEMBER.display); // 사람 한 줄 표 → 편집 창(A-210)
   const save = card.getByRole("button", { name: `${E2E_MEMBER.display} 저장` });
 
   await card.getByRole("radio", role("검토자")).check();
@@ -20,7 +20,7 @@ test("Manager가 사유와 함께 Approver로 바꾸고 새로고침 뒤에도 �
 
   await page.reload();
   await openScreen(page, "사용자·권한");
-  const again = page.getByRole("region", { name: `${E2E_MEMBER.display} 역할` });
+  const again = await openUser(page, E2E_MEMBER.display);
   await expect(again.getByRole("radio", role("검토자"))).toBeChecked();
   await expect(again.getByRole("radio", role("작성자"))).not.toBeChecked();
 });
@@ -39,7 +39,7 @@ test("Manager가 아닌 사용자는 권한 관리 메뉴가 흐리게 막혀 �
 test("마지막 Manager의 Manager 해제는 서버 문구로 막힌다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
-  const card = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
+  const card = await openUser(page, E2E_USER.display);
 
   await card.getByRole("checkbox", { name: `${E2E_USER.display} 관리자` }).uncheck();
   await card.getByLabel(`${E2E_USER.display} 변경 사유`).fill("해제 시도");
@@ -52,13 +52,15 @@ test("마지막 Manager의 Manager 해제는 서버 문구로 막힌다", async 
 test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마지막 Manager 보호는 서버 문구로 보인다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
-  const add = page.getByRole("region", { name: "계정 추가" });
+  const add = await openAddUser(page);
 
   await add.getByLabel("로그인 아이디").fill("e2e-added");
   await add.getByLabel("닉네임").fill("추가된사용자");
   await add.getByRole("button", { name: "추가", exact: true }).click();
   await expect(add.getByLabel("재설정 링크")).toHaveValue(/reset-password\?uid=/);
-  const card = page.getByRole("region", { name: "추가된사용자 역할" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("table", { name: "사용자" }).getByRole("row", { name: /추가된사용자/ })).toContainText("작성자"); // 역할 배지
+  const card = await openUser(page, "추가된사용자");
   await expect(card).toBeVisible();
   await expect(card.getByRole("radio", { name: "추가된사용자 작성자" })).toBeChecked(); // 새 계정은 Author
 
@@ -69,7 +71,8 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
   await expect(card).toContainText("비활성");
   await expect(card.getByRole("radio", { name: "추가된사용자 작성자" })).toBeDisabled();
 
-  const self = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
+  await page.keyboard.press("Escape");
+  const self = await openUser(page, E2E_USER.display);
   await self.getByRole("button", { name: `${E2E_USER.display} 비활성화` }).click();
   await page.getByRole("dialog", { name: /계정을 비활성화할까요/ }).getByLabel("비활성화 사유").fill("자기 비활성");
   await page.getByRole("dialog", { name: /계정을 비활성화할까요/ }).getByRole("button", { name: "비활성화" }).click();
@@ -80,14 +83,16 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
 test("Manager가 계정 추가에 이니셜을 넣고 사용자 칸에서 고치며 잘못된 값은 서버 문구로 막힌다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
-  const add = page.getByRole("region", { name: "계정 추가" });
+  const add = await openAddUser(page);
 
   await add.getByLabel("로그인 아이디").fill("e2e-initials");
   await add.getByLabel("닉네임").fill("이니셜사용자");
   await add.getByLabel("이니셜", { exact: true }).fill("zq");
   await expect(add.getByLabel("이니셜", { exact: true })).toHaveValue("ZQ"); // 입력을 대문자로 보인다
   await add.getByRole("button", { name: "추가", exact: true }).click();
-  const card = page.getByRole("region", { name: "이니셜사용자 역할" });
+  await expect(add.getByLabel("재설정 링크")).toBeVisible();
+  await page.keyboard.press("Escape");
+  const card = await openUser(page, "이니셜사용자");
 
   await expect(card.getByRole("textbox", { name: "이니셜사용자 이니셜", exact: true })).toHaveValue("ZQ");
   await card.getByLabel("이니셜사용자 변경 사유").fill("이니셜 정정");
@@ -105,15 +110,14 @@ test("Manager가 계정 추가에 이니셜을 넣고 사용자 칸에서 고치
 test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아래 선이 맞으며 역할 입력이 같은 줄이다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "사용자·권한");
-  const add = page.getByRole("region", { name: "계정 추가" });
-  const card = page.getByRole("region", { name: `${E2E_USER.display} 역할` });
+  // 계정 추가 창과 편집 창은 한 번에 하나만 열린다(A-210): 계정 추가 창부터 본다
+  const add = await openAddUser(page);
   const help = /영문 2~5자/;
 
   const addHelp = add.locator(".label-row").getByRole("button", { name: "설명" }); // 계정 추가 제목 옆 설명 버튼과 구별한다
 
-  for (const area of [addHelp, card.getByRole("button", { name: "설명" })]) await expect(area).toBeVisible();
-
-  for (const area of [add, card]) await expect(area.getByText(help)).toBeHidden();
+  await expect(addHelp).toBeVisible();
+  await expect(add.getByText(help)).toBeHidden();
 
   // AT-232(A-177): 계정 추가 제목 옆 ? 툴팁이 계정 만드는 방법을 알려 준다
   const title = add.locator("h2").getByRole("button", { name: "설명" });
@@ -125,19 +129,29 @@ test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아
 
   await addHelp.focus();
   await expect(add.getByRole("tooltip", { name: /영문 2~5자/ })).toContainText("영문 2~5자");
-  await card.getByRole("button", { name: "설명" }).focus();
-  await expect(card.getByRole("tooltip")).toContainText("이미 만든 보고서 번호는 그대로");
 
-  await expect(card).not.toContainText("이니셜 없음");
-
-  // 같은 줄(세로로 겹치는 칸)끼리 아래 선이 맞는다. 폭이 모자라면 칸이 다음 줄로 넘어가는 것은 괜찮다(리눅스 글꼴은 입력칸이 더 넓다)
-  const misaligned = await add.locator("form").evaluate((f) => {
+  // 같은 줄(세로로 겹치는 칸)끼리 아래 선이 맞는다
+  const misalignedAdd = await add.locator("form").evaluate((f) => {
     const boxes = [...f.children].map((c) => ({ box: c.getBoundingClientRect(), bottom: (c.matches("button") ? c : c.querySelector("input"))!.getBoundingClientRect().bottom }));
 
     return boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap((b) => (a.box.top < b.box.bottom && b.box.top < a.box.bottom && Math.abs(a.bottom - b.bottom) > 1 ? [`${a.bottom} ≠ ${b.bottom}`] : [])));
   });
 
-  expect(misaligned).toEqual([]);
+  expect(misalignedAdd).toEqual([]);
+  await add.getByRole("button", { name: "추가", exact: true }).focus();
+  await page.keyboard.press("Escape");
+  await expect(add).toHaveCount(0);
+
+  // 편집 창
+  const card = await openUser(page, E2E_USER.display);
+
+  await expect(card.getByRole("button", { name: "설명" })).toBeVisible();
+  await expect(card.getByText(help)).toBeHidden();
+  await card.getByRole("button", { name: "설명" }).focus();
+  await expect(card.getByRole("tooltip")).toContainText("이미 만든 보고서 번호는 그대로");
+
+  await expect(card).not.toContainText("이니셜 없음");
+
 
   const centers = await card.locator("input[type=checkbox], input[type=radio]").evaluateAll((l) => l.map((e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2));
 

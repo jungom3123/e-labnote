@@ -119,7 +119,7 @@ const SCREENS: Screen[] = [
   { name: "측정 결과", batch: "B", go: url("#/analytics"), gap16: true },
   {
     name: "사용자·권한", batch: "B", go: url("#/permissions"), gap16: true,
-    ready: async (page) => { await expect(page.getByRole("region", { name: /역할$/ }).nth(1)).toBeVisible(); },
+    ready: async (page) => { await expect(page.getByRole("table", { name: "사용자" }).getByRole("row").nth(2)).toBeVisible(); }, // 사람 한 줄 표(A-210)
   },
   { name: "변경 이력", batch: "B", go: url("#/audit"), gap16: true },
   { name: "서버·백업", batch: "B", go: url("#/operations"), gap16: false }, // 머리 아래 전체 상태 한 줄
