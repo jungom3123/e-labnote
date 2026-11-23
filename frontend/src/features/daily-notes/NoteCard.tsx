@@ -218,7 +218,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         <>
           {draft.project_code && <span className="name">옛 프로젝트 {draft.project_code} · {draft.project_name}</span>}
           {/* 저장 상태는 배지가 아니라 보조 글자(A-203). 문제 상태만 색 */}
-          <span role="status" className={`save-state ${STATUS_TONE[status]}`.trim()}>{STATUS_TEXT[status]}</span>
+          <span role="status" className={`save-state ${STATUS_TONE[status]}${status === "saved" ? " just-saved" : ""}`.trim()}>{STATUS_TEXT[status]}</span>
         </>
       }>
         <a href="#/daily" className="button">목록으로</a>

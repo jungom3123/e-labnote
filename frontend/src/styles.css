@@ -37,6 +37,7 @@
   /* 움직임(A-212~A-215): 허용 목록의 시간·곡선. 동작 줄이기에서는 쓰지 않는다 */
   --motion-screen: 160ms;
   --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
+  --motion-pulse: 680ms; /* 저장 완료 체크 반짝임 1회(A-214) */
   --motion-step: 30ms; /* 목록 첫 등장 간격(A-213). 한 항목 페이드는 3칸(90ms), 8번째까지 합쳐 300ms */
   --row-h: 44px; /* 자료 표 행 높이 = 모바일 누르는 대상 */
   --table-max-h: 70dvh; /* 머리 행을 고정한 표 상자의 높이 한도 */
@@ -260,7 +261,10 @@ button.fab[aria-busy="true"]::before { left: calc(50% - 10px); top: calc(50% - 1
 .note-card > .page-head { position: sticky; top: var(--header-h, 0px); z-index: 5; background: var(--c-paper); }
 .workspace.split .note-card > .page-head { top: 0; }
 .save-state { font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
-.save-state.done::before { content: "✓ " / ""; } /* 낭독기·글자에는 넣지 않는다 */
+.save-state.done::before { content: "✓ " / ""; display: inline-block; } /* 낭독기·글자에는 넣지 않는다 */
+/* 저장이 끝나는 순간 체크가 한 번 작게 커졌다 돌아온다(A-214). 실패는 반짝이지 않는다 */
+@media (prefers-reduced-motion: no-preference) { .save-state.just-saved::before { animation: check-pulse var(--motion-pulse) ease-out 1; } }
+@keyframes check-pulse { 30% { transform: scale(1.4); } }
 .save-state.warn { color: var(--c-warning); }
 .save-state.danger { color: var(--c-danger); font-weight: 600; }
 .page-head .name { color: var(--c-text-sub); font-size: var(--font-label); line-height: var(--line-label); }
