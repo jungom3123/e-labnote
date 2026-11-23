@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import type { Me } from "../auth/session";
 import { LauncherIcon } from "../home/icons";
+import { LockMark, TileLabel } from "../home/LauncherGrid";
+import type { Block, LauncherItem } from "../home/registry";
 import { toggleSidebar, useSidebarFolded } from "./sidebarState";
 import { MAX_TABS, tabDomId } from "./state";
 import { tabIcon } from "./tabIcon";
@@ -11,13 +13,14 @@ const TYPING = "input, textarea, select";
 type Props = {
   w: WorkspaceApi; me: Me; reviewOnly: boolean; settingsDisabled: boolean;
   onHelp: () => void; onSettings: () => void; onLogout: () => void; onClose?: () => void;
+  shortcuts: LauncherItem[] | null; block: (i: LauncherItem) => Block; onBlocked: (i: LauncherItem) => void; // 바로 가기(A-194): 홈 런처 순서의 앞 5개
 };
 
 /**
  * 왼쪽 사이드바: 열린 화면 탭을 세로로 한 줄씩(WAI-ARIA Tabs, 수동 활성화), 아래에 계정·사용 방법·설정.
  * onClose가 있으면 휴대폰 서랍 안의 모습이다(접힘 무시, 탭을 누르거나 사용 방법·설정을 누르면 서랍을 먼저 닫는다).
  */
-export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSettings, onLogout, onClose }: Props) {
+export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSettings, onLogout, onClose, shortcuts, block, onBlocked }: Props) {
   const help = useId();
   const drawer = !!onClose;
   const storedFold = useSidebarFolded();
@@ -141,6 +144,24 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
             ))}
           </div>
           </div>
+        )}
+        {shortcuts && (
+          <nav className="tab-shortcuts" aria-label="바로 가기">
+            <span className="tab-sidebar-title">바로 가기</span>
+            {shortcuts.map((i) => {
+              const blocked = !!block(i);
+
+              // 홈 타일과 같은 흐림 규칙(A-46): 링크로 남기고 누르면 이동 대신 안내
+              return (
+                <a key={i.id} className={blocked ? "foot-row dimmed" : "foot-row"} href={i.href} title={folded ? i.label : undefined} aria-disabled={blocked || undefined}
+                  onClick={(e) => { if (blocked) { e.preventDefault(); onBlocked(i); } else onClose?.(); }}>
+                  <LauncherIcon id={i.id} />
+                  <span className="foot-label"><TileLabel text={i.label} /></span>
+                  {blocked && <LockMark />}
+                </a>
+              );
+            })}
+          </nav>
         )}
       </div>
       <div className="tab-sidebar-foot">

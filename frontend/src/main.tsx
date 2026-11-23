@@ -227,7 +227,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   };
 
   const closeSettings = () => { setSettings(false); refocus("settings"); };
-  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
+  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} shortcuts={ready ? orderedItems(layout.layout).slice(0, 5) : null} block={block} onBlocked={onBlocked} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
   const drawer = ws.narrow && <SidebarDrawer>{(close) => bar(close)}</SidebarDrawer>;
 
   return (

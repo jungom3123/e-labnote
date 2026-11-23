@@ -16,6 +16,18 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+// A-194: 열린 탭 아래 바로 가기는 홈 런처 앞 5개, 쓸 수 없는 화면은 흐림 + 자물쇠
+test("사이드바 바로 가기는 홈 런처 순서의 앞 5개다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/projects");
+
+  const nav = side(page).getByRole("navigation", { name: "바로 가기" });
+
+  await expect(nav.getByRole("link")).toHaveText(["내 보고서", "보고서 찾기", "템플릿", "검토하기", "알림"]);
+  await nav.getByRole("link", { name: "템플릿" }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/templates");
+});
+
 // AT-202
 test("탭은 왼쪽 사이드바에 세로로 한 줄씩 생긴다", async ({ page }) => {
   await loginAs(page, E2E_USER);

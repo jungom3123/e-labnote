@@ -236,7 +236,7 @@ test("알림 아이콘은 안 읽은 알림 팝오버를 열고, 체크하면 �
   const popover = page.getByRole("group", { name: "안 읽은 알림" });
   const header = page.locator(".app-header");
 
-  await expect(page.getByRole("link", { name: "알림", exact: true })).toHaveCount(0);
+  await expect(header.getByRole("link", { name: "알림", exact: true })).toHaveCount(0); // 머리줄 알림은 링크가 아니라 팝오버 버튼(사이드바 바로 가기의 알림 링크는 따로, A-194)
   await expect(header.getByLabel(/안 읽은 알림 \d+건/)).toHaveText(/2/);
   await bell.click();
   await expect(page).toHaveURL(/#\/search$/);

@@ -598,6 +598,18 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .tab-sidebar-foot .foot-row { min-height: 44px; border-top: 0; border-right: 0; border-bottom: 0; border-radius: 0; background: transparent; text-align: left; font-weight: 400; }
 .tab-sidebar-foot .foot-row .launcher-icon { flex: none; width: 20px; height: 20px; }
 .tab-sidebar[data-folded] .foot-account, .tab-sidebar[data-folded] .foot-row { justify-content: center; padding: 0; }
+/* 바로 가기(A-194): 열린 탭 아래, 홈 런처 앞 5개. 줄 모양은 아래 계정·설정 줄과 같다 */
+.tab-shortcuts { display: grid; margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--c-line); }
+.tab-shortcuts > .tab-sidebar-title { padding: 0 var(--space-lg) var(--space-xs); color: var(--c-text-sub); font-size: var(--font-label); }
+.tab-shortcuts .foot-row { position: relative; display: flex; align-items: center; gap: var(--space-md); height: 44px; padding: 0 var(--space-md); border-left: 2px solid transparent; color: var(--c-text); text-decoration: none; }
+.tab-shortcuts .foot-row:hover { background: var(--c-line); }
+.tab-shortcuts .foot-row .launcher-icon { flex: none; width: 20px; height: 20px; }
+.tab-shortcuts .launcher-label { font-size: var(--font-body); line-height: var(--line-body); font-weight: 400; white-space: nowrap; }
+.tab-shortcuts .dimmed { color: var(--c-text-sub); }
+.tab-shortcuts .launcher-lock { position: static; margin-left: auto; }
+.tab-sidebar[data-folded] .tab-shortcuts > .tab-sidebar-title { display: none; }
+.tab-sidebar[data-folded] .tab-shortcuts .foot-row { justify-content: center; padding: 0; }
+.tab-sidebar[data-folded] .tab-shortcuts .launcher-lock { display: none; }
 .drawer-anchor { display: contents; }
 dialog.drawer { inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; width: min(280px, 85vw); max-width: none; height: 100dvh; max-height: none; background: var(--c-bg); color: var(--c-text); }
 dialog.drawer[open] { display: flex; }
