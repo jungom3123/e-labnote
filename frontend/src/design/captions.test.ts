@@ -22,6 +22,7 @@ const ALLOWED: [string, string, string][] = [
   ["features/operations/OperationsPage.tsx", "{x.path}", "자료 값(폴더 경로)"],
   ["features/reviews/ReviewInbox.tsx", "스냅샷 지문", "자료 값"],
   ["features/formulation-table/MaterialCombobox.tsx", "m.supplier_name", "제안 목록의 자료 값"],
+  ["features/formulation-table/FormulationTablePage.tsx", "배합표 {counts", "자료 값(배합표 수, A-208)"],
   ["features/home/LauncherEditor.tsx", "{moved}", "옮긴 결과를 알리는 상태 영역"],
   ["features/home/LauncherGrid.tsx", "launcher-status", "할 일 상태(작성 중 n, A-197)"],
   ["features/reports/IncludedExperiments.tsx", "발췌 {record(e)}", "자료 값"],

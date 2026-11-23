@@ -305,6 +305,13 @@ button.pick { white-space: normal; text-align: left; }
 /* 포함한 실험: 불러오기 → 고른 실험(또는 안내) → 없음 체크를 한 줄에 */
 .included { display: grid; gap: var(--space-md); }
 .included-field { display: grid; gap: var(--space-xs); }
+/* 배합표 프로젝트 카드(A-208): 프로젝트 3개 이상이면 3열, 767px 이하 1열 */
+.project-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
+.project-cards li + li { margin-top: 0; }
+.project-card { display: grid; justify-items: start; gap: var(--space-xs); width: 100%; height: 100%; padding: var(--space-lg); border: 1px solid var(--c-line); border-radius: var(--radius-lg); font-weight: 400; text-align: left; white-space: normal; }
+.project-card strong { font-weight: 600; }
+.project-card small { color: var(--c-text-sub); }
+@media (max-width: 767px) { .project-cards { grid-template-columns: minmax(0, 1fr); } }
 .included-empty { padding: var(--space-lg); justify-content: flex-start; gap: var(--space-md); color: var(--c-text-sub); } /* 실험 넣을 자리(A-205) */
 .included-empty .included-icon { display: inline-grid; color: var(--c-text-sub); }
 .included-empty .included-icon svg { width: var(--space-xl); height: var(--space-xl); }
