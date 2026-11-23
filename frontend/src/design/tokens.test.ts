@@ -48,7 +48,7 @@ const COLORS = ["--c-bg", "--c-text", "--c-line", "--c-point", "--c-danger", "--
 describe("색 토큰", () => {
   it(":root의 색 변수는 15개뿐이다", () => {
     expect([...decls.keys()].filter((k) => k.startsWith("--c-")).sort()).toEqual([...COLORS].sort());
-    expect([...decls.keys()].filter((k) => /porcelain|ink|graphite|reagent|iron-oxide|green|--color-|shadow/.test(k))).toEqual([]);
+    expect([...decls.keys()].filter((k) => /porcelain|ink|graphite|reagent|iron-oxide|green|--color-|shadow(?!-float$)/.test(k))).toEqual([]);
   });
 
   it("보조 글자·입력 테두리·옅은 면 대비가 명세 3.2와 같다", () => {
@@ -87,9 +87,9 @@ describe("플랫 규칙", () => {
   const T37 = /\/\* T37-COLORS:BEGIN \*\/[\s\S]*?\/\* T37-COLORS:END \*\//;
   const plain = css.replace(T37, "").replace(/\/\*[\s\S]*?\*\//g, "");
 
-  it("box-shadow·그림자 변수가 없다", () => {
-    expect(plain).not.toMatch(/box-shadow\s*:\s*(?!none)/);
-    expect(plain).not.toMatch(/--shadow/);
+  it("그림자는 떠 있는 것용 토큰 --shadow-float 하나뿐이다(A-190)", () => {
+    expect([...plain.matchAll(/--shadow[\w-]*(?=\s*:)/g)].map((m) => m[0])).toEqual(["--shadow-float"]);
+    expect([...plain.matchAll(/box-shadow\s*:\s*([^;}]+)/g)].flatMap((m) => (["none", "var(--shadow-float)"].includes(m[1].trim()) ? [] : [m[1].trim()]))).toEqual([]);
   });
 
   it("hex 색은 5색 + 상태 2색뿐이다(T37 표 칸 색 제외)", () => {

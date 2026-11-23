@@ -42,13 +42,17 @@ async function submittedNote(page: Page) {
   }
 }
 
-test("AT-150 화면이 플랫이다: 그림자 없음, 흰 바탕, 위 선만 있는 구역", async ({ page }) => {
+test("AT-150 화면이 플랫이다: 바닥 면 그림자 없음(떠 있는 팝오버만), 흰 바탕, 위 선만 있는 구역", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await expect(page.locator("body")).toHaveCSS("background-color", WHITE);
   await noShadows(page, ".app-header, button, input, .launcher-tile");
 
   const card = await newReport(page);
   await noShadows(page, ".note-card, button, input, textarea, .rich-body");
+  // 떠 있는 것만 그림자 한 단계(A-190): 모든 화면 팝오버
+  await page.getByRole("button", { name: "모든 화면" }).click();
+  await expect(page.locator(".all-screens")).not.toHaveCSS("box-shadow", "none");
+  await page.keyboard.press("Escape");
   await card.getByRole("button", { name: "제출", exact: true }).click();
   await expect(page.locator(".dialog").first()).toBeVisible();
   await noShadows(page, ".dialog");
