@@ -17,6 +17,14 @@ test("본문 도구는 모두 아이콘 버튼이고 마우스를 올리면 이�
   const card = await newReport(page);
   const tools = card.getByRole("toolbar", { name: "본문 서식" });
 
+  // A-204: 도구 줄은 본문 상자 안 맨 위, 버튼은 테두리 없음, 묶음 사이 구분선(불러오기 | 소제목 | 목록 | 첨자 | 표)
+  const wrap = card.locator(".rich-body-wrap");
+
+  expect(await wrap.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+  expect(await card.locator(".rich-body").evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+  expect(await tools.getByRole("button", { name: "소제목" }).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe("rgba(0, 0, 0, 0)");
+  await expect(tools.locator(".tool[data-group-start]")).toHaveCount(4);
+
   await card.getByRole("textbox", { name: "본문" }).click();
   await tools.getByRole("button", { name: "표 삽입" }).click();
 
