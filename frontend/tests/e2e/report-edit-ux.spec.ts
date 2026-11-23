@@ -209,7 +209,12 @@ test("본문의 표를 도구 모음 아이콘과 손잡이 끌기로 위아래�
 test("작성 중인 보고서는 삭제 확인 창으로 사유 없이 삭제한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const card = await newReport(page);
-  const number = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
+  const number = (await card.getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;
+
+  // A-203: h1은 제목(비면 제목 없음), 번호는 위 경로 줄, 저장 상태는 배지가 아닌 보조 글자, 머리는 위에 붙는다
+  await expect(card.locator(".page-head .crumb")).toContainText(number);
+  await expect(card.locator(".page-head [role=status]")).not.toHaveClass(/badge/);
+  expect(await card.locator(".page-head").evaluate((e) => getComputedStyle(e).position)).toBe("sticky");
 
   await card.locator("header").getByRole("button", { name: "삭제" }).click();
   const dialog = page.getByRole("dialog", { name: "작성중인 보고서를 삭제할까요?" });

@@ -201,6 +201,8 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
     await loginAs(page, E2E_USER);
     await page.goto("/#/daily");
     await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
+    // 새 보고서 버튼은 권한을 읽은 뒤 그려진다. 사용 방법은 시작할 때 보이는 대상만 돈다
+    await expect(page.getByRole("button", { name: "새 보고서", exact: true })).toBeVisible();
     await startTour(page);
 
     const c = coach(page);

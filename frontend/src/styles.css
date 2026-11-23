@@ -242,6 +242,16 @@ button.fab[aria-busy="true"]::before { left: calc(50% - 10px); top: calc(50% - 1
 /* 화면 머리(A-130): 모든 화면 같은 높이·정렬. 선은 머리가 아니라 첫 구역(.panel)이 긋는다 */
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); min-height: 44px; }
 .page-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.page-head > .crumb { flex-basis: 100%; margin: 0 0 calc(-1 * var(--space-md)); font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
+.page-head > .crumb a { color: inherit; }
+.page-head:has(> .crumb) > .actions { min-height: var(--row-h); } /* 경로 줄 아래 머리 줄도 다른 화면 머리와 같은 44px */
+/* 보고서 작성 머리(A-203): 스크롤해도 위에 붙는다. 저장 상태는 h1 옆 보조 글자 */
+.note-card > .page-head { position: sticky; top: var(--header-h, 0px); z-index: 5; background: var(--c-paper); }
+.workspace.split .note-card > .page-head { top: 0; }
+.save-state { font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
+.save-state.done::before { content: "✓ " / ""; } /* 낭독기·글자에는 넣지 않는다 */
+.save-state.warn { color: var(--c-warning); }
+.save-state.danger { color: var(--c-danger); font-weight: 600; }
 .page-head .name { color: var(--c-text-sub); font-size: var(--font-label); line-height: var(--line-label); }
 
 /* 목록에서 고르는 버튼은 긴 이름·상태를 자르지 않는다 */

@@ -129,7 +129,7 @@ async function formatFlow(page: Page, card: Locator, top: string, low: string) {
   await tools.getByRole("button", { name: "셀 병합" }).click();
   await expect(body.locator('[rowspan="2"][data-bg="yellow"]')).toHaveCount(1);
   await card.getByRole("button", { name: "저장" }).click();
-  await expect(card.locator(".badge[role=status]")).toHaveText("서버 저장 완료");
+  await expect(card.locator(".save-state[role=status]")).toHaveText("서버 저장 완료");
   await page.reload();
   const again = page.getByRole("article").getByRole("textbox", { name: "본문" });
   const tools2 = page.getByRole("article").getByRole("toolbar", { name: "본문 서식" });

@@ -64,7 +64,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
   await expect(page.getByLabel("프로젝트")).toHaveCount(0); // 목록에 프로젝트 필터는 없다(A-86)
   const card = await newReport(page);
-  const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
+  const no = (await card.getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;
 
   expect(no).toMatch(NUMBER);
   await expect(card).not.toContainText("(초안)"); // 작성 화면 머리에 제목·초안 표시 없음(A-170)
@@ -209,7 +209,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(page.getByRole("region", { name: "선택한 개정본" }).getByRole("heading", { level: 2 })).toContainText("코팅 점도 정리_V"); // 제목은 개정본 줄이 아니라 h2에(A-170)
 
   // 둘째 보고서는 같은 이니셜·같은 날이면 번호가 이어지고, 남의 초안은 다른 사용자 목록에 없다
-  const second = (await (await newReport(page)).getByRole("heading", { level: 1 }).innerText()).trim();
+  const second = (await (await newReport(page)).getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;
 
   expect(second).not.toBe(no);
   expect(second.split("-").slice(0, 2)).toEqual(no.split("-").slice(0, 2));

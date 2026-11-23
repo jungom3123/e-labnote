@@ -136,6 +136,15 @@ type Metrics = {
 
 async function measure(page: Page): Promise<Metrics> {
   return page.evaluate(() => {
+    // 보고서 작성 머리 위의 경로 줄(A-203)은 머리 높이에서 뺀다: 줄 높이 + 줄 사이 + 아래 여백(음수)
+    const crumbH = (head: Element) => {
+      const c = head.querySelector(":scope > .crumb");
+
+      if (!c) return 0;
+
+      return c.getBoundingClientRect().height + parseFloat(getComputedStyle(head).rowGap) + parseFloat(getComputedStyle(c).marginBottom);
+    };
+
     const main = document.querySelector(".page")!;
 
     const visible = (e: Element) => {
@@ -256,7 +265,7 @@ async function measure(page: Page): Promise<Metrics> {
     return {
       sectionGaps, groupGaps, formGroupGaps, leftBorders, rowBottoms, checks, fieldCaptions,
       h1Count: h1s.length, h1InHead: !!head, h1: cs(h1 ?? null, "font-size", "line-height", "font-weight"),
-      head: hr ? { x: hr.x, y: hr.y, w: hr.width, h: hr.height, bt: cs(head, "border-top-width")[0], bb: cs(head, "border-bottom-width")[0] } : null,
+      head: hr ? { x: hr.x, y: hr.y, w: hr.width, h: hr.height - crumbH(head!), bt: cs(head, "border-top-width")[0], bb: cs(head, "border-bottom-width")[0] } : null,
       cardBorders: [...main.querySelectorAll(".note-card")].flatMap((c) => cs(c, "border-top-width", "border-bottom-width")),
       firstPanel: panel ? { top: panel.getBoundingClientRect().top, bt: cs(panel, "border-top-width")[0] } : null,
       headBottom: hr ? hr.bottom : 0,
