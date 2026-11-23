@@ -32,8 +32,8 @@ async function makeExperiment(page: Page, projectId: string, date: string) {
   return e.id as string;
 }
 
-/** 번호 칸에서 놓을 자리까지 마우스로 끈다. release=false면 놓기 전에 멈춘다. */
-async function drag(page: Page, from: Locator, to: Locator, release = true) {
+/** 번호 칸에서 놓을 자리까지 마우스로 끈다. release=false면 놓기 전에 멈춘다. at을 주면 놓을 자리 왼쪽 위에서 그만큼 떨어진 점에 놓는다. */
+async function drag(page: Page, from: Locator, to: Locator, release = true, at?: { x: number; y: number }) {
   await from.scrollIntoViewIfNeeded(); // 끄는 중 자동 스크롤은 없다(명세 1장): 둘 다 화면 안에 먼저 둔다
   await to.scrollIntoViewIfNeeded();
   const a = (await from.boundingBox())!;
@@ -42,7 +42,7 @@ async function drag(page: Page, from: Locator, to: Locator, release = true) {
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20, { steps: 3 });
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.move(b.x + (at?.x ?? b.width / 2), b.y + (at?.y ?? b.height / 2), { steps: 8 });
 
   if (release) {
     await page.mouse.up();
@@ -195,7 +195,8 @@ test("행이 없는 배합 표의 빈 행에도 배합을 끌어다 놓는다", 
   await page.keyboard.press("Escape"); // 보기 메뉴(A-192)가 왼쪽 칸 위쪽을 덮으므로 닫고 끈다
   await expect(page.getByRole("button", { name: "보기", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요")).toBeVisible();
-  await drag(page, rowOf(page, "DRP4-U-001"), page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요"));
+  // 빈 행은 표 너비만큼 넓어 좁은 칸에서는 가운데가 칸 밖(가로 스크롤 안쪽)일 수 있다: 보이는 왼쪽 끝 가까이에 놓는다
+  await drag(page, rowOf(page, "DRP4-U-001"), page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요"), true, { x: 40, y: 22 });
   await expect(result(page)).toHaveText("1개를 넣었어요.");
   await expect(cell(page, 1, 0)).toContainText("DRP4-U-001");
 });
