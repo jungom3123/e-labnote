@@ -34,6 +34,9 @@
   --radius: 6px; /* 버튼·입력·배지·툴팁·띠 */
   --radius-lg: 10px; /* 큰 면: 구역 면·카드·타일·창·팝오버 */
   --shadow-float: 0 8px 24px color-mix(in srgb, var(--c-text) 12%, transparent); /* 떠 있는 것(팝오버·모달·툴팁·스낵바)만, A-190 */
+  /* 움직임(A-212~A-215): 허용 목록의 시간·곡선. 동작 줄이기에서는 쓰지 않는다 */
+  --motion-screen: 160ms;
+  --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
   --row-h: 44px; /* 자료 표 행 높이 = 모바일 누르는 대상 */
   --table-max-h: 70dvh; /* 머리 행을 고정한 표 상자의 높이 한도 */
 
@@ -625,7 +628,10 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 
 /* ---- 작업 공간: 탭 줄·칸·경계선 (t34-workspace-tabs-spec) ---- */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.tab-host { display: block; container-type: inline-size; } /* 화면 안 position: fixed 요소(.hint-tip)의 기준 상자를 예전 .shell과 같게 */
+.tab-host { display: block; container-type: inline-size; }
+/* 화면 전환(A-212): 탭 화면이 칸에 붙을 때마다 160ms 페이드 + 아래 4px에서 올라옴 */
+@media (prefers-reduced-motion: no-preference) { .tab-host { animation: screen-in var(--motion-screen) var(--ease-out-cubic); } }
+@keyframes screen-in { from { opacity: 0; transform: translateY(var(--space-xs)); } } /* 화면 안 position: fixed 요소(.hint-tip)의 기준 상자를 예전 .shell과 같게 */
 /* 탭 사이드바(T50): 앱 왼쪽 전체 높이. 폭은 펼침 240px·접힘 56px */
 .app-frame { display: grid; grid-template-columns: auto 1fr; align-items: start; }
 .app-main { grid-column: 2; min-width: 0; min-height: 100dvh; background: var(--c-paper); } /* 본문 바탕 paper, 사이드바·머리줄은 바탕색(A-195) */

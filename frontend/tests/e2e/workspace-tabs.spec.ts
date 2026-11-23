@@ -461,3 +461,15 @@ test("좌우 분할은 아이콘이고 배율은 한 상자 안의 − 100% + �
   await openView(page);
   await expect(split).toHaveAttribute("aria-pressed", "true");
 });
+
+// A-212: 화면 전환은 160ms 페이드 + 4px 올라옴, 동작 줄이기에서는 없다
+test("탭 화면을 열면 짧은 페이드 전환이 있고 동작 줄이기에서는 없다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/projects");
+
+  const host = page.locator(".tab-host").first();
+
+  expect(await host.evaluate((e) => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration])).toEqual(["screen-in", "0.16s"]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await host.evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
+});

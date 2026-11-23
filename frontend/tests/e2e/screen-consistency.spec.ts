@@ -135,6 +135,9 @@ type Metrics = {
 };
 
 async function measure(page: Page): Promise<Metrics> {
+  // 화면 전환(A-212)이 끝난 뒤 잰다: 진행 중인 애니메이션의 finished를 기다린다(시간으로 기다리지 않는다)
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
   return page.evaluate(() => {
     // 보고서 작성 머리 위의 경로 줄(A-203)은 머리 높이에서 뺀다: 줄 높이 + 줄 사이 + 아래 여백(음수)
     // 보고서 열람 머리 아래 한 줄(A-206)도 같다: 줄 높이 + 줄 사이 + 위 여백(음수)

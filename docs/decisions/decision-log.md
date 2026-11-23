@@ -200,6 +200,7 @@
 | A-209 | 확정(2026-11-23) | **프로젝트 목록은 표**(코드·이름·폴더, 표 위 폴더 거르기), **`새 프로젝트`(주요)·`폴더 추가`(보조)는 제목 줄 버튼이고 누르면 입력 창**이 열린다. 입력 창은 다른 화면에도 쓰는 공통 모양(`FormDialog`) | 책임자 결정(2026-11-23, 리디자인 비교판 M01). A-127(이름 먼저·코드 규칙)·생성 API 그대로. 비교판의 `실험 수` 열은 프로젝트 목록 API에 수가 없어 넣지 않았다. 반영: T51, DESIGN.md, `ProjectsPage.tsx`, `FormDialog.tsx`, `projects`·`workspace-tabs`·`feedback`·`field-message`·`tooltip-required`·`field-button-align` e2e |
 | A-210 | 확정(2026-11-23) | **사용자·권한은 사람 한 줄 표**(이름·로그인 아이디·이니셜·역할 배지·`편집`). `편집`을 누르면 지금 양식이 든 창이 열리고 **`비활성화`는 그 창 아래 위험 구역에만** 있다. `계정 추가`는 제목 줄 버튼 → 창 | 책임자 결정(2026-11-23, 리디자인 비교판 M02). 역할 변경 사유·authz_epoch 확인·초안 인계 그대로(인계 버튼은 편집 창 안). 반영: T51, DESIGN.md, `PermissionsPage.tsx`, `FormDialog.tsx`, `permissions`·`password-reset`·`projects`·`screen-consistency` e2e |
 | A-211 | 확정(2026-11-23) | **서버·백업 맨 위 요약 띠**: `전체: 상태 · 주의 n건` + 상태별 수 + 문제 칸 이름(role=status). **경고·실패·미점검 칸은 왼쪽 굵은 선**(색 + 모양) | 책임자 결정(2026-11-23, 리디자인 비교판 M04). 점검 항목·임계값 로직 그대로. 반영: T51, DESIGN.md, `OperationsPage.tsx`, `operations.spec.ts` |
+| A-212 | 확정(2026-11-23) | **화면 전환 페이드**: 탭 화면이 칸에 붙을 때마다 160ms 동안 투명도 0→1 + 아래 4px에서 제자리(easeOutCubic). 움직임 허용 목록에 더하고 동작 줄이기에서는 없다 | 책임자 결정(2026-11-23, 리디자인 비교판 X01). DESIGN.md 원칙 6(A-155 허용 목록)을 넓힌다. 시간·곡선은 토큰 `--motion-screen`·`--ease-out-cubic`. 좌표를 재는 e2e는 애니메이션 `finished`를 기다린 뒤 잰다. 반영: T51, DESIGN.md, `styles.css`, `workspace-tabs`·`screen-consistency` e2e |
 
 **재고 제외와 로트 유지의 구분:** MaterialLot·COA·시료·측정은 ‘어느 원료·자료에서 결과가 나왔는가’를 추적하는 대상이다. 수량·입출고·보관 위치 관리가 아니므로 유지한다.
 
