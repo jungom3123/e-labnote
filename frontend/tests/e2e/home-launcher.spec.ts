@@ -176,6 +176,10 @@ test("홈 최근 알림에서 대상 개정본으로 이동하고 읽음 처리�
   const item = panel.getByRole("link", { name: new RegExp(`검토 요청 · ${c.draft.display_number} · v1`) });
   await expect(item).toHaveCSS("font-weight", "700");
   expect(await panel.getByRole("listitem").count()).toBeLessThanOrEqual(5);
+  // 종류 아이콘 + 상대 시각, 정확한 시각은 title(A-199)
+  await expect(item.locator("svg")).toHaveCount(1);
+  await expect(item.locator("time")).toHaveText(/^(방금|\d+분 전)$/);
+  await expect(item.locator("time")).toHaveAttribute("title", /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
 
   const read = member.waitForResponse((r) => r.url().endsWith("/read") && r.request().method() === "POST");
   await item.click();

@@ -341,7 +341,7 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 @media (max-width: 640px) {
   .app-header { padding: var(--space-md) var(--space-lg); column-gap: var(--space-md); }
   .all-screens { left: 0; right: 0; width: auto; }
-  .recent > a { display: inline-flex; align-items: center; min-height: 44px; } /* 최근 알림 `모두 보기` */
+  .recent .panel-head-link { display: inline-flex; align-items: center; min-height: 44px; } /* 최근 알림 `모두 보기` */
   .page { padding: var(--space-lg); }
   .fab-dock { margin-right: calc(var(--space-xl) - var(--space-lg)); } /* 쪽 안쪽 여백 16px → 버튼은 가장자리에서 24px */
   .row > label, .row > select, .row > input { min-width: 0; }
@@ -543,6 +543,9 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .recent-list a, .recent-list li > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); min-height: 44px; color: var(--c-text); text-decoration: none; }
 .recent-list a:hover { color: var(--c-point-press); }
 .recent-list .unread { font-weight: 700; }
+.recent-list .launcher-icon { flex: none; width: 20px; height: 20px; color: var(--c-text-sub); }
+.recent-list time { margin-left: auto; font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); font-weight: 400; white-space: nowrap; }
+.panel-head > .panel-head-link { margin-left: auto; }
 .unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-point); flex: none; }
 @media (max-width: 767px) {
   .page.home { grid-template-columns: minmax(0, 1fr); }
