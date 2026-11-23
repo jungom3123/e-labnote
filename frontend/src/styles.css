@@ -47,6 +47,20 @@
   --font-sans: "Pretendard Variable", "Noto Sans KR", "Noto Sans", "Malgun Gothic", system-ui, sans-serif;
 }
 
+/* 어두운 모드(A-191): 같은 이름에 어두운 값. 파생 색은 위 섞기 공식을 그대로 쓴다. 화면 설정에서 끄면 html[data-theme=light] */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-bg: #12161c;
+    --c-text: #e6e9ee;
+    --c-line: #2a313b;
+    --c-point: #6ea8ff;
+    --c-danger: #ff8a80;
+    --c-success: #4cc38a;
+    --c-warning: #f0b44c;
+  }
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -373,6 +387,7 @@ button.text.danger, button.text.danger:hover:not(:disabled) { color: var(--c-dan
 :is(.rich-body, .note-body) :is(td, th)[data-bc="green"] { border-color: #2e7d32; }
 :is(.rich-body, .note-body) :is(td, th)[data-bc="gray"] { border-color: #757575; }
 :is(.rich-body, .note-body) :is(td, th):is([data-bg], [data-bw], [data-bc]) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+:is(.rich-body, .note-body) :is(td, th)[data-bg] { color: #1d2530; } /* 칸 배경은 늘 옅은 색이라 어두운 모드에서도 글자는 진하게(A-191) */
 /* T37-COLORS:END */
 
 /* 휴대폰: 손가락으로 누르는 대상은 44px 이상, 서로 8px 이상 띄운다(위 규칙보다 뒤에 둬야 이긴다) */

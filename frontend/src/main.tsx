@@ -5,6 +5,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
 import { api } from "./api/client";
 import { LoginPage } from "./features/auth/LoginPage";
+import { applyTheme } from "./features/theme/theme";
 import { loadMe, logout, Me } from "./features/auth/session";
 import { PermissionsPage } from "./features/permissions/PermissionsPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
@@ -249,6 +250,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     </>
   );
 }
+
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

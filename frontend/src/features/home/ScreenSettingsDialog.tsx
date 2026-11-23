@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { snackbar } from "../feedback/feedback";
 import { NotificationSettings, type Prefs } from "../notifications/NotificationSettings";
+import { followsDark, setFollowDark } from "../theme/theme";
 
 type Props = { failed: boolean; anchor: HTMLElement | null; onReorder: () => void; onClose: () => void };
 
@@ -60,6 +61,10 @@ export function ScreenSettingsDialog({ failed, anchor, onReorder, onClose }: Pro
           <h2 ref={heading} tabIndex={-1}>홈 아이콘</h2>
           {/* 배치를 못 읽었으면 기본값에서 시작한 순서로 저장된 배치를 덮어쓰지 않게 막는다 */}
           <div className="settings-actions"><button type="button" onClick={onReorder} disabled={failed}>홈 아이콘 순서 변경</button></div>
+        </section>
+        <section className="settings-section">
+          <h2>화면</h2>
+          <label className="check-label"><input type="checkbox" defaultChecked={followsDark()} onChange={(e) => setFollowDark(e.currentTarget.checked)} /> 기기가 어두운 모드면 어둡게</label>
         </section>
         <section className="settings-section">
           <h2>알림</h2>
