@@ -63,7 +63,8 @@ async function seed(page) {
   const roles = (await api(page, "GET", "/roles")).json.data.users;
   const member = roles.find((x) => x.login_name === MEMBER.login);
   const d = (await api(page, "GET", `/notes/${notes[0]}/draft`)).json.data;
-  const sub = await api(page, "POST", `/notes/${notes[0]}/submissions`, { expected_draft_version: d.draft_version, reviewer_id: member.id });
+  const none = (await api(page, "PATCH", `/notes/${notes[0]}/draft`, { __ifMatch: d.etag, no_experiments: true })).json.data;
+  const sub = await api(page, "POST", `/notes/${notes[0]}/submissions`, { expected_draft_version: none.draft_version, reviewer_id: member.id });
   const s = { p1, p2, e1, e2, e3, notes, submit: sub.status };
   writeFileSync(seedFile, JSON.stringify(s, null, 2));
 

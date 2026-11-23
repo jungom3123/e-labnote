@@ -15,10 +15,10 @@ export const MEMBER = { login: "e2e-member", password: "synthetic-E2E-member-202
 
 export async function login(page, user = USER) {
   await page.goto(BASE + "/");
-  await page.getByLabel("로그인명").fill(user.login);
+  await page.getByLabel("로그인 아이디").fill(user.login);
   await page.getByLabel("암호").fill(user.password);
   await page.getByRole("button", { name: "로그인" }).click();
-  await page.getByRole("button", { name: "로그아웃" }).waitFor();
+  await page.locator(".app-header").first().waitFor();
 }
 
 export async function api(page, method, path, body) {
@@ -45,7 +45,7 @@ export async function api(page, method, path, body) {
 export async function open(ctx, hash) {
   const page = await ctx.newPage();
   await page.goto(BASE + "/" + hash);
-  await page.getByRole("button", { name: "로그아웃" }).waitFor();
+  await page.locator(".app-header").first().waitFor();
   await settle(page);
   await page.waitForTimeout(700);
 

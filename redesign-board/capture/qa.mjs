@@ -2,7 +2,11 @@
 // 실행: node redesign-board/capture/qa.mjs  (serve.mjs가 4600에 떠 있어야 한다)
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { chromium, repo } from "./lib.mjs";
+
+const { CARDS } = await import(pathToFileURL(resolve(repo, "redesign-board/site/data/cards.js")).href);
+const withDesign = CARDS.filter((c) => c.design).length;
 
 const out = resolve(repo, "redesign-board/capture/qa");
 mkdirSync(out, { recursive: true });
@@ -20,7 +24,7 @@ p.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.t
 await p.goto(URL);
 await p.waitForLoadState("networkidle");
 await p.waitForTimeout(800);
-check((await p.locator(".card").count()) === 34, "카드 34장이 보인다");
+check((await p.locator(".card").count()) === CARDS.length, `카드 ${CARDS.length}장이 보인다`);
 await p.screenshot({ path: resolve(out, "1-grid.png") });
 
 await p.locator('.card[data-id="R01"] .card-open').hover();
@@ -84,7 +88,7 @@ await p.reload();
 await p.waitForLoadState("networkidle");
 check((await p.locator("#countPicked").innerText()) === "3", "새로 고침해도 고른 것이 남는다");
 await p.locator('.side-link[data-view="design"]').click();
-check((await p.locator(".card").count()) === 12, "DESIGN.md 바뀜 보기: 12장");
+check((await p.locator(".card").count()) === withDesign, `DESIGN.md 바뀜 보기: ${withDesign}장`);
 await p.fill("#search", "Linear");
 const nLinear = await p.locator(".card").count();
 check(nLinear > 0, `검색 ‘Linear’: ${nLinear}장`);

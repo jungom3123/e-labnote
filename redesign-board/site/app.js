@@ -14,7 +14,7 @@ const state = {
   query: "",
   impact: new Set(),
   kind: new Set(),
-  picked: new Set(JSON.parse(localStorage.getItem(STORE) ?? "[]")),
+  picked: new Set(JSON.parse(localStorage.getItem(STORE) ?? "[]").filter((id) => CARDS.some((c) => c.id === id))),
   list: [],
   index: 0,
   mode: "slide",
