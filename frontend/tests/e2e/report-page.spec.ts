@@ -154,13 +154,14 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await dismissCelebrate(page);
   await expect(card).toContainText("제출됨 · v1 검토 대기");
 
-  // 목록: 이름 제목_V1, 검토 중. 본문 글자·작성자로 찾는다
+  // 목록(A-201): 이름이 첫 열(첫 판 _V1은 빼고 번호는 아래 작은 글자), 상태는 배지. 본문 글자·작성자로 찾는다
   await openScreen(page, "내 보고서");
   await page.getByRole("button", { name: "보고서 새로 고침" }).click(); // 탭은 상태를 유지하므로 목록을 다시 읽는다(A-98)
   const row = page.getByRole("row", { name: new RegExp(no) });
 
-  await expect(row).toContainText("코팅 점도 정리_V1");
-  await expect(row).toContainText("검토 중");
+  await expect(row.getByRole("link")).toHaveText("코팅 점도 정리");
+  await expect(row.getByRole("cell").first()).toContainText(no);
+  await expect(row.locator(".badge.info")).toHaveText("검토 중");
   await page.getByPlaceholder("제목·번호·본문").fill("접착력 개선 목적");
   await expect(row).toBeVisible();
   await page.getByPlaceholder("제목·번호·본문").fill("존재하지않는글자");

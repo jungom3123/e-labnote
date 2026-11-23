@@ -10,6 +10,12 @@ import { seoulDay } from "../dates/seoul";
 
 export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
 
+/** 상태 배지 색(A-201): 작성 중 회색 면, 검토 중 정보, 반려 위험, 확정 성공. 글자가 늘 상태를 말한다 */
+const BADGE = new Map(Object.entries({ SUBMITTED: "info", RETURNED: "danger", FINALIZED: "ok" }));
+
+/** 첫 판(_V1)은 이름에 붙이지 않는다(V2부터만 보인다) */
+const shortName = (name: string) => name.replace(/_V1$/, "");
+
 /** 보고서 목록(A-56·A-86): 제목·번호·본문 글자, 작성자, 만든 날로 찾는다. 프로젝트로는 거르지 않는다. */
 export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const [q, setQ] = useState("");
@@ -110,14 +116,16 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         <div className="scroll-x">
         <table className="data" aria-label="보고서">
           <thead>
-            <tr><th>번호</th><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
+            <tr><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.note_id}>
-                <td>{r.display_number}</td>
-                <td className="fill"><a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{r.name}</a></td>
-                <td>{STATE.get(r.workflow_state) ?? r.workflow_state}</td>
+                <td className="fill name-cell">
+                  <a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{shortName(r.name)}</a>
+                  <small>{r.display_number}</small>
+                </td>
+                <td><span className={`badge ${BADGE.get(r.workflow_state) ?? ""}`.trim()}>{STATE.get(r.workflow_state) ?? r.workflow_state}</span></td>
                 <td>{r.author.display_name}</td>
                 <td>{r.created_date}</td>
                 <td>{seoulDay(r.updated_at)}</td>

@@ -27,6 +27,7 @@ const ALLOWED: [string, string, string][] = [
   ["features/reports/IncludedExperiments.tsx", "발췌 {record(e)}", "자료 값"],
   ["features/reports/IncludedExperiments.tsx", "이전 대표 배합", "옛 자료 값"],
   ["features/reports/ExcerptDialog.tsx", "o.preview", "자료 값(내용 미리보기)"],
+  ["features/reports/ReportsPage.tsx", "{r.display_number}", "자료 값(보고서 번호, A-201)"],
   ["features/feedback/ConfirmDialog.tsx", "props.detail", "되돌릴 수 없는 동작 앞에서 반드시 보여야 하는 결과 안내"],
   ["features/extraction-preview/ExtractionDialog.tsx", "s.locator", "자료 값(추출 위치)"],
 ];

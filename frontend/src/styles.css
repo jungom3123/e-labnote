@@ -768,6 +768,10 @@ table.data td.fill input { width: 100%; }
 table.data :is(th, td).row-act { text-align: right; }
 table.data tr.editing > * { background: var(--c-line); }
 table.data td.empty { color: var(--c-text-sub); }
+/* 이름 칸(A-201): 이름 링크 아래 번호 보조 글자. 행에 마우스를 올리면 행 전체가 옅게 칠해진다 */
+table.data td.name-cell { padding-block: var(--space-xs); }
+table.data td.name-cell > :is(a, small) { display: block; }
+table.data[aria-label="보고서"] tbody tr:hover > td { background: var(--c-paper); }
 /* 정렬 머리글: 머리 칸 전체가 버튼 */
 table.data th button.sort { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--row-h); padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 /* 머리 행 고정: 표를 감싼 상자가 세로로 스크롤한다 */
