@@ -4,6 +4,8 @@ import { copyLinks, copyNotes, noteUrl } from "../clipboard/copy";
 import { listProjects, Project } from "../projects/api";
 import { banner, showError, snackbar } from "../feedback/feedback";
 import { PageHead } from "../nav/PageHead";
+import { Hint } from "../nav/Hint";
+import { listReports, type ReportRow } from "../daily-notes/api";
 
 type Item = {
   kind: "NOTE" | "DRAFT" | "ASSET";
@@ -34,9 +36,12 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
   const [suggestions, setSuggestions] = useState<{ label: string }[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
+  const [recent, setRecent] = useState<ReportRow[] | null>(null);
 
   useEffect(() => {
     listProjects().then(setProjects, () => setProjects([]));
+    // 검색 전 시작점(A-196): 기존 목록 API로 최근에 바뀐 보고서 5개
+    listReports({ mine: false, q: "", authorId: "", dateFrom: "", dateTo: "" }).then((rows) => setRecent([...rows].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 5)), () => setRecent([]));
   }, []);
   useEffect(() => {
     if (q.trim().length < 2) return setSuggestions([]);
@@ -66,7 +71,10 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
       <PageHead title="보고서 찾기" coach="보고서를 찾는 화면이에요." />
       <section className="panel">
       <form onSubmit={run} className="field-row">
-        <label data-coach="찾을 말을 쓰고 Enter를 누르세요.">검색어 <input value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" /></label>
+        <div className="field">
+          <span className="label-row"><label htmlFor="search-q" data-coach="찾을 말을 쓰고 Enter를 누르세요.">검색어</label><Hint kind="info" text="번호·제목·본문으로 찾아요." /></span>
+          <input id="search-q" value={q} onChange={(e) => setQ(e.target.value)} list="search-suggest" />
+        </div>
         <datalist id="search-suggest">{suggestions.map((s) => <option key={s.label} value={s.label.split(" · ")[0]}>{s.label}</option>)}</datalist>
         <label>프로젝트
           <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -79,6 +87,18 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
       </form>
       </section>
       {error && <p role="alert">{error}</p>}
+      {!result && !!recent?.length && (
+        <section aria-labelledby="search-recent" className="panel">
+          <h2 id="search-recent">최근 보고서</h2>
+          <ul className="recent-list">
+            {recent.map((r) => (
+              <li key={r.note_id}>
+                <a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{r.name}<small>{r.display_number}</small></a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {result && (
         <section aria-label="검색 결과" className="panel">
           <h2>검색 결과</h2>

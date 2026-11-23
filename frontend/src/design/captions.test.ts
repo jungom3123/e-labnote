@@ -9,6 +9,7 @@ const ROOT = join(__dirname, "..");
 // [파일 경로(src 기준), 그 줄에 들어 있는 글자 조각, 이유] — 줄 번호는 쓰지 않는다
 const ALLOWED: [string, string, string][] = [
   ["features/experiments/ResultTable.tsx", "집계 제외", "값마다 달라지는 상태"],
+  ["features/search/SearchPage.tsx", "{r.display_number}", "자료 값(보고서 번호, A-196)"],
   ["features/auth/ResetLinkBox.tsx", "한 번만 표시돼요", "O-99 임시 기준: 지금 한 번만 보이는 값에 붙은 경고"],
   ["features/workspace/TabSidebar.tsx", "SIDE[pane]", "탭이 어느 칸에 보이는지(상태)"],
   ["features/operations/OperationsPage.tsx", "검사 엔진", "자료 값"],
