@@ -1,6 +1,6 @@
 /*
  * 디자인 토큰: 프로젝트 루트 DESIGN.md(Flat Five) 값만 사용한다. 그림자 없음, 둥글기 6px 하나.
- * 이름 붙인 5색(바탕·글자·선·면·포인트·위험)과 이 5색을 color-mix로 섞은 파생 6개만 쓴다. 대비 계산은 src/design/tokens.test.ts가 고정한다.
+ * 이름 붙인 5색(바탕·글자·선·면·포인트·위험)과 상태 2색(성공·경고, 배지·띠·연결 신호 전용, A-189), 이들을 color-mix로 섞은 파생 색만 쓴다. 대비 계산은 src/design/tokens.test.ts가 고정한다.
  * 상태는 색만으로 말하지 않는다: 배지·띠에는 늘 글자가 있고, 연결 신호의 주의는 빈 원으로 모양을 달리한다.
  */
 :root {
@@ -9,10 +9,14 @@
   --c-line: #e3e7ea; /* 장식 선·비활성 면. 경계를 알려야 하는 곳은 --c-control */
   --c-point: #1f5fb0;
   --c-danger: #a8322a;
+  --c-success: #1e7a46; /* 상태 전용(배지·띠·연결 신호). 버튼·링크에는 쓰지 않는다 */
+  --c-warning: #9a5b00;
   --c-text-sub: color-mix(in srgb, var(--c-text) 75%, var(--c-bg)); /* 라벨·캡션·표 머리글 */
   --c-control: color-mix(in srgb, var(--c-text) 60%, var(--c-bg)); /* 입력·보조 버튼·창의 1px 테두리 */
   --c-point-tint: color-mix(in srgb, var(--c-point) 10%, var(--c-bg));
   --c-danger-tint: color-mix(in srgb, var(--c-danger) 10%, var(--c-bg));
+  --c-success-tint: color-mix(in srgb, var(--c-success) 10%, var(--c-bg));
+  --c-warning-tint: color-mix(in srgb, var(--c-warning) 10%, var(--c-bg));
   --c-point-press: color-mix(in srgb, var(--c-point) 85%, var(--c-text));
   --c-shade: color-mix(in srgb, var(--c-text) 60%, transparent); /* 창 뒤 배경 */
 
@@ -194,8 +198,8 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 }
 @keyframes zoom-in { from { transform: scale(0.9); opacity: 0; } }
 .app-header .signal { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--font-label); font-weight: 600; color: var(--c-text-sub); }
-.signal .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-point); }
-.signal.warn .dot { background: transparent; border: 2px solid var(--c-danger); } /* 주의 = 빈 원 */
+.signal .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-success); }
+.signal.warn .dot { background: transparent; border: 2px solid var(--c-warning); } /* 주의 = 빈 원 */
 .signal.down .dot { background: var(--c-danger); }
 .signal.down { color: var(--c-danger); }
 
@@ -237,11 +241,14 @@ button.pick { white-space: normal; text-align: left; }
 /* 알림 띠: 글자는 글자색, 의미는 옅은 면과 왼쪽 경계 + 글자로 */
 .notice { padding: var(--space-md) var(--space-lg); border-radius: var(--radius); border-left: 4px solid transparent; font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text); }
 .notice.info { background: var(--c-point-tint); border-left-color: var(--c-point); }
-.notice.warn, .notice.danger { background: var(--c-danger-tint); border-left-color: var(--c-danger); }
+.notice.warn { background: var(--c-warning-tint); border-left-color: var(--c-warning); }
+.notice.danger { background: var(--c-danger-tint); border-left-color: var(--c-danger); }
 
 /* 배지(상태 표시, 동작 아님): 글자가 상태를 말한다 */
 .badge { display: inline-block; font-size: var(--font-label); line-height: var(--line-label); font-weight: 600; padding: 2px var(--space-md); border-radius: var(--radius); background: var(--c-line); color: var(--c-text); white-space: nowrap; }
-.badge.ok, .badge.info { background: var(--c-point-tint); color: var(--c-point); }
+.badge.info { background: var(--c-point-tint); color: var(--c-point); }
+.badge.ok { background: var(--c-success-tint); color: var(--c-success); }
+.badge.warn { background: var(--c-warning-tint); color: var(--c-warning); }
 .badge.danger { background: var(--c-danger-tint); color: var(--c-danger); }
 
 /* 오류 문구: 위험색 + 문구 자체로 상태를 말한다 */

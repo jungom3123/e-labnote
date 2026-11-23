@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// AT-149: 5색 + 파생 6개, 대비, 그림자 0건. 손 계산(명세 3.2)을 코드로 고정한다.
+// AT-149: 5색 + 상태 2색(A-189) + 파생 색, 대비, 그림자 0건. 손 계산(명세 3.2)을 코드로 고정한다.
 const SRC = join(__dirname, "..");
 const css = readFileSync(join(SRC, "styles.css"), "utf8");
 const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
@@ -43,10 +43,10 @@ const ratio = (a: Rgb, b: Rgb) => {
 
 const on = (fg: string, bg: string) => ratio(resolve(fg), resolve(bg));
 
-const COLORS = ["--c-bg", "--c-text", "--c-line", "--c-point", "--c-danger", "--c-text-sub", "--c-control", "--c-point-tint", "--c-danger-tint", "--c-point-press", "--c-shade"];
+const COLORS = ["--c-bg", "--c-text", "--c-line", "--c-point", "--c-danger", "--c-success", "--c-warning", "--c-text-sub", "--c-control", "--c-point-tint", "--c-danger-tint", "--c-success-tint", "--c-warning-tint", "--c-point-press", "--c-shade"];
 
 describe("색 토큰", () => {
-  it(":root의 색 변수는 11개뿐이다", () => {
+  it(":root의 색 변수는 15개뿐이다", () => {
     expect([...decls.keys()].filter((k) => k.startsWith("--c-")).sort()).toEqual([...COLORS].sort());
     expect([...decls.keys()].filter((k) => /porcelain|ink|graphite|reagent|iron-oxide|green|--color-|shadow/.test(k))).toEqual([]);
   });
@@ -67,6 +67,13 @@ describe("색 토큰", () => {
     expect(on("--c-danger", "--c-danger-tint")).toBeGreaterThanOrEqual(4.5);
     expect(on("--c-text", "--c-point-tint")).toBeGreaterThanOrEqual(13);
   });
+
+  it("상태 2색(성공·경고)이 바탕과 자기 옅은 면 위에서 4.5:1 이상이다(A-189)", () => {
+    expect(on("--c-success", "--c-bg")).toBeCloseTo(5.35, 1);
+    expect(on("--c-warning", "--c-bg")).toBeCloseTo(5.43, 1);
+    expect(on("--c-success", "--c-success-tint")).toBeGreaterThanOrEqual(4.5);
+    expect(on("--c-warning", "--c-warning-tint")).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("표 토큰", () => {
@@ -85,9 +92,9 @@ describe("플랫 규칙", () => {
     expect(plain).not.toMatch(/--shadow/);
   });
 
-  it("hex 색은 5색뿐이다(T37 표 칸 색 제외)", () => {
+  it("hex 색은 5색 + 상태 2색뿐이다(T37 표 칸 색 제외)", () => {
     const found = new Set([...plain.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toLowerCase()));
-    expect([...found].sort()).toEqual(["#1d2530", "#1f5fb0", "#a8322a", "#e3e7ea", "#ffffff"]);
+    expect([...found].sort()).toEqual(["#1d2530", "#1e7a46", "#1f5fb0", "#9a5b00", "#a8322a", "#e3e7ea", "#ffffff"]);
   });
 
   it("TSX에는 hex 색이 없다", () => {
