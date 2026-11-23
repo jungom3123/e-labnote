@@ -1,4 +1,4 @@
-import { FormEvent, useState, type ReactNode } from "react";
+import { FormEvent, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "../../api/client";
 import { login, Me } from "./session";
 import { LoadingButton } from "../feedback/LoadingButton";
@@ -21,6 +21,8 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(false); // 실패하면 켜고, 흔들림이 끝나면 끈다(A-215)
+  const password = useRef<HTMLInputElement>(null);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,6 +34,8 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
       onLogin(await login(String(form.get("login_name")), String(form.get("password"))));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없어요.");
+      setShake(true);
+      password.current?.focus(); // 바로 다시 입력하게 암호 칸으로
     } finally {
       setBusy(false);
     }
@@ -83,7 +87,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
 
   return (
     <AuthFrame>
-    <form onSubmit={submit} className="auth-box">
+    <form onSubmit={submit} className={shake ? "auth-box shake" : "auth-box"} onAnimationEnd={() => setShake(false)}>
       <h1>로그인</h1>
       <label>
         로그인 아이디
@@ -91,7 +95,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
       </label>
       <label>
         암호
-        <input name="password" type="password" autoComplete="current-password" required className="wide" />
+        <input ref={password} name="password" type="password" autoComplete="current-password" required className="wide" />
       </label>
       {error && <p role="alert">{error}</p>}
       <div className="auth-actions">

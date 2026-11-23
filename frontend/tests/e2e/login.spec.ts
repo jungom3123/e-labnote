@@ -87,3 +87,30 @@ test("로그인 화면: 체크박스·필수 표시 없음, 암호를 잊었어�
   await page.getByRole("button", { name: "암호를 잊었어요" }).click();
   expect(await star("로그인 아이디")).toBe("none");
 });
+
+// A-215: 로그인이 실패하면 입력 묶음이 좌우로 흔들리고(320ms), 오류 문구가 나오며 암호 칸으로 포커스가 간다. 아이디는 지워지지 않는다
+test("로그인 실패는 입력 묶음이 흔들리고 암호 칸으로 포커스가 간다", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("로그인 아이디").fill(E2E_USER.login);
+  await page.getByLabel("암호").fill("틀린-암호");
+
+  const form = page.locator("form.auth-box");
+
+  // 로딩 버튼의 회전(spin)도 올라오므로 폼 자신의 애니메이션만 본다
+  const started = form.evaluate((f: HTMLElement) => new Promise<string>((ok) => {
+    const on = (e: AnimationEvent) => {
+      if (e.target !== f) return;
+
+      f.removeEventListener("animationstart", on);
+      ok(`${e.animationName} ${getComputedStyle(f).animationDuration}`);
+    };
+
+    f.addEventListener("animationstart", on);
+  }));
+
+  await page.getByRole("button", { name: "로그인" }).click();
+  expect(await started).toBe("shake 0.32s");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("암호")).toBeFocused();
+  await expect(page.getByLabel("로그인 아이디")).toHaveValue(E2E_USER.login);
+});
