@@ -9,11 +9,8 @@ async function expectSameBottom(field: Locator, button: Locator) {
   expect(Math.abs(f!.y + f!.height - (b!.y + b!.height))).toBeLessThanOrEqual(1);
 }
 
-test("프로젝트·템플릿 화면에서 입력칸 옆 버튼이 입력칸과 같은 줄 아래쪽에 맞는다", async ({ page }) => {
+test("템플릿 화면에서 입력칸 옆 버튼이 입력칸과 같은 줄 아래쪽에 맞는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-
-  await openScreen(page, "프로젝트");
-  await expectSameBottom(page.getByLabel("새 폴더 이름"), page.getByRole("button", { name: "폴더 추가" }));
 
   await openScreen(page, "템플릿");
   await expectSameBottom(page.getByLabel("새 보고서 템플릿 이름"), page.getByRole("button", { name: "보고서 템플릿 만들기" }));

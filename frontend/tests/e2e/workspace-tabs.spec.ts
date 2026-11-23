@@ -276,11 +276,10 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
   await expect(right.getByRole("button", { name: /지금 100%/ })).toBeVisible();
   expect((await title.boundingBox())!.width).toBeLessThan(before * 0.7);
 
-  const code = leftPane.getByLabel("프로젝트 코드");
-
-  await code.click(); // 좌표로 누른다: zoom 안에서도 맞아야 한다
-  await page.keyboard.type("ZZ");
-  await expect(code).toHaveValue("ZZ");
+  // 좌표로 누른다: zoom 안에서도 맞아야 한다(만들기 칸은 창 안이라 제목 줄 버튼으로 본다, A-209)
+  await leftPane.getByRole("button", { name: "새 프로젝트", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "새 프로젝트" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await openView(page);
   await left.getByRole("button", { name: /100%로 되돌리기/ }).click();
   await openView(page);
@@ -411,25 +410,27 @@ test("비교 표 탭은 저장하지 않은 변경이 있을 때 새로 고침�
 test("한도로 닫힌 탭과 닫은 탭은 마운트가 풀려 다시 열면 처음 상태이고, 뒤로 가기로도 새로 열린다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await go(page, "#/projects");
-  await page.getByLabel("프로젝트 코드").fill("KEEP");
+  const filter = page.getByLabel("폴더", { exact: true }); // 화면 안의 입력 상태(A-209: 만들기 칸은 창 안이라 표 위 거르기 칸으로 본다)
+
+  await filter.selectOption("none");
 
   for (const h of ["#/daily", "#/search", "#/templates", "#/reviews", "#/catalog", "#/formulations", "#/analytics", "#/audit"]) await go(page, h);
 
   await expect(tablist(page).getByRole("tab")).toHaveCount(8);
   await expect(tab(page, "프로젝트")).toHaveCount(0); // 가장 오래 안 본 숨은 탭이 닫혔다
   await go(page, "#/projects");
-  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("");
+  await expect(filter).toHaveValue("all");
   await expect(tablist(page).getByRole("tab")).toHaveCount(8);
 
   // 뒤로 가기: 닫은 탭의 주소로 가면 새로 열린다
-  await page.getByLabel("프로젝트 코드").fill("AGAIN");
+  await filter.selectOption("none");
   await go(page, "#/audit");
   await page.getByRole("button", { name: "프로젝트 탭 닫기" }).click();
   await expect(tab(page, "프로젝트")).toHaveCount(0);
   await page.goBack(); // 직전 주소 #/projects
   await expect.poll(() => hashOf(page)).toBe("#/projects");
   await expect(tab(page, "프로젝트")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("");
+  await expect(filter).toHaveValue("all");
 });
 
 // 보기 도구: 좌우 분할은 아이콘 버튼, 배율은 한 상자 안에 − 100% +

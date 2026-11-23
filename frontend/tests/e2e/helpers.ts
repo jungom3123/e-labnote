@@ -8,6 +8,15 @@ export async function openView(page: Page) {
   if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
 }
 
+/** 프로젝트 화면의 입력 창(A-209)을 연다: 제목 줄 `새 프로젝트`·`폴더 추가` → 창. 창을 돌려준다 */
+export async function openProjectDialog(page: Page, which: "새 프로젝트" | "폴더 추가") {
+  const dialog = page.getByRole("dialog", { name: which });
+
+  if (!(await dialog.count())) await page.locator(".page-head").getByRole("button", { name: which, exact: true }).click();
+
+  return dialog;
+}
+
 /** 보고서 열람 머리의 공유 메뉴(A-206)를 연다(이미 열렸으면 그대로). 복사 4개는 이 안에 있다. */
 export async function openShare(page: Page) {
   const b = page.getByRole("button", { name: "공유", exact: true });

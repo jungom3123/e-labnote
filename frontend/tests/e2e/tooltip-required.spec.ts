@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openScreen, openProjectDialog } from "./helpers";
 
 const DANGER = "rgb(168, 50, 42)";
 const HELP = "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3"; // ? 아이콘
@@ -47,6 +47,7 @@ test("필수 칸의 라벨 뒤에 빨간 *가 붙고 칸 이름에는 섞이지 
   expect((await apiCall(page, "POST", `/projects/${pid}/formulation-tables`, { name: "표", code: "R" })).status).toBe(201);
 
   await openScreen(page, "프로젝트");
+  await openProjectDialog(page, "새 프로젝트"); // 입력칸은 창 안(A-209)
   const name = page.getByRole("textbox", { name: "프로젝트 이름", exact: true }); // 이름에 * 가 섞이면 찾지 못한다
 
   await expect(name).toBeVisible();
@@ -57,6 +58,8 @@ test("필수 칸의 라벨 뒤에 빨간 *가 붙고 칸 이름에는 섞이지 
   for (const label of ["프로젝트 이름", "프로젝트 코드"]) {
     expect(await page.getByLabel(label, { exact: true }).evaluate((el: HTMLInputElement) => el.required || el.getAttribute("aria-required") === "true")).toBe(true);
   }
+
+  await page.keyboard.press("Escape");
 
   // 표 창: 이름·약어는 필수, 역할은 선택
   await openScreen(page, "배합표");
