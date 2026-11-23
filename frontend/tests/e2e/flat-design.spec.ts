@@ -98,7 +98,9 @@ test("AT-151 버튼 위계: 주요 하나는 맨 오른쪽, 위험은 따로, �
 
   for (const [a, b] of [[list, discard], [discard, save], [save, p]]) expect(b.left - a.right).toBeCloseTo(24, 0);
 
-  // 위계별 색(명세 3.5, A-123: 목록으로는 면 없는 테두리 상자, 임시 저장은 포인트 옅은 면)
+  // 위계별 색(명세 3.5, A-123: 목록으로는 면 없는 테두리 상자, 임시 저장은 포인트 옅은 면).
+  // 새 보고서 버튼(제목 줄 오른쪽, A-202)을 누른 마우스가 같은 자리의 제출 위에 남아 hover 색이 되지 않게 치운다
+  await page.mouse.move(0, 0);
   expect(await style(submit, ["background-color", "color"])).toEqual([POINT, WHITE]);
   expect(await style(actions.getByRole("link", { name: "목록으로" }), ["background-color", "color", "border-top-width"])).toEqual(["rgba(0, 0, 0, 0)", TEXT, "1px"]);
   const [tonalBg, tonalText] = await style(actions.getByRole("button", { name: "임시 저장" }), ["background-color", "color"]);

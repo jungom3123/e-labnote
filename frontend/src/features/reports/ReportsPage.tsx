@@ -84,7 +84,10 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
 
   return (
     <div className="page reports">
-      <PageHead title="내 보고서" coach="보고서 목록이에요." />
+      <PageHead title="내 보고서" coach="보고서 목록이에요.">
+        {/* 넓은 칸은 제목 줄 주요 버튼, 좁은 칸(767px 이하)은 오른쪽 아래 FAB(A-202). 둘 중 하나만 그려진다(CSS 컨테이너 쿼리) */}
+        {canWrite && <LoadingButton className="primary head-new" data-coach="새 보고서를 시작해요." data-coach-last onClick={add}>새 보고서</LoadingButton>}
+      </PageHead>
       {canWrite && (
         <div className="fab-dock">
           <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작해요." data-coach-last onClick={add}><LauncherIcon id="plus" /></LoadingButton>

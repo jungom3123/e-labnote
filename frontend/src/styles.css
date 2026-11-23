@@ -231,6 +231,9 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
 /* 내 보고서의 새 보고서 버튼: .tab-host가 container라 fixed가 뷰포트에 붙지 않는다. 쪽을 화면 높이만큼 채우고 맨 끝 줄을 sticky로 붙인다 */
 .page.reports { display: flex; flex-direction: column; min-height: calc((100dvh - var(--header-h, 0px)) / var(--pane-zoom, 1)); }
 .workspace.split .page.reports { min-height: calc((100dvh - var(--header-h, 0px) - 2px) / var(--pane-zoom, 1)); }
+/* 새 보고서(A-202): 넓은 칸은 제목 줄 버튼, 좁은 칸(767px 이하, 휴대폰·분할 칸)만 FAB */
+@container (min-width: 768px) { .page.reports .fab-dock { display: none; } }
+@container (max-width: 767px) { .page.reports .head-new { display: none; } }
 .fab-dock { order: 1; position: sticky; bottom: var(--space-xl); align-self: flex-end; margin-top: auto; padding-top: var(--space-lg); } /* DOM은 제목 바로 뒤(키보드 첫 도착), 눈에는 맨 끝(order) */
 button.fab { width: 56px; height: 56px; min-width: 56px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; overflow: visible; }
 button.fab .launcher-icon { width: 28px; height: 28px; }

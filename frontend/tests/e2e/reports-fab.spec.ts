@@ -4,7 +4,7 @@ import { apiCall, loginAs, openView } from "./helpers";
 
 const near = (a: number, b: number) => expect(Math.abs(a - b), `${a} ≈ ${b}`).toBeLessThanOrEqual(2);
 
-/** 내 보고서의 `새 보고서`는 오른쪽 아래 둥근 + 버튼이다(글자 없음, 이름은 그대로). */
+/** 좁은 칸(767px 이하)의 `새 보고서`는 오른쪽 아래 둥근 + 버튼이다(글자 없음, 이름은 그대로, A-202). */
 async function expectCorner(fab: Locator, box: { x: number; y: number; width: number; height: number }) {
   await expect(fab).toBeVisible();
   const b = (await fab.boundingBox())!;
@@ -16,38 +16,34 @@ async function expectCorner(fab: Locator, box: { x: number; y: number; width: nu
   near(b.y + b.height, box.y + box.height - 24);
 }
 
-test("내 보고서의 새 보고서 버튼은 목록이 짧아도 화면 오른쪽 아래에 둥근 + 버튼으로 있다", async ({ page }) => {
+// A-202: PC(넓은 칸)에서는 제목 줄 오른쪽의 주요 버튼 `새 보고서`이고 FAB은 없다
+test("내 보고서의 새 보고서는 PC에서 제목 줄 오른쪽 주요 버튼이다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await loginAs(page, E2E_USER);
   await page.goto("/#/daily");
 
-  const fab = page.getByRole("button", { name: "새 보고서", exact: true });
+  const head = page.locator(".page-head");
+  const btn = page.getByRole("button", { name: "새 보고서", exact: true });
 
   await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
-  await expectCorner(fab, { x: 0, y: 0, width: 1280, height: 800 });
-  await expect(fab).toHaveText("");
-  expect(await fab.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("50%");
-  expect(await fab.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("none");
+  await expect(btn).toHaveCount(1);
+  await expect(head.getByRole("button", { name: "새 보고서", exact: true })).toHaveText("새 보고서");
+  await expect(btn).toHaveClass(/primary/);
+  await expect(page.locator(".fab-dock")).toBeHidden();
 
-  // 목록 길이는 다른 시험이 만든 보고서 수에 달렸다: 없는 이름으로 걸러 목록을 비운다
-  await page.getByPlaceholder("제목·번호·본문").fill("없는-보고서-zzqx");
-  await expect(page.getByText("조건에 맞는 보고서가 없어요.")).toBeVisible();
-  await expectCorner(fab, { x: 0, y: 0, width: 1280, height: 800 });
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(1);
-  await page.getByPlaceholder("제목·번호·본문").fill("");
+  const [h, bb] = [(await head.boundingBox())!, (await btn.boundingBox())!];
 
-  // 키보드: 제목 다음 첫 Tab 대상이 이 버튼이다(목록 줄을 지나지 않는다)
-  await page.getByRole("heading", { name: "내 보고서", level: 1 }).evaluate((h: HTMLElement) => {
-    h.tabIndex = -1;
-    h.focus();
-    h.removeAttribute("tabindex");
+  near(bb.x + bb.width, h.x + h.width);
+
+  // 키보드: 제목 다음 첫 Tab 대상이 이 버튼이다
+  await page.getByRole("heading", { name: "내 보고서", level: 1 }).evaluate((el: HTMLElement) => {
+    el.tabIndex = -1;
+    el.focus();
+    el.removeAttribute("tabindex");
   });
   await page.keyboard.press("Tab");
-  await expect(fab).toBeFocused();
-  expect(await fab.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
-  expect(await fab.evaluate((el) => el.previousElementSibling === null && el.parentElement!.previousElementSibling?.tagName === "HEADER")).toBe(true);
-
-  await fab.click();
+  await expect(btn).toBeFocused();
+  await btn.click();
   await page.waitForURL(/#\/reports\//);
   await expect(page.getByRole("article", { name: /^보고서 / })).toBeVisible();
 });
@@ -66,7 +62,7 @@ async function expectLastRowClear(page: import("@playwright/test").Page, fab: Lo
   expect(cell.y + cell.height).toBeLessThanOrEqual(f.y + 0.5);
 }
 
-for (const [w, h] of [[1280, 500], [375, 812]]) {
+for (const [w, h] of [[375, 812]]) { // FAB은 좁은 칸(휴대폰)에만(A-202)
   test(`긴 목록(${w}px)에서도 스크롤하는 동안 오른쪽 아래에 머물고 마지막 줄을 가리지 않는다`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await loginAs(page, E2E_USER);

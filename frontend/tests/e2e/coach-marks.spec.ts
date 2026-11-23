@@ -185,11 +185,13 @@ test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => 
   await go(page, "#/daily");
   await help(page).click();
   await stepTo(page, "새 보고서를 시작해요.");
-  const fab = (await page.locator("button.fab[data-coach]").boundingBox())!;
+  // PC에서는 제목 줄의 네모 버튼(A-202): 둥근 사각형 구멍
+  const head = page.locator("button.head-new[data-coach]");
+  const hr = await head.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
   const hf = await hole(c);
 
-  expectGrown(hf, fab);
-  expect(Math.abs(hf.rx - Math.min(hf.w, hf.h) / 2)).toBeLessThan(0.5); // 원
+  expectGrown(hf, (await head.boundingBox())!);
+  expect(Math.abs(hf.rx - (hr + 8))).toBeLessThan(1);
 });
 
 // A-122: 조작 상자는 구멍·설명 글을 가리지 않는 모서리로 옮기고, 새 보고서 단추 단계는 그 화면의 마지막이다
