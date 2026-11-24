@@ -1,17 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport } from "./helpers";
-
-/** 편집기에 글자를 붙여 넣는다(시스템 클립보드 권한 없이 paste 이벤트를 보낸다). */
-async function paste(page: Page, text: string) {
-  await page.getByRole("textbox", { name: "본문" }).click();
-  await page.evaluate((t) => {
-    const data = new DataTransfer();
-
-    data.setData("text/plain", t);
-    document.activeElement?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  }, text);
-}
+import { apiCall, createProject, loginAs, newReport, pasteIntoBody } from "./helpers";
 
 // AT-248·AT-249(화면) — T53-a 링크 멘션(FR-035, A-218, D-89)
 test("앱 주소를 붙여 넣으면 아이콘·제목 칩이 되고, 제목을 바꾸면 칩도 바뀌며, 다른 사이트 주소는 글자로 남는다", async ({ page }) => {
@@ -28,17 +17,17 @@ test("앱 주소를 붙여 넣으면 아이콘·제목 칩이 되고, 제목을 
   const body = card.getByRole("textbox", { name: "본문" });
   const origin = new URL(page.url()).origin;
 
-  await paste(page, `${origin}/#/tickets/MNE1-1`);
+  await pasteIntoBody(page, card, `${origin}/#/tickets/MNE1-1`);
   const chip = body.locator("a.mention", { hasText: "MNE1-1 경도 재측정" });
 
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("href", "#/tickets/MNE1-1");
   await expect(chip.locator("svg")).toHaveCount(1); // 페이지 아이콘
 
-  await paste(page, `#/experiments/${exp.id}`);
+  await pasteIntoBody(page, card, `#/experiments/${exp.id}`);
   await expect(body.locator("a.mention", { hasText: "상도 경도 시험" })).toBeVisible();
 
-  await paste(page, "https://example.com/#/tickets/X-1");
+  await pasteIntoBody(page, card, "https://example.com/#/tickets/X-1");
   await expect(body).toContainText("https://example.com/#/tickets/X-1");
   await expect(body.locator("a.mention")).toHaveCount(2);
 

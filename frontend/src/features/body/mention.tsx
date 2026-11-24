@@ -3,6 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from 
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { LauncherIcon, type IconId } from "../home/icons";
+import type { DocNode } from "./doc";
 
 // 링크 멘션(FR-035, A-218): 본문에는 대상 ID만 저장하고 칩은 지금 제목을 그린다. label은 넣을 때(제출본은 제출 때) 제목.
 export type MentionKind = "ticket" | "experiment" | "formulation" | "note";
@@ -14,6 +15,21 @@ const ROUTE: Record<MentionKind, string> = { ticket: "tickets", experiment: "exp
 
 /** 멘션할 수 있는 앱 주소 하나인가(다른 사이트·여러 줄은 아님). 해석은 서버가 한다(D-89). */
 export const MENTION_URL = /^(?:https?:\/\/[^\s#]+)?#\/(?:tickets|experiments|formulations|reports|notes)\/\S+$/;
+
+/** 문서에서 이 종류로 멘션한 대상 ID들 */
+export function mentionIds(doc: DocNode, kind: MentionKind): Set<string> {
+  const out = new Set<string>();
+
+  const walk = (n: DocNode) => {
+    if (n.type === "mention" && n.attrs?.kind === kind) out.add(String(n.attrs.id));
+
+    n.content?.forEach(walk);
+  };
+
+  walk(doc);
+
+  return out;
+}
 
 export const mentionHref = (a: Pick<MentionAttrs, "kind" | "id">) => `#/${ROUTE[a.kind]}/${a.id}`;
 

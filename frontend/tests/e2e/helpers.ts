@@ -1,4 +1,4 @@
-import { expect, Page } from "@playwright/test";
+import { expect, Page, type Locator } from "@playwright/test";
 import type { JsonBody } from "../../src/api/client";
 
 /** 머리줄 보기 메뉴(A-192)를 연다(이미 열렸으면 그대로). 분할·배율 버튼은 이 안에 있다. */
@@ -104,6 +104,32 @@ export async function newReport(page: Page) {
   await expect(card).toBeVisible();
 
   return card;
+}
+
+/** 본문에 앱 주소를 붙여 넣는다(시스템 클립보드 권한 없이 paste 이벤트를 보낸다). 멘션 칩이 된다(FR-035). */
+export async function pasteIntoBody(page: Page, card: Locator, text: string) {
+  await card.getByRole("textbox", { name: "본문" }).click();
+  await page.keyboard.press("Control+End");
+  await page.evaluate((t) => {
+    const data = new DataTransfer();
+
+    data.setData("text/plain", t);
+    document.activeElement?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+/** 제출한 실험을 본문에 멘션해 포함한 실험에 넣는다(A-219). 저장되어 목록에 뜰 때까지 기다린다. */
+export async function mentionExperiment(page: Page, card: Locator, exp: { id: string; code: string }) {
+  await pasteIntoBody(page, card, `#/experiments/${exp.id}`);
+  await expect(card.getByRole("textbox", { name: "본문" }).locator("a.mention").last()).toBeVisible();
+  await expect(card.getByRole("region", { name: "포함한 실험" })).toContainText(exp.code);
+}
+
+/** 포함한 실험의 `발췌`로 발췌 창을 연다. */
+export async function openExcerpt(page: Page, card: Locator, code: string) {
+  await card.getByRole("region", { name: "포함한 실험" }).getByRole("button", { name: `${code} 발췌` }).click();
+
+  return page.getByRole("dialog", { name: "실험 내용 발췌" });
 }
 
 /** 화면 이동: 2단계면 "모든 화면" 팝오버를 열고, 홈이면 홈 그리드에서 바로 링크를 누른다. */

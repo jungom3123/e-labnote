@@ -1,6 +1,6 @@
 import { expect, Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, decideVia, loginAs, newReport, openScreen, setRoles } from "./helpers";
+import { apiCall, createProject, decideVia, loginAs, mentionExperiment, newReport, openExcerpt, openScreen, pasteIntoBody, setRoles } from "./helpers";
 
 const NUMBER = /^[A-Z]{2,5}-\d{6}-\d+$/; // 이니셜-yymmdd-n(A-84). 이니셜 값은 시험 계정 설정에 따른다
 
@@ -74,19 +74,16 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   const included = card.getByRole("region", { name: "포함한 실험" });
 
   await expect(included).toContainText("실험을 아직 고르지 않았어요");
-  await included.getByRole("button", { name: "실험 불러오기" }).click();
-  const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
-  const search = dialog.getByRole("combobox", { name: "실험 검색" });
+  // 실험은 본문에 주소를 붙여 넣어 멘션하면 들어온다(A-219). 초안 실험은 칩이 되지 않는다(A-85)
+  await pasteIntoBody(page, card, `#/experiments/${draftExp.id}`);
+  await expect(card.getByText("제출된 실험만 넣을 수 있어요.")).toBeVisible();
+  await expect(card.getByRole("textbox", { name: "본문" }).locator("a.mention")).toHaveCount(0);
+  await mentionExperiment(page, card, a);
+  const dialog = await openExcerpt(page, card, a.code);
 
-  await expect(dialog.getByRole("heading", { name: "실험 검색" })).toBeVisible(); // 행 고르기는 배합·결과 표를 고를 때만 낀다
+  await expect(dialog.getByRole("heading", { name: "넣을 부분" })).toBeVisible(); // 실험은 이미 골랐다: 검색 단계가 없다
   await expect(dialog.getByRole("button", { name: "이전" })).toHaveCount(0);
-  await search.fill(draftExp.code);
-  await expect(dialog.getByRole("option", { name: new RegExp(draftExp.code) })).toHaveCount(0); // 초안 실험은 목록에 없다(A-85)
-  await search.fill(a.code);
-  await expect(dialog.getByRole("button", { name: "다음" })).toBeDisabled(); // 실험을 고르기 전
-  await dialog.getByRole("option", { name: new RegExp(a.code) }).click();
-  await dialog.getByRole("button", { name: "다음" }).click();
-  await expect(dialog.getByRole("heading", { name: "넣을 부분" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "다음" })).toBeDisabled(); // 넣을 부분을 고르기 전
   await dialog.getByRole("checkbox", { name: "목적" }).check();
   await dialog.getByRole("checkbox", { name: "결과 표" }).check();
   await expect(dialog.getByRole("checkbox", { name: "고찰 및 결론" })).toBeDisabled(); // 내용 없음
@@ -121,25 +118,18 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(card.getByRole("status")).toHaveText("서버 저장 완료", { timeout: 8000 });
 
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
-  // 다른 프로젝트 실험은 목록에만 넣는다
-  await included.getByRole("button", { name: "실험 불러오기" }).click();
-  await dialog.getByRole("combobox", { name: "실험 검색" }).fill(b.code);
-  await dialog.getByRole("option", { name: new RegExp(b.code) }).click();
-  await dialog.getByRole("button", { name: "다음" }).click();
-  await dialog.getByRole("button", { name: "다음" }).click(); // 아무 부분도 안 고르면 행 고르기를 건너뛴다
-  await expect(dialog.getByRole("heading", { name: "확인" })).toBeVisible();
-  await expect(dialog).toContainText("목록에만 넣어요");
-  await dialog.getByRole("button", { name: "목록에만 넣기" }).click();
-  await expect(included).toContainText(b.code);
+  // 다른 프로젝트 실험도 멘션만 하면 포함한 실험에 들어간다(발췌 없이)
+  await mentionExperiment(page, card, b);
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
 
-  // 빼도 본문에 넣은 내용은 남는다
-  await included.getByRole("button", { name: new RegExp(`${b.code} 빼기`) }).click();
-  const removing = page.getByRole("dialog", { name: /실험을 목록에서 뺄까요\?/ });
-
-  await expect(removing).toContainText("목록에서만 빠져요. 본문에 넣은 내용과 첨부는 남아요.");
-  await removing.getByRole("button", { name: "빼기", exact: true }).click();
-  await expect(included).toContainText(a.code); await expect(included).not.toContainText(b.code);
+  // 멘션한 칩을 지우면 포함한 실험에서 빠진다. 본문에 넣은 내용은 남는다(A-219)
+  await body.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Backspace"); // 칩 뒤 빈칸
+  await page.keyboard.press("Backspace"); // 칩
+  await expect(body.locator("a.mention")).toHaveCount(1);
+  await expect(included).toContainText(a.code);
+  await expect(included).not.toContainText(b.code);
   await expect(body).toContainText(`출처: 실험 ${a.code}`);
 
   // 결과 요약이 없으면 제출 오류, 채우면 제출
@@ -225,7 +215,9 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
   const p = (await createProject(page, { code: "RPT3", name: "키보드" })).json.data.id;
   const x = await submittedExperiment(page, p, "RPT3", "키보드 시험", "키보드 목적", false);
   const card = await newReport(page);
-  const open = card.getByRole("button", { name: "실험 불러오기" });
+
+  await mentionExperiment(page, card, x);
+  const open = card.getByRole("button", { name: `${x.code} 발췌` });
 
   await open.focus();
   await page.keyboard.press("Enter");
@@ -237,14 +229,6 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
 
   await open.focus();
   await page.keyboard.press("Enter");
-  await expect(dialog.getByRole("combobox")).toBeFocused(); // 창이 포커스를 옮기기 전에 치면 글자가 사라진다
-  await page.keyboard.type(x.code);
-  await dialog.getByRole("option", { name: new RegExp(x.code) }).waitFor();
-  await page.keyboard.press("Escape"); // 제안 목록만 닫고 창은 남는다
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
-  await dialog.getByRole("button", { name: "다음" }).click();
   await expect(dialog.getByRole("checkbox", { name: "목적" })).toBeFocused(); // 단계가 열리면 포커스가 본문으로 간다
   await page.keyboard.press("Space"); // 목적
   await expect(dialog.getByRole("checkbox", { name: "목적" })).toBeChecked();

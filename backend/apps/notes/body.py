@@ -119,6 +119,18 @@ def validate(body) -> dict:
     return doc
 
 
+def mentions(body) -> list:
+    """본문의 멘션 속성 목록(문서 순서). 출처 연결·백링크가 쓴다(A-219, D-90)."""
+    out, stack = [], [to_doc(body)]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if node.get("type") == "mention":
+                out.append(node.get("attrs") or {})
+            stack.extend(reversed(node.get("content") or []))
+    return out
+
+
 def _inline(node) -> str:
     if node.get("type") == "text":
         text, marks = node.get("text", ""), {m.get("type") for m in node.get("marks", [])}

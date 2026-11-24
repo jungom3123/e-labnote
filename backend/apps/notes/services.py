@@ -20,7 +20,7 @@ from apps.core.idempotency import run_once
 from apps.core.validation import date_or_none, get_or_404
 from apps.notes import body as body_doc
 from apps.notes.contracts import DraftCreateInput, DraftSaveResult, etag_of
-from apps.notes.models import Note, NoteWorkingCopy, ReportCounter, ResponsibilityTransfer
+from apps.notes.models import Note, NoteExperiment, NoteWorkingCopy, ReportCounter, ResponsibilityTransfer
 from apps.search.indexing import index_draft
 from apps.search.models import SearchDocument
 
@@ -303,6 +303,31 @@ def _text(changes, field, limit):
     return v
 
 
+def _sync_mentioned_experiments(actor, note: Note, body) -> bool:
+    """본문에 멘션한 실험이 곧 포함한 실험이다(A-219). 새로 멘션한 실험은 더하고, 멘션이 사라진 실험은 뺀다.
+
+    발췌 기록이 있는 실험은 멘션을 지워도 남긴다(본문에 넣은 사본의 출처). 제출된 실험만 넣는다(A-85). 포함한 실험이 있으면 True.
+    """
+    from apps.catalog.models import Experiment
+
+    ids = set()
+    for m in body_doc.mentions(body):
+        if m.get("kind") == "experiment":
+            try:
+                ids.add(UUID(str(m.get("id"))))
+            except ValueError:
+                raise ValidationFailedError(fields={"body_json": "실험 멘션 형식이 올바르지 않아요."})
+    links = {l.experiment_id: l for l in NoteExperiment.objects.filter(note=note)}
+    for eid in ids - set(links):
+        e = Experiment.objects.filter(id=eid, status="SUBMITTED").first()
+        if e is None:
+            raise ValidationFailedError(fields={"body_json": "제출된 실험만 넣을 수 있어요."})
+        NoteExperiment.objects.create(note=note, experiment=e, added_by_id=actor.user_id)
+    gone = [l.id for eid, l in links.items() if eid not in ids and not l.excerpts]
+    NoteExperiment.objects.filter(id__in=gone).delete()
+    return bool(ids) or len(links) > len(gone)
+
+
 def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list:
     unknown = set(changes) - EDITABLE
     if unknown:
@@ -323,6 +348,8 @@ def _apply_changes(actor, note: Note, d: NoteWorkingCopy, changes: dict) -> list
         if not isinstance(body, dict) or len(json.dumps(body, ensure_ascii=False).encode()) > MAX_BODY_BYTES:
             raise ValidationFailedError(fields={"body_json": "본문 형식·크기를 확인하세요."})
         d.body_json, d.body_schema_version = body_doc.validate(body), body_doc.SCHEMA_VERSION
+        if _sync_mentioned_experiments(actor, note, d.body_json):
+            d.no_experiments = False
 
     if "no_experiments" in changes:
         flag = changes["no_experiments"]
