@@ -22,10 +22,11 @@ type Props = {
   userId: string; userName: string;
   revisions?: Revision[]; // 보고서 의견만 대상 버전을 고른다
   noun?: "의견" | "댓글"; // 보고서는 의견, 실험·티켓은 댓글(A-220)
+  primary?: boolean; // 화면에 주요 버튼이 따로 있으면 false(주요 버튼은 화면당 하나)
 };
 
 /** 의견·댓글: 오래된 것부터 쌓이는 SNS식 스레드. 맨 아래에 입력칸(A-111). 멘션 백링크는 칩 + 고정 문구이고 고칠 수 없다(D-90). */
-export function CommentThread({ path, userId, userName, revisions, noun = "의견" }: Props) {
+export function CommentThread({ path, userId, userName, revisions, noun = "의견", primary = true }: Props) {
   const [items, setItems] = useState<CommentRow[] | null>(null);
   const sent = useRef(false);
   const [text, setText] = useState("");
@@ -106,7 +107,7 @@ export function CommentThread({ path, userId, userName, revisions, noun = "의�
                 </select>
               </label>
             )}
-            <LoadingButton className="primary" disabled={!text.trim()} onClick={() => run(async () => { await api.post(path, revisions ? { text, target_revision_id: target || null } : { text }, newRequestKey()); sent.current = true; }).then((ok) => {
+            <LoadingButton className={primary ? "primary" : undefined} disabled={!text.trim()} onClick={() => run(async () => { await api.post(path, revisions ? { text, target_revision_id: target || null } : { text }, newRequestKey()); sent.current = true; }).then((ok) => {
               if (!ok) return;
 
               setText("");
