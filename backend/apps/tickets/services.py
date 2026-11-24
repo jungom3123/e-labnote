@@ -190,6 +190,10 @@ def create_ticket(actor: ActorContext, data: dict, meta: CommandMeta) -> dict:
             start_date=start, due_date=due, description_json=description, board_rank=_end_rank(project.id, "TODO"),
         )
         append_event(actor, "ticket.created", _ref(t), meta, after_ref=f"{project.code}-{t.seq}")
+        if description:
+            from apps.mentions.backlinks import post_backlinks
+
+            post_backlinks(actor, "ticket", key_of(t), None, description, meta)
         return t.id, t.row_version
 
     payload = {k: str(data.get(k) or "") for k in ("project_id", "title", "priority", "assignee_id", "start_date", "due_date")}
@@ -234,11 +238,16 @@ def update_ticket(actor: ActorContext, key: str, changes: dict, expected_version
         _check_dates(clean.get("start_date", locked.start_date), clean.get("due_date", locked.due_date))
         if clean.get("status", locked.status) != locked.status:
             locked.board_rank = _end_rank(locked.project_id, clean["status"], exclude=locked.id)
+        before = locked.description_json
         for k, v in clean.items():
             setattr(locked, k, v)
         locked.row_version += 1
         locked.save()
         append_event(actor, "ticket.updated", _ref(locked), meta, after_ref=",".join(sorted(changes)))
+        if "description_json" in clean:  # 티켓은 제출이 없어 설명을 저장할 때 백링크를 단다(D-90)
+            from apps.mentions.backlinks import post_backlinks
+
+            post_backlinks(actor, "ticket", key_of(locked), before, locked.description_json, meta)
         return locked.id, locked.row_version
 
     with transaction.atomic():

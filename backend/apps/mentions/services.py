@@ -126,3 +126,21 @@ def labels(actor: ActorContext, refs: list) -> dict:
         except (NotFoundError, PermissionDeniedError, ValueError):
             out[item] = {"visible": False, "label": None}
     return out
+
+
+def with_current_labels(actor: ActorContext, body):
+    """본문 사본의 멘션 label을 지금 제목으로 바꾼다. 제출본에 '제출 때 제목'으로 남는다(A-218). 볼 수 없는 대상은 그대로 둔다."""
+    import copy
+
+    from apps.notes import body as body_doc
+
+    if not body:
+        return body
+    doc = copy.deepcopy(body)
+    refs = sorted({f'{m.get("kind")}:{m.get("id")}' for m in body_doc.mentions(doc)})
+    now = labels(actor, refs) if refs else {}
+    for m in body_doc.mentions(doc):
+        got = now.get(f'{m.get("kind")}:{m.get("id")}')
+        if got and got["visible"]:
+            m["label"] = got["label"]
+    return doc
