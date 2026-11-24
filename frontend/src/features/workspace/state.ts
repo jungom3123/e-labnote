@@ -25,7 +25,7 @@ export const RATIO_MAX = 80;
 export const ZOOM_MIN = 60;
 export const ZOOM_MAX = 150;
 
-const DETAIL = ["experiments", "reports", "notes"];
+const DETAIL = ["experiments", "reports", "notes", "tickets"];
 const LAUNCHER_KEYS = new Set(LAUNCHER.map((i) => i.href));
 
 export const emptyWs = (): WS => ({ tabs: [], shown: [null, null], focus: 0, ratio: 50, zoom: [100, 100], recent: [] });

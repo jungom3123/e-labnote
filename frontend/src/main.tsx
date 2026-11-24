@@ -31,6 +31,7 @@ import { HomePage } from "./features/home/HomePage";
 import { ScreenSettingsDialog } from "./features/home/ScreenSettingsDialog";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
+import { TicketsPage } from "./features/tickets/TicketsPage";
 import { tabTitle, TopBar } from "./features/nav/TopBar";
 import { SidebarDrawer } from "./features/nav/SidebarDrawer";
 import { TabSidebar } from "./features/workspace/TabSidebar";
@@ -163,6 +164,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   const screenFor = (h: string) => {
     const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === h && !i.review) || h.startsWith("#/experiments/") || h.startsWith("#/reports/"));
     const author = rolesOf(caps).author;
+    const anyRole = author || rolesOf(caps).approver || rolesOf(caps).manager; // tickets.write(D-87)
 
     if (blocked) return <div className="page"><p>이 화면은 검토 전용 모드에서 열 수 없어요.</p></div>;
 
@@ -177,6 +179,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
       return <NoteHistoryPage key={h} noteId={noteId} revisionId={revisionId} userId={me.id} userName={me.display_name} reviewOnly={reviewOnly} />;
     }
+
+    if (h === "#/tickets") return <TicketsPage canWrite={!reviewOnly && anyRole} />;
 
     if (reviewOnly) return null;
 
