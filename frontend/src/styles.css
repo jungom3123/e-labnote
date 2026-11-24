@@ -895,3 +895,11 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
   .board { grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
   .board-col { scroll-snap-align: start; }
 }
+
+/* 링크 멘션 칩(T53-a, FR-035): 아이콘 + 지금 제목, 글줄 안에 놓인다 */
+.mention { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-xs); border: 1px solid var(--c-line); border-radius: var(--radius); background: var(--c-paper); color: var(--c-text); text-decoration: none; vertical-align: baseline; }
+.mention:hover { border-color: var(--c-point); }
+.mention .launcher-icon { width: 1em; height: 1em; color: var(--c-point); }
+.mention.hidden { color: var(--c-text-sub); }
+.mention.hidden .launcher-icon { color: var(--c-text-sub); }
+.ProseMirror-selectednode > .mention { outline: 2px solid var(--c-point); }

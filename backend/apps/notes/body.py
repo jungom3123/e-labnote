@@ -13,7 +13,9 @@ NODES = {
     "doc": set(), "paragraph": set(), "text": set(), "hardBreak": set(),
     "heading": {"level"}, "bulletList": set(), "orderedList": {"start", "type"}, "listItem": set(),
     "table": set(), "tableRow": set(), "tableHeader": CELL_ATTRS, "tableCell": CELL_ATTRS,
+    "mention": {"kind", "id", "version_id", "label"},  # 링크 멘션(FR-035, A-218): ID 저장, 표시는 지금 제목
 }
+MENTION_KINDS = {"ticket", "experiment", "formulation", "note"}
 # 표 칸 서식(A-106): 값은 이름표뿐이다. None은 기본값(편집기가 getJSON에 null로 내보낸다).
 CELL_TOKENS = {
     "bg": {"yellow", "green", "blue", "red", "purple", "gray"}, "size": {"S", "L", "XL"},
@@ -76,6 +78,12 @@ def _check(node, depth=0, budget=None) -> None:
         for key in ("colspan", "rowspan"):
             if key in attrs and not _span(attrs[key]):
                 _fail()
+    if kind == "mention":
+        ok = attrs.get("kind") in MENTION_KINDS and all(
+            (type(attrs.get(k)) is str and 0 < len(attrs[k]) <= 300) if k in ("id", "label") else (attrs.get(k) is None or (type(attrs[k]) is str and len(attrs[k]) <= 64))
+            for k in ("id", "label", "version_id"))
+        if not ok or "content" in node:
+            _fail()
     if kind == "text":
         if not isinstance(node.get("text"), str):
             _fail()
@@ -117,6 +125,8 @@ def _inline(node) -> str:
         return text.translate(SUB) if "subscript" in marks else text.translate(SUP) if "superscript" in marks else text
     if node.get("type") == "hardBreak":
         return " "
+    if node.get("type") == "mention":
+        return (node.get("attrs") or {}).get("label") or ""
     return "".join(_inline(c) for c in node.get("content", []))
 
 

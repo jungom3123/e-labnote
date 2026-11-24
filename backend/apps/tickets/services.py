@@ -87,11 +87,11 @@ def _assignee(value):
 
 
 def _description(value):
+    from apps.notes.body import validate
+
     if value in (None, ""):
         return {}
-    if not isinstance(value, dict) or value.get("type") != "doc":
-        raise ValidationFailedError(fields={"description": "설명 형식이 올바르지 않아요."})
-    return value
+    return validate(value)  # 보고서 본문과 같은 허용 노드(멘션 포함, FR-035)
 
 
 def _check_dates(start, due) -> None:

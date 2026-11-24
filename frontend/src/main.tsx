@@ -203,6 +203,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
     if (h === "#/formulations") return <FormulationTablePage canWrite={author} userId={me.id} />;
 
+    if (h.startsWith("#/formulations/")) return <FormulationTablePage key={h} canWrite={author} userId={me.id} focus={h.slice("#/formulations/".length)} />;
+
     if (h === "#/analytics") return <ComparisonPage userId={me.id} canWrite={author} />;
 
     if (h === "#/catalog") return <CatalogPage userId={me.id} canWrite={author} />;

@@ -1,10 +1,18 @@
 import { ReactNode } from "react";
 import { DocNode, LegacyBody, toDoc } from "./doc";
+import { MentionChip, type MentionKind } from "./mention";
 import { AttrIn, CELL_FORMAT_NAMES, cellToken } from "./tableFormat";
 
 // 읽기 전용 렌더러. HTML 문자열을 주입하지 않고 허용 노드만 React 요소로 만든다.
 function inline(n: DocNode, key: number): ReactNode {
   if (n.type === "hardBreak") return <br key={key} />;
+
+  if (n.type === "mention") {
+    const a = n.attrs ?? {};
+
+    // SAFETY: 서버가 저장 때 mention의 kind를 네 종류로, id·label을 글자로 검사한다(notes/body.py).
+    return <MentionChip key={key} kind={a.kind as MentionKind} id={String(a.id)} label={String(a.label ?? "")} />;
+  }
 
   if (n.type !== "text") return null;
   const marks = new Set((n.marks ?? []).map((m) => m.type));
