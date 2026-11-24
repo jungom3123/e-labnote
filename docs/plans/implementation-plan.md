@@ -642,7 +642,28 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 커밋: `feat: coach marks behind a help button on every screen (T42, A-114)`
 
 > **T42 작업 기록 (2026-11-17):** 명세와 달리 구현한 점은 [T38~T42 명세 13장](../design/t38-t42-flat-ux-spec.md)(`CoachMarks`를 `document.body` 포털로 그림, 숨은 탭·칸 밖 이탈 시 닫기, 아이콘 버튼 `.coach-label`, 원 크기 한도, 화면당 `data-coach` 2~4개, 확인하지 못한 것)에 있다. 시험: vitest 60개(`coach.test.ts` 4개 포함), 전체 e2e 113개 통과.
-```
+
+#### T52. 티켓(목록·상세·보드)
+
+- **요구사항:** FR-034(A-216·A-217, D-86~D-88), AT-240~AT-247 · **선행:** T51 · **설계:** [T52·T53 명세](../design/t52-t53-tickets-mentions-spec.md) 3장
+- **경로(서버):** 새 앱 `backend/apps/tickets/`(`models.py`·`services.py`·`api.py`·`contracts.py`), `authorization/policy.py`(`tickets.read`·`tickets.write`·`tickets.delete`), `accounts/home_layout.py`(런처 `tickets`)
+- **경로(프론트):** 새 `frontend/src/features/tickets/`(`TicketsPage.tsx`·`TicketBoard.tsx`·`TicketDetailPage.tsx`·`api.ts`), `main.tsx`(`#/tickets`·`#/tickets/{키}`), `features/home/registry.ts`, `styles.css`
+- **시험 파일:** pytest `backend/tests/test_tickets.py`, e2e `frontend/tests/e2e/tickets.spec.ts`·`ticket-board.spec.ts`
+- [ ] T52-a 서버 모델·API·권한·감사기록
+- [ ] T52-b 목록·새 티켓 창·날짜 선택기·정렬·거르기
+- [ ] T52-c 상세·바로 저장
+- [ ] T52-d 보드·끌기·상태 메뉴·휴대폰
+
+#### T53. 링크 멘션·댓글·백링크
+
+- **요구사항:** FR-035·FR-008·FR-012(A-218~A-220, D-89·D-90, O-107·O-108), AT-248~AT-253 · **선행:** T52 · **설계:** [T52·T53 명세](../design/t52-t53-tickets-mentions-spec.md) 4·5장
+- **경로(서버):** 새 앱 `backend/apps/mentions/`(해석·제목·`MentionLink`), `comments/models.py`(대상 종류·백링크), `notes/excerpts.py`·`notes/services.py`(멘션→포함한 실험, 제출 스냅숏 `mentions`), `tickets/services.py`(설명 저장 때 백링크)
+- **경로(프론트):** `features/body/RichBody.tsx`·`BodyView.tsx`(멘션 노드·붙여넣기·칩), `features/history/CommentThread.tsx`(대상 종류), `features/experiments/ExperimentDetailPage.tsx`(댓글), `features/reports/IncludedExperiments.tsx`(버튼 제거)
+- **시험 파일:** pytest `backend/tests/test_mentions.py`·`test_comments_targets.py`, e2e `frontend/tests/e2e/mentions.spec.ts`·`backlinks.spec.ts`
+- [ ] T53-a 멘션 해석·제목 API, 편집기 칩
+- [ ] T53-b 댓글 대상 넓히기, 실험·티켓 댓글
+- [ ] T53-c 멘션→출처 연결, `실험 추가` 버튼 제거
+- [ ] T53-d 백링크 댓글
 
 ## 8. 개발 순서와 병렬화 경계
 
