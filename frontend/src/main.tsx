@@ -31,6 +31,7 @@ import { HomePage } from "./features/home/HomePage";
 import { ScreenSettingsDialog } from "./features/home/ScreenSettingsDialog";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
+import { TicketDetailPage } from "./features/tickets/TicketDetailPage";
 import { TicketsPage } from "./features/tickets/TicketsPage";
 import { tabTitle, TopBar } from "./features/nav/TopBar";
 import { SidebarDrawer } from "./features/nav/SidebarDrawer";
@@ -181,6 +182,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     }
 
     if (h === "#/tickets") return <TicketsPage canWrite={!reviewOnly && anyRole} />;
+
+    if (h.startsWith("#/tickets/")) return <TicketDetailPage key={h} ticketKey={decodeURIComponent(h.slice("#/tickets/".length))} canWrite={!reviewOnly && anyRole} />;
 
     if (reviewOnly) return null;
 

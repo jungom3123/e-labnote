@@ -876,3 +876,8 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 .tree-note { color: var(--c-text-sub); font-size: var(--font-label); }
 .tree [role="treeitem"]:focus-visible { outline: none; }
 .tree [role="treeitem"]:focus-visible > .tree-row { outline: 2px solid var(--c-point); outline-offset: 2px; }
+
+/* 티켓 상세(T52-c): 넓으면 설명 2 : 정보 1, 좁으면 한 줄로 쌓는다 */
+.ticket-detail { display: grid; gap: var(--gap-section); align-items: start; }
+.ticket-detail .field-row > .fill { flex: 1 1 auto; }
+@media (min-width: 768px) { .ticket-detail { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
