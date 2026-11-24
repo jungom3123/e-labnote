@@ -263,7 +263,7 @@ test("실험 화면의 설명글은 구역 제목 옆 툴팁에 있고 빈 표�
   const main = page.locator(".page");
   const sec = (name: string) => page.getByRole("region", { name, exact: true });
 
-  await expect(main.locator("section.panel h2")).toHaveText(["배합", "결과 데이터", /^첨부/]);
+  await expect(main.locator("section.panel h2")).toHaveText(["배합", "결과 데이터", /^첨부/, "댓글"]); // 댓글(A-220)
 
   for (const n of ["배합", "결과 데이터"]) await expect(sec(n).getByRole("button", { name: "설명" })).toHaveCount(1);
   await expect(sec("첨부").getByRole("button", { name: "설명" })).toHaveCount(0); // T48-n: 파일 놓는 자리의 글이 같은 말을 한다

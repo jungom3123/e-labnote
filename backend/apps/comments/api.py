@@ -26,6 +26,22 @@ def note_comments(request, nid):
 
 
 @api_view(["GET", "POST"])
+def experiment_comments(request, eid):
+    actor = actor_of(request)
+    if request.method == "GET":
+        return ok(s.list_experiment_comments(actor, eid))
+    return created(s.add_experiment_comment(actor, eid, str(body(request).get("text") or ""), command_meta(request)))
+
+
+@api_view(["GET", "POST"])
+def ticket_comments(request, key):
+    actor = actor_of(request)
+    if request.method == "GET":
+        return ok(s.list_ticket_comments(actor, key))
+    return created(s.add_ticket_comment(actor, key, str(body(request).get("text") or ""), command_meta(request)))
+
+
+@api_view(["GET", "POST"])
 def comment_revisions(request, cid):
     actor = actor_of(request)
     if request.method == "GET":
@@ -42,6 +58,8 @@ def withdraw(request, cid):
 
 urlpatterns = [
     path("notes/<uuid:nid>/comments", note_comments),
+    path("experiments/<uuid:eid>/comments", experiment_comments),
+    path("tickets/<str:key>/comments", ticket_comments),
     path("comments/<uuid:cid>/revisions", comment_revisions),
     path("comments/<uuid:cid>/withdraw", withdraw),
 ]

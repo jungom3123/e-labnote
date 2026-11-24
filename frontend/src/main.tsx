@@ -183,7 +183,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
     if (h === "#/tickets") return <TicketsPage canWrite={!reviewOnly && anyRole} />;
 
-    if (h.startsWith("#/tickets/")) return <TicketDetailPage key={h} ticketKey={decodeURIComponent(h.slice("#/tickets/".length))} canWrite={!reviewOnly && anyRole} />;
+    if (h.startsWith("#/tickets/")) return <TicketDetailPage key={h} ticketKey={decodeURIComponent(h.slice("#/tickets/".length))} canWrite={!reviewOnly && anyRole} userId={me.id} userName={me.display_name} />;
 
     if (reviewOnly) return null;
 
@@ -209,7 +209,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
 
     if (h === "#/catalog") return <CatalogPage userId={me.id} canWrite={author} />;
 
-    if (h.startsWith("#/experiments/")) return <ExperimentDetailPage key={h} experimentId={h.slice("#/experiments/".length)} userId={me.id} canWrite={author} />;
+    if (h.startsWith("#/experiments/")) return <ExperimentDetailPage key={h} experimentId={h.slice("#/experiments/".length)} userId={me.id} userName={me.display_name} canWrite={author} />;
 
     if (h === "#/templates") return <TemplatesPage canWrite={author} isManager={rolesOf(caps).manager} />;
 

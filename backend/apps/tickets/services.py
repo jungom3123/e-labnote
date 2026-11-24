@@ -150,6 +150,15 @@ def get_ticket(actor: ActorContext, key: str) -> dict:
     return _view(_by_key(key))
 
 
+def ticket_for_comments(actor: ActorContext, key: str) -> Ticket:
+    """댓글·백링크가 붙을 티켓(삭제된 티켓은 없는 것으로 본다)."""
+    authorize(actor, "tickets.read", SYSTEM)
+    t = _by_key(key)
+    if t.deleted_at:
+        raise NotFoundError()
+    return t
+
+
 def list_assignees(actor: ActorContext) -> list:
     from apps.accounts.models import User
 

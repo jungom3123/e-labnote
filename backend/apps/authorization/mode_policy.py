@@ -15,7 +15,7 @@ REVIEW_ONLY_WRITE_PATHS = re.compile(
     r"^/api/v1/("
     r"auth/(login|logout|csrf)"
     r"|reviews/[0-9a-f-]+/decisions"
-    r"|notes/[0-9a-f-]+/comments"
+    r"|(notes|experiments)/[0-9a-f-]+/comments"
     r"|comments/[0-9a-f-]+/(revisions|withdraw)"
     r"|notifications/(([0-9a-f-]+/)?read|clear)"
     r")$"

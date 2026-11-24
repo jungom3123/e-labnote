@@ -1,4 +1,7 @@
-"""의견·의견 이력 (FR-012). 수정은 새 수정본, 철회는 표시만 — 원문은 지우지 않는다."""
+"""의견·의견 이력 (FR-012). 수정은 새 수정본, 철회는 표시만 — 원문은 지우지 않는다.
+
+대상은 보고서·실험·티켓(A-220). 멘션이 남긴 백링크 댓글(kind=BACKLINK, D-90)은 고치기·철회가 없다.
+"""
 from uuid import UUID
 
 from django.utils import timezone
@@ -38,6 +41,55 @@ def _visible_note(actor, note_id) -> Note:
     return note
 
 
+def _visible_experiment(actor, experiment_id):
+    from apps.catalog.experiments import readable
+
+    return readable(actor, experiment_id)
+
+
+def _visible_ticket(actor, key):
+    from apps.tickets.services import ticket_for_comments
+
+    return ticket_for_comments(actor, key)
+
+
+def _can_see_comment(actor, c: Comment) -> bool:
+    try:
+        if c.note_id:
+            return _can_see(actor, c.note)
+        if c.experiment_id:
+            _visible_experiment(actor, c.experiment_id)
+        else:
+            authorize(actor, "tickets.read", ResourceRef("ticket", c.ticket_id))
+        return True
+    except (NotFoundError, PermissionDeniedError):
+        return False
+
+
+def _create(actor, meta, text, target_key: str, **target) -> UUID:
+    def apply():
+        c = Comment.objects.create(author_id=actor.user_id, **target)
+        CommentRevision.objects.create(comment=c, version_no=1, text=text, actor_id=actor.user_id)
+        append_event(actor, "comment.created", ResourceRef("comment", c.id), meta)
+        return c.id, 1
+
+    return run_once(actor, "comments.create", target_key, meta, {"t": text}, apply).resource_id
+
+
+def add_experiment_comment(actor: ActorContext, experiment_id, text, meta: CommandMeta) -> UUID:
+    e = _visible_experiment(actor, experiment_id)
+    authorize(actor, "comments.write", ResourceRef("project", e.project_id))
+    if e.project.status == "ARCHIVED":
+        raise StateConflictError("보관된 프로젝트에는 의견을 쓸 수 없어요.")
+    return _create(actor, meta, _text(text), f"experiment:{e.id}", experiment=e)
+
+
+def add_ticket_comment(actor: ActorContext, key, text, meta: CommandMeta) -> UUID:
+    t = _visible_ticket(actor, key)
+    authorize(actor, "tickets.write", ResourceRef("ticket", t.id))
+    return _create(actor, meta, _text(text), f"ticket:{t.id}", ticket=t)
+
+
 def add_comment(actor: ActorContext, note_id, data: CommentInput, meta: CommandMeta) -> UUID:
     note = _visible_note(actor, note_id)
     authorize(actor, "comments.write", _project_ref(note))
@@ -61,8 +113,10 @@ def add_comment(actor: ActorContext, note_id, data: CommentInput, meta: CommandM
 
 def _own_comment(actor, comment_id) -> Comment:
     c = Comment.objects.filter(id=comment_id).select_related("note").first()
-    if c is None or not _can_see(actor, c.note):
+    if c is None or not _can_see_comment(actor, c):
         raise NotFoundError()
+    if c.kind == "BACKLINK":
+        raise StateConflictError("멘션이 남긴 댓글은 바꿀 수 없어요.")
     if c.author_id != actor.user_id:
         raise PermissionDeniedError("본인 의견만 바꿀 수 있어요.")
     if c.withdrawn_at:
@@ -94,12 +148,11 @@ def withdraw_comment(actor: ActorContext, comment_id, meta: CommandMeta) -> None
         append_event(actor, "comment.withdrawn", ResourceRef("comment", c.id), meta)
 
 
-def list_comments(actor: ActorContext, note_id) -> list:
+def _rows(qs) -> list:
     from apps.accounts.models import User
 
-    note = _visible_note(actor, note_id)
     out = []
-    for c in note.comments.select_related("target_revision").order_by("created_at"):
+    for c in qs.select_related("target_revision").order_by("created_at"):
         latest = c.revisions.order_by("-version_no").first()
         author = User.objects.filter(id=c.author_id).values_list("display_name", flat=True).first()
         out.append({
@@ -109,13 +162,26 @@ def list_comments(actor: ActorContext, note_id) -> list:
             "version": c.latest_version, "edited": c.latest_version > 1,
             "withdrawn": c.withdrawn_at is not None,
             "text": None if c.withdrawn_at else latest.text,  # 철회 후 본문 대신 표시만, 원문은 이력에서
+            "kind": c.kind, "source": {"kind": c.source_kind, "id": c.source_id} if c.kind == "BACKLINK" else None,
         })
     return out
 
 
+def list_comments(actor: ActorContext, note_id) -> list:
+    return _rows(_visible_note(actor, note_id).comments)
+
+
+def list_experiment_comments(actor: ActorContext, experiment_id) -> list:
+    return _rows(_visible_experiment(actor, experiment_id).comments)
+
+
+def list_ticket_comments(actor: ActorContext, key) -> list:
+    return _rows(_visible_ticket(actor, key).comments)
+
+
 def comment_history(actor: ActorContext, comment_id) -> list:
     c = get_or_404(Comment, comment_id, "comment_id")
-    if not _can_see(actor, c.note):
+    if not _can_see_comment(actor, c):
         raise NotFoundError()
     return [{"version": r.version_no, "text": r.text, "actor_id": str(r.actor_id), "at": r.at.isoformat()}
             for r in c.revisions.order_by("version_no")]

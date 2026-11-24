@@ -6,17 +6,26 @@ import { useRun } from "../feedback/useRun";
 import { Hint } from "../nav/Hint";
 import type { Revision } from "../reviews/api";
 import { relativeTime } from "./relativeTime";
+import { MentionChip, type MentionKind } from "../body/mention";
 
 type CommentRow = {
   id: string; author_id: string; author_name: string; text: string | null; withdrawn: boolean; edited: boolean; version: number;
   target_revision_no: number | null; created_at: string;
+  kind: "USER" | "BACKLINK"; source: { kind: MentionKind; id: string } | null;
 };
 
 const initials = (name: string) => name.slice(0, 2);
 const kst = (iso: string) => new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" });
 
-/** 노트 의견: 오래된 것부터 쌓이는 SNS식 스레드. 맨 아래에 입력칸(A-111). */
-export function CommentThread({ noteId, userId, userName, revisions }: { noteId: string; userId: string; userName: string; revisions: Revision[] }) {
+type Props = {
+  path: string; // 목록·쓰기 경로: /notes/{id}/comments · /experiments/{id}/comments · /tickets/{키}/comments
+  userId: string; userName: string;
+  revisions?: Revision[]; // 보고서 의견만 대상 버전을 고른다
+  noun?: "의견" | "댓글"; // 보고서는 의견, 실험·티켓은 댓글(A-220)
+};
+
+/** 의견·댓글: 오래된 것부터 쌓이는 SNS식 스레드. 맨 아래에 입력칸(A-111). 멘션 백링크는 칩 + 고정 문구이고 고칠 수 없다(D-90). */
+export function CommentThread({ path, userId, userName, revisions, noun = "의견" }: Props) {
   const [items, setItems] = useState<CommentRow[] | null>(null);
   const sent = useRef(false);
   const [text, setText] = useState("");
@@ -26,11 +35,11 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   const [historyOf, setHistoryOf] = useState<{ id: string; rows: { version: number; text: string }[] } | null>(null);
   const list = useRef<HTMLOListElement>(null);
 
-  const reload = () => api.get<CommentRow[]>(`/notes/${noteId}/comments`).then(setItems, (e) => { showError(e); });
+  const reload = () => api.get<CommentRow[]>(path).then(setItems, (e) => { showError(e); });
   const { run, error } = useRun(reload);
   useEffect(() => {
     reload();
-  }, [noteId]);
+  }, [path]);
 
   useEffect(() => {
     if (!sent.current) return;
@@ -42,9 +51,9 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
   const now = new Date();
 
   return (
-    <section aria-label="의견" className="panel">
-      <h2>의견 <Hint kind="info" text="확정 본문과 별도로 남아요." /></h2>
-      <ol className="comments" aria-label="의견 목록" ref={list}>
+    <section aria-label={noun} className="panel">
+      <h2>{noun}{revisions && <> <Hint kind="info" text="확정 본문과 별도로 남아요." /></>}</h2>
+      <ol className="comments" aria-label={`${noun} 목록`} ref={list}>
         {(items ?? []).map((c) => (
           <li key={c.id}>
             <span className="avatar" aria-hidden="true">{initials(c.author_name)}</span>
@@ -65,16 +74,18 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
                     <button className="small text" onClick={() => setEditing(null)}>취소</button>
                   </div>
                 </div>
+              ) : c.source ? (
+                <p className="comment-text backlink"><MentionChip kind={c.source.kind} id={c.source.id} label="" />{c.text}</p>
               ) : (
-                <p className={c.withdrawn ? "comment-text withdrawn" : "comment-text"}>{c.withdrawn ? "철회된 의견" : c.text}</p>
+                <p className={c.withdrawn ? "comment-text withdrawn" : "comment-text"}>{c.withdrawn ? `철회된 ${noun}` : c.text}</p>
               )}
-              <div className="comment-actions">
+              {!c.source && <div className="comment-actions">
                 {c.author_id === userId && !c.withdrawn && <button className="small text" onClick={() => { setEditing(c.id); setEditText(c.text ?? ""); }}>수정</button>}
                 <button className="small text" onClick={() => api.get<{ version: number; text: string }[]>(`/comments/${c.id}/revisions`).then((rows) => setHistoryOf({ id: c.id, rows }), showError)}>이력</button>
                 {c.author_id === userId && !c.withdrawn && (
                   <button className="small text danger" onClick={() => run(() => api.post(`/comments/${c.id}/withdraw`, {}, newRequestKey()))}>철회</button>
                 )}
-              </div>
+              </div>}
               {historyOf?.id === c.id && (
                 <ol aria-label="의견 이력">{historyOf.rows.map((h) => <li key={h.version}>{h.version}: {h.text}</li>)}</ol>
               )}
@@ -85,20 +96,22 @@ export function CommentThread({ noteId, userId, userName, revisions }: { noteId:
       <div className="comment-compose">
         <span className="avatar" aria-hidden="true">{initials(userName)}</span>
         <div>
-          <textarea aria-label="새 의견" placeholder="의견을 남겨 보세요" rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea aria-label={`새 ${noun}`} placeholder={`${noun}을 남겨 보세요`} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="actions">
-            <label>대상 버전
-              <select value={target} onChange={(e) => setTarget(e.target.value)}>
-                <option value="">보고서 전체</option>
-                {revisions.map((r) => <option key={r.id} value={r.id}>v{r.revision_no}</option>)}
-              </select>
-            </label>
-            <LoadingButton className="primary" disabled={!text.trim()} onClick={() => run(async () => { await api.post(`/notes/${noteId}/comments`, { text, target_revision_id: target || null }, newRequestKey()); sent.current = true; }).then((ok) => {
+            {revisions && (
+              <label>대상 버전
+                <select value={target} onChange={(e) => setTarget(e.target.value)}>
+                  <option value="">보고서 전체</option>
+                  {revisions.map((r) => <option key={r.id} value={r.id}>v{r.revision_no}</option>)}
+                </select>
+              </label>
+            )}
+            <LoadingButton className="primary" disabled={!text.trim()} onClick={() => run(async () => { await api.post(path, revisions ? { text, target_revision_id: target || null } : { text }, newRequestKey()); sent.current = true; }).then((ok) => {
               if (!ok) return;
 
               setText("");
             })}>
-              의견 남기기
+              {noun} 남기기
             </LoadingButton>
           </div>
         </div>

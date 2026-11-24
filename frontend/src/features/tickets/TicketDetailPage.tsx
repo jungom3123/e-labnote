@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { showError, snackbar } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
+import { CommentThread } from "../history/CommentThread";
 import { PageHead } from "../nav/PageHead";
 import { useTab } from "../workspace/Workspace";
 import {
@@ -15,7 +16,7 @@ import {
 } from "./api";
 
 /** 티켓 상세(T52-c, `#/tickets/키`): 오른쪽 칸을 바꾸면 바로 저장, 설명은 `설명 저장`. */
-export function TicketDetailPage({ ticketKey, canWrite }: { ticketKey: string; canWrite: boolean }) {
+export function TicketDetailPage({ ticketKey, canWrite, userId, userName }: { ticketKey: string; canWrite: boolean; userId: string; userName: string }) {
   const [t, setT] = useState<Ticket | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [body, setBody] = useState<DocNode | null>(null);
@@ -85,6 +86,7 @@ export function TicketDetailPage({ ticketKey, canWrite }: { ticketKey: string; c
           </div>
         </section>
       </div>
+      <CommentThread path={`/tickets/${t.key}/comments`} userId={userId} userName={userName} noun="댓글" />
       {deleting && (
         <ConfirmDialog title={`${t.key} 티켓을 삭제할까요?`} confirmLabel="삭제" tone="danger"
           onConfirm={async () => {
