@@ -87,10 +87,10 @@ T38~T42 명세 1장의 "의견 멘션은 범위 밖"은 의견(댓글) 입력칸
 | GET | `/tickets?project=&status=&assignee=&sort=&dir=` | 목록. `sort`는 `due`·`priority`·`assignee`·`status`·`updated`·`key`(기본 `key` 내림차순). 빈 마감일·빈 담당자는 방향과 관계없이 맨 뒤 |
 | POST | `/tickets` | 만들기. `Idempotency-Key` 필수 |
 | GET | `/tickets/{key}` | 상세(대소문자 무시) |
-| PATCH | `/tickets/{key}` | 고치기. `If-Match` 필수, 어긋나면 412 |
-| DELETE | `/tickets/{key}` | 삭제 표시. `If-Match` 필수 |
-| POST | `/tickets/{key}/move` | 보드 이동 `{status, before_key?}`. `If-Match` 필수 |
-| GET | `/users/assignable` | 담당자로 고를 수 있는 활성 사용자 |
+| PATCH | `/tickets/{key}` | 고치기. 본문의 `expected_row_version`이 어긋나면 409(`STATE_CONFLICT`, 프로젝트 수정과 같은 방식) |
+| DELETE | `/tickets/{key}` | 삭제 표시(이미 삭제됐으면 그대로) |
+| POST | `/tickets/{key}/move` | 보드 이동 `{status, before_key?, expected_row_version}` |
+| GET | `/tickets/assignees` | 담당자로 고를 수 있는 활성 사용자 |
 
 ### 3.4 화면
 
@@ -193,7 +193,7 @@ NoteFormulationRef(note, formulation_version)
 | AT-240 | 프로젝트별 키가 1부터 이어지고, 삭제한 번호는 다시 쓰이지 않는다 |
 | AT-241 | 검토 전용 모드·역할 없는 사용자는 티켓을 만들 수 없다(서버 거절) |
 | AT-242 | 마감일·담당자·우선순위 정렬이 맞고 빈 값은 맨 뒤다 |
-| AT-243 | 두 사람이 같은 티켓을 고치면 뒤 사람은 412를 받는다 |
+| AT-243 | 두 사람이 같은 티켓을 고치면 뒤 사람은 409를 받는다 |
 | AT-244 | 마감일이 시작일보다 앞이면 거절한다 |
 | AT-245 | 목록에서 만든 티켓이 `#/tickets/키` 주소로 열린다 |
 | AT-246 | 보드에서 카드를 다른 열로 끌면 상태가 바뀌고 새로 고쳐도 남는다. 키보드 상태 메뉴로도 같다 |

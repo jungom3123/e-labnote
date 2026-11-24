@@ -4,7 +4,7 @@ from uuid import UUID
 
 from apps.core.contracts import ResourceRef
 
-POLICY_VERSION = "2026-11-13.1"
+POLICY_VERSION = "2026-11-24.1"
 SYSTEM = ResourceRef("system", UUID(int=0))
 
 ROLE_MANAGER, ROLE_APPROVER, ROLE_AUTHOR = "role.manager", "role.approver", "role.author"
@@ -29,6 +29,7 @@ def _author_rule(r, t, o, u): return r.author
 def _author_owner(r, t, o, u): return r.author and _is_owner(o, u)
 def _author_or_approver(r, t, o, u): return r.author or r.approver
 def _owner_or_manager(r, t, o, u): return _is_owner(o, u) or r.manager
+def _any_role(r, t, o, u): return r.manager or r.approver or r.author
 def _creator_or_any(r, t, o, u): return o is None or o == u
 
 
@@ -54,4 +55,5 @@ RULES: dict = {
     "permissions.manage": _manager, "users.manage": _manager, "operations.view": _manager,
     "measurements.manage": _author_creator_or_new,
     "catalog.manage": _catalog_rule, "templates.manage": _catalog_rule,
+    "tickets.read": _login, "tickets.write": _any_role, "tickets.delete": _owner_or_manager,  # D-87
 }

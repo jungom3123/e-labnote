@@ -53,6 +53,9 @@ DRF 기본 검증 응답과 다른 422 구분은 중앙 예외 처리기로 명�
 | `notes.edit`, `notes.submit`, `notes.amend` | Author **이고** 담당자(`responsible_user`) 본인 | 초안 수정·제출·정정 |
 | `notes.review` | Approver(시스템 전체, A-53) | 검토·승인·반려. 자기 승인 금지는 별도 검사 |
 | `comments.write` | Author 또는 Approver | 의견 |
+| `tickets.read` | 로그인 사용자(검토 전용 포함) | 티켓 목록·상세(D-87) |
+| `tickets.write` | Manager·Approver·Author 중 하나 | 티켓 만들기·고치기·보드 이동(D-87) |
+| `tickets.delete` | 보고자 또는 Manager | 티켓 삭제 표시(D-87) |
 | `notes.archive`, `notes.transfer`, `projects.archive`, `permissions.manage`, `users.manage`, `operations.view` | Manager | 남의 초안 폐기, 담당 인계, 프로젝트 보관·복원(T36: `종료` 없음, A-102), 역할 지정, 계정 관리, 운영 화면. 기본 템플릿 지정도 `permissions.manage`(T36) |
 | `projects.update` | 프로젝트 생성자(`created_by`) 또는 Manager | 프로젝트 정보 수정, 빈 프로젝트 삭제. ~~PROJECT 범위 묶음 생성~~(T36에서 묶음 삭제) |
 | `catalog.manage`, `templates.manage` | PROJECT 범위 묶음(배합표): Author **이고** (`owner_id`가 None 또는 본인)(T29, D-34 ⑥). ~~배합 행의 `owner_id`는 `creator_of("formulation.registered")`, 없으면 `creator_of("formulation.issued")` — 번호만 발급한 행도 발급한 사람만 고친다. `owner_id`를 넘기지 않는 열·단위·표 생성은 Author 판정 그대로~~ **2026-11-11 A-66·D-35 ③(설계 제안):** `owner_id` = **배합표 소유자**(표 생성 감사기록 행위자 → `Project.created_by` → 없으면 None). 행 발급·행 저장·열·단위·붙여넣기·이름·역할 수정 모두 이 검사. 표 생성·표 복사는 Author 판정만 / 그 밖: 새 항목은 로그인, 기존 항목의 새 버전·사용 중지는 만든 사람(등록 감사기록의 행위자: `template.created`·`formulation.registered`). ~~기본 템플릿 지정은 묶음 전체 속성이라 묶음 소유자(PERSONAL은 주인, PROJECT는 Author, LAB은 Manager)~~ **T36(2026-11-13, D-41 ②·④):** 규칙 이름 `_collection_rule` → `_catalog_rule`(판정 동일). 대상이 배합표면 `ResourceRef("project", table.project_id)`로 위 판정, 원료·문서·템플릿은 `SYSTEM` 대상으로 새로 만들기는 로그인 전원·고치기는 만든 사람. `ResourceRef("collection", …)`은 만들지 않는다. 기본 템플릿은 연구실에 하나이고 지정은 Manager(`permissions.manage`) | 자료·템플릿 등록·개정 |

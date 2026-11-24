@@ -1,6 +1,10 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-11-23 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-11-24 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-11-24
+
+- 추가(T52-a): 프로젝트별 티켓 서버 — 키 `프로젝트코드-번호`, 상태 3단계·우선순위·담당자·시작일·마감일, 정렬·거르기, 보드 이동, 삭제 표시(번호 재사용 없음), 권한 `tickets.*`(A-216·A-217, D-86·D-87).
 
 ## 2026-11-23
 
