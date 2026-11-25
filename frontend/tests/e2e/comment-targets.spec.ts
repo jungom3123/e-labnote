@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs } from "./helpers";
+import { apiCall, createProject, loginAs, createTicket } from "./helpers";
 
 // T53-b — 실험·티켓 댓글(A-220): 보고서 의견과 같은 스레드
 test("실험과 티켓에 댓글을 남기고 고친다", async ({ page }) => {
@@ -8,7 +8,7 @@ test("실험과 티켓에 댓글을 남기고 고친다", async ({ page }) => {
   const pid = (await createProject(page, { code: "CMT1", name: "댓글 화면" })).json.data.id;
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "댓글 실험" })).json.data;
 
-  expect((await apiCall(page, "POST", "/tickets", { project_id: pid, title: "댓글 티켓" })).status).toBe(201);
+  expect((await createTicket(page, pid, { title: "댓글 티켓" })).status).toBe(201);
 
   for (const hash of [`#/experiments/${exp.id}`, "#/tickets/CMT1-1"]) {
     await page.goto(`/${hash}`);

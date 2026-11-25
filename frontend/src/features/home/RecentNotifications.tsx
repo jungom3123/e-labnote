@@ -33,8 +33,8 @@ export function ago(iso: string, now = Date.now()) {
   return exact(iso).slice(0, 10);
 }
 
-/** 종류 아이콘: 검토·서버(백업)·사용자(암호), 그 밖은 알림 */
-const ICON = (kind: string): LauncherId => (kind.startsWith("REVIEW_") ? "reviews" : kind === "BACKUP_DUE" ? "operations" : kind === "PASSWORD_RESET_REQUESTED" ? "permissions" : "notifications");
+/** 종류 아이콘: 검토·티켓·서버(백업)·사용자(암호), 그 밖은 알림 */
+const ICON = (kind: string): LauncherId => (kind.startsWith("REVIEW_") ? "reviews" : kind.startsWith("TICKET_") ? "tickets" : kind === "BACKUP_DUE" ? "operations" : kind === "PASSWORD_RESET_REQUESTED" ? "permissions" : "notifications");
 
 /** 누르면 갈 곳. 접근할 수 없는 기록은 링크를 만들지 않는다. */
 function target(n: Item) {
@@ -45,6 +45,8 @@ function target(n: Item) {
   if (n.kind === "PASSWORD_RESET_REQUESTED") return "#/notifications";
 
   if (n.target_type === "note_revision" && n.note_id && n.target_id) return `#/notes/${n.note_id}/revisions/${n.target_id}`;
+
+  if (n.target_type === "ticket" && n.display_number) return `#/tickets/${n.display_number}`;
 
   return null;
 }

@@ -167,6 +167,16 @@ export async function setRoles(page: Page, login: string, patch: RolePatch) {
   expect(res.status).toBe(200);
 }
 
+/** API로 티켓을 만든다(T54): 프로젝트의 '시험 업무' 세부 업무 아래, 대표 담당자는 로그인한 사람. */
+export async function createTicket(page: Page, projectId: string, body: JsonBody) {
+  const areas = (await apiCall(page, "GET", `/tickets/areas?project=${projectId}`)).json.data;
+  const found = areas.find((a: { name: string }) => a.name === "시험 업무");
+  const areaId = found ? found.id : (await apiCall(page, "POST", "/tickets/areas", { project_id: projectId, name: "시험 업무" })).json.data.id;
+  const me = (await apiCall(page, "GET", "/me")).json.data;
+
+  return apiCall(page, "POST", "/tickets", { work_area_id: areaId, assignee_id: me.id, ...body });
+}
+
 /** API로 프로젝트를 만든다. 프로젝트 생성은 역할을 주지 않는다. */
 export async function createProject(page: Page, body: JsonBody) {
   return apiCall(page, "POST", "/projects", body);

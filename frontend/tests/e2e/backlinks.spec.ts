@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, setRoles, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, setRoles, submitVia, createTicket } from "./helpers";
 
 const mention = (kind: string, id: string, label: string) => ({ type: "mention", attrs: { kind, id, label, version_id: null } });
 
@@ -12,7 +12,7 @@ test("보고서를 제출하면 멘션한 실험·티켓에 백링크 댓글이 
   try {
     const pid = (await createProject(page, { code: "BKL1", name: "백링크 화면" })).json.data.id;
 
-    expect((await apiCall(page, "POST", "/tickets", { project_id: pid, title: "근거 티켓" })).status).toBe(201);
+    expect((await createTicket(page, pid, { title: "근거 티켓" })).status).toBe(201);
     const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "근거 실험" })).json.data;
     const v = (await apiCall(page, "GET", `/experiments/${exp.id}`)).json.data.row_version;
 

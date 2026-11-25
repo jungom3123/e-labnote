@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, createTicket } from "./helpers";
 
 // AT-246·AT-247(보드) — T52-d 티켓 보드(A-217)
 test("보드에서 카드를 다른 열로 끌면 상태가 바뀌고, 카드 앞에 놓으면 순서가 바뀌며, 상태 메뉴로도 옮긴다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "TKB1", name: "보드 시험" })).json.data.id;
 
-  for (const title of ["가 작업", "나 작업", "다 작업"]) expect((await apiCall(page, "POST", "/tickets", { project_id: pid, title })).status).toBe(201);
+  for (const title of ["가 작업", "나 작업", "다 작업"]) expect((await createTicket(page, pid, { title })).status).toBe(201);
 
   await openScreen(page, "티켓");
   await page.getByRole("group", { name: "보기 방식" }).getByRole("button", { name: "보드" }).click();

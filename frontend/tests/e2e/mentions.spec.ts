@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport, pasteIntoBody } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, pasteIntoBody, createTicket } from "./helpers";
 
 // AT-248·AT-249(화면) — T53-a 링크 멘션(FR-035, A-218, D-89)
 test("앱 주소를 붙여 넣으면 아이콘·제목 칩이 되고, 제목을 바꾸면 칩도 바뀌며, 다른 사이트 주소는 글자로 남는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "MNE1", name: "멘션 화면" })).json.data.id;
 
-  expect((await apiCall(page, "POST", "/tickets", { project_id: pid, title: "경도 재측정" })).status).toBe(201);
+  expect((await createTicket(page, pid, { title: "경도 재측정" })).status).toBe(201);
   const exp = (await apiCall(page, "POST", "/experiments", { project_id: pid, work_date: "2026-06-01", title: "상도 경도 시험" })).json.data;
   const v = (await apiCall(page, "GET", `/experiments/${exp.id}`)).json.data.row_version;
 
