@@ -242,12 +242,23 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
 // T32: 이니셜이 없는 Author는 새 보고서에서 안내 문구를 본다(AT-124). 이니셜은 서버가 거부하는 값으로 시험하지 않는다.
 test("서버가 이니셜 없음으로 거부하면 새 보고서 화면이 안내 문구를 알림으로 보인다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await page.route(/\/api\/v1\/notes$/, (route) =>
-    route.request().method() === "POST"
-      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. 관리자에게 이니셜 지정을 요청하세요." } } }) })
-      : route.continue(),
-  );
+  let rejected!: () => void;
+  const afterReject = new Promise<void>((r) => (rejected = r));
+
+  await page.route(/\/api\/v1\/notes$/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. 관리자에게 이니셜 지정을 요청하세요." } } }) });
+    rejected();
+  });
+
+  // 목록 응답이 거부보다 늦게 와도 거부 안내가 지워지지 않는다(CI에서 순서에 따라 깨지던 경합)
+  await page.route(/\/api\/v1\/notes\?/, async (route) => {
+    await afterReject;
+    await route.continue();
+  });
   await page.goto("/#/daily");
+  const listed = page.waitForResponse(/\/api\/v1\/notes\?/);
   await page.getByRole("button", { name: "새 보고서" }).click();
+  await listed;
   await expect(page.getByRole("alert")).toContainText("관리자에게 이니셜 지정을 요청하세요.");
 });
