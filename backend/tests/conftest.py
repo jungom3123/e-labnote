@@ -107,6 +107,17 @@ def grant_author(user, project_id):
     )
 
 
+def new_ticket(user, project_id, title="작업", **data):
+    """시험용 티켓: 프로젝트의 '시험 업무' 세부 업무 아래, 대표 담당자는 만든 사람(A-222·A-223)."""
+    from apps.tickets import areas, services
+    from apps.tickets.models import WorkArea
+
+    area = WorkArea.objects.filter(project_id=project_id, name="시험 업무", deleted_at=None).first()
+    area_id = str(area.id) if area else areas.create_area(actor_for(user), {"project_id": str(project_id), "name": "시험 업무"}, meta())["id"]
+    body = {"work_area_id": area_id, "title": title, "assignee_id": str(user.id), **data}
+    return services.create_ticket(actor_for(user), body, meta())
+
+
 def meta(key=None, reason="시험"):
     from apps.core.contracts import CommandMeta
 

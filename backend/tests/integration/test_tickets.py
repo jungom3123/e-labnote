@@ -5,7 +5,7 @@ import pytest
 
 from apps.core.contracts import SessionMode
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError, ValidationFailedError
-from tests.conftest import actor_for, meta
+from tests.conftest import actor_for, meta, new_ticket
 
 
 def svc():
@@ -24,7 +24,7 @@ def project(make_user):
 
 
 def make(user, project, **data):
-    return svc().create_ticket(actor_for(user), {"project_id": str(project), "title": data.pop("title", "작업"), **data}, meta())
+    return new_ticket(user, project, data.pop("title", "작업"), **data)
 
 
 def test_keys_count_up_per_project_and_deleted_numbers_are_not_reused(make_user, project):  # AT-240
@@ -47,7 +47,7 @@ def test_defaults_and_detail_fields(make_user, project):
     u = make_user()
     key = make(u, project, title="  경도 재측정  ")["key"]
     t = svc().get_ticket(actor_for(u), key)
-    assert (t["title"], t["status"], t["priority"], t["assignee"], t["reporter"]["id"]) == ("경도 재측정", "TODO", "MEDIUM", None, str(u.id))
+    assert (t["title"], t["status"], t["priority"], t["assignee"], t["reporter"]["id"]) == ("경도 재측정", "TODO", "MEDIUM", svc()._person(u), str(u.id))
     assert t["project"]["code"] == "TK1" and t["row_version"] == 0 and t["deleted"] is False
 
 
@@ -58,7 +58,7 @@ def test_review_only_and_roleless_users_cannot_write(make_user, project):  # AT-
     make(u, project)
     review = replace(actor_for(u), mode=SessionMode.REVIEW_ONLY)
     with pytest.raises(PermissionDeniedError):
-        svc().create_ticket(review, {"project_id": str(project), "title": "x"}, meta())
+        svc().create_ticket(review, {"work_area_id": svc().get_ticket(review, "TK1-1")["work_area"]["id"], "title": "x", "assignee_id": str(u.id)}, meta())
     assert len(svc().list_tickets(review)) == 1  # 검토 전용도 보기는 된다
 
     nobody = make_user()
@@ -94,7 +94,8 @@ def test_sorting_by_due_priority_assignee_puts_blanks_last(make_user, project): 
     assert titles(sort="priority") == ["b", "c", "a"]  # 높은 것 먼저
     assert titles(sort="assignee") == ["c", "a", "b"]
     assert titles(assignee=str(kim.id)) == ["c"]
-    assert titles(assignee="none") == ["b"]
+    assert titles(assignee=str(u.id)) == ["b"]
+    assert titles(assignee="none") == []
     with pytest.raises(ValidationFailedError):
         svc().list_tickets(a, sort="nope")
 
@@ -151,8 +152,10 @@ def test_http_create_read_update_with_idempotency(api, make_user, project):  # A
     u = make_user()
     c = api()
     c.login(u.login_name)
-    res = c.post("/api/v1/tickets", {"project_id": str(project), "title": "HTTP"}, key="t-1")
-    again = c.post("/api/v1/tickets", {"project_id": str(project), "title": "HTTP"}, key="t-1")
+    area = c.post("/api/v1/tickets/areas", {"project_id": str(project), "name": "HTTP 업무"}, key="a-1").json()["data"]["id"]
+    body = {"work_area_id": area, "title": "HTTP", "assignee_id": str(u.id)}
+    res = c.post("/api/v1/tickets", body, key="t-1")
+    again = c.post("/api/v1/tickets", body, key="t-1")
     assert res.status_code == 201 and again.json()["data"]["key"] == res.json()["data"]["key"] == "TK1-1"
     assert c.get("/api/v1/tickets?sort=due").json()["data"][0]["key"] == "TK1-1"
     got = c.get("/api/v1/tickets/tk1-1").json()["data"]
