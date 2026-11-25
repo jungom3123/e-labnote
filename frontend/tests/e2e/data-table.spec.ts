@@ -17,7 +17,7 @@ async function seed(page: Page, rows: number, code: string) {
   for (let i = 0; i < rows; i++) expect((await apiCall(page, "POST", `/formulation-tables/${t}/rows`, { cells: { [col]: String(10 + i) }, remark: "비고" })).status).toBe(201);
 
   await openScreen(page, "배합표");
-  await page.getByLabel("프로젝트").selectOption({ label: `${code} · 자료 표` });
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label: `${code} · 자료 표` });
 }
 
 const grid = (page: Page) => page.getByRole("table", { name: "배합표" });

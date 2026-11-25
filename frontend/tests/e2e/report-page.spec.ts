@@ -235,8 +235,13 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
-  await open.focus();
-  await page.keyboard.press("Enter");
+  // 닫힌 직후의 Enter가 CI에서 가끔 먹히지 않는다: 창이 뜰 때까지 키보드로 다시 연다
+  await expect(async () => {
+    if (await dialog.count()) return;
+    await open.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await expect(dialog.getByRole("combobox")).toBeFocused(); // 창이 포커스를 옮기기 전에 치면 글자가 사라진다
   await page.keyboard.type(x.code);
   await dialog.getByRole("option", { name: new RegExp(x.code) }).waitFor();

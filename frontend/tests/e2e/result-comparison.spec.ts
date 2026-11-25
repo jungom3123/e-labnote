@@ -85,7 +85,7 @@ test("측정 결과 비교 표: 배합·항목을 넣어 비교하고 직접 입
   await expect(page.locator("main label", { hasText: /^저장한 표/ })).toHaveCount(0);
 
   // 키보드로 배합 넣기
-  await page.getByLabel("프로젝트").selectOption(pid);
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption(pid);
   await page.getByRole("combobox", { name: "배합번호" }).fill("001");
   await expect(page.getByRole("option", { name: /CMP1-U-001/ })).toBeVisible();
   await page.keyboard.press("ArrowDown");
