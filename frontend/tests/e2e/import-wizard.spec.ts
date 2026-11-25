@@ -17,7 +17,7 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   expect((await apiCall(page, "POST", `/projects/${pid}/formulation-tables`, { name: "배합", code: "A" })).status).toBe(201);
 
   await openScreen(page, "배합표");
-  await page.getByLabel("프로젝트").selectOption({ label: "TBL1 · 배합표" });
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label: "TBL1 · 배합표" });
   await page.getByLabel("붙여넣을 표").fill(PASTE);
   await page.getByLabel("단위").selectOption("g"); // 표 단위는 한 번만 고르고 붙여넣기에서 다시 묻지 않는다
   await page.getByRole("button", { name: "미리보기" }).click();
