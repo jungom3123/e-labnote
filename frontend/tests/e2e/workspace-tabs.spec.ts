@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openScreen, setRoles, submitVia, openView } from "./helpers";
 
 const tablist = (page: Page) => page.getByRole("tablist", { name: "열린 화면" });
 const tab = (page: Page, name: string) => tablist(page).getByRole("tab", { name, exact: true });
@@ -215,9 +215,12 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
 
   const split = page.getByRole("button", { name: "좌우 분할" });
 
+  await openView(page);
   await expect(split).toBeDisabled();
   await go(page, "#/projects");
+  await openView(page);
   await expect(split).toBeEnabled();
+  await openView(page);
   await split.click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   await expect(tab(page, "프로젝트, 왼쪽")).toBeVisible();
@@ -261,33 +264,42 @@ test("탭 둘을 좌우로 나눠 보고 경계선·배율을 바꾸며 좁은 �
   const title = leftPane.getByRole("button", { name: "폴더 추가" });
   const before = (await title.boundingBox())!.width;
 
+  await openView(page);
+
   for (let i = 0; i < 4; i++) await left.getByRole("button", { name: "축소" }).click();
 
+  await openView(page);
   await expect(left.getByRole("button", { name: "왼쪽 칸 배율 100%로 되돌리기, 지금 60%" })).toBeVisible();
+  await openView(page);
   await expect(left.getByRole("button", { name: "축소" })).toBeDisabled();
+  await openView(page);
   await expect(right.getByRole("button", { name: /지금 100%/ })).toBeVisible();
   expect((await title.boundingBox())!.width).toBeLessThan(before * 0.7);
 
-  const code = leftPane.getByLabel("프로젝트 코드");
-
-  await code.click(); // 좌표로 누른다: zoom 안에서도 맞아야 한다
-  await page.keyboard.type("ZZ");
-  await expect(code).toHaveValue("ZZ");
+  // 좌표로 누른다: zoom 안에서도 맞아야 한다(만들기 칸은 창 안이라 제목 줄 버튼으로 본다, A-209)
+  await leftPane.getByRole("button", { name: "새 프로젝트", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "새 프로젝트" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await openView(page);
   await left.getByRole("button", { name: /100%로 되돌리기/ }).click();
+  await openView(page);
   await expect(left.getByRole("button", { name: "왼쪽 칸 배율 100%로 되돌리기, 지금 100%" })).toBeVisible();
 
   // 새로 고쳐도 칸·배율 유지, 분할을 풀면 초점 칸의 탭만 남고 다른 탭은 탭 목록에
   await page.getByRole("button", { name: "배합표 새로 고침" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
+  await openView(page);
   await split.click();
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
   await expect(tablist(page).getByRole("tab")).toHaveCount(2);
   await expect(tab(page, "프로젝트")).toHaveAttribute("aria-selected", "true"); // 마지막에 누른 칸(왼쪽)의 탭
 
   // 휴대폰 폭: 한 칸, 보기 도구 없음, 가로 넘침 없음. 넓히면 분할이 돌아온다
+  await openView(page);
   await split.click();
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "보기", exact: true })).toHaveCount(0);
   await expect(split).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -302,6 +314,7 @@ test("탭 상태는 sessionStorage에만 주소·이름·보기 설정으로 남
   await go(page, "#/projects");
   await go(page, "#/catalog");
   await go(page, "#/formulations");
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
 
   const bar = page.getByRole("separator", { name: "칸 너비" });
@@ -311,12 +324,14 @@ test("탭 상태는 sessionStorage에만 주소·이름·보기 설정으로 남
   for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
 
   await expect(bar).toHaveAttribute("aria-valuenow", "70");
+  await openView(page);
   await page.getByRole("group", { name: "왼쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
 
   await page.reload();
   await expect(tablist(page).getByRole("tab")).toHaveCount(3);
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   await expect(page.getByRole("separator", { name: "칸 너비" })).toHaveAttribute("aria-valuenow", "70");
+  await openView(page);
   await expect(page.getByRole("group", { name: "왼쪽 칸 배율" }).getByRole("button", { name: /지금 90%/ })).toBeVisible();
 
   const keys = await stored();
@@ -395,25 +410,27 @@ test("비교 표 탭은 저장하지 않은 변경이 있을 때 새로 고침�
 test("한도로 닫힌 탭과 닫은 탭은 마운트가 풀려 다시 열면 처음 상태이고, 뒤로 가기로도 새로 열린다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await go(page, "#/projects");
-  await page.getByLabel("프로젝트 코드").fill("KEEP");
+  const filter = page.getByLabel("폴더", { exact: true }); // 화면 안의 입력 상태(A-209: 만들기 칸은 창 안이라 표 위 거르기 칸으로 본다)
+
+  await filter.selectOption("none");
 
   for (const h of ["#/daily", "#/search", "#/templates", "#/reviews", "#/catalog", "#/formulations", "#/analytics", "#/audit"]) await go(page, h);
 
   await expect(tablist(page).getByRole("tab")).toHaveCount(8);
   await expect(tab(page, "프로젝트")).toHaveCount(0); // 가장 오래 안 본 숨은 탭이 닫혔다
   await go(page, "#/projects");
-  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("");
+  await expect(filter).toHaveValue("all");
   await expect(tablist(page).getByRole("tab")).toHaveCount(8);
 
   // 뒤로 가기: 닫은 탭의 주소로 가면 새로 열린다
-  await page.getByLabel("프로젝트 코드").fill("AGAIN");
+  await filter.selectOption("none");
   await go(page, "#/audit");
   await page.getByRole("button", { name: "프로젝트 탭 닫기" }).click();
   await expect(tab(page, "프로젝트")).toHaveCount(0);
   await page.goBack(); // 직전 주소 #/projects
   await expect.poll(() => hashOf(page)).toBe("#/projects");
   await expect(tab(page, "프로젝트")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByLabel("프로젝트 코드")).toHaveValue("");
+  await expect(filter).toHaveValue("all");
 });
 
 // 보기 도구: 좌우 분할은 아이콘 버튼, 배율은 한 상자 안에 − 100% +
@@ -424,7 +441,9 @@ test("좌우 분할은 아이콘이고 배율은 한 상자 안의 − 100% + �
 
   const split = page.getByRole("button", { name: "좌우 분할" });
 
+  await openView(page);
   await expect(split.locator("svg")).toHaveCount(1);
+  await openView(page);
   expect((await split.innerText()).trim()).toBe("");
 
   const group = page.getByRole("group", { name: "배율" });
@@ -437,6 +456,20 @@ test("좌우 분할은 아이콘이고 배율은 한 상자 안의 − 100% + �
   await plus.click();
   await expect(reset).toHaveText("110%");
 
+  await openView(page);
   await split.click();
+  await openView(page);
   await expect(split).toHaveAttribute("aria-pressed", "true");
+});
+
+// A-212: 화면 전환은 160ms 페이드 + 4px 올라옴, 동작 줄이기에서는 없다
+test("탭 화면을 열면 짧은 페이드 전환이 있고 동작 줄이기에서는 없다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await go(page, "#/projects");
+
+  const host = page.locator(".tab-host").first();
+
+  expect(await host.evaluate((e) => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration])).toEqual(["screen-in", "0.16s"]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await host.evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
 });

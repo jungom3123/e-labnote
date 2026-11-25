@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs } from "./helpers";
+import { apiCall, createProject, loginAs, openView } from "./helpers";
 
 const hashOf = (page: Page) => page.evaluate(() => location.hash);
 
@@ -32,8 +32,8 @@ async function makeExperiment(page: Page, projectId: string, date: string) {
   return e.id as string;
 }
 
-/** 번호 칸에서 놓을 자리까지 마우스로 끈다. release=false면 놓기 전에 멈춘다. */
-async function drag(page: Page, from: Locator, to: Locator, release = true) {
+/** 번호 칸에서 놓을 자리까지 마우스로 끈다. release=false면 놓기 전에 멈춘다. at을 주면 놓을 자리 왼쪽 위에서 그만큼 떨어진 점에 놓는다. */
+async function drag(page: Page, from: Locator, to: Locator, release = true, at?: { x: number; y: number }) {
   await from.scrollIntoViewIfNeeded(); // 끄는 중 자동 스크롤은 없다(명세 1장): 둘 다 화면 안에 먼저 둔다
   await to.scrollIntoViewIfNeeded();
   const a = (await from.boundingBox())!;
@@ -42,7 +42,7 @@ async function drag(page: Page, from: Locator, to: Locator, release = true) {
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20, { steps: 3 });
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.move(b.x + (at?.x ?? b.width / 2), b.y + (at?.y ?? b.height / 2), { steps: 8 });
 
   if (release) {
     await page.mouse.up();
@@ -81,7 +81,8 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await expect(pick(page, "DRP1-U-001")).toHaveCount(0); // 한 칸일 때는 선택 칸이 없다
 
   await go(page, `#/experiments/${eid}`);
-  await expect(page.getByRole("heading", { name: /^DRP1-T260601/ })).toBeVisible();
+  await expect(page.locator(".page-head .sub", { hasText: /^DRP1-T260601/ })).toBeVisible(); // 번호는 h1 아래 정보 줄 맨 앞(A-207)
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
 
@@ -163,6 +164,8 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await expect(rowOf(page, "DRP1-U-004")).toBeVisible();
 
   const zoom = async (side: string, times: number) => {
+    await openView(page);
+
     for (let i = 0; i < times; i++) await page.getByRole("group", { name: `${side} 칸 배율` }).getByRole("button", { name: "축소" }).click();
   };
 
@@ -186,10 +189,14 @@ test("행이 없는 배합 표의 빈 행에도 배합을 끌어다 놓는다", 
   await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label: "DRP4 · 빈 표 시험" });
   await expect(rowOf(page, "DRP4-U-001")).toBeVisible();
   await go(page, `#/experiments/${eid}`);
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
+  await page.keyboard.press("Escape"); // 보기 메뉴(A-192)가 왼쪽 칸 위쪽을 덮으므로 닫고 끈다
+  await expect(page.getByRole("button", { name: "보기", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요")).toBeVisible();
-  await drag(page, rowOf(page, "DRP4-U-001"), page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요"));
+  // 빈 행은 표 너비만큼 넓어 좁은 칸에서는 가운데가 칸 밖(가로 스크롤 안쪽)일 수 있다: 보이는 왼쪽 끝 가까이에 놓는다
+  await drag(page, rowOf(page, "DRP4-U-001"), page.getByRole("table", { name: "시험 행" }).getByText("행이 없어요"), true, { x: 40, y: 22 });
   await expect(result(page)).toHaveText("1개를 넣었어요.");
   await expect(cell(page, 1, 0)).toContainText("DRP4-U-001");
 });
@@ -204,14 +211,14 @@ test("작성자가 아니면 배합 칸에 놓을 자리가 없다", async ({ pa
   await expect(page.locator("[data-formulation-drop]")).toHaveCount(1);
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await page.getByRole("dialog", { name: "실험을 제출할까요?" }).getByRole("button", { name: "제출" }).click();
-  await expect(page.getByText(/ · 제출됨$/)).toBeVisible();
+  await expect(page.locator(".page-head .badge.ok")).toHaveText("제출됨");
 
   const ctx = await browser.newContext();
   const m = await ctx.newPage();
 
   await loginAs(m, E2E_MEMBER);
   await go(m, `#/experiments/${eid}`);
-  await expect(m.getByText(/ · 제출됨$/)).toBeVisible();
+  await expect(m.locator(".page-head .badge.ok")).toHaveText("제출됨");
   await expect(m.locator("[data-formulation-drop]")).toHaveCount(0);
   await ctx.close();
 });

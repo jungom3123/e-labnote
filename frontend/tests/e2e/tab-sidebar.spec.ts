@@ -1,6 +1,6 @@
 import { devices, expect, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { loginAs, newReport } from "./helpers";
+import { loginAs, newReport, openView } from "./helpers";
 
 const side = (page: Page) => page.getByRole("complementary", { name: "사이드바" });
 const list = (page: Page) => side(page).getByRole("tablist", { name: "열린 화면" });
@@ -14,6 +14,18 @@ async function go(page: Page, hash: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+// A-194: 열린 탭 아래 바로 가기는 홈 런처 앞 5개, 쓸 수 없는 화면은 흐림 + 자물쇠
+test("사이드바 바로 가기는 홈 런처 순서의 앞 5개다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await page.goto("/#/projects");
+
+  const nav = side(page).getByRole("navigation", { name: "바로 가기" });
+
+  await expect(nav.getByRole("link")).toHaveText(["내 보고서", "보고서 찾기", "템플릿", "검토하기", "알림"]);
+  await nav.getByRole("link", { name: "템플릿" }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/templates");
 });
 
 // AT-202
@@ -37,10 +49,19 @@ test("탭은 왼쪽 사이드바에 세로로 한 줄씩 생긴다", async ({ pa
   expect(b.x).toBe(a.x);
   await expect(side(page).getByRole("button", { name: "배합표 새로 고침" })).toBeVisible();
   await expect(side(page).getByRole("button", { name: "배합표 탭 닫기" })).toBeVisible();
+
+  // 선택하지 않은 탭 줄은 버튼을 숨기고 마우스를 올리면 보인다(A-193)
+  const others = side(page).locator(".tab-act-row:not([data-selected])").first();
+
+  await expect(others.locator(".tab-act").first()).toHaveCSS("opacity", "0");
+  await others.hover();
+  await expect(others.locator(".tab-act").first()).toHaveCSS("opacity", "1");
+  await page.mouse.move(800, 400);
   await expect(side(page).getByText("2/8")).toBeVisible();
   await expect(page.locator(".app-header").getByRole("tablist")).toHaveCount(0);
   expect((await page.locator(".app-header").boundingBox())!.height).toBeLessThanOrEqual(70);
 
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(list(page).getByRole("tab", { name: "배합표, 왼쪽" })).toBeVisible();
   await expect(list(page).getByRole("tab", { name: "측정 결과, 오른쪽" })).toBeVisible();
@@ -123,6 +144,7 @@ test("펼친 채 시작하고 접힘을 기억하며 분할해도 접지 않는�
   expect(Math.abs((await width(page)) - 56)).toBeLessThanOrEqual(1);
 
   await side(page).getByRole("button", { name: "사이드바 펴기" }).click();
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   await expect.poll(async () => Math.abs((await width(page)) - 240)).toBeLessThanOrEqual(1); // 폭 전환(150ms)이 끝날 때까지

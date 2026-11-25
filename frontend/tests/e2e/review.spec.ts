@@ -11,7 +11,7 @@ test("제출 → 지정 검토자 승인 → 정정 시작까지 같은 노트 I
 
   // 작성
   const card = await newReport(writerPage);
-  const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
+  const no = (await card.getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;
   await card.getByLabel("제목", { exact: true }).fill("점도 측정 결과");
   await card.getByRole("checkbox", { name: "실험 없음" }).check();
   await card.getByLabel("결과 요약").fill("1200 cP");

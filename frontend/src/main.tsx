@@ -5,6 +5,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles.css";
 import { api } from "./api/client";
 import { LoginPage } from "./features/auth/LoginPage";
+import { applyTheme } from "./features/theme/theme";
 import { loadMe, logout, Me } from "./features/auth/session";
 import { PermissionsPage } from "./features/permissions/PermissionsPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
@@ -226,7 +227,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   };
 
   const closeSettings = () => { setSettings(false); refocus("settings"); };
-  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
+  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} shortcuts={ready ? orderedItems(layout.layout).slice(0, 5) : null} block={block} onBlocked={onBlocked} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
   const drawer = ws.narrow && <SidebarDrawer>{(close) => bar(close)}</SidebarDrawer>;
 
   return (
@@ -249,6 +250,8 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     </>
   );
 }
+
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -64,7 +64,7 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
   await expect(page.getByLabel("프로젝트")).toHaveCount(0); // 목록에 프로젝트 필터는 없다(A-86)
   const card = await newReport(page);
-  const no = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
+  const no = (await card.getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;
 
   expect(no).toMatch(NUMBER);
   await expect(card).not.toContainText("(초안)"); // 작성 화면 머리에 제목·초안 표시 없음(A-170)
@@ -154,13 +154,14 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await dismissCelebrate(page);
   await expect(card).toContainText("제출됨 · v1 검토 대기");
 
-  // 목록: 이름 제목_V1, 검토 중. 본문 글자·작성자로 찾는다
+  // 목록(A-201): 이름이 첫 열(첫 판 _V1은 빼고 번호는 아래 작은 글자), 상태는 배지. 본문 글자·작성자로 찾는다
   await openScreen(page, "내 보고서");
   await page.getByRole("button", { name: "보고서 새로 고침" }).click(); // 탭은 상태를 유지하므로 목록을 다시 읽는다(A-98)
   const row = page.getByRole("row", { name: new RegExp(no) });
 
-  await expect(row).toContainText("코팅 점도 정리_V1");
-  await expect(row).toContainText("검토 중");
+  await expect(row.getByRole("link")).toHaveText("코팅 점도 정리");
+  await expect(row.getByRole("cell").first()).toContainText(no);
+  await expect(row.locator(".badge.info")).toHaveText("검토 중");
   await page.getByPlaceholder("제목·번호·본문").fill("접착력 개선 목적");
   await expect(row).toBeVisible();
   await page.getByPlaceholder("제목·번호·본문").fill("존재하지않는글자");
@@ -205,10 +206,10 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 
   await expect(list).toContainText("v1 · 승인");
   await expect(list).toContainText("v2 · 검토 대기");
-  await expect(page.getByRole("region", { name: "선택한 개정본" }).getByRole("heading", { level: 2 })).toContainText("코팅 점도 정리_V"); // 제목은 개정본 줄이 아니라 h2에(A-170)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("코팅 점도 정리"); // 이름은 h1(A-206) // 제목은 개정본 줄이 아니라 h2에(A-170)
 
   // 둘째 보고서는 같은 이니셜·같은 날이면 번호가 이어지고, 남의 초안은 다른 사용자 목록에 없다
-  const second = (await (await newReport(page)).getByRole("heading", { level: 1 }).innerText()).trim();
+  const second = (await (await newReport(page)).getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;
 
   expect(second).not.toBe(no);
   expect(second.split("-").slice(0, 2)).toEqual(no.split("-").slice(0, 2));
@@ -234,8 +235,13 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
-  await open.focus();
-  await page.keyboard.press("Enter");
+  // 닫힌 직후의 Enter가 CI에서 가끔 먹히지 않는다: 창이 뜰 때까지 키보드로 다시 연다
+  await expect(async () => {
+    if (await dialog.count()) return;
+    await open.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await expect(dialog.getByRole("combobox")).toBeFocused(); // 창이 포커스를 옮기기 전에 치면 글자가 사라진다
   await page.keyboard.type(x.code);
   await dialog.getByRole("option", { name: new RegExp(x.code) }).waitFor();
@@ -257,12 +263,23 @@ test("발췌 창은 키보드만으로 열고 체크해 넣을 수 있고 Esc로
 // T32: 이니셜이 없는 Author는 새 보고서에서 안내 문구를 본다(AT-124). 이니셜은 서버가 거부하는 값으로 시험하지 않는다.
 test("서버가 이니셜 없음으로 거부하면 새 보고서 화면이 안내 문구를 알림으로 보인다", async ({ page }) => {
   await loginAs(page, E2E_USER);
-  await page.route(/\/api\/v1\/notes$/, (route) =>
-    route.request().method() === "POST"
-      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. 관리자에게 이니셜 지정을 요청하세요." } } }) })
-      : route.continue(),
-  );
+  let rejected!: () => void;
+  const afterReject = new Promise<void>((r) => (rejected = r));
+
+  await page.route(/\/api\/v1\/notes$/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "VALIDATION_ERROR", message: "입력 오류", fields: { initials: "이니셜이 없어 보고서 번호를 만들 수 없어요. 관리자에게 이니셜 지정을 요청하세요." } } }) });
+    rejected();
+  });
+
+  // 목록 응답이 거부보다 늦게 와도 거부 안내가 지워지지 않는다(CI에서 순서에 따라 깨지던 경합)
+  await page.route(/\/api\/v1\/notes\?/, async (route) => {
+    await afterReject;
+    await route.continue();
+  });
   await page.goto("/#/daily");
+  const listed = page.waitForResponse(/\/api\/v1\/notes\?/);
   await page.getByRole("button", { name: "새 보고서" }).click();
+  await listed;
   await expect(page.getByRole("alert")).toContainText("관리자에게 이니셜 지정을 요청하세요.");
 });

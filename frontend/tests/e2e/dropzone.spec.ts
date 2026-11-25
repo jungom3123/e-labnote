@@ -39,10 +39,10 @@ test("첨부의 파일 놓는 자리는 놓기·찾아보기·여러 파일·실
   await expect(sec.locator("label", { hasText: /^파일 올리기$/ })).toHaveCount(1);
   await expect(zone.getByLabel(/파일 올리기/)).toHaveCount(1);
 
-  // 크기: 구역 폭을 채우고 위아래 여백 32px
-  const [zb, sb] = [(await zone.boundingBox())!, (await sec.boundingBox())!];
+  // 크기: 구역 안쪽 폭을 채우고 위아래 여백 32px(구역은 흰 면 + 1px 선 + 안쪽 24px, A-195)
+  const [zb, inner] = [(await zone.boundingBox())!, await sec.evaluate((e) => e.clientWidth - parseFloat(getComputedStyle(e).paddingLeft) - parseFloat(getComputedStyle(e).paddingRight))];
 
-  expect(Math.abs(zb.width - sb.width)).toBeLessThan(2);
+  expect(Math.abs(zb.width - inner)).toBeLessThan(2);
   expect(await zone.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("32px");
 
   // 끌어 오면 색과 글이 바뀌고 떠나면 돌아온다

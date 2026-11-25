@@ -1,20 +1,40 @@
 import { useEffect, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { KIND } from "../notifications/NotificationLine";
+import { LauncherIcon } from "./icons";
+import type { LauncherId } from "./registry";
 
 type Item = {
   id: string; kind: string; read: boolean; accessible: boolean; display_number: string | null; note_id: string | null;
   revision_no: number | null; created_at: string; target_type: string; target_id: string | null;
 };
 
-const TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-/** MM-DD HH:mm (Asia/Seoul) */
-function when(iso: string) {
+/** YYYY-MM-DD HH:mm (Asia/Seoul): 마우스를 올리면 보이는 정확한 시각 */
+function exact(iso: string) {
   const p = Object.fromEntries(TIME.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
 
-  return `${p.month}-${p.day} ${p.hour}:${p.minute}`;
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
+
+/** 상대 시각(A-199): 방금·n분 전·n시간 전·n일 전, 일주일이 넘으면 날짜 */
+export function ago(iso: string, now = Date.now()) {
+  const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
+
+  if (min < 1) return "방금";
+
+  if (min < 60) return `${min}분 전`;
+
+  if (min < 60 * 24) return `${Math.floor(min / 60)}시간 전`;
+
+  if (min < 60 * 24 * 7) return `${Math.floor(min / (60 * 24))}일 전`;
+
+  return exact(iso).slice(0, 10);
+}
+
+/** 종류 아이콘: 검토·서버(백업)·사용자(암호), 그 밖은 알림 */
+const ICON = (kind: string): LauncherId => (kind.startsWith("REVIEW_") ? "reviews" : kind === "BACKUP_DUE" ? "operations" : kind === "PASSWORD_RESET_REQUESTED" ? "permissions" : "notifications");
 
 /** 누르면 갈 곳. 접근할 수 없는 기록은 링크를 만들지 않는다. */
 function target(n: Item) {
@@ -52,7 +72,10 @@ export function RecentNotifications() {
 
   return (
     <section className="panel recent" aria-labelledby="recent-title">
-      <h2 id="recent-title" data-coach="안 읽은 알림이 여기에 모여요.">최근 알림</h2>
+      <div className="panel-head">
+        <h2 id="recent-title" data-coach="안 읽은 알림이 여기에 모여요.">최근 알림</h2>
+        <a className="panel-head-link" href="#/notifications">모두 보기</a>
+      </div>
       {failed ? (
         <div className="stack">
           <p role="alert">알림을 불러오지 못했어요.</p>
@@ -65,9 +88,10 @@ export function RecentNotifications() {
 
             const body = (
               <>
+                <LauncherIcon id={ICON(n.kind)} />
                 {!n.read && <span className="unread-dot" role="img" aria-label="안 읽음" />}
                 <span>{text(n)}</span>
-                <small>{when(n.created_at)}</small>
+                <time dateTime={n.created_at} title={exact(n.created_at)}>{ago(n.created_at)}</time>
               </>
             );
 
@@ -79,7 +103,6 @@ export function RecentNotifications() {
           })}
         </ul>
       ))}
-      <a href="#/notifications">모두 보기</a>
     </section>
   );
 }

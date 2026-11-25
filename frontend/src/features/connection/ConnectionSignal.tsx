@@ -71,7 +71,8 @@ export function ConnectionSignal() {
   return (
     <span className={`signal ${state.level}`} role="status" aria-label={`서버 연결: ${state.label}`} title={state.detail}>
       <span className="dot" aria-hidden="true" />
-      {state.label}
+      {/* 정상은 점만 보이고 글자는 낭독기에만(A-192). 느림·점검·끊김은 글자로 알린다 */}
+      <span className={state.level === "ok" ? "sr-only" : undefined}>{state.label}</span>
     </span>
   );
 }

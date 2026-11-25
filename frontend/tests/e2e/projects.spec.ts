@@ -1,28 +1,40 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, setRoles } from "./helpers";
+import { apiCall, loginAs, openScreen, setRoles, openProjectDialog, openUser } from "./helpers";
 
 test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보관할 수 있다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "프로젝트");
   await expect(page.getByRole("button", { name: /공통 업무/ })).toBeVisible();
 
-  await page.getByLabel("새 폴더 이름").fill("분석팀");
-  await page.getByRole("button", { name: "폴더 추가" }).click();
+  // A-209: 폴더 추가·새 프로젝트는 제목 줄 버튼 → 창, 프로젝트는 표(코드·이름·폴더)
+  const folder = await openProjectDialog(page, "폴더 추가");
 
-  await page.getByLabel("프로젝트 코드").fill("E2E001");
-  await page.getByLabel("프로젝트 이름").fill("시험 프로젝트");
-  await page.getByLabel("생성 위치").selectOption({ label: "분석팀" });
-  await page.getByRole("button", { name: "프로젝트 만들기" }).click();
+  await folder.getByLabel("새 폴더 이름").fill("분석팀");
+  await folder.getByRole("button", { name: "추가", exact: true }).click();
+  await expect(folder).toHaveCount(0);
 
-  const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
-  await expect(tree.getByRole("group", { name: "분석팀" }).getByRole("button", { name: /E2E001/ })).toBeVisible();
+  const make = await openProjectDialog(page, "새 프로젝트");
 
-  await tree.getByRole("button", { name: /E2E001/ }).click();
+  await make.getByLabel("프로젝트 코드").fill("E2E001");
+  await make.getByLabel("프로젝트 이름").fill("시험 프로젝트");
+  await make.getByLabel("생성 위치").selectOption({ label: "분석팀" });
+  await make.getByRole("button", { name: "프로젝트 만들기" }).click();
+  await expect(make).toHaveCount(0);
+
+  const table = page.getByRole("table", { name: "프로젝트" });
+  const row = table.getByRole("row", { name: /E2E001/ });
+
+  await expect(row.getByRole("cell").nth(2)).toHaveText("분석팀");
+  await page.getByLabel("폴더", { exact: true }).first().selectOption({ label: "분석팀" }); // 표 위 폴더 거르기
+  await expect(table.getByRole("row")).toHaveCount(2); // 머리 행 + E2E001
+  await page.getByLabel("폴더", { exact: true }).first().selectOption({ label: "전체" });
+
+  await table.getByRole("button", { name: /E2E001/ }).click();
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
   await detail.getByLabel("폴더").selectOption({ label: "미분류" });
   await detail.getByRole("button", { name: "폴더 이동" }).click();
-  await expect(tree.getByRole("group", { name: "미분류" }).getByRole("button", { name: /E2E001/ })).toBeVisible();
+  await expect(row.getByRole("cell").nth(2)).toHaveText("미분류");
   await expect(detail).toContainText("E2E001");
 
   await detail.getByRole("button", { name: "보관" }).click();
@@ -45,7 +57,7 @@ test("관리자는 작성 중 노트를 내용 없이 번호로 보고 다른 Au
   await openScreen(admin, "프로젝트");
   await expect(admin.getByRole("region", { name: /담당 인계/ })).toHaveCount(0);
   await openScreen(admin, "사용자·권한");
-  const row = admin.getByRole("region", { name: `${E2E_USER.display} 역할` });
+  const row = await openUser(admin, E2E_USER.display); // 편집 창 안(A-210)
   const open = row.getByRole("button", { name: `${E2E_USER.display} 초안 인계` });
   const before = Number(((await open.textContent()) ?? "").replace(/\D/g, ""));
 
@@ -81,11 +93,12 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
   await setRoles(admin, E2E_MEMBER.login, { manager: false, approver: true });
   await loginAs(page, E2E_MEMBER);
   await openScreen(page, "프로젝트");
-  await page.getByLabel("프로젝트 코드").fill("OPEN1");
-  await page.getByLabel("프로젝트 이름").fill("누구나 생성");
-  await page.getByRole("button", { name: "프로젝트 만들기" }).click();
-  const tree = page.getByRole("navigation", { name: "프로젝트 폴더" });
-  await tree.getByRole("button", { name: /OPEN1/ }).click();
+  const make = await openProjectDialog(page, "새 프로젝트");
+
+  await make.getByLabel("프로젝트 코드").fill("OPEN1");
+  await make.getByLabel("프로젝트 이름").fill("누구나 생성");
+  await make.getByRole("button", { name: "프로젝트 만들기" }).click();
+  await page.getByRole("table", { name: "프로젝트" }).getByRole("button", { name: /OPEN1/ }).click();
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
   await expect(detail.getByRole("button", { name: /^(보관|복원)$/ })).toHaveCount(0);
 
@@ -101,7 +114,7 @@ test("프로젝트를 만들어도 역할은 생기지 않고, Author는 어느 
 test("새 프로젝트 폼은 이름이 코드보다 먼저이고 코드는 영문 대문자·숫자만 받는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "프로젝트");
-  const form = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "새 프로젝트", exact: true }) });
+  const form = await openProjectDialog(page, "새 프로젝트");
 
   await expect(form.locator("label")).toContainText([/^이름/, /^코드/]);
 

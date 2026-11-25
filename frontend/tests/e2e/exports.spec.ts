@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, decideVia, loginAs, setRoles, submitVia } from "./helpers";
+import { apiCall, decideVia, loginAs, setRoles, submitVia, openShare } from "./helpers";
 
 test("특정 버전 링크로 같은 스냅샷을 열고, 내보내기를 만든다", async ({ browser }) => {
   const writer = await (await browser.newContext({ acceptDownloads: true })).newPage();
@@ -24,8 +24,8 @@ test("특정 버전 링크로 같은 스냅샷을 열고, 내보내기를 만든
 
   // 특정 버전 링크
   await writer.goto(`/#/notes/${created.note_id}/revisions/${revId}`);
-  const current = writer.getByRole("region", { name: "선택한 개정본" });
-  await expect(current).toContainText("내보낼 기록_V1");
+  await expect(writer.getByRole("heading", { level: 1 })).toHaveText("내보낼 기록"); // 이름은 h1(A-206, 첫 판 _V1은 붙이지 않는다)
+  await openShare(writer);
   await expect(writer.getByRole("button", { name: "이 버전 링크 복사" })).toBeVisible();
 
   // 열람은 로그인 사용자 모두에게 열려 있다(AT-086): 검토자 역할을 회수해도 특정 버전 링크가 열린다
@@ -33,7 +33,7 @@ test("특정 버전 링크로 같은 스냅샷을 열고, 내보내기를 만든
   await loginAs(outsider, E2E_MEMBER);
   await setRoles(writer, E2E_MEMBER.login, { approver: false });
   await outsider.goto(`/#/notes/${created.note_id}/revisions/${revId}`);
-  await expect(outsider.getByRole("region", { name: "선택한 개정본" })).toContainText("내보낼 기록_V1");
+  await expect(outsider.getByRole("heading", { level: 1 })).toHaveText("내보낼 기록");
 
   // 내보내기(AT-159): 글 없는 아이콘 버튼 → 창 → 저장 → 자동 내려받기 → 스낵바
   await expect(writer.getByRole("button", { name: "내보내기 만들기" })).toHaveCount(0);

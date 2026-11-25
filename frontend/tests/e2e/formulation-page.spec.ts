@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { createProject, loginAs, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen } from "./helpers";
 
 const grid = (page: Page) => page.getByRole("table", { name: "배합표" });
 
@@ -8,7 +8,7 @@ const grid = (page: Page) => page.getByRole("table", { name: "배합표" });
 async function openProject(page: Page, label: string) {
   await openScreen(page, "배합표");
   await expect(page.getByRole("heading", { name: "배합표", exact: true })).toBeVisible();
-  await page.getByLabel("프로젝트").selectOption({ label });
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label });
 }
 
 /** 표 창으로 배합표를 만든다 */
@@ -191,7 +191,8 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   const sb = (await save.boundingBox())!;
   const sec = (await page.getByRole("region", { name: "배합 구성" }).boundingBox())!;
 
-  expect(Math.abs(sb.x + sb.width - (sec.x + sec.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(sb.x + sb.width - ((await g.boundingBox())!.x + (await g.boundingBox())!.width))).toBeLessThanOrEqual(1); // 구역 안쪽 끝 = 표 오른쪽 끝(구역은 흰 면 + 안쪽 24px, A-195)
+  expect(sb.x + sb.width).toBeLessThan(sec.x + sec.width);
   expect(sb.y + sb.height).toBeLessThanOrEqual((await g.boundingBox())!.y);
 
   // 값을 넣고 행을 떠나도 서버에 가지 않는다. 일련번호는 1, 2, (7로 고친 뒤) 8
@@ -240,7 +241,7 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   await page.unroute("**/rows");
 
   // 저장하지 않은 행이 있는 채 프로젝트를 바꾸려 하면 묻고, 취소하면 그대로다
-  await page.getByLabel("프로젝트").selectOption("");
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption("");
   const ask = page.getByRole("dialog", { name: /^저장하지 않은 행 \d+개를 버릴까요\?$/ });
 
   await expect(ask).toBeVisible();
@@ -305,4 +306,20 @@ test("저장된 행은 잠겨 있고 수정으로 풀어 저장하면 새 버전
   await expect(grid(other).getByLabel("LOCK1-K-001 점도")).toHaveValue("20");
   await expect(other.getByRole("button", { name: "LOCK1-K-001 수정" })).toHaveCount(0);
   await expect(other.getByRole("button", { name: "행 추가" })).toHaveCount(0);
+});
+
+// A-208: 프로젝트를 고르기 전에는 프로젝트 카드(코드·이름·배합표 수), 누르면 그 프로젝트 배합표가 열린다
+test("배합표 첫 화면은 프로젝트 카드이고 누르면 그 프로젝트 배합표가 열린다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const pid = (await createProject(page, { code: "CARD1", name: "카드 시험" })).json.data.id;
+
+  await apiCall(page, "POST", `/projects/${pid}/formulation-tables`, { name: "상도", role: "상도", code: "U" });
+  await page.goto("/#/formulations");
+
+  const card = page.getByRole("list", { name: "프로젝트 고르기" }).getByRole("button", { name: /^CARD1 카드 시험/ });
+
+  await expect(card).toContainText("배합표 1개");
+  await card.click();
+  await expect(page.getByRole("combobox", { name: "프로젝트" })).toHaveValue(pid);
+  await expect(page.getByRole("list", { name: "프로젝트 고르기" })).toHaveCount(0);
 });

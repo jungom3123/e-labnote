@@ -7,8 +7,15 @@ import { LoadingButton } from "../feedback/LoadingButton";
 import { LauncherIcon } from "../home/icons";
 import { PageHead } from "../nav/PageHead";
 import { seoulDay } from "../dates/seoul";
+import { useFirstRender } from "../feedback/useFirstRender";
 
 export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
+
+/** 상태 배지 색(A-201): 작성 중 회색 면, 검토 중 정보, 반려 위험, 확정 성공. 글자가 늘 상태를 말한다 */
+const BADGE = new Map(Object.entries({ SUBMITTED: "info", RETURNED: "danger", FINALIZED: "ok" }));
+
+/** 첫 판(_V1)은 이름에 붙이지 않는다(V2부터만 보인다) */
+export const shortName = (name: string) => name.replace(/_V1$/, "");
 
 /** 보고서 목록(A-56·A-86): 제목·번호·본문 글자, 작성자, 만든 날로 찾는다. 프로젝트로는 거르지 않는다. */
 export function ReportsPage({ canWrite }: { canWrite: boolean }) {
@@ -19,7 +26,8 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [authors, setAuthors] = useState(new Map<string, string>()); // 본 적 있는 작성자(걸러도 선택지가 줄지 않게)
   const [error, setError] = useState("");
-  const [failed, setFailed] = useState(false); // 목록을 못 읽었으면 "보고서가 없어요"를 보이지 않는다
+  // 목록을 못 읽은 이유. 버튼 오류(error)와 따로 둬서, 늦게 온 목록 응답이 방금 뜬 버튼 오류를 지우지 않게 한다
+  const [failed, setFailed] = useState("");
   const create = useSubmitKey();
   const [changed, setChanged] = useState(0); // 다른 화면에서 보고서를 지우면 다시 읽는다
 
@@ -38,11 +46,10 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       (r) => {
         if (!live) return;
         setRows(r);
-        setFailed(false);
-        setError("");
+        setFailed("");
         setAuthors((a) => new Map([...a, ...r.map((x): [string, string] => [x.author.id, x.author.display_name])]));
       },
-      (e) => { if (live) { setRows([]); setFailed(true); setError(showError(e)); } },
+      (e) => { if (live) { setRows([]); setFailed(showError(e)); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -72,13 +79,17 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
     }
   }
 
+  const first = useFirstRender(!!rows?.length); // 목록 첫 등장만 순서대로(A-213)
   const filtered = q.trim() || authorId || dateFrom || dateTo;
   const reopenable = (r: ReportRow) => r.has_my_draft && (r.workflow_state === "RETURNED" || r.workflow_state === "FINALIZED");
   const hasActions = !!rows?.some(reopenable); // 버튼이 하나도 없으면 빈 `작업` 열을 두지 않는다
 
   return (
     <div className="page reports">
-      <PageHead title="내 보고서" coach="보고서 목록이에요." />
+      <PageHead title="내 보고서" coach="보고서 목록이에요.">
+        {/* 넓은 칸은 제목 줄 주요 버튼, 좁은 칸(767px 이하)은 오른쪽 아래 FAB(A-202). 둘 중 하나만 그려진다(CSS 컨테이너 쿼리) */}
+        {canWrite && <LoadingButton className="primary head-new" data-coach="새 보고서를 시작해요." data-coach-last onClick={add}>새 보고서</LoadingButton>}
+      </PageHead>
       {canWrite && (
         <div className="fab-dock">
           <LoadingButton className="primary fab" aria-label="새 보고서" data-coach="새 보고서를 시작해요." data-coach-last onClick={add}><LauncherIcon id="plus" /></LoadingButton>
@@ -102,6 +113,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </div>
         </div>
       </section>
+      {failed && <p role="alert">{failed}</p>}
       {error && <p role="alert">{error}</p>}
       <section className="panel">
         <h2>보고서</h2>
@@ -110,14 +122,16 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         <div className="scroll-x">
         <table className="data" aria-label="보고서">
           <thead>
-            <tr><th>번호</th><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
+            <tr><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
           </thead>
-          <tbody>
+          <tbody className={first ? "stagger-in" : undefined}>
             {rows.map((r) => (
               <tr key={r.note_id}>
-                <td>{r.display_number}</td>
-                <td className="fill"><a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{r.name}</a></td>
-                <td>{STATE.get(r.workflow_state) ?? r.workflow_state}</td>
+                <td className="fill name-cell">
+                  <a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{shortName(r.name)}</a>
+                  <small>{r.display_number}</small>
+                </td>
+                <td><span className={`badge ${BADGE.get(r.workflow_state) ?? ""}`.trim()}>{STATE.get(r.workflow_state) ?? r.workflow_state}</span></td>
                 <td>{r.author.display_name}</td>
                 <td>{r.created_date}</td>
                 <td>{seoulDay(r.updated_at)}</td>

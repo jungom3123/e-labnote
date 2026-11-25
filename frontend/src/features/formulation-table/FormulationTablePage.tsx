@@ -35,6 +35,7 @@ const PASTE_HINT = "엑셀에서 첫 행(열 이름)부터 표를 복사해 붙�
 export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; userId: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
+  const [counts, setCounts] = useState<Map<string, number>>(new Map()); // 프로젝트 카드의 배합표 수(A-208)
   const [tables, setTables] = useState<TableSummary[]>([]);
   const [table, setTable] = useState<Table | null>(null);
   const [error, setError] = useState("");
@@ -81,6 +82,17 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   }
 
   useEffect(() => { wanted.current = ""; void load(); }, [projectId]);
+  // 고르기 전 시작점(A-208): 프로젝트마다 배합표 수. 못 읽은 프로젝트는 수를 비운다
+  useEffect(() => {
+    if (projectId || !projects.length) return;
+
+    let live = true;
+
+    void Promise.all(projects.map((p) => listTables(p.id).then((l): [string, number] => [p.id, l.length], () => null)))
+      .then((r) => { if (live) setCounts(new Map(r.filter((x): x is [string, number] => !!x))); });
+
+    return () => { live = false; };
+  }, [projectId, projects]);
 
   const run: Run = async (fn, done) => {
     setError(""); setNotice(""); setBusy(true);
@@ -128,6 +140,19 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
               }} />
           )}
         </div>
+        {!projectId && projects.length > 0 && (
+          <ul className="project-cards" aria-label="프로젝트 고르기">
+            {projects.map((p) => (
+              <li key={p.id}>
+                <button type="button" className="project-card" onClick={() => setProjectId(p.id)}>
+                  <strong>{p.code}</strong>
+                  <span>{p.name}</span>
+                  {counts.has(p.id) && <small>배합표 {counts.get(p.id)}개</small>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {projectId && tables.length === 0 && <p role="status">배합표가 없어요. <Hint kind="help" text="[배합표 추가]에서 표 약어를 정해 배합표를 만드세요." /></p>}
       </section>
       {table && tables.length > 0 && (

@@ -7,6 +7,7 @@ import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { PageHead } from "../nav/PageHead";
+import { FormDialog, FormDialogCancel } from "../feedback/FormDialog";
 
 const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
   ACTIVE: [{ to: "ARCHIVED", label: "보관" }],
@@ -21,6 +22,8 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [making, setMaking] = useState<"project" | "folder" | null>(null); // 열린 입력 창(A-209)
+  const [folderFilter, setFolderFilter] = useState("all"); // 표 위 폴더 거르기: all · none(미분류) · 폴더 id
   const codeBad = CODE_BAD.test(code);
 
   async function reload() {
@@ -39,7 +42,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
     e.preventDefault();
     const form = e.currentTarget;
     const name = String(new FormData(form).get("name"));
-    run(() => api.post("/folders", { name }, newRequestKey())).then((ok) => { if (ok) form.reset(); });
+    run(() => api.post("/folders", { name }, newRequestKey())).then((ok) => { if (ok) { form.reset(); setMaking(null); } });
   }
 
   function addProject(e: FormEvent<HTMLFormElement>) {
@@ -50,65 +53,79 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
 
     run(() =>
       api.post("/projects", { code: text("code"), name: text("name"), folder_id: text("folder_id") || null, formulation_format: text("formulation_format") || null }, newRequestKey()),
-    ).then((ok) => { if (ok) { form.reset(); setCode(""); } });
+    ).then((ok) => { if (ok) { form.reset(); setCode(""); setMaking(null); } });
   }
 
   const project = projects.find((p) => p.id === selected);
-  const groups: { id: string | null; name: string }[] = [...folders, { id: null, name: "미분류" }];
+  const folderName = (id: string | null) => folders.find((f) => f.id === id)?.name ?? "미분류";
+  const shown = projects.filter((p) => folderFilter === "all" || (folderFilter === "none" ? p.folder_id === null : p.folder_id === folderFilter));
 
   return (
     <div className="page">
-      <PageHead title="프로젝트" coach="프로젝트와 담당자를 관리해요." />
-      <section className="panel">
-        <h2 className="sr-only">폴더</h2>
-        <nav aria-label="프로젝트 폴더" className="stack">
-          {groups.map((g) => {
-            const items = projects.filter((p) => p.folder_id === g.id);
-
-            if (g.id === null && items.length === 0) return null;
-
-            return (
-              <div role="group" aria-label={g.name} key={g.id ?? "none"} className="stack">
-                <h3>{g.name}</h3>
-                <div className="pick-list">
-                  {items.map((p) => (
-                    <button key={p.id} className="pick" aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}>
-                      {p.code} · {p.name}{p.status !== "ACTIVE" && ` (${STATUS_LABEL[p.status]})`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </nav>
-        <form onSubmit={addFolder} className="field-row">
-          <label>새 폴더 이름 <input name="name" required /></label>
-          <LoadingButton type="submit" busy={busy}>폴더 추가</LoadingButton>
-        </form>
-      </section>
-      <section className="panel">
-        <h2>새 프로젝트</h2>
-        <form onSubmit={addProject} className="stack">
-          <label>이름 <input aria-label="프로젝트 이름" data-required name="name" required maxLength={200} /></label>
-          <label>
-            코드
-            <input aria-label="프로젝트 코드" data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
-              aria-invalid={codeBad || undefined} aria-describedby="project-code-error" />
-          </label>
-          <p id="project-code-error" className="field-msg" aria-live="polite">{codeBad ? "영문 대문자와 숫자만 쓸 수 있어요." : ""}</p>
-          <label>
-            생성 위치
-            <select name="folder_id" defaultValue="">
-              <option value="">미분류</option>
+      {/* 프로젝트는 표, 만들기는 제목 줄 버튼 → 창(A-209) */}
+      <PageHead title="프로젝트" coach="프로젝트와 담당자를 관리해요.">
+        <button type="button" onClick={() => setMaking("folder")}>폴더 추가</button>
+        <button type="button" className="primary" onClick={() => setMaking("project")}>새 프로젝트</button>
+      </PageHead>
+      <section className="panel" aria-labelledby="projects-title">
+        <div className="panel-head">
+          <h2 id="projects-title" className="sr-only">프로젝트</h2>
+          <label>폴더
+            <select aria-label="폴더" value={folderFilter} onChange={(e) => setFolderFilter(e.target.value)}>
+              <option value="all">전체</option>
               {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              <option value="none">미분류</option>
             </select>
           </label>
-          <FormatSelect name="formulation_format" defaultValue="" />
-          <LoadingButton type="submit" className="primary" aria-label="프로젝트 만들기" busy={busy} disabled={codeBad}>만들기</LoadingButton>
-        </form>
+        </div>
+        <div className="scroll-x">
+          <table className="data" aria-label="프로젝트">
+            <thead><tr><th>코드</th><th className="fill">이름</th><th>폴더</th></tr></thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr key={p.id} className={p.id === selected ? "picked" : undefined}>
+                  <td><button type="button" className="text" aria-label={`${p.code} · ${p.name}`} aria-pressed={p.id === selected} onClick={() => setSelected(p.id)}>{p.code}</button></td>
+                  <td className="fill">{p.name}{p.status !== "ACTIVE" && <> <span className="badge">{STATUS_LABEL[p.status]}</span></>}</td>
+                  <td>{folderName(p.folder_id)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
+      {making === "folder" && (
+        <FormDialog title="폴더 추가" onClose={() => setMaking(null)}>
+          <form onSubmit={addFolder} className="stack">
+            <label>새 폴더 이름 <input name="name" required className="wide" /></label>
+            <div className="modal-foot"><FormDialogCancel /><LoadingButton type="submit" className="primary" busy={busy}>추가</LoadingButton></div>
+          </form>
+        </FormDialog>
+      )}
+      {making === "project" && (
+        <FormDialog title="새 프로젝트" onClose={() => setMaking(null)}>
+          <form onSubmit={addProject} className="stack">
+            <label>이름 <input aria-label="프로젝트 이름" data-required name="name" required maxLength={200} /></label>
+            <label>
+              코드
+              <input aria-label="프로젝트 코드" data-required name="code" required maxLength={50} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+                aria-invalid={codeBad || undefined} aria-describedby="project-code-error" />
+            </label>
+            <p id="project-code-error" className="field-msg" aria-live="polite">{codeBad ? "영문 대문자와 숫자만 쓸 수 있어요." : ""}</p>
+            <label>
+              생성 위치
+              <select name="folder_id" defaultValue="">
+                <option value="">미분류</option>
+                {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+            </label>
+            <FormatSelect name="formulation_format" defaultValue="" />
+            {error && <p role="alert">{error}</p>}
+            <div className="modal-foot"><FormDialogCancel /><LoadingButton type="submit" className="primary" aria-label="프로젝트 만들기" busy={busy} disabled={codeBad}>만들기</LoadingButton></div>
+          </form>
+        </FormDialog>
+      )}
       {project && <ProjectDetail key={project.id + project.row_version} project={project} folders={folders} run={run} isManager={isManager} />}
-      {error && <p role="alert">{error}</p>}
+      {error && !making && <p role="alert">{error}</p>}
     </div>
   );
 }

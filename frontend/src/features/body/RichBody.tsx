@@ -100,12 +100,15 @@ const ICONS = {
 type ToolName = keyof typeof ICONS;
 
 /** 아이콘 도구 버튼. 툴팁은 hover·키보드 포커스에서 보이고 Esc로 닫힌다(IconButton과 같은 방식). 누를 때 편집기 선택을 지키려고 onMouseDown을 받는다. */
+/** 도구 묶음의 첫 버튼(A-204): 앞에 세로 구분선. [배합표 불러오기] | [소제목] | [글머리·번호] | [아래·위첨자] | [표] */
+const GROUP_START = new Set<string>(["소제목", "글머리 목록", "아래첨자", "표 삽입"]);
+
 function Tool({ label, onClick, onMouseDown, pressed, disabled }: { label: ToolName; onClick: () => void; onMouseDown: (e: { preventDefault: () => void }) => void; pressed?: boolean; disabled?: boolean }) {
   const tip = useId();
   const [quiet, setQuiet] = useState(false);
 
   return (
-    <button type="button" className="tool" aria-label={label} aria-describedby={tip} aria-pressed={pressed} disabled={disabled} onMouseDown={onMouseDown} onClick={onClick}
+    <button type="button" className="tool" data-group-start={GROUP_START.has(label) || undefined} aria-label={label} aria-describedby={tip} aria-pressed={pressed} disabled={disabled} onMouseDown={onMouseDown} onClick={onClick}
       onKeyDown={(e) => { if (e.key === "Escape") setQuiet(true); }} onFocus={() => setQuiet(false)} onMouseLeave={() => setQuiet(false)}>
       {ICONS[label]}
       <span role="tooltip" id={tip} className={quiet ? "tooltip quiet" : "tooltip"}>{label}</span>

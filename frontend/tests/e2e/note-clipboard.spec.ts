@@ -1,6 +1,6 @@
 import { devices, expect, Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, loginAs, openScreen, setRoles, submitVia, openShare } from "./helpers";
 
 const cell = (type: string, text: string) => ({ type, attrs: { colspan: 1, rowspan: 1, colwidth: null }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
@@ -74,15 +74,19 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
   const toast = page.locator(".toast");
   const origin = new URL(page.url()).origin;
 
-  // 공유 버튼은 서로 떨어져 있다(붙은 묶음이 아니다)
+  // 공유 메뉴 안 버튼은 서로 떨어져 있다(붙은 묶음이 아니다)
+  await openShare(page);
   const [b1, b2] = await Promise.all(["이 버전 링크 복사", "현재 보고서 링크 복사"].map((name) => page.getByRole("button", { name }).boundingBox()));
-  expect(b2!.x - (b1!.x + b1!.width)).toBeGreaterThanOrEqual(8);
+  expect(b2!.y - (b1!.y + b1!.height)).toBeGreaterThanOrEqual(8); // 메뉴 안 세로 줄(A-206)
+  await openShare(page);
   await page.getByRole("button", { name: "이 버전 링크 복사" }).click();
   await expect(toast).toHaveText("이 버전 링크를 복사했어요.");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/#/notes/${ids[0]}/revisions/${revId}`);
+  await openShare(page);
   await page.getByRole("button", { name: "현재 보고서 링크 복사" }).click();
   await expect(toast).toHaveText("현재 보고서 링크를 복사했어요.");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/#/notes/${ids[0]}`);
+  await openShare(page);
   await page.getByRole("button", { name: "텍스트 복사" }).click();
   await expect(toast).toHaveText("텍스트를 복사했어요.");
   await expect(page.locator("main").getByRole("status")).toHaveCount(0);
@@ -92,6 +96,7 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
   const posts: string[] = [];
 
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/notes/clipboard")) posts.push(r.url()); });
+  await openShare(page);
   await page.getByRole("button", { name: "이미지 복사" }).click(); // 표 하나 → 창 없이 바로
   await expect(toast).toHaveText("이미지를 복사했어요.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -116,6 +121,7 @@ test("여러 노트 링크를 한 번에 복사하고, 텍스트·이미지도 �
   const phone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
   await loginAs(phone, E2E_MEMBER);
   await phone.goto(`/#/notes/${ids[0]}`);
+  await openShare(phone);
   await expect(phone.getByRole("button", { name: "이 버전 링크 복사" })).toBeVisible();
   await expect(phone.getByRole("button", { name: "텍스트 복사" })).toHaveCount(0);
   await openScreen(phone, "보고서 찾기");
@@ -141,6 +147,7 @@ test("이미지 복사는 표와 첨부 이미지 중 하나를 고르고, 하�
 
   // 없음: 창 없이 안내만, 서버 호출 없음
   await page.goto(`/#/notes/${none}`);
+  await openShare(page);
   await page.getByRole("button", { name: "이미지 복사" }).click();
   await expect(toast).toHaveText("복사할 표나 이미지가 없어요.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -148,6 +155,7 @@ test("이미지 복사는 표와 첨부 이미지 중 하나를 고르고, 하�
 
   // 하나: 창 없이 PNG
   await page.goto(`/#/notes/${one}`);
+  await openShare(page);
   await page.getByRole("button", { name: "이미지 복사" }).click();
   await expect(toast).toHaveText("이미지를 복사했어요.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -156,6 +164,7 @@ test("이미지 복사는 표와 첨부 이미지 중 하나를 고르고, 하�
 
   // 표 둘: 고르기 창
   await page.goto(`/#/notes/${two}`);
+  await openShare(page);
   await page.getByRole("button", { name: "이미지 복사" }).click();
   const dialog = page.getByRole("dialog", { name: "이미지 복사" });
 
@@ -176,6 +185,7 @@ test("이미지 복사는 표와 첨부 이미지 중 하나를 고르고, 하�
   await expect(dialog).toHaveCount(0);
   expect(posts).toHaveLength(1); // 취소는 호출 없음
 
+  await openShare(page);
   await page.getByRole("button", { name: "이미지 복사" }).click();
   await dialog.getByRole("radio", { name: "표 2" }).check();
   await dialog.getByRole("button", { name: "복사", exact: true }).click();
@@ -194,6 +204,7 @@ test("이미지 복사는 표와 첨부 이미지 중 하나를 고르고, 하�
   });
   await page.route("**/api/v1/assets/*/versions/*/preview", (route) => route.fulfill({ body: PNG, contentType: "image/png" }));
   await page.reload();
+  await openShare(page);
   await page.getByRole("button", { name: "이미지 복사" }).click();
   await expect(dialog.getByRole("radio")).toHaveCount(3);
 

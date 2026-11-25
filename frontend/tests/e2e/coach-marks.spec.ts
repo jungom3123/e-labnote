@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, newReport } from "./helpers";
+import { apiCall, createProject, loginAs, newReport, openView } from "./helpers";
 
 const hashOf = (page: Page) => page.evaluate(() => location.hash);
 const coach = (page: Page) => page.getByRole("dialog", { name: "사용 방법" });
@@ -185,11 +185,13 @@ test("사용 방법: 구멍 모양이 대상을 따른다", async ({ page }) => 
   await go(page, "#/daily");
   await help(page).click();
   await stepTo(page, "새 보고서를 시작해요.");
-  const fab = (await page.locator("button.fab[data-coach]").boundingBox())!;
+  // PC에서는 제목 줄의 네모 버튼(A-202): 둥근 사각형 구멍
+  const head = page.locator("button.head-new[data-coach]");
+  const hr = await head.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
   const hf = await hole(c);
 
-  expectGrown(hf, fab);
-  expect(Math.abs(hf.rx - Math.min(hf.w, hf.h) / 2)).toBeLessThan(0.5); // 원
+  expectGrown(hf, (await head.boundingBox())!);
+  expect(Math.abs(hf.rx - (hr + 8))).toBeLessThan(1);
 });
 
 // A-122: 조작 상자는 구멍·설명 글을 가리지 않는 모서리로 옮기고, 새 보고서 단추 단계는 그 화면의 마지막이다
@@ -199,6 +201,8 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
     await loginAs(page, E2E_USER);
     await page.goto("/#/daily");
     await expect(page.getByRole("heading", { name: "내 보고서", level: 1 })).toBeVisible();
+    // 새 보고서 버튼은 권한을 읽은 뒤 그려진다. 사용 방법은 시작할 때 보이는 대상만 돈다
+    await expect(page.getByRole("button", { name: "새 보고서", exact: true })).toBeVisible();
     await startTour(page);
 
     const c = coach(page);
@@ -265,6 +269,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   // 분할: 누른 칸의 대상만 돈다
   await go(page, "#/projects");
   await go(page, "#/operations");
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);
   const right = page.getByRole("tabpanel").nth(1);
@@ -280,6 +285,8 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
   await expect(help(page)).toBeFocused();
 
   // 칸 배율(zoom)이 있어도 구멍이 대상에 맞는다
+  await openView(page);
+
   for (let k = 0; k < 2; k++) await page.getByRole("group", { name: "오른쪽 칸 배율" }).getByRole("button", { name: "축소" }).click();
 
   const zoomed = (await right.locator("[data-coach]:visible").first().elementHandle())!; // 안내가 열린 뒤에는 칸이 가려질 수 있어 먼저 잡는다
@@ -293,6 +300,7 @@ test("사용 방법: 모든 화면에 있고 끝까지 갈 수 있으며 칸·�
 
   expectGrown(zh, zb, 1280, 720);
   await page.keyboard.press("Escape");
+  await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
 
   // 휴대폰: 서랍의 사용 방법, 조작이 화면 안, 닫으면 메뉴 버튼으로 포커스

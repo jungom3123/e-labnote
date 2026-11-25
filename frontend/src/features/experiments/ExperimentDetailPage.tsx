@@ -309,8 +309,10 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
 
   return (
     <div className="page">
-      <PageHead title={exp.code} coach="이 실험의 번호예요."
-        meta={<span role="status" aria-label="저장 상태" className="name">{saveState}</span>}>
+      {/* h1은 실험 이름(비면 번호), 옆에 제출됨 배지, 번호는 아래 정보 줄 맨 앞(A-207) */}
+      <PageHead title={exp.title.trim() || exp.code} coach="이 실험이에요."
+        meta={<>{!draft && <span className="badge ok">제출됨</span>}<span role="status" aria-label="저장 상태" className="name">{saveState}</span></>}
+        sub={<>{exp.code} · 실험일 {exp.work_date ?? "—"} · {exp.owner.display_name}</>}>
         {writable && (
           <>
             {draft && <div className="group"><button type="button" className="danger" onClick={() => setConfirm("discard")}>초안 폐기</button></div>}
@@ -319,7 +321,6 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
           </>
         )}
       </PageHead>
-      <p>실험일 {exp.work_date ?? "—"} · {exp.owner.display_name}{!draft && " · 제출됨"}</p>
       {err && (
         <p role="alert">{err} {conflict && <button type="button" onClick={() => load(true)}>다시 불러오기</button>}</p>
       )}

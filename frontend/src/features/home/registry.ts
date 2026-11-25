@@ -14,24 +14,29 @@ export type LauncherItem = {
   review?: true; // 검토 전용(휴대폰) 세션에서도 열 수 있다
   needs?: "manager" | "approver" | "author"; // 이 역할이 있어야 쓸 수 있다(author는 시스템 전체 역할). 없으면 로그인 사용자 모두
   badge?: true;
+  group: LauncherGroup; // 홈 묶음(A-197). 묶음 안 순서는 사용자 순서를 따른다
 };
+
+export const LAUNCHER_GROUPS = ["기록", "실험", "관리"] as const;
+
+export type LauncherGroup = (typeof LAUNCHER_GROUPS)[number];
 
 // 순서는 서버 LAUNCHER_IDS(backend/apps/accounts/home_layout.py)와 같아야 한다.
 // needs는 각 화면의 주 API가 서버에서 검사하는 역할(home-launcher-spec 4장, T35). 흐리게 보이는 것은 편의일 뿐 권한은 서버가 검사한다.
 export const LAUNCHER: readonly LauncherItem[] = [
-  { id: "daily", label: "내 보고서", href: "#/daily", needs: "author" },
-  { id: "search", label: "보고서 찾기", href: "#/search", review: true },
-  { id: "templates", label: "템플릿", href: "#/templates" },
-  { id: "reviews", label: "검토하기", href: "#/reviews", review: true, needs: "approver" },
-  { id: "notifications", label: "알림", href: "#/notifications", review: true, badge: true },
-  { id: "projects", label: "프로젝트", href: "#/projects" },
-  { id: "catalog", label: "실험·원료", href: "#/catalog" },
-  { id: "formulations", label: "배합표", href: "#/formulations" },
-  { id: "analytics", label: "측정 결과", href: "#/analytics" },
-  { id: "permissions", label: "사용자·권한", href: "#/permissions", needs: "manager" },
-  { id: "audit", label: "변경 이력", href: "#/audit" },
-  { id: "operations", label: "서버·백업", href: "#/operations", needs: "manager" },
-  { id: "overview", label: "전체 보기", href: "#/overview" },
+  { id: "daily", label: "내 보고서", href: "#/daily", needs: "author", group: "기록" },
+  { id: "search", label: "보고서 찾기", href: "#/search", review: true, group: "기록" },
+  { id: "templates", label: "템플릿", href: "#/templates", group: "기록" },
+  { id: "reviews", label: "검토하기", href: "#/reviews", review: true, needs: "approver", group: "기록" },
+  { id: "notifications", label: "알림", href: "#/notifications", review: true, badge: true, group: "기록" },
+  { id: "projects", label: "프로젝트", href: "#/projects", group: "실험" },
+  { id: "catalog", label: "실험·원료", href: "#/catalog", group: "실험" },
+  { id: "formulations", label: "배합표", href: "#/formulations", group: "실험" },
+  { id: "analytics", label: "측정 결과", href: "#/analytics", group: "실험" },
+  { id: "permissions", label: "사용자·권한", href: "#/permissions", needs: "manager", group: "관리" },
+  { id: "audit", label: "변경 이력", href: "#/audit", group: "관리" },
+  { id: "operations", label: "서버·백업", href: "#/operations", needs: "manager", group: "관리" },
+  { id: "overview", label: "전체 보기", href: "#/overview", group: "실험" },
 ];
 
 export const DEFAULT_LAYOUT: Layout = { order: LAUNCHER.map((i) => i.id), hidden: [] };

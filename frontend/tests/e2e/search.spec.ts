@@ -32,3 +32,23 @@ test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제
   await other.getByRole("button", { name: "검색", exact: true }).click();
   await expect(other.getByRole("region", { name: "검색 결과" }).getByRole("status")).toHaveText("총 0건"); // 두 노트 모두 초안이다(A-29). 제출·승인된 기록은 로그인 사용자 모두 검색한다(AT-086);
 });
+
+// A-196: 검색 전에는 최근 보고서 5개(기존 목록 API), 검색하면 결과로 바뀐다
+test("검색 전에는 최근 보고서를 보이고 검색하면 결과로 바뀐다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  const a = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-03" })).json.data;
+
+  await apiCall(page, "PATCH", `/notes/${a.note_id}/draft`, { __ifMatch: a.etag, title: "최근 시작점" });
+  await page.goto("/#/search");
+
+  const recent = page.getByRole("region", { name: "최근 보고서" });
+
+  await expect(recent.getByRole("link")).not.toHaveCount(0);
+  expect(await recent.getByRole("link").count()).toBeLessThanOrEqual(5);
+  await expect(page.locator(".page .hint")).toHaveAccessibleDescription("번호·제목·본문으로 찾아요.");
+  await page.getByLabel("검색어").fill("최근 시작점");
+  await page.getByRole("button", { name: "검색", exact: true }).click();
+  await expect(page.getByRole("region", { name: "검색 결과" })).toBeVisible();
+  await expect(recent).toHaveCount(0);
+});

@@ -1,6 +1,6 @@
 import { Browser, expect, Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, newReport, openScreen, setRoles } from "./helpers";
+import { apiCall, loginAs, newReport, openScreen, setRoles, openProjectDialog } from "./helpers";
 
 // AT-155~AT-157: 오류 배너·로딩 버튼·완료 화면(T39)
 const banner = (page: Page) => page.getByRole("alert").filter({ has: page.getByRole("button", { name: "새로고침" }) });
@@ -87,6 +87,7 @@ test("입력 오류(422 + fields)는 배너가 아니라 폼 옆에 쓰고 입�
   await openScreen(page, "프로젝트");
 
   const make = async () => {
+    await openProjectDialog(page, "새 프로젝트");
     await page.getByLabel("프로젝트 코드").fill("FBDUP");
     await page.getByLabel("프로젝트 이름").fill("중복 시험");
     await page.getByRole("button", { name: "프로젝트 만들기" }).click();

@@ -17,6 +17,14 @@ test("본문 도구는 모두 아이콘 버튼이고 마우스를 올리면 이�
   const card = await newReport(page);
   const tools = card.getByRole("toolbar", { name: "본문 서식" });
 
+  // A-204: 도구 줄은 본문 상자 안 맨 위, 버튼은 테두리 없음, 묶음 사이 구분선(불러오기 | 소제목 | 목록 | 첨자 | 표)
+  const wrap = card.locator(".rich-body-wrap");
+
+  expect(await wrap.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+  expect(await card.locator(".rich-body").evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+  expect(await tools.getByRole("button", { name: "소제목" }).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe("rgba(0, 0, 0, 0)");
+  await expect(tools.locator(".tool[data-group-start]")).toHaveCount(4);
+
   await card.getByRole("textbox", { name: "본문" }).click();
   await tools.getByRole("button", { name: "표 삽입" }).click();
 
@@ -43,10 +51,14 @@ test("보고서 머리 아래에 구분선이 있고 포함한 실험 구역은 
   await expect(included.getByText("포함한 실험", { exact: true })).toHaveCount(0);
   expect(await included.evaluate((s) => getComputedStyle(s).borderLeftWidth)).toBe("0px");
   await expect(included.locator(".field-label")).toHaveText("실험"); // 제목·결과 요약과 같은 라벨 위계
-  const row = included.locator(".included-row");
+  // A-205: 빈 상태는 점선 칸(아이콘 + 안내 + 글자 버튼), 실험 없음 체크는 칸 아래 따로
+  const empty = included.locator(".included-empty");
 
-  await expect(row.locator("> *")).toHaveText(["실험 불러오기", "실험을 아직 고르지 않았어요", "실험 없음"]); // 버튼 → 안내 → 없음 체크
-  await expect(row.getByRole("checkbox", { name: "실험 없음" })).toBeVisible();
+  await expect(empty).toContainText("실험을 아직 고르지 않았어요");
+  await expect(empty.getByRole("button", { name: "실험 불러오기" })).toHaveText("실험 불러오기");
+  expect(await empty.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe("dashed");
+  await expect(empty.getByRole("checkbox", { name: "실험 없음" })).toHaveCount(0);
+  await expect(included.getByRole("checkbox", { name: "실험 없음" })).toBeVisible();
   await expect(included.getByRole("button")).toHaveText(["실험 불러오기"]);
   await expect(card.getByRole("button", { name: "배합표 불러오기" })).toBeVisible();
   await expect(included.getByRole("button", { name: "배합표 불러오기" })).toHaveCount(0); // 본문 구역에 있다
@@ -62,7 +74,9 @@ test("불러오기 버튼은 글자 없는 아이콘이고 툴팁이 뜨며 배�
   const tools = card.getByRole("toolbar", { name: "본문 서식" });
   const table = tools.getByRole("button", { name: "배합표 불러오기" });
 
-  for (const [button, text] of [[exp, "실험 불러오기"], [table, "배합표 불러오기"]] as const) {
+  await expect(exp).toHaveText("실험 불러오기"); // 빈 상태에서는 점선 칸의 글자 버튼(A-205)
+
+  for (const [button, text] of [[table, "배합표 불러오기"]] as const) {
     await expect(button.locator("svg")).toHaveCount(1);
     await expect(button.getByRole("tooltip")).toBeHidden();
     await button.hover();
@@ -209,7 +223,12 @@ test("본문의 표를 도구 모음 아이콘과 손잡이 끌기로 위아래�
 test("작성 중인 보고서는 삭제 확인 창으로 사유 없이 삭제한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const card = await newReport(page);
-  const number = (await card.getByRole("heading", { level: 1 }).innerText()).trim();
+  const number = (await card.getAttribute("aria-label"))!.replace("보고서 ", "") /* 번호는 h1이 아니라 경로 줄(A-203) */;
+
+  // A-203: h1은 제목(비면 제목 없음), 번호는 위 경로 줄, 저장 상태는 배지가 아닌 보조 글자, 머리는 위에 붙는다
+  await expect(card.locator(".page-head .crumb")).toContainText(number);
+  await expect(card.locator(".page-head [role=status]")).not.toHaveClass(/badge/);
+  expect(await card.locator(".page-head").evaluate((e) => getComputedStyle(e).position)).toBe("sticky");
 
   await card.locator("header").getByRole("button", { name: "삭제" }).click();
   const dialog = page.getByRole("dialog", { name: "작성중인 보고서를 삭제할까요?" });

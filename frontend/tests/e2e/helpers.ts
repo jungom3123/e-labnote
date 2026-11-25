@@ -1,6 +1,47 @@
 import { expect, Page } from "@playwright/test";
 import type { JsonBody } from "../../src/api/client";
 
+/** 머리줄 보기 메뉴(A-192)를 연다(이미 열렸으면 그대로). 분할·배율 버튼은 이 안에 있다. */
+export async function openView(page: Page) {
+  const b = page.getByRole("button", { name: "보기", exact: true });
+
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}
+
+/** 프로젝트 화면의 입력 창(A-209)을 연다: 제목 줄 `새 프로젝트`·`폴더 추가` → 창. 창을 돌려준다 */
+export async function openProjectDialog(page: Page, which: "새 프로젝트" | "폴더 추가") {
+  const dialog = page.getByRole("dialog", { name: which });
+
+  if (!(await dialog.count())) await page.locator(".page-head").getByRole("button", { name: which, exact: true }).click();
+
+  return dialog;
+}
+
+/** 사용자·권한 화면에서 그 사람의 편집 창(A-210)을 열고 역할 구역을 돌려준다(이미 열렸으면 그대로) */
+export async function openUser(page: Page, name: string) {
+  const card = page.getByRole("region", { name: `${name} 역할` });
+
+  if (!(await card.count())) await page.getByRole("button", { name: `${name} 편집`, exact: true }).click();
+
+  return card;
+}
+
+/** 사용자·권한 화면의 계정 추가 창(A-210)을 연다 */
+export async function openAddUser(page: Page) {
+  const dialog = page.getByRole("dialog", { name: /^계정 추가/ });
+
+  if (!(await dialog.count())) await page.locator(".page-head").getByRole("button", { name: "계정 추가", exact: true }).click();
+
+  return dialog;
+}
+
+/** 보고서 열람 머리의 공유 메뉴(A-206)를 연다(이미 열렸으면 그대로). 복사 4개는 이 안에 있다. */
+export async function openShare(page: Page) {
+  const b = page.getByRole("button", { name: "공유", exact: true });
+
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}
+
 export async function loginAs(page: Page, user: { login: string; password: string }) {
   await page.goto("/");
   await page.getByLabel("로그인 아이디").fill(user.login);

@@ -119,7 +119,7 @@ const SCREENS: Screen[] = [
   { name: "측정 결과", batch: "B", go: url("#/analytics"), gap16: true },
   {
     name: "사용자·권한", batch: "B", go: url("#/permissions"), gap16: true,
-    ready: async (page) => { await expect(page.getByRole("region", { name: /역할$/ }).nth(1)).toBeVisible(); },
+    ready: async (page) => { await expect(page.getByRole("table", { name: "사용자" }).getByRole("row").nth(2)).toBeVisible(); }, // 사람 한 줄 표(A-210)
   },
   { name: "변경 이력", batch: "B", go: url("#/audit"), gap16: true },
   { name: "서버·백업", batch: "B", go: url("#/operations"), gap16: false }, // 머리 아래 전체 상태 한 줄
@@ -135,7 +135,18 @@ type Metrics = {
 };
 
 async function measure(page: Page): Promise<Metrics> {
+  // 화면 전환(A-212)이 끝난 뒤 잰다: 진행 중인 애니메이션의 finished를 기다린다(시간으로 기다리지 않는다)
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
   return page.evaluate(() => {
+    // 보고서 작성 머리 위의 경로 줄(A-203)은 머리 높이에서 뺀다: 줄 높이 + 줄 사이 + 아래 여백(음수)
+    // 보고서 열람 머리 아래 한 줄(A-206)도 같다: 줄 높이 + 줄 사이 + 위 여백(음수)
+    const crumbH = (head: Element) => [...head.querySelectorAll(":scope > .crumb, :scope > .sub")].reduce((sum, c) => {
+      const cs = getComputedStyle(c);
+
+      return sum + c.getBoundingClientRect().height + parseFloat(getComputedStyle(head).rowGap) + parseFloat(cs.marginBottom) + parseFloat(cs.marginTop);
+    }, 0);
+
     const main = document.querySelector(".page")!;
 
     const visible = (e: Element) => {
@@ -207,7 +218,14 @@ async function measure(page: Page): Promise<Metrics> {
       });
 
     const formGroupGaps = [...main.querySelectorAll(".panel.form-groups")].flatMap((e) => (getComputedStyle(e).rowGap === "32px" ? [] : [`${desc(e)} row-gap=${getComputedStyle(e).rowGap}`]));
-    const leftBorders = [...main.querySelectorAll(".panel")].flatMap((e) => (getComputedStyle(e).borderLeftWidth === "0px" ? [] : [`${desc(e)} bl=${getComputedStyle(e).borderLeftWidth}`]));
+
+    // 구역 = 흰 면 + 1px 선(A-195). 구역 안의 구역·조용한 묶음은 면·옆 선이 없다(상자 안에 상자 금지)
+    const leftBorders = [...main.querySelectorAll(".panel")].flatMap((e) => {
+      const want = e.matches(".quiet") || e.parentElement?.closest(".panel") ? "0px" : "1px";
+      const bl = getComputedStyle(e).borderLeftWidth;
+
+      return bl === want ? [] : [`${desc(e)} bl=${bl} want=${want}`];
+    });
 
     const bottom = (e: Element) => e.getBoundingClientRect().bottom;
 
@@ -249,7 +267,7 @@ async function measure(page: Page): Promise<Metrics> {
     return {
       sectionGaps, groupGaps, formGroupGaps, leftBorders, rowBottoms, checks, fieldCaptions,
       h1Count: h1s.length, h1InHead: !!head, h1: cs(h1 ?? null, "font-size", "line-height", "font-weight"),
-      head: hr ? { x: hr.x, y: hr.y, w: hr.width, h: hr.height, bt: cs(head, "border-top-width")[0], bb: cs(head, "border-bottom-width")[0] } : null,
+      head: hr ? { x: hr.x, y: hr.y, w: hr.width, h: hr.height - crumbH(head!), bt: cs(head, "border-top-width")[0], bb: cs(head, "border-bottom-width")[0] } : null,
       cardBorders: [...main.querySelectorAll(".note-card")].flatMap((c) => cs(c, "border-top-width", "border-bottom-width")),
       firstPanel: panel ? { top: panel.getBoundingClientRect().top, bt: cs(panel, "border-top-width")[0] } : null,
       headBottom: hr ? hr.bottom : 0,

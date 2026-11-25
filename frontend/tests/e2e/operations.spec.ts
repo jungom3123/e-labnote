@@ -16,7 +16,15 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await expect(page.getByRole("region", { name: "백업", exact: true })).toContainText("? 미점검");
   await expect(page.getByRole("region", { name: "복구 시험" })).toContainText("? 미점검");
   await expect(page.getByRole("region", { name: "서버 시간" })).toContainText("외부 시점인증이 아니에요");
-  await expect(page.getByRole("status", { name: "전체 상태" })).not.toContainText("정상");
+  // A-211: 맨 위 요약 띠 — 전체 상태(정상 아님) + 주의 건수 + 문제 칸 이름, 문제 칸은 왼쪽 굵은 선
+  const summary = page.getByRole("status", { name: "전체 상태" });
+
+  await expect(summary.locator("strong")).not.toContainText("정상");
+  await expect(summary.locator("strong")).toContainText(/주의 \d+건/);
+  await expect(summary).toContainText("백업");
+  await expect(summary).toHaveClass(/notice/);
+  expect(await page.getByRole("region", { name: "백업", exact: true }).evaluate((e) => getComputedStyle(e).borderLeftWidth)).toBe("4px");
+  expect(await page.getByRole("region", { name: "작업 처리" }).evaluate((e) => getComputedStyle(e).borderLeftWidth)).toBe("1px");
 
   // 숫자·설명 (metrics 필드는 백엔드 구현에 의존)
   await expect(page.getByRole("region", { name: "DB" })).toContainText(/\d+(\.\d+)? ms/);

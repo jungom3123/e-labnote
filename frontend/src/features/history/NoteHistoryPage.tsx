@@ -1,5 +1,6 @@
 import { BodyView } from "../body/BodyView";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { shortName } from "../reports/ReportsPage";
 import { api, newRequestKey } from "../../api/client";
 import { copyLinks, copyNotes, copyPng, elementToPng, imageUrlToPng, noteUrl } from "../clipboard/copy";
 import { CopyImage, ImagePickDialog } from "../clipboard/ImagePickDialog";
@@ -117,11 +118,26 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
 
   return (
     <div className="page">
-      <PageHead title={snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요.">
-        {revisions.length > 0 && !reviewOnly && (
+      {/* h1은 보고서 이름, 바로 아래 한 줄에 번호·업무일·작성자(A-206). 복사 4개는 머리의 공유 메뉴 하나 */}
+      <PageHead title={selected && snap ? shortName(selected.name ?? snap.title) : snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요."
+        sub={snap && <>{snap.display_number} · 업무일 {snap.work_date} · {snap.project && `${snap.project.code} · `}{snap.author.display_name}</>}>
+        {(revisions.length > 0 && !reviewOnly || selected && snap) && (
           <div className="group">
-            <button onClick={() => setCopying(true)}>새 보고서 만들기</button>
-            <ExportPanel scopeType="NOTE" scopeId={noteId} />
+            {revisions.length > 0 && !reviewOnly && <button onClick={() => setCopying(true)}>새 보고서 만들기</button>}
+            {revisions.length > 0 && !reviewOnly && <ExportPanel scopeType="NOTE" scopeId={noteId} />}
+            {selected && snap && (
+              <ShareMenu>
+                <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId, selected.id)]), "이 버전 링크를 복사했어요.")}>이 버전 링크 복사</button>
+                <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId)]), "현재 보고서 링크를 복사했어요.")}>현재 보고서 링크 복사</button>
+                {!reviewOnly && (
+                  <>
+                    <button onClick={() => copyDone(() => copyNotes([noteId], "TEXT", selected.id), "텍스트를 복사했어요.")}>텍스트 복사</button>
+                    <LoadingButton onClick={copyImage}>이미지 복사</LoadingButton>
+                  </>
+                )}
+                <Hint kind="info" id="hint-link-perm" text="링크를 받아도 권한이 생기지 않아요." />
+              </ShareMenu>
+            )}
           </div>
         )}
       </PageHead>
@@ -144,8 +160,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       </section>
       {selected && snap && (
         <section ref={shown} aria-label="선택한 개정본" className="panel">
-          <h2>{selected.name ?? `v${selected.revision_no} · ${snap.title}`}</h2>
-          <p>업무일 {snap.work_date} · {snap.project && `${snap.project.code} · `}{snap.author.display_name}</p>
+          <h2>v{selected.revision_no}</h2>
           <p>{experimentsLine(snap)}</p>
           <p>결과: {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
@@ -161,22 +176,6 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
               </ul>
             </>
           )}
-        </section>
-      )}
-      {selected && snap && (
-        <section aria-label="공유" className="panel">
-          <h2>공유</h2>
-          <div className="actions"><div className="group">
-            <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId, selected.id)]), "이 버전 링크를 복사했어요.")}>이 버전 링크 복사</button>
-            <button aria-describedby="hint-link-perm" onClick={() => copyDone(() => copyLinks([noteUrl(noteId)]), "현재 보고서 링크를 복사했어요.")}>현재 보고서 링크 복사</button>
-            {!reviewOnly && (
-              <>
-                <button onClick={() => copyDone(() => copyNotes([noteId], "TEXT", selected.id), "텍스트를 복사했어요.")}>텍스트 복사</button>
-                <LoadingButton onClick={copyImage}>이미지 복사</LoadingButton>
-              </>
-            )}
-            <Hint kind="info" id="hint-link-perm" text="링크를 받아도 권한이 생기지 않아요." />
-          </div></div>
         </section>
       )}
       {revisions.length > 1 && (
@@ -273,5 +272,42 @@ function CopyDialog({ noteId, onMade, onClose }: { noteId: string; onMade: (mess
         <Hint kind="info" id="hint-copy-new" text="실험번호는 다시 골라요." />
       </div>
     </dialog>
+  );
+}
+
+/** 머리의 `공유` 메뉴(A-206): 누르면 복사 4가지가 든 면이 버튼 아래에 열린다. Esc·밖 누르기로 닫힌다 */
+function ShareMenu({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onKey = (e: KeyboardEvent) => {
+      const at = document.activeElement;
+
+      // 설명 툴팁(i)의 Esc는 툴팁만 닫는다. 메뉴는 메뉴 안의 버튼에서 누른 Esc로만 닫힌다
+      if (e.key !== "Escape" || !at?.closest('[data-menu="share"]') || at.matches(".hint")) return;
+
+      setOpen(false);
+      document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`)?.focus();
+    };
+
+    const outside = (e: Event) => { if (!(e.target instanceof Element) || !e.target.closest('[data-menu="share"]') && !e.target.closest("dialog")) setOpen(false); };
+
+    addEventListener("keydown", onKey);
+    addEventListener("mousedown", outside);
+
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("mousedown", outside);
+    };
+  }, [open]);
+
+  return (
+    <span data-menu="share" className="share-anchor">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>공유</button>
+      {open && <div id={id} className="share-menu"><div className="group">{children}</div></div>}
+    </span>
   );
 }

@@ -29,6 +29,8 @@ test("입력을 멈추면 자동저장되고 늦은 응답이 새 입력을 완�
   await expect(status(card)).toHaveText("저장 중", { timeout: 5000 });
   await card.getByLabel("제목", { exact: true }).fill("첫 입력 추가"); // 첫 저장이 진행 중일 때 새 입력
   await expect(status(card)).toHaveText("서버 저장 완료", { timeout: 10000 });
+  // A-214: 저장이 끝나는 순간 체크가 한 번 반짝인다(1회, 680ms)
+  expect(await status(card).evaluate((e) => [getComputedStyle(e, "::before").animationName, getComputedStyle(e, "::before").animationIterationCount, getComputedStyle(e, "::before").animationDuration])).toEqual(["check-pulse", "1", "0.68s"]);
   expect(sent).toHaveLength(2);
   expect(sent[1]).toContain("첫 입력 추가");
 

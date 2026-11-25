@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen } from "./helpers";
+import { apiCall, createProject, loginAs, openScreen, openProjectDialog } from "./helpers";
 
 const DANGER = "rgb(168, 50, 42)";
 const y = async (l: Locator) => (await l.boundingBox())!.y;
@@ -15,7 +15,7 @@ test("원료 검색에서 일치하는 것이 없으면 안내 자리에 알리�
   expect((await apiCall(page, "PUT", `/formulation-tables/${t}/unit`, { unit: "g" })).status).toBe(200);
 
   await openScreen(page, "배합표");
-  await page.getByLabel("프로젝트").selectOption({ label: "FMSG1 · 안내 시험" });
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label: "FMSG1 · 안내 시험" });
   await page.getByRole("button", { name: "열 추가", exact: true }).click();
 
   const col = page.getByRole("dialog", { name: "열 추가" });
@@ -79,7 +79,9 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
   // 측정 결과 비교의 배합번호 검색: 옆 입력칸과 아래쪽 선이 같고 쪽 높이가 그대로다
   await openScreen(page, "측정 결과");
   const entry = page.getByRole("combobox", { name: "배합번호" });
+  await expect(entry).toBeVisible(); // 앞 화면이 아니라 측정 결과 화면에서 잰다
   await page.waitForLoadState("networkidle"); // 화면 목록이 다 그려진 뒤 높이를 잰다
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished))); // 화면 전환(A-212)이 끝난 자리에서 잰다
   const height = await pageHeight(page);
 
   await entry.fill("없는배합zz");
@@ -96,7 +98,7 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
 test("프로젝트 코드 안내는 자리를 비워 두어 아래 칸이 움직이지 않는다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   await openScreen(page, "프로젝트");
-  const form = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "새 프로젝트", exact: true }) });
+  const form = await openProjectDialog(page, "새 프로젝트");
   const code = form.getByLabel("프로젝트 코드");
   const place = form.getByLabel("생성 위치");
   // 위 목록이 늦게 그려져도 흔들리지 않게 코드 칸과 아래 칸의 거리를 잰다

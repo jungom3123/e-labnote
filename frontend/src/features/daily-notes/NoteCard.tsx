@@ -30,9 +30,9 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   failed: "저장 실패", conflict: "수정 충돌", auth: "다시 로그인 필요",
 };
 
-// 색만으로 구분하지 않는다: 배지 글자가 상태를 말하고 색은 보조
-const STATUS_BADGE: Record<SaveStatus, string> = {
-  clean: "", dirty: "warn", saving: "info", saved: "ok", failed: "danger", conflict: "danger", auth: "danger",
+// 색만으로 구분하지 않는다: 글자가 상태를 말하고 색은 보조. 평소(저장됨·저장 중)는 보조 글자색, 문제만 경고·위험(A-203)
+const STATUS_TONE: Record<SaveStatus, string> = {
+  clean: "done", dirty: "warn", saving: "", saved: "done", failed: "danger", conflict: "danger", auth: "danger",
 };
 
 export function formOf(d: Draft): Form {
@@ -214,10 +214,11 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         if (status === "dirty" && !(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) void queue.current?.flush();
       }}
     >
-      <PageHead title={draft.display_number} meta={
+      <PageHead title={form.title.trim() || "제목 없음"} crumb={<><a href="#/daily">내 보고서</a> / {draft.display_number}</>} meta={
         <>
           {draft.project_code && <span className="name">옛 프로젝트 {draft.project_code} · {draft.project_name}</span>}
-          <span role="status" className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>
+          {/* 저장 상태는 배지가 아니라 보조 글자(A-203). 문제 상태만 색 */}
+          <span role="status" className={`save-state ${STATUS_TONE[status]}${status === "saved" ? " just-saved" : ""}`.trim()}>{STATUS_TEXT[status]}</span>
         </>
       }>
         <a href="#/daily" className="button">목록으로</a>
@@ -307,7 +308,7 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
 
   return (
     <article aria-label={`보고서 ${draft.display_number}`} className="note-card locked">
-      <PageHead title={draft.display_number} meta={
+      <PageHead title={draft.title.trim() || "제목 없음"} crumb={<><a href="#/daily">내 보고서</a> / {draft.display_number}</>} meta={
         <>
           <span className="name">{draft.name}{draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
           <span role="status" className={`badge ${draft.workflow_state === "FINALIZED" ? "ok" : draft.workflow_state === "RETURNED" ? "warn" : "info"}`}>{label}</span>

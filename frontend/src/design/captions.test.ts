@@ -9,6 +9,7 @@ const ROOT = join(__dirname, "..");
 // [파일 경로(src 기준), 그 줄에 들어 있는 글자 조각, 이유] — 줄 번호는 쓰지 않는다
 const ALLOWED: [string, string, string][] = [
   ["features/experiments/ResultTable.tsx", "집계 제외", "값마다 달라지는 상태"],
+  ["features/search/SearchPage.tsx", "{r.display_number}", "자료 값(보고서 번호, A-196)"],
   ["features/auth/ResetLinkBox.tsx", "한 번만 표시돼요", "O-99 임시 기준: 지금 한 번만 보이는 값에 붙은 경고"],
   ["features/workspace/TabSidebar.tsx", "SIDE[pane]", "탭이 어느 칸에 보이는지(상태)"],
   ["features/operations/OperationsPage.tsx", "검사 엔진", "자료 값"],
@@ -19,13 +20,16 @@ const ALLOWED: [string, string, string][] = [
   ["features/operations/OperationsPage.tsx", "기다리는 작업 없음", "상태"],
   ["features/operations/OperationsPage.tsx", "처리기 응답 기록 없음", "상태"],
   ["features/operations/OperationsPage.tsx", "{x.path}", "자료 값(폴더 경로)"],
+  ["features/operations/OperationsPage.tsx", "앱 버전 {dash.app_version}", "자료 값(앱 버전·점검 시각, A-211)"],
   ["features/reviews/ReviewInbox.tsx", "스냅샷 지문", "자료 값"],
   ["features/formulation-table/MaterialCombobox.tsx", "m.supplier_name", "제안 목록의 자료 값"],
+  ["features/formulation-table/FormulationTablePage.tsx", "배합표 {counts", "자료 값(배합표 수, A-208)"],
   ["features/home/LauncherEditor.tsx", "{moved}", "옮긴 결과를 알리는 상태 영역"],
-  ["features/home/RecentNotifications.tsx", "when(n.created_at)", "자료 값(시각)"],
+  ["features/home/LauncherGrid.tsx", "launcher-status", "할 일 상태(작성 중 n, A-197)"],
   ["features/reports/IncludedExperiments.tsx", "발췌 {record(e)}", "자료 값"],
   ["features/reports/IncludedExperiments.tsx", "이전 대표 배합", "옛 자료 값"],
   ["features/reports/ExcerptDialog.tsx", "o.preview", "자료 값(내용 미리보기)"],
+  ["features/reports/ReportsPage.tsx", "{r.display_number}", "자료 값(보고서 번호, A-201)"],
   ["features/feedback/ConfirmDialog.tsx", "props.detail", "되돌릴 수 없는 동작 앞에서 반드시 보여야 하는 결과 안내"],
   ["features/extraction-preview/ExtractionDialog.tsx", "s.locator", "자료 값(추출 위치)"],
 ];
