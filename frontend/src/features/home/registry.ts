@@ -1,6 +1,6 @@
 export type LauncherId =
   | "daily" | "search" | "templates" | "reviews" | "notifications" | "projects"
-  | "catalog" | "formulations" | "analytics" | "permissions" | "audit" | "operations" | "overview";
+  | "catalog" | "formulations" | "analytics" | "permissions" | "audit" | "operations" | "overview" | "tickets";
 
 // hidden은 서버 계약에 남아 있지만 숨김 기능은 없앴다(A-45): 읽을 때 무시하고 저장은 항상 []
 export type Layout = { order: LauncherId[]; hidden: LauncherId[] };
@@ -37,6 +37,7 @@ export const LAUNCHER: readonly LauncherItem[] = [
   { id: "audit", label: "변경 이력", href: "#/audit", group: "관리" },
   { id: "operations", label: "서버·백업", href: "#/operations", needs: "manager", group: "관리" },
   { id: "overview", label: "전체 보기", href: "#/overview", group: "실험" },
+  { id: "tickets", label: "티켓", href: "#/tickets", review: true, group: "기록" },
 ];
 
 export const DEFAULT_LAYOUT: Layout = { order: LAUNCHER.map((i) => i.id), hidden: [] };

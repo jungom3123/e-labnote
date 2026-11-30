@@ -6,7 +6,8 @@ from django.db.migrations.executor import MigrationExecutor
 
 BEFORE = {("catalog", "0007_result_table"), ("templates", "0001_initial"), ("assets", "0001_initial"),
           ("authorization", "0004_roles"), ("projects", "0003_formulation_format"), ("exports", "0002_export_project_null"),
-          ("search", "0001_initial")}
+          ("search", "0001_initial"),
+          ("comments", "0001_initial"), ("tickets", None)}  # T52·T53 앱은 이 시점에 없었다(뒤 마이그레이션에 기대므로 함께 되돌린다)
 APPS = {a for a, _ in BEFORE}
 
 
@@ -21,7 +22,7 @@ def test_migrations_dissolve_collections_keep_ids_and_archive_closed_projects():
     ex = MigrationExecutor(connection)
     ex.migrate(_targets(False))
     try:
-        apps = MigrationExecutor(connection).loader.project_state(_targets(False)).apps
+        apps = MigrationExecutor(connection).loader.project_state([n for n in _targets(False) if n[1]]).apps  # (앱, None) = 그 앱을 모두 되돌림
         M = apps.get_model
         user = M("accounts", "User").objects.create(login_name="mig", display_name="이관")
         closed = M("projects", "Project").objects.create(code="CLS", name="종료", status="CLOSED", row_version=4)

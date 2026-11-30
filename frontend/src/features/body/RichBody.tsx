@@ -4,10 +4,13 @@ import { Selection } from "@tiptap/pm/state";
 import { TableCell, TableHeader, TableKit } from "@tiptap/extension-table";
 import type { Node } from "@tiptap/pm/model";
 import { CellSelection, cellAround, mergeCells, selectedRect, splitCell } from "@tiptap/pm/tables";
+import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { KeyboardEvent, MutableRefObject, ReactNode, useEffect, useId, useRef, useState } from "react";
 import { DocNode } from "./doc";
+import { Mention, MENTION_URL, resolveMention } from "./mention";
+import { ApiError } from "../../api/client";
 import { CELL_FORMATS, CELL_FORMAT_NAMES, CellFormatName, cellToken } from "./tableFormat";
 
 // 칸 서식 속성(bg·size·bw·bc) → data-* 토큰. 붙여넣은 HTML은 목록에 있는 data-* 값만 읽는다(style은 읽지 않는다).
@@ -68,6 +71,7 @@ const EXTENSIONS = [
   TableKit.configure({ table: { resizable: false }, tableCell: false, tableHeader: false }),
   FormatCell,
   FormatHeader,
+  Mention,
 ];
 
 // 서식 버튼 아이콘(듀오톤: 주요 형태는 진하게, 본문 줄은 같은 색을 옅게). 이름은 aria-label·title로 둔다.
@@ -134,6 +138,7 @@ export function RichBody(props: {
   const [hoverTable, setHoverTable] = useState<number | null>(null); // 마우스를 올린 표의 최상위 번호
   const [drag, setDrag] = useState<{ from: number; gap: number | null; y: number } | null>(null); // 표 끌기: 놓을 틈 번호와 안내선 높이
   const wrapRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<Editor | null>(null); // 붙여넣기 해석이 끝난 뒤 넣을 편집기
 
   const editor = useEditor({
     extensions: EXTENSIONS,
@@ -152,6 +157,24 @@ export function RichBody(props: {
     },
     editorProps: {
       attributes: { "aria-label": "본문", role: "textbox", "aria-multiline": "true", class: "rich-body" },
+      // 앱 주소 하나를 붙여 넣으면 링크 멘션 칩(FR-035, D-89). 해석에 실패하면 주소를 글자로 둔다
+      handlePaste: (view, event) => {
+        const text = event.clipboardData?.getData("text/plain").trim() ?? "";
+
+        if (!MENTION_URL.test(text)) return false;
+
+        const at = view.state.selection.from;
+
+        resolveMention(text).then(
+          (attrs) => editorRef.current?.chain().insertContentAt(at, [{ type: "mention", attrs }, { type: "text", text: " " }]).run(),
+          (e) => {
+            editorRef.current?.chain().insertContentAt(at, text).run();
+            setNotice(e instanceof ApiError && e.code === "NOT_SUBMITTED" ? e.message : "열 수 없는 주소예요.");
+          },
+        );
+
+        return true;
+      },
       handleDOMEvents: {
         compositionstart: () => {
           props.onComposing?.(true);
@@ -183,6 +206,8 @@ export function RichBody(props: {
       });
     }
   }, [editor, props.value]);
+
+  editorRef.current = editor;
 
   if (!editor) return null;
   // 마우스로 서식 버튼을 눌러도 편집기의 커서·선택을 잃지 않게 한다(키보드 사용자는 Tab으로 버튼에 도달).

@@ -70,7 +70,7 @@ test("배합표의 자료 표 규칙과 도구 줄이 PC 폭에서 지켜진다"
   expect(m.fillIsWidest).toBe(true);
   expect(m.lastTh).toContain("row-act");
   expect(m.actionsInLast).toBe(0);
-  expect(m.iconText).toEqual([expect.stringMatching(/^svg\|0$/), expect.stringMatching(/^svg\|0$/)]);
+  expect(m.iconText).toEqual([expect.stringMatching(/^svg\|0$/), expect.stringMatching(/^svg\|0$/), expect.stringMatching(/^svg\|0$/)]); // 주소 복사·수정·복사(FR-035)
 
   for (const h of m.rowH) { expect(h).toBeGreaterThanOrEqual(44); expect(h).toBeLessThanOrEqual(46); }
 

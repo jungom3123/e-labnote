@@ -8,14 +8,14 @@ from apps.core.contracts import ActorContext, SessionMode
 from apps.core.errors import PermissionDeniedError
 
 # 검토 전용 세션에서 허용하는 기능: 열람·검색·검토·의견. 작성·관리·업로드·다운로드·내보내기는 불가.
-REVIEW_ONLY_ACTIONS = {"notes.read", "notes.draft.read", "notes.review", "comments.write", "catalog.read", "assets.read"}
+REVIEW_ONLY_ACTIONS = {"notes.read", "notes.draft.read", "notes.review", "comments.write", "catalog.read", "assets.read", "tickets.read"}
 
 # 미들웨어 2차 방어: 검토 전용 세션에서 허용하는 변경 요청 경로
 REVIEW_ONLY_WRITE_PATHS = re.compile(
     r"^/api/v1/("
     r"auth/(login|logout|csrf)"
     r"|reviews/[0-9a-f-]+/decisions"
-    r"|notes/[0-9a-f-]+/comments"
+    r"|(notes|experiments)/[0-9a-f-]+/comments"
     r"|comments/[0-9a-f-]+/(revisions|withdraw)"
     r"|notifications/(([0-9a-f-]+/)?read|clear)"
     r")$"

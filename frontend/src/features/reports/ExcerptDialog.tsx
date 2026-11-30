@@ -1,13 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { Draft, ExcerptPart, excerpt } from "../daily-notes/api";
 import { Experiment, ExperimentSummary, getExperiment } from "../experiments/api";
-import { ExperimentCombobox, expNo } from "../experiments/ExperimentCombobox";
+import { expNo } from "../experiments/ExperimentCombobox";
 import { useSubmitKey } from "../measurements/api";
 import { showError } from "../feedback/feedback";
 import { Wizard, WizardStep } from "../feedback/Wizard";
 
-const submittedOnly = (x: ExperimentSummary) => x.status === "SUBMITTED"; // A-85: 초안 실험은 넣을 수 없다(서버도 422)
 
 const PREVIEW = 100;
 
@@ -31,7 +30,7 @@ const runLabel = (x: Experiment, r: Experiment["runs"][number]) =>
 
 /**
  * 실험 내용 발췌 창(A-71·A-83·A-85): 제출된 실험을 고르고 체크한 부분을 본문에 사본으로 넣는다.
- * 체크가 하나도 없으면 포함한 실험 목록에만 넣는다. 넣은 뒤에는 평범한 본문이라 고칠 수 있다.
+ * 실험은 본문 멘션으로 이미 포함한 실험에 들어 있다(A-219). 넣은 뒤에는 평범한 본문이라 고칠 수 있다.
  */
 export function ExcerptDialog(props: {
   prepare: () => Promise<Draft | null>; // 대기 중인 자동저장을 먼저 끝내고 최신 초안을 돌려준다
@@ -39,6 +38,7 @@ export function ExcerptDialog(props: {
   onDone: (d: Draft) => void;
   onCancel: () => void;
   onReload: () => void;
+  experimentId: string; // 포함한 실험의 `발췌`로 연다: 실험은 본문 멘션으로 이미 골랐다(A-219, D-90)
 }) {
   const [exp, setExp] = useState<Experiment | null>(null);
   const [parts, setParts] = useState<Set<ExcerptPart>>(new Set());
@@ -48,7 +48,9 @@ export function ExcerptDialog(props: {
   const [conflict, setConflict] = useState(false);
   const submit = useSubmitKey();
 
-  async function pick(x: ExperimentSummary | null) {
+  useEffect(() => { void pick({ id: props.experimentId }); }, [props.experimentId]);
+
+  async function pick(x: Pick<ExperimentSummary, "id"> | null) {
     setExp(null); setParts(new Set()); setError("");
 
     if (!x) return;
@@ -97,15 +99,9 @@ export function ExcerptDialog(props: {
   const parts_ = exp ? optionsOf(exp).filter((o) => parts.has(o.part)) : [];
 
   const steps: WizardStep[] = [
-    { name: "실험 검색", ready: !!exp, body: (
-      <>
-        <ExperimentCombobox label="실험 검색" hideLabel accept={submittedOnly} onPick={pick} />
-        {exp && <p>{expNo(exp)} · {exp.title}</p>}
-      </>
-    ) },
-    { name: "넣을 부분", ready: true, body: exp && (
+    { name: "넣을 부분", ready: parts.size > 0, body: exp && (
       <fieldset>
-        <legend>{expNo(exp)} · 본문에 넣을 부분 (고르지 않으면 목록에만 넣어요)</legend>
+        <legend>{expNo(exp)} · 본문에 넣을 부분</legend>
         {optionsOf(exp).map((o) => (
           <div key={o.part}>
             <label className="check-label">
@@ -131,14 +127,17 @@ export function ExcerptDialog(props: {
     { name: "확인", ready: !!exp, body: exp && (
       <>
         <p>{expNo(exp)} · {exp.title}</p>
-        <p>{parts_.length ? `본문에 넣을 부분: ${parts_.map((o) => o.label).join(", ")}` : "본문에는 넣지 않고 포함한 실험 목록에만 넣어요."}</p>
+        <p>본문에 넣을 부분: {parts_.map((o) => o.label).join(", ")}</p>
         {needsRuns && <p>행 {runs.size}개 / 전체 {exp.runs.length}개</p>}
       </>
     ) },
   ];
 
+  // 실험을 읽은 뒤 그린다: 창이 열리면 첫 단계(넣을 부분)의 첫 칸으로 포커스가 가야 한다
+  if (!exp && !error) return null;
+
   return (
-    <Wizard title="실험 내용 발췌" steps={steps} busy={busy} onCancel={props.onCancel} onFinish={insert} finishLabel={parts.size === 0 ? "목록에만 넣기" : "본문에 넣기"}
+    <Wizard title="실험 내용 발췌" steps={steps} busy={busy} onCancel={props.onCancel} onFinish={insert} finishLabel="본문에 넣기"
       footNote={<>
         {conflict && <p role="alert">다른 창에서 먼저 고쳤어요. <button onClick={props.onReload}>다시 불러오기</button></p>}
         {error && <p role="alert">{error}</p>}

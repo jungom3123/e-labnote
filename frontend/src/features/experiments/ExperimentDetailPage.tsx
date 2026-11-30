@@ -1,3 +1,4 @@
+import { CommentThread } from "../history/CommentThread";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, newRequestKey } from "../../api/client";
 import { listTables, TableSummary } from "../formulation-table/api";
@@ -29,7 +30,7 @@ const pick4 = (e: Experiment): Fields => ({ title: e.title, purpose: e.purpose, 
 const msgOf = showError;
 
 /** 실험 상세(SC-15). 쓰기 버튼은 만든 사람(Author)에게만 보이며 서버가 다시 검사한다. */
-export function ExperimentDetailPage({ experimentId, userId, canWrite }: { experimentId: string; userId: string; canWrite: boolean }) {
+export function ExperimentDetailPage({ experimentId, userId, userName, canWrite }: { experimentId: string; userId: string; userName: string; canWrite: boolean }) {
   const [exp, setExp] = useState<Experiment | null>(null);
   const [state, setState] = useState<"loading" | "missing" | "error" | "ok">("loading");
   const [fields, setFields] = useState<Fields>({ title: "", purpose: "", method: "", conclusion: "" });
@@ -411,6 +412,9 @@ export function ExperimentDetailPage({ experimentId, userId, canWrite }: { exper
       <ResultTable exp={exp} writable={writable} working={working} onColumns={saveColumns} onCell={saveCell} />
 
       <AttachmentsArea exp={exp} writable={writable} onChange={(attachments) => { setExp((e) => e && { ...e, attachments }); }} />
+
+      {/* 실험 댓글(A-220): 보고서 의견과 같은 스레드. 멘션 백링크도 여기에 달린다 */}
+      <CommentThread path={`/experiments/${exp.id}/comments`} userId={userId} userName={userName} noun="댓글" primary={false} />
 
       {confirm === "submit" && (
         <ConfirmDialog title="실험을 제출할까요?" detail="제출하면 로그인한 모든 사람이 봐요. 되돌릴 수 없어요. 제출 뒤에도 계속 고칠 수 있어요."

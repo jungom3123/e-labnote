@@ -876,3 +876,30 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 .tree-note { color: var(--c-text-sub); font-size: var(--font-label); }
 .tree [role="treeitem"]:focus-visible { outline: none; }
 .tree [role="treeitem"]:focus-visible > .tree-row { outline: 2px solid var(--c-point); outline-offset: 2px; }
+
+/* 티켓 상세(T52-c): 넓으면 설명 2 : 정보 1, 좁으면 한 줄로 쌓는다 */
+.ticket-detail { display: grid; gap: var(--gap-section); align-items: start; }
+.ticket-detail .field-row > .fill { flex: 1 1 auto; }
+@media (min-width: 768px) { .ticket-detail { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+
+/* 티켓 보드(T52-d): 상태 세 열, 휴대폰은 열 하나가 화면 폭이고 가로로 넘긴다 */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
+.board-col { display: grid; gap: var(--space-md); padding: var(--space-md); border-radius: var(--radius-lg); background: var(--c-paper); }
+.board-col[data-drop-over] { outline: 2px dashed var(--c-point); outline-offset: -2px; }
+.board-col h3 .count { color: var(--c-text-sub); font-weight: 400; }
+.board-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-md); }
+.board-card { display: grid; gap: var(--space-xs); padding: var(--space-md); border: 1px solid var(--c-line); border-radius: var(--radius); background: var(--c-bg); }
+.board-card[draggable="true"] { cursor: grab; }
+.board-card .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
+@media (max-width: 767px) {
+  .board { grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .board-col { scroll-snap-align: start; }
+}
+
+/* 링크 멘션 칩(T53-a, FR-035): 아이콘 + 지금 제목, 글줄 안에 놓인다 */
+.mention { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-xs); border: 1px solid var(--c-line); border-radius: var(--radius); background: var(--c-paper); color: var(--c-text); text-decoration: none; vertical-align: baseline; }
+.mention:hover { border-color: var(--c-point); }
+.mention .launcher-icon { width: 1em; height: 1em; color: var(--c-point); }
+.mention.hidden { color: var(--c-text-sub); }
+.mention.hidden .launcher-icon { color: var(--c-text-sub); }
+.ProseMirror-selectednode > .mention { outline: 2px solid var(--c-point); }

@@ -5,7 +5,7 @@ from apps.core.errors import ValidationFailedError
 
 # frontend/src/features/home/registry.ts 와 같아야 한다(AT-083이 전체 ID PUT으로 확인).
 LAUNCHER_IDS = ("daily", "search", "templates", "reviews", "notifications", "projects",
-                "catalog", "formulations", "analytics", "permissions", "audit", "operations", "overview")
+                "catalog", "formulations", "analytics", "permissions", "audit", "operations", "overview", "tickets")
 
 
 def normalize(order, hidden):

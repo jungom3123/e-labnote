@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, decideVia, loginAs, newReport, setRoles, submitVia } from "./helpers";
+import { apiCall, createProject, decideVia, loginAs, newReport, setRoles, submitVia, mentionExperiment, openExcerpt } from "./helpers";
 
 const rowVersion = async (page: Page, id: string): Promise<number> => (await apiCall(page, "GET", `/experiments/${id}`)).json.data.row_version;
 
@@ -37,13 +37,10 @@ async function experimentWithResults(page: Page) {
 }
 
 /** 보고서 초안에 그 실험의 결과 표를 발췌해 넣는다. */
-async function excerptResults(page: Page, card: Locator, code: string) {
-  await card.getByRole("region", { name: "포함한 실험" }).getByRole("button", { name: "실험 불러오기" }).click();
-  const dialog = page.getByRole("dialog", { name: "실험 내용 발췌" });
+async function excerptResults(page: Page, card: Locator, exp: { id: string; code: string }) {
+  await mentionExperiment(page, card, exp);
+  const dialog = await openExcerpt(page, card, exp.code);
 
-  await dialog.getByRole("combobox", { name: "실험 검색" }).fill(code);
-  await dialog.getByRole("option", { name: new RegExp(code) }).click();
-  await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("checkbox", { name: "결과 표" }).check();
   await dialog.getByRole("button", { name: "다음" }).click();
   await dialog.getByRole("button", { name: "다음" }).click();
@@ -155,7 +152,7 @@ test("발췌한 결과 표의 칸 범위를 키보드로 꾸미고 병합·되�
   const exp = await experimentWithResults(page);
   const card = await newReport(page);
 
-  await excerptResults(page, card, exp.code);
+  await excerptResults(page, card, exp);
   await expect(card.getByRole("textbox", { name: "본문" }).locator("table")).toContainText("21.3");
   await formatFlow(page, card, "10.7", "11.2");
 

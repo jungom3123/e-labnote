@@ -9,7 +9,7 @@ from tests.conftest import actor_for, meta
 pytestmark = pytest.mark.django_db
 
 DEFAULT = ["daily", "search", "templates", "reviews", "notifications", "projects",
-           "catalog", "formulations", "analytics", "permissions", "audit", "operations", "overview"]
+           "catalog", "formulations", "analytics", "permissions", "audit", "operations", "overview", "tickets"]
 
 
 def get(user):
@@ -125,6 +125,6 @@ def test_overview_is_appended_to_old_saved_layout(make_user):  # AT-237 ⑫
     from apps.accounts.models import HomeLayout
 
     a = make_user("a")
-    old = [i for i in DEFAULT if i != "overview"]
+    old = [i for i in DEFAULT if i not in ("overview", "tickets")]  # 티켓(T52)도 같은 방식으로 뒤에 붙는다
     HomeLayout.objects.create(user_id=a.id, order=old[::-1], hidden=[])
-    assert LAUNCHER_IDS[-1] == "overview" and get(a)["order"] == old[::-1] + ["overview"]
+    assert LAUNCHER_IDS[-2:] == ("overview", "tickets") and get(a)["order"] == old[::-1] + ["overview", "tickets"]

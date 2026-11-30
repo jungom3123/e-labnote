@@ -73,6 +73,7 @@ test("실험·원료 화면은 목록 표만 두고 정렬·머리 행 고정·�
   const head = table.getByRole("columnheader", { name: /^코드/ });
 
   await expect(head).toHaveAttribute("aria-sort", "none");
+  await expect.poll(codes).toHaveLength(2); // 마지막 등록 뒤 목록을 다시 읽은 다음에 원래 순서를 잰다
   const original = await codes();
 
   await head.getByRole("button").click();

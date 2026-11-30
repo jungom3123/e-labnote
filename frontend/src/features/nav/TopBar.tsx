@@ -16,7 +16,7 @@ type Props = {
 
 /** 화면 이름: 레지스트리 라벨, 그 밖의 주소는 열람·작성·실험. */
 export function screenTitle(hash: string) {
-  return LAUNCHER.find((i) => i.href === hash)?.label ?? (hash.startsWith("#/notes/") ? "보고서 열람" : hash.startsWith("#/reports/") ? "보고서 작성" : hash.startsWith("#/experiments/") ? "실험" : "");
+  return LAUNCHER.find((i) => i.href === hash)?.label ?? (hash.startsWith("#/notes/") ? "보고서 열람" : hash.startsWith("#/reports/") ? "보고서 작성" : hash.startsWith("#/experiments/") ? "실험" : hash.startsWith("#/tickets/") ? "티켓" : hash.startsWith("#/formulations/") ? "배합표" : "");
 }
 
 /** 탭 이름(T48-b). 보고서 열람 탭은 `보고서`다. */

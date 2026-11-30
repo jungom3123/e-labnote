@@ -11,6 +11,8 @@ from apps.core.validation import get_or_404
 from apps.notes.contracts import SubmitInput
 from apps.notes.models import DraftAttachment, Note, NoteRevision, NoteWorkingCopy
 from apps.search.indexing import index_draft, index_revision
+from apps.mentions.backlinks import post_backlinks
+from apps.mentions.services import with_current_labels
 from apps.notes import services as s
 from apps.notes.services import (
     DraftVersionConflict, _can, _project_ref, _readable_draft, _require_editable, _view, list_attachments, snapshot_of,
@@ -142,11 +144,14 @@ def submit_note(actor: ActorContext, note_id, data: SubmitInput, meta: CommandMe
             raise ValidationFailedError("제출에 필요한 항목을 확인하세요.", fields=errors)
         no = (locked.revisions.order_by("-revision_no").values_list("revision_no", flat=True).first() or 0) + 1
         snap = _snapshot(locked, d, no, submitter, attachments, links)
+        snap["body_json"] = with_current_labels(actor, snap.get("body_json"))  # 칩의 label = 제출 때 제목(A-218)
         rev = NoteRevision.objects.create(
             note=locked, revision_no=no, base_revision_id=d.base_revision_id, snapshot_json=snap,
             snapshot_hash=payload_hash(snap), submitted_by=submitter, amendment_reason=d.amendment_reason,
         )
         ReviewRequest.objects.create(note_revision=rev, reviewer=reviewer)
+        prev = locked.revisions.filter(revision_no=no - 1).values_list("snapshot_json", flat=True).first()
+        post_backlinks(actor, "note", str(locked.id), (prev or {}).get("body_json"), snap.get("body_json"), meta)  # D-90
         if Note.objects.filter(id=locked.id, workflow_state="DRAFT").update(
             workflow_state="SUBMITTED", latest_submitted_revision_id=rev.id) != 1:
             raise DraftVersionConflict()

@@ -4,6 +4,7 @@ import { DocNode, toDoc } from "../body/doc";
 import { RichBody } from "../body/RichBody";
 import { ExcerptDialog } from "../reports/ExcerptDialog";
 import { IncludedExperiments } from "../reports/IncludedExperiments";
+import { mentionIds } from "../body/mention";
 import { ExtractionDialog } from "../extraction-preview/ExtractionDialog";
 import { ImportDialog } from "../formulation-table/ImportDialog";
 import { Project } from "../projects/api";
@@ -64,7 +65,7 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
 
   const [error, setError] = useState("");
   const [expError, setExpError] = useState("");
-  const [excerpting, setExcerpting] = useState(false);
+  const [excerpting, setExcerpting] = useState<string | null>(null); // 발췌할 실험(포함한 실험의 `발췌`)
   const cursor = useRef<number | null>(null); // 본문 커서가 있는 최상위 블록 다음 번호(발췌를 넣을 자리)
   const [deleting, setDeleting] = useState(false);
   const [recovery, setRecovery] = useState<Form | null>(null);
@@ -243,8 +244,8 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         </div>
       )}
       <label data-coach="보고서 제목을 써요.">제목 <input data-required aria-required="true" value={form.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} {...ime} className="wide" /></label>
-      <IncludedExperiments draft={draft} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
-        onNoExperiments={(noExperiments) => edit({ noExperiments })} onAdd={() => setExcerpting(true)} onRemove={removeIncluded} />
+      <IncludedExperiments draft={draft} mentioned={mentionIds(form.body, "experiment")} noExperiments={form.noExperiments} error={expError} disabled={status === "saving" || status === "conflict"}
+        onNoExperiments={(noExperiments) => edit({ noExperiments })} onExcerpt={setExcerpting} onRemove={removeIncluded} />
       <label data-coach="결과를 한두 줄로 요약해요.">결과 요약 <textarea data-required aria-required="true" value={form.result_summary} rows={2} onChange={(e) => edit({ result_summary: e.target.value })} {...ime} className="wide" /></label>
       <div>
         <span className="field-label">본문</span>
@@ -263,8 +264,8 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
       )}
       {/* 커서 번호는 편집기가 끝에 몰래 더한 빈 문단 때문에 폼 길이를 넘을 수 있어 자른다 */}
       {excerpting && (
-        <ExcerptDialog prepare={prepareImport} cursor={cursor.current === null ? null : Math.min(cursor.current, form.body.content?.length ?? 0)} onCancel={() => setExcerpting(false)}
-          onDone={(d) => { setExcerpting(false); clearRecovery(userId, d.note_id); reopened(d); }} onReload={() => { setExcerpting(false); void reloadFromServer(); }} />
+        <ExcerptDialog experimentId={excerpting} prepare={prepareImport} cursor={cursor.current === null ? null : Math.min(cursor.current, form.body.content?.length ?? 0)} onCancel={() => setExcerpting(null)}
+          onDone={(d) => { setExcerpting(null); clearRecovery(userId, d.note_id); reopened(d); }} onReload={() => { setExcerpting(null); void reloadFromServer(); }} />
       )}
       {extracting && (
         <ExtractionDialog draft={draft} attachment={extracting} prepare={prepareImport} onCancel={() => setExtracting(null)}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { newRequestKey } from "../../api/client";
+import { api, newRequestKey } from "../../api/client";
 import { useSubmitKey } from "../measurements/api";
 import { listProjects, Project } from "../projects/api";
 import {
@@ -12,7 +12,7 @@ import { PageHead } from "../nav/PageHead";
 import { LauncherIcon } from "../home/icons";
 import { startFormulationDrag } from "../workspace/formulationDrag";
 import { useTab } from "../workspace/Workspace";
-import { banner, isFieldError, showError } from "../feedback/feedback";
+import { banner, isFieldError, showError, snackbar } from "../feedback/feedback";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { Wizard } from "../feedback/Wizard";
@@ -32,7 +32,7 @@ type Run = <T>(fn: () => Promise<T>, done?: (r: T) => string) => Promise<boolean
 const PASTE_HINT = "엑셀에서 첫 행(열 이름)부터 표를 복사해 붙여넣으세요.\n숫자 열의 '-'과 빈 칸은 0으로, '16.449 (건조 30분)' 같이 괄호 안에 있는 내용은 비고에 들어가요.";
 
 // SC-12: 프로젝트 배합표. 표 여러 개, 원료 열, 새 행 한꺼번에 저장·행 복사, 기존 시트 붙여넣기 이관. 쓰기 컨트롤은 Author에게만 보이고 서버가 다시 검사한다.
-export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; userId: string }) {
+export function FormulationTablePage({ canWrite, userId, focus }: { canWrite: boolean; userId: string; focus?: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [counts, setCounts] = useState<Map<string, number>>(new Map()); // 프로젝트 카드의 배합표 수(A-208)
@@ -51,6 +51,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
   // 쓰기 컨트롤: Author이면서 표 소유자(소유자 없는 옛 표는 Author 누구나). 서버가 다시 검사한다
   const writable = canWrite && (!table?.owner || table.owner.id === userId);
   const wanted = useRef(""); // 고른 표 ID. 비면 첫 표
+  const opening = useRef(""); // 배합 주소로 열 때 고를 표(프로젝트를 고른 뒤 쓴다)
   const seq = useRef(0); // 늦게 온 옛 응답이 새 선택을 덮지 않게
 
   useEffect(() => { listProjects().then(setProjects, () => setProjects([])); }, []);
@@ -81,7 +82,17 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
     } catch (e) { setError(message(e)); }
   }
 
-  useEffect(() => { wanted.current = ""; void load(); }, [projectId]);
+  useEffect(() => { wanted.current = opening.current; opening.current = ""; void load(); }, [projectId]);
+  // 배합 주소(`#/formulations/{id}`, 링크 멘션 FR-035)로 열면 그 배합이 있는 프로젝트·표를 고른다
+  useEffect(() => {
+    if (!focus) return;
+
+    api.get<{ project_id: string | null; table_id: string | null }>(`/mentions/formulations/${focus}`).then((at) => {
+      opening.current = at.table_id ?? "";
+
+      if (at.project_id) setProjectId(at.project_id);
+    }, (e) => setError(message(e)));
+  }, [focus]);
   // 고르기 전 시작점(A-208): 프로젝트마다 배합표 수. 못 읽은 프로젝트는 수를 비운다
   useEffect(() => {
     if (projectId || !projects.length) return;
@@ -158,7 +169,7 @@ export function FormulationTablePage({ canWrite, userId }: { canWrite: boolean; 
       {table && tables.length > 0 && (
         <>
           <TableSection key={table.table_id ?? "default"} table={table} run={run} busy={busy} canWrite={canWrite} writable={writable}
-            notify={setNotice} reload={() => load()} onDirty={setDirty} />
+            notify={setNotice} reload={() => load()} onDirty={setDirty} focus={focus} />
           {writable && <PastePanel table={table} onDirty={setPasteDirty} onDone={(t) => run(async () => t, (m) => m)} />}
         </>
       )}
@@ -303,8 +314,8 @@ type NewRow = { key: string; serial: string; cells: Record<string, string>; rema
 const blank = (serial: string): NewRow => ({ key: newRequestKey(), serial, cells: {}, remark: "", error: "", bad: [], req: newRequestKey() });
 
 /** 배합 구성 구역: 단위·표·새 행. 새 행은 표의 `저장`을 누를 때만 서버에 간다. */
-function TableSection({ table, run, busy, canWrite, writable, notify, reload, onDirty }: {
-  table: Table; run: Run; busy: boolean; canWrite: boolean; writable: boolean; notify: (m: string) => void; reload: () => Promise<void>; onDirty: (n: number) => void;
+function TableSection({ table, run, busy, canWrite, writable, notify, reload, onDirty, focus }: {
+  table: Table; run: Run; busy: boolean; canWrite: boolean; writable: boolean; notify: (m: string) => void; reload: () => Promise<void>; onDirty: (n: number) => void; focus?: string;
 }) {
   const tab = useTab();
   const split = !!tab?.split; // 선택 칸·끌기는 두 칸으로 볼 때만
@@ -447,7 +458,7 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
         </thead>
         <tbody>
           {table.rows.map((r) => (
-            <RowEditor key={r.formulation_id} row={r} columns={table.columns} run={run} busy={off} canWrite={writable}
+            <RowEditor key={r.formulation_id} row={r} columns={table.columns} run={run} busy={off} canWrite={writable} focused={r.formulation_id === focus}
               editing={editing.includes(r.formulation_id)} onEdit={(on) => setEditing((l) => (on ? [...l, r.formulation_id] : l.filter((x) => x !== r.formulation_id)))}
               drag={split ? { checked: selected.includes(r.formulation_id), toggle: () => toggle(r.formulation_id), start: (e) => startDrag(e, r) } : undefined}
               onCopy={() => run(async () => {
@@ -498,9 +509,12 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
 type Drag = { checked: boolean; toggle: () => void; start: (e: React.PointerEvent) => void };
 
 /** 저장된 행: 잠겨 있고 `수정`으로 풀어 고치면 새 버전이 된다. */
-function RowEditor({ row, columns, run, busy, canWrite, editing, onEdit, onCopy, drag }: {
-  row: Row; columns: Column[]; run: Run; busy: boolean; canWrite: boolean; editing: boolean; onEdit: (on: boolean) => void; onCopy: () => void; drag?: Drag;
+function RowEditor({ row, columns, run, busy, canWrite, editing, onEdit, onCopy, drag, focused }: {
+  row: Row; columns: Column[]; run: Run; busy: boolean; canWrite: boolean; editing: boolean; onEdit: (on: boolean) => void; onCopy: () => void; drag?: Drag; focused: boolean;
 }) {
+  const tr = useRef<HTMLTableRowElement>(null);
+
+  useEffect(() => { if (focused) tr.current?.scrollIntoView({ block: "center" }); }, [focused]);
   const [cells, setCells] = useState<Record<string, string>>(row.cells);
   const [remark, setRemark] = useState(row.remark);
   const base = useRef(row.version_no); // 수정을 시작한 버전: 그 사이 다른 저장이 있으면 서버가 409로 알린다
@@ -514,7 +528,7 @@ function RowEditor({ row, columns, run, busy, canWrite, editing, onEdit, onCopy,
   }
 
   return (
-    <tr className={editing ? "editing" : "locked"}>
+    <tr ref={tr} className={[editing ? "editing" : "locked", focused ? "picked" : ""].join(" ").trim()}>
       {drag && <td><input type="checkbox" aria-label={`${row.code} 선택`} disabled={!row.version_id} checked={drag.checked} onChange={drag.toggle} /></td>}
       <th scope="row" {...(drag && row.version_id ? { onPointerDown: drag.start, onDragStart: (e: React.DragEvent) => e.preventDefault(), className: "drag-handle" } : {})}>{row.code}</th>
       {columns.map((c) => (
@@ -526,6 +540,11 @@ function RowEditor({ row, columns, run, busy, canWrite, editing, onEdit, onCopy,
       <td className="fill"><input aria-label={`${row.code} 비고`} value={remark} readOnly={!editing} onChange={(e) => setRemark(e.target.value)} style={{ minWidth: 160 }} /></td>
       <td>{row.version_no ? `v${row.version_no}` : "—"}</td>
       <td className="row-act">
+        <span className="row-actions">
+          {/* 보고서 본문에 붙여 넣으면 배합 멘션이 된다(FR-035) */}
+          <IconButton label={`${row.code} 주소 복사`} icon={<LauncherIcon id="open" />}
+            onClick={() => navigator.clipboard.writeText(`${location.origin}${location.pathname}#/formulations/${row.formulation_id}`).then(() => snackbar("주소를 복사했어요."), showError)} />
+        </span>
         {canWrite && (
           <span className="row-actions">
             {editing

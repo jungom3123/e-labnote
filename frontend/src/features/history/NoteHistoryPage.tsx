@@ -214,7 +214,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
           )}
         </section>
       )}
-      <CommentThread noteId={noteId} userId={userId} userName={userName} revisions={revisions} />
+      <CommentThread path={`/notes/${noteId}/comments`} userId={userId} userName={userName} revisions={revisions} />
       {picks && <ImagePickDialog images={picks.images} onCopy={(png) => copyOne(png, picks.revId)} onClose={() => setPicks(null)} />}
       {copying && <CopyDialog noteId={noteId} onMade={setMade} onClose={() => setCopying(false)} />}
     </div>
