@@ -29,7 +29,7 @@ test("Manager가 아닌 사용자는 권한 관리 메뉴가 흐리게 막혀 �
   await loginAs(page, E2E_MEMBER);
   const menu = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "사용자·권한" });
   await expect(menu).toHaveAttribute("aria-disabled", "true");
-  await menu.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await menu.dispatchEvent("click"); // aria-disabled는 Playwright가 기다리고, force는 첫 등장 움직임 중 좌표가 빗나가 요소에 직접 보낸다
   await expect(page.getByText("접근 권한이 없는 화면이에요.")).toBeVisible();
   await expect(page).toHaveURL(/\/(#\/)?$/);
   expect(await page.evaluate(async () => (await fetch("/api/v1/users")).status)).toBe(403);

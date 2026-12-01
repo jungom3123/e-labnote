@@ -26,7 +26,7 @@ test("모바일은 검토 전용: 검토·의견은 되고 작성·수정은 직
   await expect(grid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 
   for (const name of ["내 보고서", "프로젝트", "사용자·권한"]) await expect(grid.getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");
-  await grid.getByRole("link", { name: "프로젝트" }).click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await grid.getByRole("link", { name: "프로젝트" }).dispatchEvent("click"); // aria-disabled는 Playwright가 기다리고, force는 첫 등장 움직임 중 좌표가 빗나가 요소에 직접 보낸다
   await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면이에요.")).toBeVisible();
   await expect(phone).toHaveURL(/\/(#\/)?$/);
 

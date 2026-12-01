@@ -46,7 +46,7 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
   await expect(phoneGrid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
   const write = phoneGrid.getByRole("link", { name: "내 보고서", exact: true });
   await expect(write).toHaveAttribute("aria-disabled", "true");
-  await write.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await write.dispatchEvent("click"); // aria-disabled는 Playwright가 기다리고, force는 첫 등장 움직임 중 좌표가 빗나가 요소에 직접 보낸다
   await expect(phone.getByText("검토 전용 모드에서는 열 수 없는 화면이에요.")).toBeVisible();
   await expect(phone).toHaveURL(/\/(#\/)?$/);
 
@@ -69,7 +69,7 @@ test("권한이 없는 화면 아이콘은 흐리게 보이고 누르면 안내�
   await expect(admin.locator(".launcher-lock")).toBeVisible();
   await expect(grid.getByRole("link", { name: "보고서 찾기" })).not.toHaveAttribute("aria-disabled", /.*/);
 
-  await admin.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await admin.dispatchEvent("click"); // aria-disabled는 Playwright가 기다리고, force는 첫 등장 움직임 중 좌표가 빗나가 요소에 직접 보낸다
   await expect(toast).toBeVisible();
   await expect(page).toHaveURL(/\/(#\/)?$/);
   await expect(toast).toBeHidden({ timeout: 6000 });
@@ -102,10 +102,10 @@ test("흐린 타일 안내는 새로 누르면 바뀌고 시간을 다시 잰다
   const denied = phone.getByText("접근 권한이 없는 화면이에요.");
 
   await expect(grid.getByRole("link", { name: "검토하기" })).toHaveAttribute("aria-disabled", "true");
-  await grid.getByRole("link", { name: /^내 보고서/ }) /* 할 일 상태 줄이 이름 뒤에 붙는다(A-197) */.click({ force: true });
+  await grid.getByRole("link", { name: /^내 보고서/ }) /* 할 일 상태 줄이 이름 뒤에 붙는다(A-197) */.dispatchEvent("click");
   await expect(mode).toBeVisible();
   await phone.waitForTimeout(3000);
-  await grid.getByRole("link", { name: "검토하기" }).click({ force: true });
+  await grid.getByRole("link", { name: "검토하기" }).dispatchEvent("click");
   await expect(denied).toBeVisible();
   await expect(mode).toHaveCount(0);
   await phone.waitForTimeout(2000); // 첫 누르기에서 5초, 둘째에서 2초
@@ -127,7 +127,7 @@ test("흐린 타일 안내는 권한 다시 읽기가 느려도 바로 뜬다", 
   const analytics = page.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
 
   await expect(analytics).toHaveAttribute("aria-disabled", "true");
-  await analytics.click({ force: true });
+  await analytics.dispatchEvent("click");
   await expect(page.getByText("접근 권한이 없는 화면이에요.")).toBeVisible({ timeout: 1000 });
 });
 
@@ -149,7 +149,7 @@ test("흐린 아이콘을 누르면 권한을 다시 읽고 이제 쓸 수 있�
 
   await expect(analytics).toHaveAttribute("aria-disabled", "true");
   await page.unroute("**/api/v1/me/capabilities");
-  await analytics.click({ force: true });
+  await analytics.dispatchEvent("click");
   await expect(page).toHaveURL(/#\/operations$/);
   await expect(page.getByText("접근 권한이 없는 화면이에요.")).toHaveCount(0);
 });

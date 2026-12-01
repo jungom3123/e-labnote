@@ -55,7 +55,7 @@ test("운영 대시보드는 미점검을 정상으로 보이지 않고 권한 �
   await loginAs(member, E2E_MEMBER);
   const ops = member.getByRole("navigation", { name: "모든 화면" }).getByRole("link", { name: "서버·백업" });
   await expect(ops).toHaveAttribute("aria-disabled", "true");
-  await ops.click({ force: true }); // aria-disabled는 Playwright가 기다리므로 force로 실제 클릭
+  await ops.dispatchEvent("click"); // aria-disabled는 Playwright가 기다리고, force는 첫 등장 움직임 중 좌표가 빗나가 요소에 직접 보낸다
   await expect(member.getByText("접근 권한이 없는 화면이에요.")).toBeVisible();
   await expect(member).toHaveURL(/\/(#\/)?$/);
 });
