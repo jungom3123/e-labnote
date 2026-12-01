@@ -1,7 +1,7 @@
 """T53-d 멘션 백링크 댓글 (FR-035, A-218·A-220, D-90). AT-249(제출본 제목)·AT-252·AT-253."""
 import pytest
 
-from tests.conftest import actor_for, meta, new_experiment
+from tests.conftest import actor_for, meta, new_experiment, new_ticket
 from tests.integration.test_submission import complete_draft, decide, open_review, submit, world  # noqa: F401
 
 
@@ -27,9 +27,7 @@ def backlinks(**target):
 
 @pytest.fixture
 def ticket(world):
-    from apps.tickets import services as tickets
-
-    return tickets.create_ticket(actor_for(world.admin), {"project_id": str(world.project), "title": "근거 티켓"}, meta())["key"]
+    return new_ticket(world.admin, world.project, "근거 티켓")["key"]
 
 
 def test_submit_posts_backlinks_once_and_removal_on_amend(world, ticket):  # AT-252

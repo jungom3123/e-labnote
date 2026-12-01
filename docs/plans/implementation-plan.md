@@ -665,6 +665,17 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [ ] T53-c 멘션→출처 연결, `실험 추가` 버튼 제거
 - [ ] T53-d 백링크 댓글
 
+#### T54. 티켓 트리
+
+- **요구사항:** FR-036(A-221~A-224, D-91·D-92, O-109·O-110), AT-254~AT-261 · **선행:** T52 · **설계:** [T54 명세](../design/t54-ticket-tree-spec.md)
+- **경로(서버):** `backend/apps/tickets/`(`models.py` WorkArea·TicketField·공동 담당자, `areas.py`, `fields.py`, `services.py` 담당자 권한·알림·`place`, 이관 0002·0003), `notifications/services.py`(티켓 알림), `authorization/policy.py`(`tickets.fields`)
+- **경로(프론트):** `features/tickets/`(`TicketTree.tsx`·`FieldsDialog.tsx`·`TicketsPage.tsx`·`TicketDetailPage.tsx`·`api.ts`), `features/notifications/`(티켓 묶음), `styles.css`
+- **시험 파일:** pytest `backend/tests/integration/test_ticket_tree.py`, e2e `frontend/tests/e2e/tickets.spec.ts`
+- [x] 서버: 세부 업무·트리 순서·대표/공동 담당자·완료/이전 권한·알림·추가 열
+- [x] 화면: 트리·우클릭 메뉴·끌어다 놓기·상세 담당자·열 관리·알림 묶음
+
+> **T54 작업 기록 (2026-11-25, SQLite):** pytest 전체와 vitest 전체를 통과했다. e2e 전체 197개 중 195개가 통과했고, 실패한 배합표 스펙 2개(`getByLabel("프로젝트")`가 프로젝트 카드 목록에도 걸림)는 역할로 고르게 고친 뒤 그 스펙 4개가 통과했다. 기존 시험의 티켓 생성은 세부 업무·대표 담당자 필수에 맞춰 공용 도우미(`tests/conftest.py` `new_ticket`, e2e `helpers.ts` `createTicket`)로 바꿨다. PostgreSQL 위 이관은 실행하지 않았다.
+
 ## 8. 개발 순서와 병렬화 경계
 
 T01→T02→T03→T04를 기본 기반으로 삼고, T05는 권한 계약 이후 독립 작업 가능하다. T06 원본 보관과 T07~T09 노트 흐름은 파일·권한 계약을 먼저 고정한다. 검색·내보내기는 불변 버전 모델이 나온 뒤 만든다. T13 복구는 MVP 출시 전에 반드시 완료한다.

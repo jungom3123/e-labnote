@@ -4,7 +4,7 @@ from uuid import UUID
 
 from apps.core.contracts import ResourceRef
 
-POLICY_VERSION = "2026-11-24.1"
+POLICY_VERSION = "2026-11-25.1"
 SYSTEM = ResourceRef("system", UUID(int=0))
 
 ROLE_MANAGER, ROLE_APPROVER, ROLE_AUTHOR = "role.manager", "role.approver", "role.author"
@@ -56,4 +56,5 @@ RULES: dict = {
     "measurements.manage": _author_creator_or_new,
     "catalog.manage": _catalog_rule, "templates.manage": _catalog_rule,
     "tickets.read": _login, "tickets.write": _any_role, "tickets.delete": _owner_or_manager,  # D-87
+    "tickets.fields": _manager,  # 추가 열은 관리자만(A-224)
 }

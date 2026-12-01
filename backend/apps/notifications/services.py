@@ -60,6 +60,19 @@ def _system_item(n: Notification, manager: bool, pref) -> dict:
     }
 
 
+def _ticket_item(n: Notification) -> dict:
+    """티켓 담당자 알림(A-223). 지운 티켓은 제목·키 없이 둔다."""
+    from apps.tickets.models import Ticket
+
+    t = Ticket.objects.select_related("project").filter(id=n.target_id, deleted_at=None).first()
+    return {
+        "id": str(n.id), "kind": n.kind, "created_at": n.created_at.isoformat(), "read": n.read_at is not None,
+        "accessible": t is not None, "target_type": n.target_type, "target_id": str(n.target_id) if t else None, "subject": None,
+        "title": t.title if t else None, "display_number": f"{t.project.code}-{t.seq}" if t else None,
+        "note_id": None, "revision_no": None, "state": "INFO", "group": "ticket" if t else "restricted",
+    }
+
+
 def list_notifications(actor: ActorContext) -> list:
     """사용자별 알림. 목록마다 대상 권한을 다시 검사하고, 볼 수 없는 기록은 제목·번호 없이 한 묶음으로 둔다."""
     from apps.notes.models import NoteRevision
@@ -72,6 +85,9 @@ def list_notifications(actor: ActorContext) -> list:
     manager = has_role(actor.user_id, "role.manager")
     out = []
     for n in qs.order_by("-created_at")[:100]:
+        if n.target_type == "ticket":
+            out.append(_ticket_item(n))
+            continue
         if n.target_type != "note_revision":
             out.append(_system_item(n, manager, pref))
             continue

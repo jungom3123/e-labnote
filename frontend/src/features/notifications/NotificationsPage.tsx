@@ -49,7 +49,8 @@ export function NotificationsPage() {
   const done = items.filter((n) => n.read);
 
   const sections: { name: string; list: Item[]; markable: boolean }[] = [
-    { name: "시스템", list: items.filter((n) => !n.read && n.target_type !== "note_revision"), markable: true },
+    { name: "시스템", list: items.filter((n) => !n.read && n.target_type !== "note_revision" && n.target_type !== "ticket"), markable: true },
+    { name: "티켓", list: items.filter((n) => !n.read && n.target_type === "ticket"), markable: true },
     { name: "보고서", list: items.filter((n) => !n.read && n.target_type === "note_revision"), markable: true },
     { name: "완료", list: done, markable: false },
   ];

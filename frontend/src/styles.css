@@ -883,6 +883,18 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 @media (min-width: 768px) { .ticket-detail { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 
 /* 티켓 보드(T52-d): 상태 세 열, 휴대폰은 열 하나가 화면 폭이고 가로로 넘긴다 */
+/* 티켓 트리(T54): 단계마다 들여쓰기 한 칸, 우클릭 메뉴는 누른 자리에 뜬다 */
+.ticket-tree tr[tabindex]:focus-visible { outline: 2px solid var(--c-point); outline-offset: -2px; }
+.ticket-tree .tree-level-1 td { background: var(--c-paper); }
+.ticket-tree .tree-indent { display: inline-block; width: var(--space-xl); }
+.ticket-tree .tree-toggle { width: var(--space-xl); min-height: 0; padding: 0; border: 0; background: transparent; color: var(--c-text); }
+.ticket-tree .count { color: var(--c-text-sub); }
+.ticket-tree tr[draggable="true"] { cursor: grab; }
+.ticket-tree tr[data-drop-over] { outline: 2px dashed var(--c-point); outline-offset: -2px; }
+.ticket-tree .row-menu-button { margin-left: var(--space-xs); }
+.ticket-co { display: grid; gap: var(--space-xs); }
+.ticket-co-title { color: var(--c-text-sub); font-size: var(--font-label); line-height: var(--line-label); }
+.row-menu { position: fixed; z-index: 30; display: grid; justify-items: start; padding: var(--space-xs); background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius-lg); box-shadow: var(--shadow-float); }
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
 .board-col { display: grid; gap: var(--space-md); padding: var(--space-md); border-radius: var(--radius-lg); background: var(--c-paper); }
 .board-col[data-drop-over] { outline: 2px dashed var(--c-point); outline-offset: -2px; }

@@ -181,7 +181,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
       return <NoteHistoryPage key={h} noteId={noteId} revisionId={revisionId} userId={me.id} userName={me.display_name} reviewOnly={reviewOnly} />;
     }
 
-    if (h === "#/tickets") return <TicketsPage canWrite={!reviewOnly && anyRole} />;
+    if (h === "#/tickets") return <TicketsPage canWrite={!reviewOnly && anyRole} isManager={!reviewOnly && rolesOf(caps).manager} userId={me.id} />;
 
     if (h.startsWith("#/tickets/")) return <TicketDetailPage key={h} ticketKey={decodeURIComponent(h.slice("#/tickets/".length))} canWrite={!reviewOnly && anyRole} userId={me.id} userName={me.display_name} />;
 

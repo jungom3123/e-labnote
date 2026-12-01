@@ -6,6 +6,34 @@ from django.db.models import F, Q
 
 STATUSES = ["TODO", "DOING", "DONE"]  # A-217
 PRIORITIES = ["HIGHEST", "HIGH", "MEDIUM", "LOW"]  # D-86, 높은 것부터
+FIELD_KINDS = ["TEXT", "NUMBER", "DATE", "SELECT"]  # A-224
+
+
+class WorkArea(models.Model):
+    """세부 업무(트리 2단계, A-221). 이름만 있고 티켓을 묶는다. 삭제는 빈 것만, deleted_at 표시만."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey("projects.Project", on_delete=models.PROTECT, related_name="work_areas")
+    name = models.CharField(max_length=100)
+    rank = models.IntegerField(default=0)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
+    deleted_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class TicketField(models.Model):
+    """관리자가 더한 티켓 열(A-224). 모든 프로젝트 공통. 값은 Ticket.custom_values[str(id)]. 삭제해도 값은 남긴다."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=40)
+    kind = models.CharField(max_length=6)
+    options = models.JSONField(default=list)
+    rank = models.IntegerField(default=0)
+    deleted_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(kind__in=FIELD_KINDS), name="ticket_field_kind")]
 
 
 class TicketCounter(models.Model):
@@ -24,7 +52,12 @@ class Ticket(models.Model):
     title = models.CharField(max_length=200)
     status = models.CharField(max_length=5, default="TODO")
     priority = models.CharField(max_length=7, default="MEDIUM")
+    work_area = models.ForeignKey(WorkArea, on_delete=models.PROTECT, related_name="tickets")
+    tree_rank = models.IntegerField(default=0)
+    # 대표 담당자(A-223). 새 티켓은 반드시 있다. T54 전 티켓만 비어 있을 수 있다
     assignee = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
+    co_assignees = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="+", blank=True)
+    custom_values = models.JSONField(default=dict)
     reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     start_date = models.DateField(null=True)
     due_date = models.DateField(null=True)

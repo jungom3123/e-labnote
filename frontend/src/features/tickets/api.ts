@@ -13,6 +13,17 @@ export const PRIORITY_LABEL: Record<Priority, string> = { HIGHEST: "매우 높�
 
 export type Person = { id: string; name: string; initials: string };
 
+export type WorkArea = { id: string; project_id: string; name: string; rank: number; created_by: string | null };
+
+export type FieldKind = "TEXT" | "NUMBER" | "DATE" | "SELECT";
+
+export type TicketField = { id: string; name: string; kind: FieldKind; options: string[] };
+
+export const FIELD_KIND_LABEL: Record<FieldKind, string> = { TEXT: "글", NUMBER: "숫자", DATE: "날짜", SELECT: "선택" };
+
+/** 이 사용자가 이 티켓에 할 수 있는 일(A-223). 서버가 다시 검사한다 */
+export type TicketCan = { complete: boolean; transfer: boolean; co_assignees: boolean };
+
 export type Ticket = {
   id: string;
   key: string;
@@ -20,8 +31,13 @@ export type Ticket = {
   status: TicketStatus;
   priority: Priority;
   project: { id: string; code: string; name: string };
+  work_area: { id: string; name: string };
+  tree_rank: number;
   assignee: Person | null;
+  co_assignees: Person[];
   reporter: Person;
+  custom: Record<string, string>;
+  can: TicketCan;
   start_date: string | null;
   due_date: string | null;
   description: DocNode | null;
@@ -32,11 +48,14 @@ export type Ticket = {
   deleted: boolean;
 };
 
-export type TicketSort = "key" | "due" | "priority" | "assignee" | "status" | "updated" | "rank";
+export type TicketSort = "key" | "due" | "priority" | "assignee" | "status" | "updated" | "rank" | "tree";
 
 export type TicketQuery = { project?: string; status?: string; assignee?: string; sort?: TicketSort; dir?: "asc" | "desc" };
 
-export type TicketChanges = Partial<{ title: string; status: TicketStatus; priority: Priority; assignee_id: string | null; start_date: string | null; due_date: string | null; description: DocNode | null }>;
+export type TicketChanges = Partial<{
+  title: string; status: TicketStatus; priority: Priority; assignee_id: string; co_assignee_ids: string[];
+  start_date: string | null; due_date: string | null; description: DocNode | null; custom: Record<string, string | null>;
+}>;
 
 export const ticketHref = (key: string) => `#/tickets/${key}`;
 
@@ -55,6 +74,23 @@ export const updateTicket = (t: Ticket, changes: TicketChanges) =>
 
 export const moveTicket = (t: Ticket, status: TicketStatus, beforeKey: string | null) =>
   api.post(`/tickets/${encodeURIComponent(t.key)}/move`, { status, before_key: beforeKey, expected_row_version: t.row_version }, newRequestKey());
+
+export const placeTicket = (t: Ticket, workAreaId: string, beforeKey: string | null) =>
+  api.post(`/tickets/${encodeURIComponent(t.key)}/place`, { work_area_id: workAreaId, before_key: beforeKey, expected_row_version: t.row_version }, newRequestKey());
+
+export const listAreas = () => api.get<WorkArea[]>("/tickets/areas");
+export const createArea = (projectId: string, name: string) => api.post<{ id: string }>("/tickets/areas", { project_id: projectId, name }, newRequestKey());
+export const renameArea = (id: string, name: string) => api.patch(`/tickets/areas/${id}`, { name }, newRequestKey());
+export const moveArea = (id: string, beforeId: string | null) => api.post(`/tickets/areas/${id}/move`, { before_id: beforeId }, newRequestKey());
+export const deleteArea = (id: string) => api.del(`/tickets/areas/${id}`, newRequestKey());
+
+export const listFields = () => api.get<TicketField[]>("/tickets/fields");
+export const createField = (body: JsonBody) => api.post<{ id: string }>("/tickets/fields", body, newRequestKey());
+export const updateField = (id: string, body: JsonBody) => api.patch(`/tickets/fields/${id}`, body, newRequestKey());
+export const deleteField = (id: string) => api.del(`/tickets/fields/${id}`, newRequestKey());
+
+/** 대표·공동 담당자 이름: "김가나 외 2명" */
+export const assigneeText = (t: Ticket) => (t.assignee ? t.assignee.name + (t.co_assignees.length ? ` 외 ${t.co_assignees.length}명` : "") : "—");
 
 export const deleteTicket = (t: Ticket) => api.del(`/tickets/${encodeURIComponent(t.key)}`, newRequestKey());
 

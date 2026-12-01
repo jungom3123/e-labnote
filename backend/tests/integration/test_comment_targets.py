@@ -3,7 +3,7 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from apps.core.errors import NotFoundError, PermissionDeniedError, StateConflictError
-from tests.conftest import actor_for, meta, new_experiment
+from tests.conftest import actor_for, meta, new_experiment, new_ticket
 
 
 def svc():
@@ -15,12 +15,11 @@ def svc():
 @pytest.fixture
 def world(make_user):
     from apps.projects import services as projects
-    from apps.tickets import services as tickets
 
     owner, other = make_user(), make_user()
     a = actor_for(owner)
     pid = projects.create_project(a, projects.ProjectInput("CT1", "댓글 시험"), meta())
-    key = tickets.create_ticket(a, {"project_id": str(pid), "title": "댓글 티켓"}, meta())["key"]
+    key = new_ticket(owner, pid, "댓글 티켓")["key"]
     return owner, other, pid, key
 
 

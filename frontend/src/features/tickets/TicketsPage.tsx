@@ -1,35 +1,39 @@
 import { FormEvent, useEffect, useState } from "react";
+import type { JsonBody } from "../../api/client";
 import { toDoc } from "../body/doc";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { showError } from "../feedback/feedback";
 import { FormDialog, FormDialogCancel } from "../feedback/FormDialog";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
 import { PageHead } from "../nav/PageHead";
 import { listProjects, type Project } from "../projects/api";
-import { SortTh, type SortState } from "../table/sort";
+import { FieldsDialog } from "./FieldsDialog";
 import { TicketBoard } from "./TicketBoard";
+import { TicketTree, type TreeActions } from "./TicketTree";
 import {
-  createTicket, isOverdue, listAssignees, listTickets, moveTicket, PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, ticketHref,
-  type Person, type Ticket, type TicketSort,
+  createArea, createTicket, deleteArea, listAreas, listAssignees, listFields, listTickets, moveArea, moveTicket, placeTicket, PRIORITIES,
+  PRIORITY_LABEL, renameArea, STATUSES, STATUS_LABEL, type Person, type Ticket, type TicketField, type WorkArea,
 } from "./api";
 
-type Col = Exclude<TicketSort, "rank">;
+type View = "tree" | "board";
 
-type View = "list" | "board";
+type Dialog = { kind: "ticket"; area?: WorkArea } | { kind: "area"; project: Project } | { kind: "rename"; area: WorkArea } | { kind: "delete"; area: WorkArea } | { kind: "fields" };
 
 const VIEW_KEY = "eln:tickets:view";
-const savedView = (): View => (localStorage.getItem(VIEW_KEY) === "board" ? "board" : "list");
+const savedView = (): View => (localStorage.getItem(VIEW_KEY) === "board" ? "board" : "tree");
 
-/** 티켓 목록(T52, A-216): 거르기·서버 정렬(빈 값은 맨 뒤)·새 티켓 창. */
-export function TicketsPage({ canWrite }: { canWrite: boolean }) {
+/** 티켓(T52·T54): 프로젝트 > 세부 업무 > 티켓 트리와 상태 보드. 거르기는 프로젝트·상태·담당자. */
+export function TicketsPage({ canWrite, isManager, userId }: { canWrite: boolean; isManager: boolean; userId: string }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [areas, setAreas] = useState<WorkArea[]>([]);
+  const [fields, setFields] = useState<TicketField[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [project, setProject] = useState("");
   const [status, setStatus] = useState("");
   const [assignee, setAssignee] = useState("");
-  const [sort, setSort] = useState<SortState<Col>>(null);
-  const [making, setMaking] = useState(false);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [view, setView] = useState<View>(savedView);
   const board = view === "board";
 
@@ -37,7 +41,10 @@ export function TicketsPage({ canWrite }: { canWrite: boolean }) {
   const boardProject = board && !project ? projects[0]?.id ?? "" : project;
 
   const reload = () => (board && !boardProject ? Promise.resolve(setTickets([]))
-    : listTickets({ project: boardProject, status, assignee, ...(board ? { sort: "rank" as const } : { sort: sort?.key, dir: sort?.dir }) }).then(setTickets));
+    : Promise.all([
+      listTickets({ project: boardProject, status, assignee, sort: board ? "rank" : "tree" }),
+      listAreas(), listFields(),
+    ]).then(([t, a, f]) => { setTickets(t); setAreas(a); setFields(f); }));
 
   const { run, busy, error } = useRun(reload);
 
@@ -45,7 +52,7 @@ export function TicketsPage({ canWrite }: { canWrite: boolean }) {
     Promise.all([listProjects(), listAssignees()]).then(([p, a]) => { setProjects(p.filter((x) => x.status === "ACTIVE")); setPeople(a); }, showError);
   }, []);
 
-  useEffect(() => { reload().catch(showError); }, [boardProject, status, assignee, sort, board]);
+  useEffect(() => { reload().catch(showError); }, [boardProject, status, assignee, board]);
 
   const choose = (v: View) => {
     localStorage.setItem(VIEW_KEY, v);
@@ -54,28 +61,27 @@ export function TicketsPage({ canWrite }: { canWrite: boolean }) {
     if (v === "board" && !project && projects[0]) setProject(projects[0].id);
   };
 
-  const toggle = (key: Col) => setSort((s) => (s?.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null));
+  const close = () => setDialog(null);
+  const shown = projects.filter((p) => !project || p.id === project);
 
-  function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const d = new FormData(e.currentTarget);
-    const text = (name: string) => String(d.get(name) ?? "");
-    const body = text("description").trim();
-
-    run(() => createTicket({
-      project_id: text("project_id"), title: text("title"), priority: text("priority"), assignee_id: text("assignee_id") || null,
-      start_date: text("start_date") || null, due_date: text("due_date") || null, description: body ? toDoc(body) : null,
-    })).then((ok) => { if (ok) setMaking(false); });
-  }
+  const act: TreeActions = {
+    addArea: (p) => setDialog({ kind: "area", project: p }),
+    addTicket: (a) => setDialog({ kind: "ticket", area: a }),
+    renameArea: (a) => setDialog({ kind: "rename", area: a }),
+    deleteArea: (a) => setDialog({ kind: "delete", area: a }),
+    placeTicket: (t, areaId, before) => { run(() => placeTicket(t, areaId, before)); },
+    moveArea: (a, before) => { run(() => moveArea(a.id, before)); },
+  };
 
   return (
     <div className="page">
-      <PageHead title="티켓" coach="큰 업무를 작은 작업으로 나눠 맡아요.">
+      <PageHead title="티켓" coach="프로젝트의 세부 업무를 티켓으로 나눠 맡아요. 줄을 우클릭하면 더할 수 있어요.">
         <div className="group" role="group" aria-label="보기 방식">
-          <button type="button" aria-pressed={!board} onClick={() => choose("list")}>목록</button>
+          <button type="button" aria-pressed={!board} onClick={() => choose("tree")}>목록</button>
           <button type="button" aria-pressed={board} onClick={() => choose("board")}>보드</button>
         </div>
-        {canWrite && <button type="button" className="primary" onClick={() => setMaking(true)}>새 티켓</button>}
+        {isManager && !board && <button type="button" onClick={() => setDialog({ kind: "fields" })}>열 관리</button>}
+        {canWrite && <button type="button" className="primary" onClick={() => setDialog({ kind: "ticket" })}>새 티켓</button>}
       </PageHead>
       <section className="panel" aria-labelledby="tickets-title">
         <div className="panel-head">
@@ -96,75 +102,108 @@ export function TicketsPage({ canWrite }: { canWrite: boolean }) {
             <label>담당자
               <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
                 <option value="">전체</option>
-                <option value="none">없음</option>
                 {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
           </div>
         </div>
-        {board ? <TicketBoard tickets={tickets} canWrite={canWrite} busy={busy} onMove={(t, st, before) => { run(() => moveTicket(t, st, before)); }} /> : (
-          <div className="scroll-x">
-            <table className="data" aria-label="티켓">
-              <thead>
-                <tr>
-                  <SortTh k="key" sort={sort} onToggle={toggle}>키</SortTh>
-                  <th scope="col" className="fill">제목</th>
-                  <SortTh k="status" sort={sort} onToggle={toggle}>상태</SortTh>
-                  <SortTh k="priority" sort={sort} onToggle={toggle}>우선순위</SortTh>
-                  <SortTh k="assignee" sort={sort} onToggle={toggle}>담당자</SortTh>
-                  <SortTh k="due" sort={sort} onToggle={toggle}>마감일</SortTh>
-                </tr>
-              </thead>
-              <tbody>
-                {tickets.map((t) => (
-                  <tr key={t.id}>
-                    <td><a href={ticketHref(t.key)}>{t.key}</a></td>
-                    <td className="fill">{t.title}</td>
-                    <td>{STATUS_LABEL[t.status]}</td>
-                    <td>{PRIORITY_LABEL[t.priority]}</td>
-                    <td>{t.assignee?.name ?? "—"}</td>
-                    <td>{t.due_date ?? "—"}{isOverdue(t) && <> <span className="badge danger">기한 지남</span></>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {board
+          ? <TicketBoard tickets={tickets} canWrite={canWrite} busy={busy} onMove={(t, st, before) => { run(() => moveTicket(t, st, before)); }} />
+          : <TicketTree projects={shown} areas={areas} tickets={tickets} fields={fields} canWrite={canWrite} busy={busy} act={act} />}
       </section>
-      {error && !making && <p role="alert">{error}</p>}
-      {making && (
-        <FormDialog title="새 티켓" onClose={() => setMaking(false)}>
-          <form onSubmit={add} className="stack">
-            <label>프로젝트
-              <select name="project_id" required data-required defaultValue={project}>
-                <option value="" disabled>선택</option>
-                {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-              </select>
-            </label>
-            <label>제목 <input name="title" required data-required maxLength={200} /></label>
-            <div className="field-row">
-              <label>담당자
-                <select name="assignee_id" defaultValue="">
-                  <option value="">없음</option>
-                  {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </label>
-              <label>우선순위
-                <select name="priority" defaultValue="MEDIUM">
-                  {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="field-row">
-              <label>시작일 <input type="date" name="start_date" /></label>
-              <label>마감일 <input type="date" name="due_date" /></label>
-            </div>
-            <label>설명 <textarea name="description" rows={4} /></label>
-            {error && <p role="alert">{error}</p>}
-            <div className="modal-foot"><FormDialogCancel /><LoadingButton type="submit" className="primary" busy={busy}>만들기</LoadingButton></div>
-          </form>
-        </FormDialog>
+      {error && !dialog && <p role="alert">{error}</p>}
+      {dialog?.kind === "ticket" && (
+        <NewTicketDialog projects={projects} areas={areas} people={people} userId={userId} start={dialog.area ?? areas.find((a) => a.project_id === project)}
+          busy={busy} error={error} onClose={close} onSubmit={(body) => run(() => createTicket(body)).then((ok) => { if (ok) close(); })} />
       )}
+      {(dialog?.kind === "area" || dialog?.kind === "rename") && (
+        <NameDialog title={dialog.kind === "area" ? `${dialog.project.code} 세부 업무` : "세부 업무 이름"} initial={dialog.kind === "rename" ? dialog.area.name : ""}
+          submitLabel={dialog.kind === "area" ? "만들기" : "저장"} busy={busy} error={error} onClose={close}
+          onSubmit={(name) => run(() => (dialog.kind === "area" ? createArea(dialog.project.id, name) : renameArea(dialog.area.id, name))).then((ok) => { if (ok) close(); })} />
+      )}
+      {dialog?.kind === "delete" && (
+        <ConfirmDialog title={`'${dialog.area.name}' 세부 업무를 삭제할까요?`} confirmLabel="삭제" tone="danger"
+          onConfirm={async () => { await run(() => deleteArea(dialog.area.id)); }} onClose={close} />
+      )}
+      {dialog?.kind === "fields" && <FieldsDialog fields={fields} onChanged={reload} onClose={close} />}
     </div>
+  );
+}
+
+type NewTicketProps = {
+  projects: Project[]; areas: WorkArea[]; people: Person[]; userId: string; start?: WorkArea; busy: boolean; error: string;
+  onClose: () => void; onSubmit: (body: JsonBody) => void;
+};
+
+/** 새 티켓(A-222·A-223): 세부 업무와 대표 담당자는 꼭 고른다. 대표 담당자는 처음에 나 */
+function NewTicketDialog({ projects, areas, people, userId, start, busy, error, onClose, onSubmit }: NewTicketProps) {
+  const [projectId, setProjectId] = useState(start?.project_id ?? "");
+  const choices = areas.filter((a) => a.project_id === projectId).sort((x, y) => x.rank - y.rank);
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    const text = (name: string) => String(d.get(name) ?? "");
+    const body = text("description").trim();
+
+    onSubmit({
+      work_area_id: text("work_area_id"), title: text("title"), priority: text("priority"), assignee_id: text("assignee_id"),
+      start_date: text("start_date") || null, due_date: text("due_date") || null, description: body ? toDoc(body) : null,
+    });
+  }
+
+  return (
+    <FormDialog title="새 티켓" onClose={onClose}>
+      <form onSubmit={submit} className="stack">
+        <div className="field-row">
+          <label>프로젝트
+            <select required data-required value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="" disabled>선택</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+            </select>
+          </label>
+          <label>세부 업무
+            <select key={projectId} name="work_area_id" required data-required defaultValue={start?.project_id === projectId ? start.id : ""}>
+              <option value="" disabled>선택</option>
+              {choices.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <label>제목 <input name="title" required data-required maxLength={200} /></label>
+        <div className="field-row">
+          <label>담당자
+            <select name="assignee_id" required data-required defaultValue={userId}>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label>우선순위
+            <select name="priority" defaultValue="MEDIUM">
+              {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="field-row">
+          <label>시작일 <input type="date" name="start_date" /></label>
+          <label>마감일 <input type="date" name="due_date" /></label>
+        </div>
+        <label>설명 <textarea name="description" rows={4} /></label>
+        {error && <p role="alert">{error}</p>}
+        <div className="modal-foot"><FormDialogCancel /><LoadingButton type="submit" className="primary" busy={busy}>만들기</LoadingButton></div>
+      </form>
+    </FormDialog>
+  );
+}
+
+function NameDialog({ title, initial, submitLabel, busy, error, onClose, onSubmit }: {
+  title: string; initial: string; submitLabel: string; busy: boolean; error: string; onClose: () => void; onSubmit: (name: string) => void;
+}) {
+  return (
+    <FormDialog title={title} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); onSubmit(String(new FormData(e.currentTarget).get("name") ?? "")); }}>
+        <label>이름 <input name="name" required data-required maxLength={100} defaultValue={initial} /></label>
+        {error && <p role="alert">{error}</p>}
+        <div className="modal-foot"><FormDialogCancel /><LoadingButton type="submit" className="primary" busy={busy}>{submitLabel}</LoadingButton></div>
+      </form>
+    </FormDialog>
   );
 }
