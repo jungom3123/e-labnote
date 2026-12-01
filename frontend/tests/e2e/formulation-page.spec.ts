@@ -8,7 +8,7 @@ const grid = (page: Page) => page.getByRole("table", { name: "배합표" });
 async function openProject(page: Page, label: string) {
   await openScreen(page, "배합표");
   await expect(page.getByRole("heading", { name: "배합표", exact: true })).toBeVisible();
-  await page.getByRole("combobox", { name: "프로젝트" }).selectOption({ label });
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label });
 }
 
 /** 표 창으로 배합표를 만든다 */
@@ -241,7 +241,7 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   await page.unroute("**/rows");
 
   // 저장하지 않은 행이 있는 채 프로젝트를 바꾸려 하면 묻고, 취소하면 그대로다
-  await page.getByRole("combobox", { name: "프로젝트" }).selectOption("");
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption("");
   const ask = page.getByRole("dialog", { name: /^저장하지 않은 행 \d+개를 버릴까요\?$/ });
 
   await expect(ask).toBeVisible();

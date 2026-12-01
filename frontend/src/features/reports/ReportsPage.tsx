@@ -26,7 +26,8 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [authors, setAuthors] = useState(new Map<string, string>()); // 본 적 있는 작성자(걸러도 선택지가 줄지 않게)
   const [error, setError] = useState("");
-  const [failed, setFailed] = useState(false); // 목록을 못 읽었으면 "보고서가 없어요"를 보이지 않는다
+  // 목록을 못 읽은 이유. 버튼 오류(error)와 따로 둬서, 늦게 온 목록 응답이 방금 뜬 버튼 오류를 지우지 않게 한다
+  const [failed, setFailed] = useState("");
   const create = useSubmitKey();
   const [changed, setChanged] = useState(0); // 다른 화면에서 보고서를 지우면 다시 읽는다
 
@@ -45,11 +46,10 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       (r) => {
         if (!live) return;
         setRows(r);
-        setFailed(false);
-        setError("");
+        setFailed("");
         setAuthors((a) => new Map([...a, ...r.map((x): [string, string] => [x.author.id, x.author.display_name])]));
       },
-      (e) => { if (live) { setRows([]); setFailed(true); setError(showError(e)); } },
+      (e) => { if (live) { setRows([]); setFailed(showError(e)); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -113,6 +113,7 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
         </div>
         </div>
       </section>
+      {failed && <p role="alert">{failed}</p>}
       {error && <p role="alert">{error}</p>}
       <section className="panel">
         <h2>보고서</h2>

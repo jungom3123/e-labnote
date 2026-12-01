@@ -15,7 +15,7 @@ test("원료 검색에서 일치하는 것이 없으면 안내 자리에 알리�
   expect((await apiCall(page, "PUT", `/formulation-tables/${t}/unit`, { unit: "g" })).status).toBe(200);
 
   await openScreen(page, "배합표");
-  await page.getByLabel("프로젝트").selectOption({ label: "FMSG1 · 안내 시험" });
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label: "FMSG1 · 안내 시험" });
   await page.getByRole("button", { name: "열 추가", exact: true }).click();
 
   const col = page.getByRole("dialog", { name: "열 추가" });

@@ -110,6 +110,8 @@ export async function newReport(page: Page) {
 export async function pasteIntoBody(page: Page, card: Locator, text: string) {
   await card.getByRole("textbox", { name: "본문" }).click();
   await page.keyboard.press("Control+End");
+  // 편집기는 selectionchange(다음 작업)에서 커서를 읽는다. 바로 붙여넣으면 옛 커서 자리에 들어간다(CI에서 재현)
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 50)));
   await page.evaluate((t) => {
     const data = new DataTransfer();
 

@@ -37,7 +37,7 @@ test("툴팁 아이콘은 설명(?)과 정보(i) 둘로 나뉘고 서로 그림�
 
   // 설명: 배합표의 붙여넣기 구역
   await openScreen(page, "배합표");
-  await page.getByLabel("프로젝트").selectOption({ label: "TIP1 · 툴팁 시험" });
+  await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label: "TIP1 · 툴팁 시험" });
   const paste = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: /^기존 시트 붙여넣기/ }) }).getByRole("button", { name: "설명" });
 
   await expect(paste).toHaveAttribute("data-kind", "help");
