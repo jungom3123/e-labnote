@@ -186,7 +186,7 @@ export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, a
                     }}>
                     <td className="fill">
                       <span className="tree-indent" /><span className="tree-indent" />
-                      <button type="button" className="ticket-open" onClick={() => act.openTicket(t)}>{t.title}</button> <span className="key">{t.key}</span>
+                      <button type="button" className="ticket-open" onClick={() => act.openTicket(t)}>{t.title}<span className="key">{t.key}</span></button>
                       {canWrite && <button type="button" className="text row-menu-button" aria-label={`${t.key} 메뉴`} aria-haspopup="menu" disabled={busy} onClick={open(t.key, items)}>⋯</button>}
                     </td>
                     <td>{STATUS_LABEL[t.status]}</td>
