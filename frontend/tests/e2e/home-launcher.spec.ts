@@ -345,7 +345,10 @@ test("접근할 수 없는 알림은 링크 없이 보인다", async ({ page }) 
 });
 
 const ALL_IDS = LAUNCHER.map((i) => i.id);
-const LABELS = LAUNCHER.map((i) => i.label);
+
+// 홈·편집 모드·팝오버는 묶음(기록·실험·관리) 순서로 보인다(A-197, T56)
+const LABELS = LAUNCHER_GROUPS.flatMap((g) => LAUNCHER.filter((i) => i.group === g)).map((i) => i.label);
+const groupTiles = (edit: Locator, g: string) => edit.getByRole("region", { name: g }).getByRole("button");
 
 // 홈 그리드의 알림 링크에는 안 읽은 수 배지 글자가 붙을 수 있다
 // 홈은 기록·실험·관리 묶음 순서로 보이고(A-197), 타일 글에는 배지·한 줄 상태가 붙을 수 있다
@@ -428,29 +431,39 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await expect(tiles(edit).first()).toBeFocused();
     await expect(edit.locator("button.primary")).toHaveText(["완료"]);
 
-    const from = (await edit.getByRole("button", { name: "측정 결과" }).boundingBox())!;
-    const to = (await edit.getByRole("button", { name: "내 보고서", exact: true }).boundingBox())!;
+    // AT-273: 편집 모드도 홈과 같은 묶음 배치(제목·가로 타일)이고, 다른 묶음으로는 옮겨지지 않는다(T56)
+    await expect(edit.getByRole("heading", { level: 2 })).toHaveText(["기록", "실험", "관리"]);
+    expect((await tiles(edit).first().boundingBox())!.height).toBeLessThanOrEqual(80);
 
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-    await page.mouse.up();
-    await expect(tiles(edit)).toHaveText(["측정 결과", ...LABELS.filter((l) => l !== "측정 결과")]);
-    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 1번째로 옮겼어요");
+    const drag = async (label: string, onto: string) => {
+      const from = (await edit.getByRole("button", { name: label }).boundingBox())!;
+      const to = (await edit.getByRole("button", { name: onto, exact: true }).boundingBox())!;
+
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+      await page.mouse.up();
+    };
+
+    await drag("전체 보기", "사용자·권한"); // 실험 묶음 마지막 줄에서 아래 관리 묶음으로(다른 실험 칸을 지나지 않게)
+    await expect(tiles(edit)).toHaveText(LABELS);
+    await drag("측정 결과", "프로젝트");
+    await expect(groupTiles(edit, "실험").first()).toHaveText("측정 결과");
+    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 실험 1번째로 옮겼어요");
     // 끌기가 끝난 뒤에 생기는 클릭이 타일을 집지 않는다
     await expect(edit.getByRole("button", { name: "측정 결과" })).toHaveAttribute("aria-pressed", "false");
 
     // 그리드 밖으로 끌었다 놓아도 제자리에 남고, 끌기 뒤 키보드 Space는 타일을 집는다
     // 놓은 뒤 150ms 자리 이동 애니메이션 중에 재면 다른 칸을 누르게 된다
-    await edit.getByRole("list").evaluate((ul) => Promise.all(ul.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await page.waitForFunction(() => document.getAnimations().length === 0);
     const first = (await edit.getByRole("button", { name: "측정 결과" }).boundingBox())!;
-    const box = (await edit.getByRole("list").boundingBox())!;
+    const box = (await edit.getByRole("region", { name: "실험" }).getByRole("list").boundingBox())!;
 
     await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
     await page.mouse.down();
     await page.mouse.move(first.x + first.width / 2, box.y - 20, { steps: 8 }); // 그리드 위(다른 칸을 지나지 않게)
     await page.mouse.up();
-    await expect(tiles(edit).first()).toHaveText("측정 결과");
+    await expect(groupTiles(edit, "실험").first()).toHaveText("측정 결과");
     await edit.getByRole("button", { name: "보고서 찾기" }).focus();
     await page.keyboard.press("Space");
     await expect(edit.getByRole("button", { name: "보고서 찾기" })).toHaveAttribute("aria-pressed", "true");
@@ -476,10 +489,13 @@ test("편집 모드에서 아이콘을 끌어 옮기고 저장한다", async ({ 
     await expect(exp.first()).toHaveText("측정 결과");
     await expect(exp.nth(1)).toHaveText("프로젝트");
 
-    // 팝오버도 같은 순서
+    // 팝오버도 같은 순서(묶음 순서, 실험 묶음 맨 앞이 측정 결과)
     await page.goto("/#/search");
     await page.getByRole("button", { name: "모든 화면" }).click();
-    await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link").first()).toHaveText("측정 결과");
+    const moved = LABELS.filter((l) => l !== "측정 결과");
+
+    moved.splice(moved.indexOf("프로젝트"), 0, "측정 결과");
+    await expect(page.getByRole("navigation", { name: "모든 화면" }).getByRole("link")).toHaveText(moved.map((l) => new RegExp(`^${l}`)));
   } finally {
     await restoreDefaults(page);
   }
@@ -503,32 +519,42 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
     await pick("보고서 찾기").click();
     await expect(pick("보고서 찾기")).toHaveAttribute("aria-pressed", "false");
 
-    // 눌러 옮기기
+    // 눌러 옮기기는 같은 묶음 안에서만. 다른 묶음의 타일을 누르면 그 타일을 새로 집는다(T56)
     await pick("변경 이력").click();
     await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "true");
     await pick("보고서 찾기").click();
-    await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
-    await expect(edit.getByRole("status")).toHaveText("변경 이력을(를) 2번째로 옮겼어요");
+    await expect(tiles(edit)).toHaveText(LABELS);
     await expect(pick("변경 이력")).toHaveAttribute("aria-pressed", "false");
+    await expect(pick("보고서 찾기")).toHaveAttribute("aria-pressed", "true");
+    await pick("보고서 찾기").click();
+    await pick("서버·백업").click();
+    await pick("사용자·권한").click();
+    await expect(groupTiles(edit, "관리")).toHaveText(["서버·백업", "사용자·권한", "변경 이력"]);
+    await expect(edit.getByRole("status")).toHaveText("서버·백업을(를) 관리 1번째로 옮겼어요");
+    await expect(pick("서버·백업")).toHaveAttribute("aria-pressed", "false");
 
-    // 키보드: Space로 집고 화살표로 옮기고 Space로 놓는다
+    // 키보드: Space로 집고 화살표로 옮기고 Space로 놓는다(묶음 안)
     await pick("측정 결과").focus();
     await page.keyboard.press("Space");
     await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("ArrowLeft");
-    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 9번째로 옮겼어요");
+    await expect(edit.getByRole("status")).toHaveText("측정 결과을(를) 실험 3번째로 옮겼어요");
     await expect(pick("측정 결과")).toBeFocused();
     await page.keyboard.press("Space");
     await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "false");
-    await expect(tiles(edit).nth(8)).toHaveText("측정 결과");
+    await expect(groupTiles(edit, "실험").nth(2)).toHaveText("측정 결과");
 
-    // 위 화살표는 한 줄(4칸) 위로, 들고 있는 동안 Esc는 집은 자리로 되돌리고 편집 모드는 유지한다
+    // 위 화살표는 묶음 안 한 줄 위로, 들고 있는 동안 Esc는 집은 자리로 되돌리고 편집 모드는 유지한다
+    await page.waitForFunction(() => document.getAnimations().length === 0); // 비켜서는 움직임이 끝난 자리에서 잰다
+    const cols = await columns(groupTiles(edit, "실험"));
+
+    await pick("전체 보기").focus();
     await page.keyboard.press("Space");
     await page.keyboard.press("ArrowUp");
-    await expect(tiles(edit).nth(4)).toHaveText("측정 결과");
+    await expect(groupTiles(edit, "실험").nth(4 - cols)).toHaveText("전체 보기");
     await page.keyboard.press("Escape");
-    await expect(tiles(edit).nth(8)).toHaveText("측정 결과");
-    await expect(pick("측정 결과")).toHaveAttribute("aria-pressed", "false");
+    await expect(groupTiles(edit, "실험").nth(4)).toHaveText("전체 보기");
+    await expect(pick("전체 보기")).toHaveAttribute("aria-pressed", "false");
     await expect(edit).toBeVisible();
 
     // [취소]는 버리고 나가며 포커스는 [화면 설정]으로
@@ -541,17 +567,17 @@ test("편집 모드는 눌러 옮기기·키보드로 옮길 수 있고 취소·
 
     // Esc도(들고 있지 않을 때) 버리고 나간다
     edit = await enterEdit(page);
-    await pick("변경 이력").click();
-    await pick("보고서 찾기").click();
-    await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
+    await pick("서버·백업").click();
+    await pick("사용자·권한").click();
+    await expect(groupTiles(edit, "관리").first()).toHaveText("서버·백업");
     await page.keyboard.press("Escape");
     await expect(edit).toHaveCount(0);
     await expect(grid.getByRole("link")).toHaveText(LINK_LABELS);
 
     // [기본 순서로]는 초안만 기본 순서로 되돌린다
     edit = await enterEdit(page);
-    await pick("변경 이력").click();
-    await pick("보고서 찾기").click();
+    await pick("서버·백업").click();
+    await pick("사용자·권한").click();
     await edit.getByRole("button", { name: "기본 순서로" }).click();
     await expect(tiles(edit)).toHaveText(LABELS);
   } finally {
@@ -572,21 +598,21 @@ test("끌기 중 Esc나 창 전환은 그 끌기만 되돌린다", async ({ page
     const pick = (label: string) => edit.getByRole("button", { name: label });
 
     // 초안에 먼저 한 번 옮겨 둔다(Esc가 이 초안까지 버리면 안 된다)
-    await pick("변경 이력").click();
-    await pick("보고서 찾기").click();
-    await expect(tiles(edit).nth(1)).toHaveText("변경 이력");
+    await pick("서버·백업").click();
+    await pick("사용자·권한").click();
+    await expect(groupTiles(edit, "관리").first()).toHaveText("서버·백업");
     const draft = await tiles(edit).allTextContents();
 
     for (const abort of ["Escape", "blur"]) {
       await page.waitForFunction(() => document.getAnimations().length === 0); // 비켜서는 움직임이 끝난 자리에서 잰다
 
       const from = (await pick("측정 결과").boundingBox())!;
-      const to = (await pick("내 보고서").boundingBox())!;
+      const to = (await pick("프로젝트").boundingBox())!;
 
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();
       await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
-      await expect(tiles(edit).first()).toHaveText("측정 결과");
+      await expect(groupTiles(edit, "실험").first()).toHaveText("측정 결과");
 
       if (abort === "Escape") await page.keyboard.press("Escape");
       else await page.evaluate(() => dispatchEvent(new Event("blur")));
@@ -640,7 +666,8 @@ test("예전에 저장한 숨김 값은 무시한다", async ({ page }) => {
     const put = page.waitForRequest((r) => r.url().endsWith("/me/home-layout") && r.method() === "PUT");
 
     await edit.getByRole("button", { name: "완료" }).click();
-    expect((await put).postDataJSON()).toEqual({ order: ALL_IDS, hidden: [] });
+    // 저장 순서는 홈에 보이는 묶음 순서(T56)
+    expect((await put).postDataJSON()).toEqual({ order: LAUNCHER_GROUPS.flatMap((g) => LAUNCHER.filter((i) => i.group === g)).map((i) => i.id), hidden: [] });
   } finally {
     await restoreDefaults(page);
   }
@@ -737,12 +764,12 @@ test("저장이 실패하면 편집 모드에 남아 메시지를 보이고 순�
 
   const edit = await enterEdit(page);
 
-  await edit.getByRole("button", { name: "프로젝트" }).click();
+  await edit.getByRole("button", { name: "알림" }).click();
   await edit.getByRole("button", { name: "내 보고서", exact: true }).click();
   await edit.getByRole("button", { name: "완료" }).click();
   await expect(edit.getByRole("alert")).toHaveText("홈 배치가 올바르지 않아요. 알 수 없는 화면 xyz");
   await expect(edit.getByRole("button", { name: "완료" })).toBeFocused();
-  await expect(tiles(edit).first()).toHaveText("프로젝트");
+  await expect(tiles(edit).first()).toHaveText("알림");
 
   // 네트워크 오류는 한국어 안내
   await page.unroute("**/api/v1/me/home-layout");

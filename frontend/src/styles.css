@@ -596,7 +596,7 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .home-launcher { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
 .launcher-saved { margin: 0; }
 /* 홈 런처(A-197): 기록·실험·관리 묶음 제목 아래 가로 타일(아이콘 왼쪽 + 이름 + 한 줄 상태, 높이 72px). 폭에 맞춰 열 수가 바뀐다 */
-.home-launcher > nav { gap: var(--space-xl); }
+.home-launcher > nav, .launcher-edit { gap: var(--space-xl); } /* 편집 모드도 홈과 같은 묶음 간격(T56) */
 .launcher-group { display: grid; gap: var(--space-md); }
 .launcher-wide { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-12); }
 .launcher-wide .launcher-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; column-gap: var(--space-12); min-height: 72px; padding: var(--space-12) var(--space-xxl) var(--space-12) var(--space-lg); text-align: left; }

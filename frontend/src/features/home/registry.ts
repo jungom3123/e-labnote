@@ -54,7 +54,12 @@ export function blockOf(item: LauncherItem, reviewOnly: boolean, roles: Roles): 
   return ok ? null : "permission";
 }
 
-/** layout.order 순서대로 모든 항목. 이 번들이 모르는 ID는 건너뛰고, 예전에 저장된 hidden은 무시한다(A-45). */
+export const groupOf = (id: LauncherId) => LAUNCHER.find((i) => i.id === id)!.group;
+
+/** 홈 묶음(기록·실험·관리) 순서로 다시 잇는다. 묶음 안 순서는 그대로(T56) */
+export const byGroups = (order: LauncherId[]) => LAUNCHER_GROUPS.flatMap((g) => order.filter((id) => groupOf(id) === g));
+
+/** 홈에 보이는 순서(묶음 순서, 묶음 안은 layout.order)대로 모든 항목. 이 번들이 모르는 ID는 건너뛰고, 예전에 저장된 hidden은 무시한다(A-45). */
 export function orderedItems(layout: Layout): LauncherItem[] {
-  return layout.order.flatMap((id) => LAUNCHER.filter((i) => i.id === id));
+  return byGroups(layout.order.filter((id) => LAUNCHER.some((i) => i.id === id))).flatMap((id) => LAUNCHER.filter((i) => i.id === id));
 }
