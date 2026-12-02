@@ -33,7 +33,7 @@ shadows: { float: '0 8px 24px color-mix(in srgb, text 12%, transparent)' }
 
 # Flat Five 디자인 시스템
 
-> 상태: 확정(케미존 ELN 적용, 다른 프로젝트 재사용용) · 갱신: 2026-11-22 · 관련 문서: [frontend/src/styles.css](frontend/src/styles.css), [T38~T42 명세](docs/design/t38-t42-flat-ux-spec.md), [CHANGELOG.md](CHANGELOG.md) · 이전 시스템(Porcelain Spot Plate)은 A-107로 폐기
+> 상태: 확정(케미존 ELN 적용, 다른 프로젝트 재사용용) · 갱신: 2026-12-02 · 관련 문서: [frontend/src/styles.css](frontend/src/styles.css), [T38~T42 명세](docs/design/t38-t42-flat-ux-spec.md), [T57 명세](docs/design/t57-skeleton-spec.md), [CHANGELOG.md](CHANGELOG.md) · 이전 시스템(Porcelain Spot Plate)은 A-107로 폐기
 
 ## 개요
 
@@ -52,7 +52,7 @@ shadows: { float: '0 8px 24px color-mix(in srgb, text 12%, transparent)' }
 3. **둥글기는 두 단계.** 작은 것(버튼·입력·배지·툴팁·띠) 6px, 큰 면(구역 면·카드·타일·창·팝오버) 10px. 원(아바타·상태 점·단계 아이콘)만 50%.
 4. **강조는 포인트 하나.** 링크·주요 버튼·포커스 링·선택 상태·완료 표시는 `point`. 위험·오류·경고는 `danger`.
 5. **상태는 글자나 모양으로도 말한다.** 정보(포인트)·성공·경고·위험 네 상태를 색으로 나누지만, 배지·띠에는 늘 글자가 있고 연결 신호의 주의는 빈 원(테두리만)으로 모양을 달리한다.
-6. **움직임은 허용 목록만**(런처 팝오버 확대 150ms, 탭 사이드바 접기·펴기 폭 150ms, 설정 말풍선 열기·닫기 150ms, 스낵바, 완료 화면, 로딩 회전, **화면 전환 페이드 160ms**(`--motion-screen`, 아래 4px에서 올라옴, `--ease-out-cubic`, A-212), **목록 첫 등장 순차 페이드**(간격 `--motion-step` 30ms, 최대 8개, 투명도만, 처음 그릴 때만, A-213), **저장 완료 체크 반짝임 1회**(`--motion-pulse` 680ms, A-214), **로그인 실패 흔들림**(좌우 6px 3번 `--motion-shake` 320ms, 암호 칸 포커스, A-215), A-155). hover는 색만 바뀐다. `prefers-reduced-motion: reduce`에서는 모든 움직임을 끈다.
+6. **움직임은 허용 목록만**(런처 팝오버 확대 150ms, 탭 사이드바 접기·펴기 폭 150ms, 설정 말풍선 열기·닫기 150ms, 스낵바, 완료 화면, 로딩 회전, **화면 전환 페이드 160ms**(`--motion-screen`, 아래 4px에서 올라옴, `--ease-out-cubic`, A-212), **목록 첫 등장 순차 페이드**(간격 `--motion-step` 30ms, 최대 8개, 투명도만, 처음 그릴 때만, A-213), **저장 완료 체크 반짝임 1회**(`--motion-pulse` 680ms, A-214), **로그인 실패 흔들림**(좌우 6px 3번 `--motion-shake` 320ms, 암호 칸 포커스, A-215), **스켈레톤 뼈대 맥박**(`--motion-skeleton` 1200ms, 배경색만 `--c-line`↔`--c-paper`, A-238·D-98), A-155). 스켈레톤은 300ms 뒤에 보인다(`--motion-skeleton-delay`, 움직임이 아니라 나타나는 시점이라 동작 줄이기에서도 같다, A-239). hover는 색만 바뀐다. `prefers-reduced-motion: reduce`에서는 모든 움직임을 끈다.
 
 ## 색
 
@@ -223,6 +223,15 @@ shadows: { float: '0 8px 24px color-mix(in srgb, text 12%, transparent)' }
 - **로딩 버튼**: 누른 뒤 응답이 올 때까지 비활성 + `aria-busy="true"`, 왼쪽 여백에 16px 회전 표시(`currentColor`). 글자는 그대로라 너비가 변하지 않는다. 여백이 좁은 `small`·`text` 버튼은 글자를 가리고 가운데에 둔다. 동작 줄이기에서는 회전 없이 멈춘 표시만.
 - **완료 화면**(`.celebrate`): 화면 전체, 바탕색 면, 가운데 96px 포인트 원 + 체크, 24/36/600 글. 3초 뒤 닫히고 아무 곳이나 누르거나 아무 키나 누르면 바로 닫힌다. 400ms 확대·체크 그리기는 동작 줄이기에서 없다. `role="status"`.
 - **스낵바**(`.toast`): 화면 아래 가운데, 글자색 면 + 흰 글자, 4초. 늘 있는 `role="status"` 영역이다. 클립보드 복사의 결과(링크·텍스트·이미지)는 화면 안 문단이 아니라 스낵바로 알리고, 실패는 오류 배너다(A-142).
+
+### 스켈레톤
+
+- 부품은 `features/feedback/Skeleton.tsx`(`Skeleton`·`Bone`·`SkeletonRows`·`SkeletonLines`·`SkeletonField`·`SkeletonCard`) 하나다. 화면은 이 부품을 조합한다([T57 명세](docs/design/t57-skeleton-spec.md)).
+- **첫 읽기에만** 보인다. 저장 뒤 다시 읽기·거르기·주기 읽기에는 옛 내용을 그대로 둔다. 실패하면 사라지고 오류 표시는 그대로다.
+- **빈 상태와 구분한다.** 읽은 결과가 0건일 때만 `…없어요.` 문장을 그린다. 읽는 중에는 그리지 않는다.
+- **틀은 진짜로 그린다.** 고정 제목·구역 제목·표 머리 행은 실제로 그리고, 뼈대는 자료가 들어갈 자리에만 둔다.
+- 색은 `--c-line` 하나이고 맥박만 `--c-paper`를 오간다. 뼈대의 높이와 위아래 여백은 실제 글자 한 줄의 줄 높이를 채워 자료가 와도 밀리지 않는다.
+- 스켈레톤 안에는 `button`·`a`·`input`·`data-coach`를 두지 않는다. 상자는 `aria-busy="true"`와 `role="status"` 문장 하나(`불러오는 중이에요`)를 가진다.
 
 ### 머리줄·메뉴·탭
 
