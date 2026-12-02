@@ -30,7 +30,7 @@ import { CoachMarks } from "./features/coach/CoachMarks";
 import { HomePage } from "./features/home/HomePage";
 import { ScreenSettingsDialog } from "./features/home/ScreenSettingsDialog";
 import { useHomeLayout } from "./features/home/layout";
-import { blockOf, LAUNCHER, orderedItems, type LauncherItem, type Roles } from "./features/home/registry";
+import { blockOf, LAUNCHER, orderedItems, shortcutItems, type LauncherItem, type Roles } from "./features/home/registry";
 import { TicketDetailPage } from "./features/tickets/TicketDetailPage";
 import { TicketsPage } from "./features/tickets/TicketsPage";
 import { tabTitle, TopBar } from "./features/nav/TopBar";
@@ -236,7 +236,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
   };
 
   const closeSettings = () => { setSettings(false); refocus("settings"); };
-  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} shortcuts={ready ? orderedItems(layout.layout).slice(0, 5) : null} block={block} onBlocked={onBlocked} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
+  const bar = (onClose?: () => void) => <TabSidebar w={ws} me={me} reviewOnly={reviewOnly} settingsDisabled={layout.loading || (editing && home)} onHelp={() => { menuAfterRoute.current = false; startTour(); }} onSettings={() => { menuAfterRoute.current = false; setSettings(true); }} onLogout={onLogout} shortcuts={ready ? shortcutItems(layout.layout) : null} block={block} onBlocked={onBlocked} onClose={onClose && (() => { menuAfterRoute.current = location.hash !== hash; onClose(); })} />;
   const drawer = ws.narrow && <SidebarDrawer>{(close) => bar(close)}</SidebarDrawer>;
 
   return (
@@ -252,7 +252,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
         </div>
       </div>
       {settings && !reviewOnly && (
-        <ScreenSettingsDialog failed={layout.failed} anchor={ws.narrow ? null : document.querySelector<HTMLElement>('#tab-sidebar [data-foot="settings"]')} onReorder={reorder} onClose={closeSettings} />
+        <ScreenSettingsDialog failed={layout.failed} layout={layout.layout} onShortcuts={(ids) => layout.save({ order: layout.layout.order, hidden: [], shortcuts: ids })} anchor={ws.narrow ? null : document.querySelector<HTMLElement>('#tab-sidebar [data-foot="settings"]')} onReorder={reorder} onClose={closeSettings} />
       )}
       {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); refocus("help"); }} />, document.body)}
       <Snackbar />

@@ -33,13 +33,13 @@ def rejected(user, body):
 
 
 def test_default_layout(make_user):
-    assert get(make_user("a")) == {"order": DEFAULT, "hidden": []}
+    assert get(make_user("a")) == {"order": DEFAULT, "hidden": [], "shortcuts": None}
 
 
 def test_put_replaces_and_returns_normalized(make_user):
     a = make_user("a")
     expected = ["audit", "daily"] + [i for i in DEFAULT if i not in ("audit", "daily")]
-    assert put(a, ["audit", "daily"], []) == {"order": expected, "hidden": []}
+    assert put(a, ["audit", "daily"], []) == {"order": expected, "hidden": [], "shortcuts": None}
     assert get(a)["order"] == expected
 
 
@@ -128,3 +128,25 @@ def test_overview_is_appended_to_old_saved_layout(make_user):  # AT-237 ⑫
     old = [i for i in DEFAULT if i not in ("overview", "tickets")]  # 티켓(T52)도 같은 방식으로 뒤에 붙는다
     HomeLayout.objects.create(user_id=a.id, order=old[::-1], hidden=[])
     assert LAUNCHER_IDS[-2:] == ("overview", "tickets") and get(a)["order"] == old[::-1] + ["overview", "tickets"]
+
+
+def test_shortcuts_up_to_five_kept_when_absent(make_user):
+    """T56: 사이드바 바로 가기는 0~5개를 고르고, 순서만 저장할 때(shortcuts 없음)는 그대로 둔다. null은 기본(홈 앞 5개)."""
+    from apps.accounts.home_layout import set_layout
+
+    a = make_user("a")
+    assert set_layout(actor_for(a), {"order": DEFAULT, "hidden": [], "shortcuts": ["audit", "daily"]}, meta())["shortcuts"] == ["audit", "daily"]
+    put(a, DEFAULT, [])
+    assert get(a)["shortcuts"] == ["audit", "daily"]
+    assert set_layout(actor_for(a), {"order": DEFAULT, "hidden": [], "shortcuts": []}, meta())["shortcuts"] == []
+    assert set_layout(actor_for(a), {"order": DEFAULT, "hidden": [], "shortcuts": None}, meta())["shortcuts"] is None
+    assert get(make_user("b"))["shortcuts"] is None
+
+
+def test_shortcuts_rejected(make_user):
+    a = make_user("a")
+    base = {"order": DEFAULT, "hidden": []}
+    assert rejected(a, {**base, "shortcuts": DEFAULT[:6]}) == {"shortcuts": "바로 가기는 5개까지 고를 수 있어요."}
+    assert rejected(a, {**base, "shortcuts": ["xyz"]}) == {"shortcuts": "알 수 없는 화면 ID: xyz"}
+    assert rejected(a, {**base, "shortcuts": ["daily", "daily"]}) == {"shortcuts": "같은 화면이 두 번 있어요: daily"}
+    assert rejected(a, {**base, "shortcuts": "daily"}) == {"shortcuts": "화면 ID 목록이어야 해요."}

@@ -642,6 +642,8 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .settings-section { display: grid; gap: var(--space-md); }
 .settings-section h2:focus-visible { outline: 2px solid var(--c-point); outline-offset: 2px; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+/* 바로 가기 고르기(T56): 두 줄로 나눠 창이 길어지지 않게 */
+.shortcut-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-md); }
 .settings-actions.split { justify-content: space-between; } /* 닫기 왼쪽, 설정 저장 오른쪽 끝(A-152) */
 
 /* ---- 작업 공간: 탭 줄·칸·경계선 (t34-workspace-tabs-spec) ---- */

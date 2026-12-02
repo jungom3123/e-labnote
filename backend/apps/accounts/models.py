@@ -62,4 +62,5 @@ class HomeLayout(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.PROTECT, related_name="+")
     order = models.JSONField(default=list)  # 레지스트리 ID 문자열 목록
     hidden = models.JSONField(default=list)  # 레지스트리 ID 문자열 목록
+    shortcuts = models.JSONField(null=True, default=None)  # 사이드바 바로 가기 0~5개(T56). null이면 홈 앞 5개
     updated_at = models.DateTimeField(auto_now=True)

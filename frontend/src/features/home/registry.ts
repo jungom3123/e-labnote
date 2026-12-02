@@ -3,7 +3,8 @@ export type LauncherId =
   | "catalog" | "formulations" | "analytics" | "permissions" | "audit" | "operations" | "overview" | "tickets";
 
 // hidden은 서버 계약에 남아 있지만 숨김 기능은 없앴다(A-45): 읽을 때 무시하고 저장은 항상 []
-export type Layout = { order: LauncherId[]; hidden: LauncherId[] };
+// shortcuts: 사이드바 바로 가기 0~5개(T56). 없거나 null이면 홈 앞 5개
+export type Layout = { order: LauncherId[]; hidden: LauncherId[]; shortcuts?: LauncherId[] | null };
 
 export type Roles = { manager: boolean; approver: boolean; author: boolean };
 
@@ -62,4 +63,11 @@ export const byGroups = (order: LauncherId[]) => LAUNCHER_GROUPS.flatMap((g) => 
 /** 홈에 보이는 순서(묶음 순서, 묶음 안은 layout.order)대로 모든 항목. 이 번들이 모르는 ID는 건너뛰고, 예전에 저장된 hidden은 무시한다(A-45). */
 export function orderedItems(layout: Layout): LauncherItem[] {
   return byGroups(layout.order.filter((id) => LAUNCHER.some((i) => i.id === id))).flatMap((id) => LAUNCHER.filter((i) => i.id === id));
+}
+
+/** 사이드바 바로 가기(A-194, T56): 고른 화면을 홈 순서대로, 고르기 전에는 홈 앞 5개. */
+export function shortcutItems(layout: Layout): LauncherItem[] {
+  const { shortcuts } = layout;
+
+  return shortcuts ? orderedItems(layout).filter((i) => shortcuts.includes(i.id)) : orderedItems(layout).slice(0, 5);
 }

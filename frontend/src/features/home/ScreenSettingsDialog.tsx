@@ -1,18 +1,21 @@
 import { arrow, autoUpdate, computePosition, offset, shift } from "@floating-ui/dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
-import { snackbar } from "../feedback/feedback";
+import { banner, showError, snackbar } from "../feedback/feedback";
 import { NotificationSettings, type Prefs } from "../notifications/NotificationSettings";
 import { followsDark, setFollowDark } from "../theme/theme";
+import { orderedItems, shortcutItems, type Layout, type LauncherId } from "./registry";
 
-type Props = { failed: boolean; anchor: HTMLElement | null; onReorder: () => void; onClose: () => void };
+type Props = { failed: boolean; layout: Layout; onShortcuts: (ids: LauncherId[]) => Promise<Layout>; anchor: HTMLElement | null; onReorder: () => void; onClose: () => void };
 
 /**
- * 화면 설정: 홈 아이콘 순서 변경(홈 그리드 편집 모드로 넘김, A-45), 알림 설정(독립 저장).
+ * 화면 설정: 홈 아이콘 순서 변경(홈 그리드 편집 모드로 넘김, A-45), 사이드바 바로 가기(고르면 바로 저장, T56), 알림 설정(독립 저장).
  * anchor(사이드바 설정 버튼)가 있으면 그 위 말풍선, 없으면(휴대폰 서랍은 닫힌 뒤) 화면 가운데. 닫을 때는 줄어드는 전환이 끝난 뒤 onClose.
  */
-export function ScreenSettingsDialog({ failed, anchor, onReorder, onClose }: Props) {
+export function ScreenSettingsDialog({ failed, layout, onShortcuts, anchor, onReorder, onClose }: Props) {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
+  // 고른 칸은 바로 바뀌고 저장은 뒤에서 한다. 실패하면 저장된 값으로 되돌린다
+  const [picked, setPicked] = useState(() => shortcutItems(layout).map((i) => i.id));
   const [closing, setClosing] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const tail = useRef<HTMLSpanElement>(null);
@@ -47,6 +50,20 @@ export function ScreenSettingsDialog({ failed, anchor, onReorder, onClose }: Pro
   }, []);
   useEffect(() => { api.get<Prefs>("/notifications/preferences").then(setPrefs, () => setPrefs(null)); }, []);
 
+  // 바로 가기는 고르는 즉시 저장한다(잠그지 않아 키보드 포커스가 남는다). 5개를 고르면 나머지는 잠근다
+  // shortcut: 아주 빠르게 연달아 바꾸면 응답 순서가 뒤바뀔 수 있다, 문제가 보이면 저장을 줄 세운다
+  const pick = (id: LauncherId, on: boolean) => {
+    const next = orderedItems(layout).map((i) => i.id).filter((x) => (x === id ? on : picked.includes(x)));
+
+    setPicked(next);
+    onShortcuts(next).catch((e) => {
+      const m = showError(e);
+
+      if (m) banner(m);
+      setPicked(shortcutItems(layout).map((i) => i.id));
+    });
+  };
+
   const saved = (p: Prefs) => {
     setPrefs(p);
     snackbar("알림 설정을 저장했어요.");
@@ -61,6 +78,21 @@ export function ScreenSettingsDialog({ failed, anchor, onReorder, onClose }: Pro
           <h2 ref={heading} tabIndex={-1}>홈 아이콘</h2>
           {/* 배치를 못 읽었으면 기본값에서 시작한 순서로 저장된 배치를 덮어쓰지 않게 막는다 */}
           <div className="settings-actions"><button type="button" onClick={onReorder} disabled={failed}>홈 아이콘 순서 변경</button></div>
+        </section>
+        <section className="settings-section" aria-labelledby="settings-shortcuts">
+          <h2 id="settings-shortcuts">바로 가기</h2>
+          <p className="caption">사이드바에 5개까지 보여요.</p>
+          <div className="shortcut-picks">
+            {orderedItems(layout).map((i) => {
+              const on = picked.includes(i.id);
+
+              return (
+                <label key={i.id} className="check-label">
+                  <input type="checkbox" checked={on} disabled={failed || (!on && picked.length >= 5)} onChange={(e) => pick(i.id, e.currentTarget.checked)} /> {i.label}
+                </label>
+              );
+            })}
+          </div>
         </section>
         <section className="settings-section">
           <h2>화면</h2>

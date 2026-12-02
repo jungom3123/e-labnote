@@ -1,11 +1,13 @@
 import { devices, expect, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { loginAs, newReport, openView } from "./helpers";
+import { LAUNCHER } from "../../src/features/home/registry";
+import { apiCall, loginAs, newReport, openView } from "./helpers";
 
 const side = (page: Page) => page.getByRole("complementary", { name: "사이드바" });
 const list = (page: Page) => side(page).getByRole("tablist", { name: "열린 화면" });
 const hashOf = (page: Page) => page.evaluate(() => location.hash);
 const width = async (page: Page) => (await side(page).boundingBox())!.width;
+const ALL_IDS = LAUNCHER.map((i) => i.id);
 
 async function go(page: Page, hash: string) {
   await page.evaluate((h) => { location.hash = h; }, hash);
@@ -26,6 +28,39 @@ test("사이드바 바로 가기는 홈 런처 순서의 앞 5개다", async ({ 
   await expect(nav.getByRole("link")).toHaveText(["내 보고서", "보고서 찾기", "템플릿", "검토하기", "알림"]);
   await nav.getByRole("link", { name: "템플릿" }).click();
   await expect.poll(() => hashOf(page)).toBe("#/templates");
+});
+
+// AT-274(T56): 바로 가기는 화면 설정에서 0~5개를 고른다. 5개면 나머지는 잠기고, 고르면 바로 사이드바가 바뀐다
+test("화면 설정에서 바로 가기를 5개까지 고르고 줄일 수 있다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+
+  try {
+    await page.goto("/#/projects");
+    const nav = side(page).getByRole("navigation", { name: "바로 가기" });
+
+    await side(page).getByRole("button", { name: "설정", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "화면 설정" });
+    const box = (name: string) => dialog.getByRole("checkbox", { name, exact: true });
+
+    for (const name of ["내 보고서", "보고서 찾기", "템플릿", "검토하기", "알림"]) await expect(box(name)).toBeChecked();
+
+    await expect(box("티켓")).toBeDisabled(); // 5개를 고른 상태
+    await box("템플릿").uncheck();
+    await expect(nav.getByRole("link")).toHaveText(["내 보고서", "보고서 찾기", "검토하기", "알림"]);
+    await box("변경 이력").check();
+    await expect(nav.getByRole("link")).toHaveText(["내 보고서", "보고서 찾기", "검토하기", "알림", "변경 이력"]);
+    await expect(box("템플릿")).toBeDisabled();
+
+    for (const name of ["내 보고서", "보고서 찾기", "검토하기"]) await box(name).uncheck();
+    await expect(nav.getByRole("link")).toHaveText(["알림", "변경 이력"]);
+
+    // 홈 순서를 저장해도 고른 바로 가기는 그대로
+    expect((await apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: [] })).json.data.shortcuts).toEqual(["notifications", "audit"]);
+    await page.reload();
+    await expect(nav.getByRole("link")).toHaveText(["알림", "변경 이력"]);
+  } finally {
+    await apiCall(page, "PUT", "/me/home-layout", { order: ALL_IDS, hidden: [], shortcuts: null });
+  }
 });
 
 // AT-202
