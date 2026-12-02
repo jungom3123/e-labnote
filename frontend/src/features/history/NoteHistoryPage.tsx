@@ -9,6 +9,7 @@ import { seoulDateTime, seoulDay } from "../dates/seoul";
 import { experimentsLine, Revision } from "../reviews/api";
 import { Hint } from "../nav/Hint";
 import { PageHead } from "../nav/PageHead";
+import { Facts } from "../nav/Facts";
 import { useTab } from "../workspace/Workspace";
 import { showError, banner, snackbar } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
@@ -40,7 +41,6 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   const [made, setMade] = useState("");
   const [picks, setPicks] = useState<{ images: CopyImage[]; revId: string } | null>(null);
   const shown = useRef<HTMLElement>(null);
-  const radioName = useId(); // 분할 화면의 두 보고서 라디오가 한 묶음이 되지 않게
   const latest = useRef(0); // 개정본을 빨리 넘길 때 마지막으로 고른 응답만 반영
 
   // 복사 결과는 스낵바, 실패는 오류 배너(A-142). 링크 복사는 서버 호출이 없어 브라우저가 거부할 때만 실패한다.
@@ -118,9 +118,9 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
 
   return (
     <div className="page">
-      {/* h1은 보고서 이름, 바로 아래 한 줄에 번호·업무일·작성자(A-206). 복사 4개는 머리의 공유 메뉴 하나 */}
+      {/* h1은 보고서 이름, 바로 아래 이름 붙인 번호·업무일·작성한 사람(A-206, T56). 복사 4개는 머리의 공유 메뉴 하나 */}
       <PageHead title={selected && snap ? shortName(selected.name ?? snap.title) : snap?.display_number ?? "보고서"} coach="이 보고서의 개정본 기록이에요."
-        sub={snap && <>{snap.display_number} · 업무일 {snap.work_date} · {snap.project && `${snap.project.code} · `}{snap.author.display_name}</>}>
+        sub={snap && <Facts items={[["번호", snap.display_number], ["업무일", snap.work_date], ["옛 프로젝트", snap.project && `${snap.project.code} · ${snap.project.name}`], ["작성한 사람", snap.author.display_name]]} />}>
         {(revisions.length > 0 && !reviewOnly || selected && snap) && (
           <div className="group">
             {revisions.length > 0 && !reviewOnly && <button onClick={() => setCopying(true)}>새 보고서 만들기</button>}
@@ -143,24 +143,18 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       </PageHead>
       {made && <p role="status">{made}</p>}
       {error && <p role="alert">{error}</p>}
-      <section className="panel" data-view-only>
-        <h2>개정본</h2>
-        <ul aria-label="개정본" className="check-list" data-coach="개정본을 고르면 그 내용을 봐요.">
-          {revisions.map((r) => (
-            <li key={r.id}>
-              <label className="check-label">
-                <input type="radio" name={radioName} checked={selected?.id === r.id} onChange={() => pick(r.id)} />
-                <span>
-                  {[`v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
       {selected && snap && (
         <section ref={shown} aria-label="선택한 개정본" className="panel">
-          <h2>v{selected.revision_no}</h2>
+          {/* 개정본 구역 대신 버전 이름 자리의 드롭박스(T56). 개정본이 하나면 잠근다 */}
+          <div data-view-only>
+            <select aria-label="개정본" value={selected.id} disabled={revisions.length < 2} data-coach="개정본을 고르면 그 내용을 봐요." onChange={(e) => pick(e.target.value)}>
+              {revisions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {[`v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
+                </option>
+              ))}
+            </select>
+          </div>
           <p>{experimentsLine(snap)}</p>
           <p>결과: {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
@@ -247,7 +241,7 @@ function CopyDialog({ noteId, onMade, onClose }: { noteId: string; onMade: (mess
   }
 
   return (
-    <dialog ref={dialog} className="modal confirm" aria-label="새 보고서 만들기" onClose={onClose}>
+    <dialog ref={dialog} className="modal confirm copy-dialog" aria-label="새 보고서 만들기" onClose={onClose}>
       <div className="modal-body">
         <fieldset aria-describedby="hint-copy-items">
           <legend>가져올 항목 <Hint kind="info" id="hint-copy-items" text="결과·서명·검토 상태는 가져오지 않아요." /></legend>

@@ -29,22 +29,19 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
 
   // 작성자: 이력 화면
   await writer.goto(`/#/notes/${noteId}`);
-  await expect(writer.locator(".page-head .sub")).toContainText(created.draft.display_number); // 번호는 h1 아래 한 줄 맨 앞(A-206)
-  const list = writer.getByRole("list", { name: "개정본" });
-  await expect(list).toContainText("v1 · 반려");
-  await expect(list).toContainText("v2 · 승인");
+  // AT-271: h1 아래 정보는 이름을 붙인다(번호가 맨 앞, A-206·T56)
+  await expect(writer.locator(".facts")).toHaveText(new RegExp(`^번호${created.draft.display_number}업무일[\\d-]+작성한 사람시험연구원$`));
   const current = writer.getByRole("region", { name: "선택한 개정본" });
-  await expect(current).toContainText("1250 cP");
-
-  // AT-187(A-141): 개정본은 라디오(버튼·글머리 없음), 날짜 앞에 `제출` 없음, 선택한 개정본 h2는 이름, 공유는 따로
-  await expect(list.getByRole("button")).toHaveCount(0);
-  await expect(list.getByRole("radio")).toHaveCount(2);
-  await expect(list.getByRole("radio").nth(1)).toBeChecked();
-  await expect(list).toHaveCSS("list-style-type", "none");
+  // AT-269: 개정본은 따로 구역 없이 선택한 개정본 맨 위의 드롭박스(버전 h2 자리, T56). 날짜 앞에 `제출` 없음
+  const list = current.getByRole("combobox", { name: "개정본" });
+  await expect(list.locator("option")).toHaveText([/^v1 · 반려 · /, /^v2 · 승인 · /]);
   await expect(list).not.toContainText("제출");
-  // A-206: h1은 보고서 이름, 개정본 구역 h2는 버전. 복사 4개는 머리의 공유 메뉴 안(공유 구역은 없다)
+  await expect(list).toBeEnabled();
+  await expect(writer.getByRole("heading", { level: 2, name: "개정본" })).toHaveCount(0);
+  await expect(current.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(current).toContainText("1250 cP");
+  // A-206: h1은 보고서 이름. 복사 4개는 머리의 공유 메뉴 안(공유 구역은 없다)
   await expect(writer.getByRole("heading", { level: 1 })).toHaveText("점도 측정_V2");
-  await expect(current.getByRole("heading", { level: 2 })).toHaveText("v2");
   await expect(writer.getByRole("region", { name: "공유" })).toHaveCount(0);
   await openShare(writer);
   const menu = writer.locator(".page-head .share-menu");
@@ -56,10 +53,22 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
 
   await writer.keyboard.press("Escape");
   await expect(writer.getByRole("button", { name: "내려받기" })).toBeVisible();
+  // AT-270: 머리의 내려받기 아이콘도 옆 버튼처럼 테두리가 있고 높이가 같다(T56)
+  const share = writer.getByRole("button", { name: "공유", exact: true });
+  const down = writer.getByRole("button", { name: "내려받기" });
+
+  expect(await down.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(await share.evaluate((e) => getComputedStyle(e).borderTopColor));
+  expect((await down.boundingBox())!.height).toBe((await share.boundingBox())!.height);
+  // AT-270: 새 보고서 만들기 창의 버튼 글자가 잘리지 않는다
+  await writer.getByRole("button", { name: "새 보고서 만들기" }).click();
+  const copy = writer.getByRole("dialog", { name: "새 보고서 만들기" });
+
+  for (const b of await copy.getByRole("button").all()) expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await copy.getByRole("button", { name: "취소" }).click();
   await expect(writer.getByRole("button", { name: "내보내기" })).toHaveCount(0);
-  await list.getByRole("radio").nth(0).click();
+  await list.selectOption({ index: 0 });
   await expect(writer.getByRole("heading", { level: 1 })).toHaveText("점도 측정");
-  await list.getByRole("radio").nth(1).click();
+  await list.selectOption({ index: 1 });
   await expect(current).toContainText("1250 cP");
   // 개정본 고르기는 저장할 입력이 아니다: 탭 새로 고침이 묻지 않는다
   const asked: string[] = [];
@@ -70,7 +79,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await expect(writer.getByRole("status").filter({ hasText: "탭을 새로 고쳤어요." })).toBeVisible();
   writer.off("dialog", onDialog);
   expect(asked).toEqual([]);
-  await expect(list.getByRole("radio").nth(1)).toBeChecked();
+  await expect(list).toHaveValue(await list.locator("option").nth(1).getAttribute("value") ?? "");
   // T36(A-101): 새 개정본은 서명 대신 검토 결정(승인자·시각)을 보인다
   await expect(current.getByRole("list", { name: "검토 결정" })).toContainText("승인 · 시험구성원");
   await expect(current).not.toContainText("내부 확인 서명");

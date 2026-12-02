@@ -200,6 +200,9 @@ code { font-size: var(--font-label); background: var(--c-line); padding: 0 var(-
   border: 1px solid transparent; border-radius: var(--radius); background: var(--c-bg); color: var(--c-text); overflow: visible;
 }
 .icon-button svg { width: 24px; height: 24px; }
+/* 화면 머리의 아이콘 버튼은 옆 버튼과 같은 테두리·높이(T56) */
+.page-head .actions .icon-button { border-color: var(--c-control); }
+@media (min-width: 768px) { .page-head .actions .icon-button { width: 40px; height: 40px; min-height: 40px; } }
 .icon-button:hover:not(:disabled) { color: var(--c-point-press); }
 .icon-button[aria-current="page"], .icon-button[aria-expanded="true"], .icon-button[aria-pressed="true"] { background: var(--c-point-tint); border-color: var(--c-point); color: var(--c-point); }
 .icon-button .badge { position: absolute; top: -4px; right: -8px; padding: 0 var(--space-xs); }
@@ -336,6 +339,8 @@ button.pick { white-space: normal; text-align: left; }
 /* 내보내기 창(네이티브 dialog): 본문과 아래 줄을 옅은 선으로 나눈다 */
 dialog.modal { padding: 0; box-shadow: var(--shadow-float); border: 1px solid var(--c-control); border-radius: var(--radius-lg); background: var(--c-bg); color: var(--c-text); width: min(360px, calc(100vw - 32px)); }
 dialog.modal.wizard { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+/* 새 보고서 만들기 창(T56): 버튼 글자가 다 보이게 마법사와 같은 폭 */
+dialog.modal.copy-dialog { width: min(640px, calc(100vw - 32px)); }
 dialog.modal.wizard[open] { display: flex; flex-direction: column; }
 .wizard-head { display: flex; align-items: baseline; gap: var(--space-lg); padding: var(--space-xl) var(--space-xl) 0; }
 .wizard .modal-body { overflow-y: auto; display: grid; gap: var(--space-md); }
