@@ -15,7 +15,8 @@ export function FormulationSelectDialog({ exp, tables, onSave, onClose }: {
   onClose: () => void;
 }) {
   const start = useRef(included(exp)).current;
-  const [tableId, setTableId] = useState(tables[0]?.id ?? "");
+  const [picked, setTableId] = useState("");
+  const tableId = picked || (tables[0]?.id ?? ""); // 배합표 목록이 창보다 늦게 와도 첫 표를 고른다
   const [rows, setRows] = useState<Row[]>([]);
   const [checked, setChecked] = useState(() => new Set(start));
   const [busy, setBusy] = useState(false);
