@@ -114,7 +114,7 @@ test("개정본·서명·변경 비교·의견 이력과 감사 조회", async (
   await expect(items.nth(0)).toContainText("시험연구원");
   await expect(items.nth(2)).toContainText("시험구성원");
   await expect(items.nth(0).locator(".avatar")).toHaveAttribute("aria-hidden", "true");
-  await expect(items.nth(0).locator(".avatar")).toHaveText("시험");
+  await expect(items.nth(0).locator(".avatar")).toHaveText("시"); // 사이드바처럼 첫 글자(T56)
   await expect(items.nth(2).locator("time")).toHaveText("방금");
   await expect(items.nth(2).locator("time")).toHaveAttribute("title", /\d{4}-\d{2}-\d{2}/);
 

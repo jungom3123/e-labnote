@@ -252,7 +252,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
         </div>
       </div>
       {settings && !reviewOnly && (
-        <ScreenSettingsDialog failed={layout.failed} layout={layout.layout} onShortcuts={(ids) => layout.save({ order: layout.layout.order, hidden: [], shortcuts: ids })} anchor={ws.narrow ? null : document.querySelector<HTMLElement>('#tab-sidebar [data-foot="settings"]')} onReorder={reorder} onClose={closeSettings} />
+        <ScreenSettingsDialog me={me} failed={layout.failed} layout={layout.layout} onShortcuts={(ids) => layout.save({ order: layout.layout.order, hidden: [], shortcuts: ids })} anchor={ws.narrow ? null : document.querySelector<HTMLElement>('#tab-sidebar [data-foot="settings"]')} onReorder={reorder} onClose={closeSettings} />
       )}
       {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); refocus("help"); }} />, document.body)}
       <Snackbar />

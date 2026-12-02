@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { Avatar } from "../nav/Avatar";
 import type { Me } from "../auth/session";
 import { LauncherIcon } from "../home/icons";
 import { LockMark, TileLabel } from "../home/LauncherGrid";
@@ -166,7 +167,7 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
       </div>
       <div className="tab-sidebar-foot">
         <div className="foot-account">
-          <span className="foot-avatar" aria-hidden="true">{[...me.display_name][0]}</span>
+          <Avatar userId={me.id} name={me.display_name} className="foot-avatar" />
           <span className="foot-name">{me.display_name}님</span>
           <button type="button" className="text foot-logout" tabIndex={folded ? -1 : undefined} onClick={onLogout}>로그아웃</button>
         </div>

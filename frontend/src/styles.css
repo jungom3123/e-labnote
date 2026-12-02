@@ -363,7 +363,9 @@ table.data tr.picked > * { background: var(--c-point-tint); }
 /* 의견 스레드(A-111) */
 .comments { list-style: none; padding: 0; display: grid; gap: var(--space-lg); }
 .comments > li { display: flex; gap: var(--space-12); margin: 0; }
-.avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--c-line); display: grid; place-items: center; font-size: var(--font-label); font-weight: 600; }
+/* 의견 동그라미는 사이드바와 같은 모양(T56): 파란 원 + 이름 첫 글자, 사진이 있으면 사진 */
+.avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--c-point); color: var(--c-bg); display: grid; place-items: center; overflow: hidden; font-size: var(--font-label); font-weight: 600; }
+.avatar img, .foot-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .comment-body { flex: 1; min-width: 0; display: grid; gap: var(--space-xs); }
 .comment-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-md); font-size: var(--font-label); color: var(--c-text-sub); }
 .comment-meta strong { color: var(--c-text); }
@@ -643,6 +645,12 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .settings-section h2:focus-visible { outline: 2px solid var(--c-point); outline-offset: 2px; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: var(--space-md); }
 /* 바로 가기 고르기(T56): 두 줄로 나눠 창이 길어지지 않게 */
+.photo-row { align-items: center; }
+/* 사진 자르기 창(T56): 240px 칸에서 끌어 고르고, 동그라미 밖은 어둡게 */
+.avatar-crop { position: relative; justify-self: center; width: 240px; height: 240px; overflow: hidden; touch-action: none; cursor: grab; background: var(--c-line); }
+.avatar-crop img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; user-select: none; pointer-events: none; }
+.avatar-crop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 240px var(--c-shade); pointer-events: none; }
+.avatar-crop:focus-visible { outline: 2px solid var(--c-point); outline-offset: 2px; }
 .shortcut-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-md); }
 .settings-actions.split { justify-content: space-between; } /* 닫기 왼쪽, 설정 저장 오른쪽 끝(A-152) */
 
@@ -700,7 +708,7 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .tab-sidebar-foot { flex: none; border-top: 1px solid var(--c-line); }
 .foot-account, .tab-sidebar-foot .foot-row { display: flex; align-items: center; gap: var(--space-md); width: 100%; height: 44px; padding: 0 var(--space-md); border-left: 2px solid transparent; }
 .foot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-text-sub); font-size: var(--font-label); }
-.foot-avatar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c-point); color: var(--c-bg); font-size: var(--font-label); font-weight: 600; }
+.foot-avatar { flex: none; display: grid; place-items: center; overflow: hidden; width: 24px; height: 24px; border-radius: 50%; background: var(--c-point); color: var(--c-bg); font-size: var(--font-label); font-weight: 600; }
 .tab-sidebar-foot .foot-row { min-height: 44px; border-top: 0; border-right: 0; border-bottom: 0; border-radius: 0; background: transparent; text-align: left; font-weight: 400; }
 .tab-sidebar-foot .foot-row .launcher-icon { flex: none; width: 20px; height: 20px; }
 .tab-sidebar[data-folded] .foot-account, .tab-sidebar[data-folded] .foot-row { justify-content: center; padding: 0; }

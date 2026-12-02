@@ -5,6 +5,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.accounts import avatar as avatars_
 from apps.accounts import home_layout as layout
 from apps.accounts import services
 from apps.accounts.models import User
@@ -139,6 +140,17 @@ def home_layout(request):
     return ok(layout.set_layout(actor_of(request), request.data, command_meta(request)))
 
 
+@api_view(["PUT"])
+def my_avatar(request):
+    command_meta(request)  # 다른 쓰기와 같이 CSRF·요청 키를 검사한다
+    return ok(avatars_.set_avatar(actor_of(request), request.data))
+
+
+@api_view(["GET"])
+def avatars(request):
+    return ok(avatars_.all_avatars())
+
+
 urlpatterns = [
     path("auth/csrf", csrf),
     path("auth/login", login),
@@ -147,6 +159,8 @@ urlpatterns = [
     path("auth/password-reset/complete", password_reset_complete),
     path("me", me),
     path("me/home-layout", home_layout),
+    path("me/avatar", my_avatar),
+    path("avatars", avatars),
     path("users", users),
     path("users/<uuid:user_id>", user_detail),
     path("users/<uuid:user_id>/deactivate", deactivate),

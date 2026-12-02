@@ -693,7 +693,7 @@ test("화면 설정 창의 알림 설정을 저장한다", async ({ page }) => {
     const grid = page.getByRole("navigation", { name: "모든 화면" });
 
     await open.click();
-    await expect(dialog.getByRole("heading", { name: "홈 아이콘" })).toBeFocused();
+    await expect(dialog.getByRole("heading", { name: "사진" })).toBeFocused(); // 맨 위 구역 제목(T56)
     await expect(dialog.getByRole("button", { name: "홈 아이콘 순서 변경" })).toBeEnabled();
     await expect(dialog.getByRole("checkbox", { name: "변경 이력 표시" })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: /위로$|아래로$/ })).toHaveCount(0);

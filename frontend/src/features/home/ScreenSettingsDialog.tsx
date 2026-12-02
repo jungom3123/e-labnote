@@ -2,18 +2,23 @@ import { arrow, autoUpdate, computePosition, offset, shift } from "@floating-ui/
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { banner, showError, snackbar } from "../feedback/feedback";
+import { Avatar, saveAvatar, useAvatar } from "../nav/Avatar";
+import { AvatarCropDialog } from "../nav/AvatarCropDialog";
 import { NotificationSettings, type Prefs } from "../notifications/NotificationSettings";
 import { followsDark, setFollowDark } from "../theme/theme";
 import { orderedItems, shortcutItems, type Layout, type LauncherId } from "./registry";
 
-type Props = { failed: boolean; layout: Layout; onShortcuts: (ids: LauncherId[]) => Promise<Layout>; anchor: HTMLElement | null; onReorder: () => void; onClose: () => void };
+type Props = { me: { id: string; display_name: string }; failed: boolean; layout: Layout; onShortcuts: (ids: LauncherId[]) => Promise<Layout>; anchor: HTMLElement | null; onReorder: () => void; onClose: () => void };
 
 /**
- * 화면 설정: 홈 아이콘 순서 변경(홈 그리드 편집 모드로 넘김, A-45), 사이드바 바로 가기(고르면 바로 저장, T56), 알림 설정(독립 저장).
+ * 화면 설정: 내 사진(자르기 창, T56), 홈 아이콘 순서 변경(홈 그리드 편집 모드로 넘김, A-45), 사이드바 바로 가기(고르면 바로 저장, T56), 알림 설정(독립 저장).
  * anchor(사이드바 설정 버튼)가 있으면 그 위 말풍선, 없으면(휴대폰 서랍은 닫힌 뒤) 화면 가운데. 닫을 때는 줄어드는 전환이 끝난 뒤 onClose.
  */
-export function ScreenSettingsDialog({ failed, layout, onShortcuts, anchor, onReorder, onClose }: Props) {
+export function ScreenSettingsDialog({ me, failed, layout, onShortcuts, anchor, onReorder, onClose }: Props) {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const photo = useAvatar(me.id);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [cropping, setCropping] = useState<File | null>(null);
   // 고른 칸은 바로 바뀌고 저장은 뒤에서 한다. 실패하면 저장된 값으로 되돌린다
   const [picked, setPicked] = useState(() => shortcutItems(layout).map((i) => i.id));
   const [closing, setClosing] = useState(false);
@@ -64,6 +69,12 @@ export function ScreenSettingsDialog({ failed, layout, onShortcuts, anchor, onRe
     });
   };
 
+  const clearPhoto = () => saveAvatar(null).catch((e) => {
+    const m = showError(e);
+
+    if (m) banner(m);
+  });
+
   const saved = (p: Prefs) => {
     setPrefs(p);
     snackbar("알림 설정을 저장했어요.");
@@ -75,7 +86,19 @@ export function ScreenSettingsDialog({ failed, layout, onShortcuts, anchor, onRe
       onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClose(); }}>
       <div className="settings-scroll">
         <section className="settings-section">
-          <h2 ref={heading} tabIndex={-1}>홈 아이콘</h2>
+          <h2 ref={heading} tabIndex={-1}>사진</h2>
+          {/* 의견·사이드바의 동그라미. 바꾸면 지난 의견까지 새 사진으로 보인다 */}
+          <div className="settings-actions photo-row">
+            <Avatar userId={me.id} name={me.display_name} />
+            <button type="button" onClick={() => fileInput.current?.click()}>올리기</button>
+            {photo && <button type="button" onClick={clearPhoto}>지우기</button>}
+            <input ref={fileInput} className="sr-only" type="file" accept="image/*" tabIndex={-1} aria-hidden="true"
+              onChange={(e) => { setCropping(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+          </div>
+          {cropping && <AvatarCropDialog file={cropping} onClose={() => setCropping(null)} />}
+        </section>
+        <section className="settings-section">
+          <h2>홈 아이콘</h2>
           {/* 배치를 못 읽었으면 기본값에서 시작한 순서로 저장된 배치를 덮어쓰지 않게 막는다 */}
           <div className="settings-actions"><button type="button" onClick={onReorder} disabled={failed}>홈 아이콘 순서 변경</button></div>
         </section>

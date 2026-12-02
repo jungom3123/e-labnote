@@ -3,6 +3,7 @@ import { api, newRequestKey } from "../../api/client";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
+import { Avatar } from "../nav/Avatar";
 import { Hint } from "../nav/Hint";
 import type { Revision } from "../reviews/api";
 import { relativeTime } from "./relativeTime";
@@ -14,7 +15,6 @@ type CommentRow = {
   kind: "USER" | "BACKLINK"; source: { kind: MentionKind; id: string } | null;
 };
 
-const initials = (name: string) => name.slice(0, 2);
 const kst = (iso: string) => new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" });
 
 type Props = {
@@ -57,7 +57,7 @@ export function CommentThread({ path, userId, userName, revisions, noun = "의�
       <ol className="comments" aria-label={`${noun} 목록`} ref={list}>
         {(items ?? []).map((c) => (
           <li key={c.id}>
-            <span className="avatar" aria-hidden="true">{initials(c.author_name)}</span>
+            <Avatar userId={c.author_id} name={c.author_name} />
             <div className="comment-body">
               <div className="comment-meta">
                 <strong>{c.author_name}</strong>
@@ -95,7 +95,7 @@ export function CommentThread({ path, userId, userName, revisions, noun = "의�
         ))}
       </ol>
       <div className="comment-compose">
-        <span className="avatar" aria-hidden="true">{initials(userName)}</span>
+        <Avatar userId={userId} name={userName} />
         <div>
           <textarea aria-label={`새 ${noun}`} placeholder={`${noun}을 남겨 보세요`} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="actions">
