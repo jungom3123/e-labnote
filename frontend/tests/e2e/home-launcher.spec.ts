@@ -1,7 +1,7 @@
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 import { LAUNCHER, LAUNCHER_GROUPS } from "../../src/features/home/registry";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
+import { apiCall, loginAs, newReport, openScreen, setRoles, submitVia } from "./helpers";
 
 /** 사이드바 아래의 설정 버튼(옛 홈 머리줄 `화면 설정`, T50). */
 const settingsBtn = (page: Page) => page.getByRole("complementary", { name: "사이드바" }).getByRole("button", { name: "설정", exact: true });
@@ -873,4 +873,19 @@ test("목록 첫 등장 순차 페이드는 30ms 간격이고 8번째부터 같�
   expect(d[9]).toBe("item-in 0.21s");
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect((await delays())[1]).toMatch(/^none /);
+});
+
+// AT-267: 작성 중 보고서가 있어 타일에 상태 줄이 붙어도 칩과 타일 높이가 같다(T56)
+test("작성 중 상태 줄이 붙은 타일도 할 일 칩과 높이가 같다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  await newReport(page);
+  await page.evaluate(() => { location.hash = "#/"; });
+  await page.reload();
+
+  const tile = page.getByRole("navigation", { name: "모든 화면" }).locator(".launcher-tile", { has: page.locator(".launcher-status") }).first();
+  const chip = page.getByRole("navigation", { name: "할 일 요약" }).getByRole("link").first();
+
+  await expect(tile).toBeVisible();
+  await expect(chip).toBeVisible();
+  expect(Math.abs((await tile.boundingBox())!.height - (await chip.boundingBox())!.height)).toBeLessThan(1);
 });

@@ -601,7 +601,7 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 .home-launcher > nav, .launcher-edit { gap: var(--space-xl); } /* 편집 모드도 홈과 같은 묶음 간격(T56) */
 .launcher-group { display: grid; gap: var(--space-md); }
 .launcher-wide { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-12); }
-.launcher-wide .launcher-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; column-gap: var(--space-12); min-height: 72px; padding: var(--space-12) var(--space-xxl) var(--space-12) var(--space-lg); text-align: left; }
+.launcher-wide .launcher-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; column-gap: var(--space-12); row-gap: 0; min-height: 72px; padding: var(--space-12) var(--space-xxl) var(--space-12) var(--space-lg); text-align: left; }
 .launcher-wide .launcher-icon { grid-row: span 2; width: var(--space-xxl); height: var(--space-xxl); }
 .launcher-wide .launcher-label { font-size: var(--font-body); line-height: var(--line-body); }
 .launcher-status { grid-column: 2; font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
