@@ -78,7 +78,7 @@ test("티켓 상세는 #/tickets/키 주소로 열리고 제목·설명·세부 
   await expect(page.getByRole("tab", { name: /TKD1-1/ })).toBeVisible();
 
   // 누가 언제 낸 티켓인지 이름을 붙여 적는다
-  const facts = page.locator(".ticket-facts");
+  const facts = page.locator(".facts");
 
   for (const [k, v] of [["코드", "TKD1-1"], ["프로젝트", "TKD1 · 티켓 상세 시험"], ["발행한 사람", ""], ["발행 시간", ""]]) {
     await expect(facts.locator("div", { has: page.locator("dt", { hasText: k }) }).locator("dd")).toContainText(v);
