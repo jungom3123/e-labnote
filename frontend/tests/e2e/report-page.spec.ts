@@ -151,7 +151,14 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
 
   await expect(row.getByRole("link")).toHaveText("코팅 점도 정리");
   await expect(row.getByRole("cell").first()).toContainText(no);
-  await expect(row.locator(".badge.info")).toHaveText("검토 중");
+  await expect(row.locator(".badge.info")).toHaveText("제출");
+  // AT-268: 상태로 거른다. 상태 이름은 작성 중·제출·승인(예외인 반려만 따로)
+  await expect(page.getByLabel("상태").locator("option")).toHaveText(["전체", "작성 중", "제출", "승인", "반려"]);
+  await page.getByLabel("상태").selectOption({ label: "승인" });
+  await expect(row).toHaveCount(0);
+  await page.getByLabel("상태").selectOption({ label: "제출" });
+  await expect(row).toBeVisible();
+  await page.getByLabel("상태").selectOption({ label: "전체" });
   await page.getByPlaceholder("제목·번호·본문").fill("접착력 개선 목적");
   await expect(row).toBeVisible();
   await page.getByPlaceholder("제목·번호·본문").fill("존재하지않는글자");

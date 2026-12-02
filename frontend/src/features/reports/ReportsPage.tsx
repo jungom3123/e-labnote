@@ -9,9 +9,9 @@ import { PageHead } from "../nav/PageHead";
 import { seoulDay } from "../dates/seoul";
 import { useFirstRender } from "../feedback/useFirstRender";
 
-export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "검토 중", RETURNED: "반려", FINALIZED: "확정" }));
+export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "제출", FINALIZED: "승인", RETURNED: "반려" })); // 반려는 예외라 남긴다(T56)
 
-/** 상태 배지 색(A-201): 작성 중 회색 면, 검토 중 정보, 반려 위험, 확정 성공. 글자가 늘 상태를 말한다 */
+/** 상태 배지 색(A-201): 작성 중 회색 면, 제출 정보, 반려 위험, 승인 성공. 글자가 늘 상태를 말한다 */
 const BADGE = new Map(Object.entries({ SUBMITTED: "info", RETURNED: "danger", FINALIZED: "ok" }));
 
 /** 첫 판(_V1)은 이름에 붙이지 않는다(V2부터만 보인다) */
@@ -21,6 +21,7 @@ export const shortName = (name: string) => name.replace(/_V1$/, "");
 export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   const [q, setQ] = useState("");
   const [authorId, setAuthorId] = useState("");
+  const [state, setState] = useState(""); // 상태는 받은 목록에서 거른다(T56)
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [rows, setRows] = useState<ReportRow[] | null>(null);
@@ -80,9 +81,10 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
   }
 
   const first = useFirstRender(!!rows?.length); // 목록 첫 등장만 순서대로(A-213)
-  const filtered = q.trim() || authorId || dateFrom || dateTo;
+  const filtered = q.trim() || authorId || state || dateFrom || dateTo;
+  const shown = rows && (state ? rows.filter((r) => r.workflow_state === state) : rows);
   const reopenable = (r: ReportRow) => r.has_my_draft && (r.workflow_state === "RETURNED" || r.workflow_state === "FINALIZED");
-  const hasActions = !!rows?.some(reopenable); // 버튼이 하나도 없으면 빈 `작업` 열을 두지 않는다
+  const hasActions = !!shown?.some(reopenable); // 버튼이 하나도 없으면 빈 `작업` 열을 두지 않는다
 
   return (
     <div className="page reports">
@@ -105,6 +107,13 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
             {[...authors].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
+        <label>
+          상태
+          <select value={state} onChange={(e) => setState(e.target.value)}>
+            <option value="">전체</option>
+            {[...STATE].map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+          </select>
+        </label>
         {/* 날짜 범위는 보이는 이름 없이 `~`로 잇는다. 이름은 낭독기용 aria-label로만 */}
         <div role="group" aria-label="만든 날" className="date-range">
           <input type="date" aria-label="만든 날 시작" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
@@ -117,15 +126,15 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       {error && <p role="alert">{error}</p>}
       <section className="panel">
         <h2>보고서</h2>
-      {rows && rows.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없어요." : "보고서가 없어요. ‘새 보고서’로 시작하세요."}</p>}
-      {rows && rows.length > 0 && (
+      {shown && shown.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없어요." : "보고서가 없어요. ‘새 보고서’로 시작하세요."}</p>}
+      {shown && shown.length > 0 && (
         <div className="scroll-x">
         <table className="data" aria-label="보고서">
           <thead>
             <tr><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th>{hasActions && <th>작업</th>}</tr>
           </thead>
           <tbody className={first ? "stagger-in" : undefined}>
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.note_id}>
                 <td className="fill name-cell">
                   <a href={r.has_my_draft && r.workflow_state === "DRAFT" ? `#/reports/${r.note_id}` : `#/notes/${r.note_id}`}>{shortName(r.name)}</a>
