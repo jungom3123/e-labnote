@@ -676,6 +676,15 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 > **T54 작업 기록 (2026-11-25, SQLite):** pytest 전체와 vitest 전체를 통과했다. e2e 전체 197개 중 195개가 통과했고, 실패한 배합표 스펙 2개(`getByLabel("프로젝트")`가 프로젝트 카드 목록에도 걸림)는 역할로 고르게 고친 뒤 그 스펙 4개가 통과했다. 기존 시험의 티켓 생성은 세부 업무·대표 담당자 필수에 맞춰 공용 도우미(`tests/conftest.py` `new_ticket`, e2e `helpers.ts` `createTicket`)로 바꿨다. PostgreSQL 위 이관은 실행하지 않았다.
 
+#### T55. 티켓 화면 정리
+
+- **요구사항:** FR-036(A-225·A-226), AT-262~AT-265 · **선행:** T54 · **설계:** [T54 명세](../design/t54-ticket-tree-spec.md) 7장
+- **경로(서버):** `backend/apps/tickets/`(`models.py` 우선순위 `NONE`, 이관 0004, `services.py` 고치기에 `work_area_id`)
+- **경로(프론트):** `features/tickets/`(`TicketBoard.tsx`·`TicketTree.tsx`·`TicketsPage.tsx`·`TicketDetailPage.tsx`의 `TicketDialog`·`api.ts`), `main.tsx`, `styles.css`
+- **시험 파일:** pytest `backend/tests/integration/test_ticket_ux.py`, e2e `frontend/tests/e2e/tickets.spec.ts`·`ticket-board.spec.ts`
+- [x] 서버: 우선순위 `-`(기본·정렬 맨 뒤), 한 번 저장에 세부 업무 포함(같은 프로젝트만)
+- [x] 화면: 보드 한 줄 카드·작은 상태 칸·세부 업무 버튼, 제목 → 코드와 상세 창, 정보 줄 이름, 공동 담당자 `없음`, 시작일 열, 저장 버튼 하나
+
 ## 8. 개발 순서와 병렬화 경계
 
 T01→T02→T03→T04를 기본 기반으로 삼고, T05는 권한 계약 이후 독립 작업 가능하다. T06 원본 보관과 T07~T09 노트 흐름은 파일·권한 계약을 먼저 고정한다. 검색·내보내기는 불변 버전 모델이 나온 뒤 만든다. T13 복구는 MVP 출시 전에 반드시 완료한다.
