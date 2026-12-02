@@ -81,7 +81,7 @@ test("분할 화면에서 배합표 행을 실험의 배합 표 어디에나 끌
   await expect(pick(page, "DRP1-U-001")).toHaveCount(0); // 한 칸일 때는 선택 칸이 없다
 
   await go(page, `#/experiments/${eid}`);
-  await expect(page.locator(".page-head .sub", { hasText: /^DRP1-T260601/ })).toBeVisible(); // 번호는 h1 아래 정보 줄 맨 앞(A-207)
+  await expect(page.locator(".facts", { hasText: /^실험번호DRP1-T260601/ })).toBeVisible(); // 번호는 h1 아래 정보 줄 맨 앞(A-207)
   await openView(page);
   await page.getByRole("button", { name: "좌우 분할" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(2);

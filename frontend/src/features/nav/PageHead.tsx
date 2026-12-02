@@ -8,7 +8,7 @@ export function PageHead({ title, coach, meta, crumb, sub, children }: { title: 
       <h1 data-coach={coach}>{title}</h1>
       {meta}
       {children && <div className="actions">{children}</div>}
-      {sub && <p className="sub">{sub}</p>}
+      {sub && <div className="sub">{sub}</div>}
     </header>
   );
 }

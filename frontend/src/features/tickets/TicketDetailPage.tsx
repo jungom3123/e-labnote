@@ -9,6 +9,7 @@ import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
 import { CommentThread } from "../history/CommentThread";
 import { PageHead } from "../nav/PageHead";
+import { Facts } from "../nav/Facts";
 import { useTab } from "../workspace/Workspace";
 import {
   deleteTicket, getTicket, isOverdue, listAreas, listAssignees, listFields, PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL,
@@ -119,7 +120,7 @@ function TicketDetail({ ticketKey, canWrite, userId, userName, inDialog, onDelet
         <button type="button" className="danger" onClick={() => setDeleting(true)}>삭제</button>
         <LoadingButton className="primary" busy={busy} disabled={!dirty || !draft.title.trim()} onClick={save}>저장</LoadingButton>
       </>)}
-      <dl className="ticket-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <Facts items={facts} />
       {error && <p role="alert">{error}</p>}
       <div className="ticket-detail">
         <section className="panel" aria-label="제목과 설명">

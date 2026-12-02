@@ -885,11 +885,12 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 .ticket-detail .field-row > .fill { flex: 1 1 auto; }
 @media (min-width: 768px) { .ticket-detail { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 
-/* T55(A-225): 누가 언제 낸 티켓인지 이름 붙여 한 줄씩 띄운다. 제목은 링크 모양 없이 글자로, 누르면 상세 창 */
-.ticket-facts { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-xl); margin: calc(-1 * var(--space-md)) 0 0; font-size: var(--font-label); line-height: var(--line-label); }
-.ticket-facts > div { display: flex; gap: var(--space-md); }
-.ticket-facts dt { color: var(--c-text-sub); }
-.ticket-facts dd { margin: 0; }
+/* T55(A-225)·T56: 제목 아래 기본 정보는 이름 붙여 한 줄씩 띄운다. 티켓 제목은 링크 모양 없이 글자로, 누르면 상세 창 */
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-xl); margin: 0; font-size: var(--font-label); line-height: var(--line-label); }
+.page-head + .facts { margin-top: calc(-1 * var(--space-md)); }
+.facts > div { display: flex; gap: var(--space-md); }
+.facts dt { color: var(--c-text-sub); }
+.facts dd { margin: 0; }
 button.ticket-open { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--c-text); font: inherit; text-align: left; cursor: pointer; }
 button.ticket-open:hover { background: transparent; }
 .ticket-tree .key, .board-line .key { color: var(--c-text-sub); }

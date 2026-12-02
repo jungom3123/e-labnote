@@ -14,6 +14,7 @@ import { DROP_EVENT, type DropDetail } from "../workspace/formulationDrag";
 import { Hint } from "../nav/Hint";
 import { IconButton } from "../nav/IconButton";
 import { PageHead } from "../nav/PageHead";
+import { Facts } from "../nav/Facts";
 import { LauncherIcon } from "../home/icons";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { Wizard } from "../feedback/Wizard";
@@ -310,10 +311,10 @@ export function ExperimentDetailPage({ experimentId, userId, userName, canWrite 
 
   return (
     <div className="page">
-      {/* h1은 실험 이름(비면 번호), 옆에 제출됨 배지, 번호는 아래 정보 줄 맨 앞(A-207) */}
+      {/* h1은 실험 이름(비면 번호), 옆에 제출됨 배지, 아래 이름 붙인 실험번호·실험일·작성한 사람(A-207, T56) */}
       <PageHead title={exp.title.trim() || exp.code} coach="이 실험이에요."
         meta={<>{!draft && <span className="badge ok">제출됨</span>}<span role="status" aria-label="저장 상태" className="name">{saveState}</span></>}
-        sub={<>{exp.code} · 실험일 {exp.work_date ?? "—"} · {exp.owner.display_name}</>}>
+        sub={<Facts items={[["실험번호", exp.code], ["실험일", exp.work_date ?? "—"], ["작성한 사람", exp.owner.display_name]]} />}>
         {writable && (
           <>
             {draft && <div className="group"><button type="button" className="danger" onClick={() => setConfirm("discard")}>초안 폐기</button></div>}

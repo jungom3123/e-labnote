@@ -12,6 +12,7 @@ import { SubmitDialog } from "../reviews/SubmitDialog";
 import { discardNote, Draft, REPORTS_CHANGED, DraftChanges, DraftResponse, getDraft, removeExperiment, resumeReturned, saveDraft, startAmendment } from "./api";
 import { Hint } from "../nav/Hint";
 import { PageHead } from "../nav/PageHead";
+import { Facts } from "../nav/Facts";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { useTab } from "../workspace/Workspace";
 import { clearRecovery, loadRecovery, saveRecovery } from "./recoveryStore";
@@ -215,9 +216,8 @@ export function NoteCard(props: { initial: Draft; userId: string; projects: Proj
         if (status === "dirty" && !(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) void queue.current?.flush();
       }}
     >
-      <PageHead title={form.title.trim() || "제목 없음"} crumb={<><a href="#/daily">내 보고서</a> / {draft.display_number}</>} meta={
+      <PageHead title={form.title.trim() || "제목 없음"} crumb={<><a href="#/daily">내 보고서</a> / {draft.display_number}</>} sub={draft.project_code && <Facts items={[["옛 프로젝트", `${draft.project_code} · ${draft.project_name}`]]} />} meta={
         <>
-          {draft.project_code && <span className="name">옛 프로젝트 {draft.project_code} · {draft.project_name}</span>}
           {/* 저장 상태는 배지가 아니라 보조 글자(A-203). 문제 상태만 색 */}
           <span role="status" className={`save-state ${STATUS_TONE[status]}${status === "saved" ? " just-saved" : ""}`.trim()}>{STATUS_TEXT[status]}</span>
         </>
@@ -309,9 +309,8 @@ function LockedCard({ draft, onReopen }: { draft: Draft; onReopen: (d: Draft) =>
 
   return (
     <article aria-label={`보고서 ${draft.display_number}`} className="note-card locked">
-      <PageHead title={draft.title.trim() || "제목 없음"} crumb={<><a href="#/daily">내 보고서</a> / {draft.display_number}</>} meta={
+      <PageHead title={draft.title.trim() || "제목 없음"} crumb={<><a href="#/daily">내 보고서</a> / {draft.display_number}</>} sub={<Facts items={[["이름", draft.name], ["옛 프로젝트", draft.project_code && `${draft.project_code} · ${draft.project_name}`]]} />} meta={
         <>
-          <span className="name">{draft.name}{draft.project_code && ` · 옛 프로젝트 ${draft.project_code} · ${draft.project_name}`}</span>
           <span role="status" className={`badge ${draft.workflow_state === "FINALIZED" ? "ok" : draft.workflow_state === "RETURNED" ? "warn" : "info"}`}>{label}</span>
         </>
       }>

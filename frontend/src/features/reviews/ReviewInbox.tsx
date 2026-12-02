@@ -5,6 +5,7 @@ import { banner, celebrate, showError } from "../feedback/feedback";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { PageHead } from "../nav/PageHead";
+import { Facts } from "../nav/Facts";
 import { decide, experimentsLine, getReview, InboxItem, listInbox, ReviewDetail } from "./api";
 
 
@@ -74,7 +75,7 @@ export function ReviewInbox() {
       {detail && snap && (
         <section aria-label="검토 대상" className="panel">
           <h2>{snap.display_number} v{detail.revision.revision_no} · {snap.title}</h2>
-          <p>업무일 {snap.work_date} · 작성 {snap.author.display_name} · 제출 {snap.submitted_by.display_name}{snap.handed_over ? " (인계 후 제출)" : ""}</p>
+          <Facts items={[["업무일", snap.work_date], ["작성한 사람", snap.author.display_name], ["제출한 사람", `${snap.submitted_by.display_name}${snap.handed_over ? " (인계 후 제출)" : ""}`]]} />
           {snap.amendment_reason && <p>정정 사유: {snap.amendment_reason}</p>}
           <p>{experimentsLine(snap)}</p>
           <p>결과 요약: {snap.result_summary}</p>
