@@ -133,6 +133,16 @@ test("티켓 목록의 제목을 누르면 상세 창이 열리고 시작일 열
   await expect(row).toContainText("2026-03-02");
   await expect(row.getByRole("link")).toHaveCount(0); // 링크 모양 없음
   await expect(row.locator("td.fill")).toHaveText(/창 작업\s*TKM1-1/); // 제목 다음 코드
+  // AT-266: 코드도 누르는 자리 안에 있고, 열 이름은 가운데(넓은 이름 열만 제목 시작선에 왼쪽)
+  await expect(row.getByRole("button", { name: "창 작업 TKM1-1" })).toBeVisible();
+  const align = (name: string) => tree.getByRole("columnheader", { name }).evaluate((el) => getComputedStyle(el).textAlign);
+
+  expect(await align("상태")).toBe("center");
+  expect(await align("우선순위")).toBe("center");
+  expect(await align("이름")).toBe("left");
+  const [head, title] = [await tree.getByRole("columnheader", { name: "이름" }).evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)), (await row.locator(".ticket-open").boundingBox())!.x];
+
+  expect(Math.abs(head - title)).toBeLessThan(2);
 
   await row.getByRole("button", { name: "창 작업" }).click();
   const dialog = page.getByRole("dialog", { name: "티켓 TKM1-1" });

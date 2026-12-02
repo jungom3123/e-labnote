@@ -176,6 +176,9 @@ button.hint:hover:not(:disabled) { background: none; color: var(--c-point); }
 table { display: block; overflow-x: auto; max-width: 100%; border-collapse: collapse; font-size: var(--font-label); line-height: var(--line-label); }
 th, td { text-align: left; padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--c-line); vertical-align: top; }
 th { color: var(--c-text-sub); font-weight: 600; }
+/* 열 이름은 가운데(T56). 넓게 늘인 글자 열(.fill)은 내용이 시작하는 자리에 왼쪽으로 맞춘다 */
+thead th { text-align: center; }
+thead th.fill { text-align: left; }
 
 /* 한 화면 안의 파트 구분선 */
 hr { width: 100%; margin: var(--space-md) 0; border: 0; border-top: 1px solid var(--c-line); }
@@ -892,6 +895,8 @@ button.ticket-open:hover { background: transparent; }
 .ticket-tree .key, .board-line .key { color: var(--c-text-sub); }
 /* 목록: 제목과 코드를 함께 눌러 연다(T56) */
 .ticket-tree button.ticket-open { display: inline-flex; gap: var(--space-lg); }
+/* 이름 열 머리는 티켓 제목이 시작하는 자리(들여쓰기 두 칸)에 맞춘다(T56) */
+.ticket-tree thead th.fill { padding-left: calc(var(--space-md) + 2 * var(--space-xl)); }
 dialog.modal.ticket-dialog { width: min(1024px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
 .ticket-dialog .modal-body { overflow-y: auto; }
 .ticket-dialog .page-head h2 { font-size: var(--font-title); line-height: var(--line-title); }
