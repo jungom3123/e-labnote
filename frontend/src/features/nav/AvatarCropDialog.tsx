@@ -21,18 +21,22 @@ export function AvatarCropDialog({ file, onClose }: { file: File; onClose: () =>
   useEffect(() => {
     const url = URL.createObjectURL(file);
     const i = new Image();
+    let live = true; // 걷어낸 뒤(주소를 놓은 뒤) 오는 오류는 무시한다
 
     i.onload = () => {
+      if (!live) return;
+
       const s = VIEW / Math.min(i.naturalWidth, i.naturalHeight);
 
       setImg(i);
       setAt({ x: (VIEW - i.naturalWidth * s) / 2, y: (VIEW - i.naturalHeight * s) / 2 });
     };
 
-    i.onerror = () => setError("이 파일은 사진으로 열 수 없어요.");
+    i.onerror = () => { if (live) setError("이 파일은 사진으로 열 수 없어요."); };
+
     i.src = url;
 
-    return () => URL.revokeObjectURL(url);
+    return () => { live = false; URL.revokeObjectURL(url); };
   }, [file]);
 
   const scale = img ? (VIEW / Math.min(img.naturalWidth, img.naturalHeight)) * zoom : 1;

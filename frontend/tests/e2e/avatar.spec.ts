@@ -35,6 +35,7 @@ test("설정에서 올린 사진이 사이드바와 지난 의견의 동그라�
 
     // 자르기 창의 Esc는 그 창만 닫는다
     await expect(crop.getByRole("button", { name: "저장" })).toBeEnabled();
+    await expect(crop.getByRole("alert")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(crop).toHaveCount(0);
     await expect(settings).toBeVisible();
