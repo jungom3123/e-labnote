@@ -16,6 +16,7 @@ import { banner, isFieldError, showError, snackbar } from "../feedback/feedback"
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { Wizard } from "../feedback/Wizard";
+import { Bone, Skeleton, SkeletonCard, SkeletonLines } from "../feedback/Skeleton";
 
 const message = showError;
 
@@ -34,10 +35,12 @@ const PASTE_HINT = "엑셀에서 첫 행(열 이름)부터 표를 복사해 붙�
 // SC-12: 프로젝트 배합표. 표 여러 개, 원료 열, 새 행 한꺼번에 저장·행 복사, 기존 시트 붙여넣기 이관. 쓰기 컨트롤은 Author에게만 보이고 서버가 다시 검사한다.
 export function FormulationTablePage({ canWrite, userId, focus }: { canWrite: boolean; userId: string; focus?: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoaded, setProjectsLoaded] = useState(false); // 프로젝트 목록 첫 응답(성공·실패)이 왔는가
   const [projectId, setProjectId] = useState("");
   const [counts, setCounts] = useState<Map<string, number>>(new Map()); // 프로젝트 카드의 배합표 수(A-208)
   const [tables, setTables] = useState<TableSummary[]>([]);
   const [table, setTable] = useState<Table | null>(null);
+  const [settled, setSettled] = useState<string | null>(null); // 마지막으로 읽기가 끝난 프로젝트 ID("" = 배합 주소를 풀었으나 프로젝트 없음). null = 아직 없음
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,7 +57,7 @@ export function FormulationTablePage({ canWrite, userId, focus }: { canWrite: bo
   const opening = useRef(""); // 배합 주소로 열 때 고를 표(프로젝트를 고른 뒤 쓴다)
   const seq = useRef(0); // 늦게 온 옛 응답이 새 선택을 덮지 않게
 
-  useEffect(() => { listProjects().then(setProjects, () => setProjects([])); }, []);
+  useEffect(() => { listProjects().then((r) => { setProjects(r); setProjectsLoaded(true); }, () => { setProjects([]); setProjectsLoaded(true); }); }, []);
   useEffect(() => { tab?.setDirty(dirty > 0 || pasteDirty); }, [dirty, pasteDirty]);
 
   async function load(id = current.current) {
@@ -79,7 +82,13 @@ export function FormulationTablePage({ canWrite, userId, focus }: { canWrite: bo
       wanted.current = pick?.id ?? "";
       setTables(list);
       setTable(next);
-    } catch (e) { setError(message(e)); }
+      setSettled(id);
+    } catch (e) {
+      if (n !== seq.current) return; // 늦게 실패한 옛 프로젝트가 지금 상태를 덮지 않게
+
+      setError(message(e));
+      setSettled(id);
+    }
   }
 
   useEffect(() => { wanted.current = opening.current; opening.current = ""; void load(); }, [projectId]);
@@ -91,7 +100,8 @@ export function FormulationTablePage({ canWrite, userId, focus }: { canWrite: bo
       opening.current = at.table_id ?? "";
 
       if (at.project_id) setProjectId(at.project_id);
-    }, (e) => setError(message(e)));
+      else setSettled("");
+    }, (e) => { setError(message(e)); setSettled(""); });
   }, [focus]);
   // 고르기 전 시작점(A-208): 프로젝트마다 배합표 수. 못 읽은 프로젝트는 수를 비운다
   useEffect(() => {
@@ -151,6 +161,13 @@ export function FormulationTablePage({ canWrite, userId, focus }: { canWrite: bo
               }} />
           )}
         </div>
+        {!projectId && !focus && !projectsLoaded && (
+          <Skeleton className="project-cards">
+            <SkeletonCard frame="project-card" />
+            <SkeletonCard frame="project-card" />
+            <SkeletonCard frame="project-card" />
+          </Skeleton>
+        )}
         {!projectId && projects.length > 0 && (
           <ul className="project-cards" aria-label="프로젝트 고르기">
             {projects.map((p) => (
@@ -164,8 +181,16 @@ export function FormulationTablePage({ canWrite, userId, focus }: { canWrite: bo
             ))}
           </ul>
         )}
-        {projectId && tables.length === 0 && <p role="status">배합표가 없어요. <Hint kind="help" text="[배합표 추가]에서 표 약어를 정해 배합표를 만드세요." /></p>}
+        {projectId && settled === projectId && tables.length === 0 && <p role="status">배합표가 없어요. <Hint kind="help" text="[배합표 추가]에서 표 약어를 정해 배합표를 만드세요." /></p>}
       </section>
+      {(projectId ? !table && settled !== projectId : !!focus && settled === null) && (
+        <section className="panel">
+          <Skeleton>
+            <Bone kind="heading" short />
+            <SkeletonLines rows={5} />
+          </Skeleton>
+        </section>
+      )}
       {table && tables.length > 0 && (
         <>
           <TableSection key={table.table_id ?? "default"} table={table} run={run} busy={busy} canWrite={canWrite} writable={writable}

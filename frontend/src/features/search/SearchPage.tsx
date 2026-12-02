@@ -4,6 +4,7 @@ import { banner, showError, snackbar } from "../feedback/feedback";
 import { PageHead } from "../nav/PageHead";
 import { seoulDay } from "../dates/seoul";
 import { useFirstRender } from "../feedback/useFirstRender";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { BADGE, ReportFilters, shortName, STATE, useReportList } from "../reports/ReportsPage";
 
 // 작성 중인 보고서는 보이지 않으므로 고를 상태에서도 뺀다
@@ -24,6 +25,19 @@ export function SearchPage({ reviewOnly = false }: { reviewOnly?: boolean }) {
       {failed && <p role="alert">{failed}</p>}
       <section className="panel">
         <h2>보고서</h2>
+        {!rows && (
+          <>
+            <LinkCopyBar ids={[]} reviewOnly={reviewOnly} />
+            <div className="scroll-x">
+              <table className="data" aria-label="보고서">
+                <thead>
+                  <tr><th><span className="sr-only">고르기</span></th><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>제출한 날</th></tr>
+                </thead>
+                <SkeletonRows cols={6} />
+              </table>
+            </div>
+          </>
+        )}
         {rows && rows.length === 0 && !failed && <p>{filtered ? "조건에 맞는 보고서가 없어요." : "제출된 보고서가 없어요."}</p>}
         {rows && rows.length > 0 && (
           <>

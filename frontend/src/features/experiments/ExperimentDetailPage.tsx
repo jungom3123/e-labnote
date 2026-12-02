@@ -18,6 +18,7 @@ import { Facts } from "../nav/Facts";
 import { LauncherIcon } from "../home/icons";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { Wizard } from "../feedback/Wizard";
+import { Bone, Skeleton, SkeletonField, SkeletonLines } from "../feedback/Skeleton";
 import { useTab } from "../workspace/Workspace";
 import { showError, isFieldError } from "../feedback/feedback";
 
@@ -39,7 +40,7 @@ export function ExperimentDetailPage({ experimentId, userId, userName, canWrite 
   const [err, setErr] = useState("");
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(0);
-  const [tables, setTables] = useState<TableSummary[]>([]);
+  const [tables, setTables] = useState<TableSummary[] | null>(null); // null = 아직 안 옴(배합 선택 창 스켈레톤)
   const [selecting, setSelecting] = useState(false);
   const [linkMsg, setLinkMsg] = useState("");
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -292,7 +293,18 @@ export function ExperimentDetailPage({ experimentId, userId, userName, canWrite 
     setSource(null);
   }
 
-  if (state === "loading") return <div className="page"><p role="status">불러오는 중…</p></div>;
+  if (state === "loading") {
+    return (
+      <div className="page">
+        <Skeleton>
+          <Bone kind="title" short />
+          <Bone kind="label" />
+          <section className="panel form-groups"><SkeletonField /><SkeletonField /><SkeletonField /><SkeletonField /></section>
+          <section className="panel"><h2>배합</h2><SkeletonLines /></section>
+        </Skeleton>
+      </div>
+    );
+  }
 
   if (state === "missing") return <div className="page"><p role="alert">찾을 수 없어요.</p><a href="#/catalog">실험 목록</a></div>;
 

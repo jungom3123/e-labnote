@@ -3,6 +3,7 @@ import { Avatar } from "../nav/Avatar";
 import type { Me } from "../auth/session";
 import { LauncherIcon } from "../home/icons";
 import { LockMark, TileLabel } from "../home/LauncherGrid";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import type { Block, LauncherItem } from "../home/registry";
 import { toggleSidebar, useSidebarFolded } from "./sidebarState";
 import { MAX_TABS, tabDomId } from "./state";
@@ -144,6 +145,12 @@ export function TabSidebar({ w, me, reviewOnly, settingsDisabled, onHelp, onSett
               </span>
             ))}
           </div>
+          </div>
+        )}
+        {!shortcuts && !folded && (
+          <div className="tab-shortcuts">
+            <span className="tab-sidebar-title">바로 가기</span>
+            <Skeleton><SkeletonLines rows={5} /></Skeleton>
           </div>
         )}
         {shortcuts && (

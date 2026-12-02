@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { showError } from "../feedback/feedback";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { PageHead } from "../nav/PageHead";
 import { STATE } from "../reports/ReportsPage";
 import { getOverview, Overview } from "./api";
@@ -51,7 +52,18 @@ export function OverviewPage() {
 
   const head = <PageHead title="전체 보기" coach="프로젝트·작성자·원료별로 기록을 한눈에 봐요." />;
 
-  if (!data) return <div className="page">{head}{error && <p role="alert">{error}</p>}</div>;
+  if (!data) {
+    return (
+      <div className="page">
+        {head}
+        {error ? <p role="alert">{error}</p> : (
+          <Skeleton>
+            {["프로젝트", "작성자", "원료"].map((title) => <section key={title} className="panel"><h2>{title}</h2><SkeletonLines /></section>)}
+          </Skeleton>
+        )}
+      </div>
+    );
+  }
 
   const t = toTrees(data);
 

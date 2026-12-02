@@ -6,6 +6,7 @@ import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { PageHead } from "../nav/PageHead";
 import { FormDialog, FormDialogCancel } from "../feedback/FormDialog";
 
@@ -20,6 +21,7 @@ const CODE_BAD = /[^A-Z0-9]/;
 export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [loaded, setLoaded] = useState(false); // 첫 읽기가 끝났는가(성공·실패)
   const [selected, setSelected] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [making, setMaking] = useState<"project" | "folder" | null>(null); // 열린 입력 창(A-209)
@@ -35,7 +37,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
   const { run, busy, error, setError } = useRun(reload);
 
   useEffect(() => {
-    reload().catch((e) => setError(showError(e)));
+    reload().catch((e) => setError(showError(e))).finally(() => setLoaded(true));
   }, []);
 
   function addFolder(e: FormEvent<HTMLFormElement>) {
@@ -81,6 +83,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
         <div className="scroll-x">
           <table className="data" aria-label="프로젝트">
             <thead><tr><th>코드</th><th className="fill">이름</th><th>폴더</th></tr></thead>
+            {!loaded ? <SkeletonRows cols={3} /> : (
             <tbody>
               {shown.map((p) => (
                 <tr key={p.id} className={p.id === selected ? "picked" : undefined}>
@@ -90,6 +93,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
                 </tr>
               ))}
             </tbody>
+            )}
           </table>
         </div>
       </section>

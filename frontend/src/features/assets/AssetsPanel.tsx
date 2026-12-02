@@ -3,6 +3,7 @@ import { api, newRequestKey } from "../../api/client";
 import { useTab } from "../workspace/Workspace";
 import { showError } from "../feedback/feedback";
 import { Dropzone } from "../feedback/Dropzone";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { Hint } from "../nav/Hint";
 import { SortTh, useSort } from "../table/sort";
 
@@ -24,13 +25,14 @@ const EXTRACT = new Map(Object.entries({
 /** 원본 업로드: 세션 생성 → 격리 영역에 바이트 전송 → 서버 길이·해시 확인. 검사 통과 전에는 열 수 없다. */
 export function AssetsPanel() {
   const [assets, setAssets] = useState<AssetRow[]>([]);
+  const [loaded, setLoaded] = useState(false); // 첫 응답(성공·실패)이 왔는가. 2초 주기 읽기는 다시 읽기
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { sorted, sort, toggle } = useSort<AssetRow, "name">(assets, (a) => a.display_name);
 
   const reload = () => api.get<AssetRow[]>("/assets").then(
-    setAssets,
-    (err) => { setAssets([]); setError(showError(err)); },
+    (r) => { setAssets(r); setLoaded(true); },
+    (err) => { setAssets([]); setLoaded(true); setError(showError(err)); },
   );
 
   useEffect(() => { reload(); }, []);
@@ -77,6 +79,7 @@ export function AssetsPanel() {
               <th scope="col" className="row-act"><span className="sr-only">원본 내려받기</span></th>
             </tr>
           </thead>
+          {!loaded ? <SkeletonRows cols={5} /> : (
           <tbody>
             {sorted.map((a) => (
               <tr key={a.id}>
@@ -90,6 +93,7 @@ export function AssetsPanel() {
               </tr>
             ))}
           </tbody>
+          )}
         </table>
       </div>
       {error && <p role="alert">{error}</p>}

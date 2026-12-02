@@ -2,6 +2,7 @@ import { arrow, autoUpdate, computePosition, offset, shift, size } from "@floati
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { banner, showError, snackbar } from "../feedback/feedback";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { Avatar, saveAvatar, useAvatar } from "../nav/Avatar";
 import { Hint } from "../nav/Hint";
 import { AvatarCropDialog } from "../nav/AvatarCropDialog";
@@ -17,6 +18,7 @@ type Props = { me: { id: string; display_name: string }; failed: boolean; layout
  */
 export function ScreenSettingsDialog({ me, failed, layout, onShortcuts, anchor, onReorder, onClose }: Props) {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [prefsLoaded, setPrefsLoaded] = useState(false); // 실패해도 prefs는 null이라 읽는 중과 구분하려고 따로 둔다
   const photo = useAvatar(me.id);
   const fileInput = useRef<HTMLInputElement>(null);
   const [cropping, setCropping] = useState<File | null>(null);
@@ -61,7 +63,7 @@ export function ScreenSettingsDialog({ me, failed, layout, onShortcuts, anchor, 
 
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  useEffect(() => { api.get<Prefs>("/notifications/preferences").then(setPrefs, () => setPrefs(null)); }, []);
+  useEffect(() => { api.get<Prefs>("/notifications/preferences").then(setPrefs, () => setPrefs(null)).finally(() => setPrefsLoaded(true)); }, []);
 
   // 바로 가기는 고르는 즉시 저장한다(잠그지 않아 키보드 포커스가 남는다). 5개를 고르면 나머지는 잠근다
   // shortcut: 아주 빠르게 연달아 바꾸면 응답 순서가 뒤바뀔 수 있다, 문제가 보이면 저장을 줄 세운다
@@ -130,6 +132,7 @@ export function ScreenSettingsDialog({ me, failed, layout, onShortcuts, anchor, 
         </section>
         <section className="settings-section">
           <h2>알림</h2>
+          {!prefsLoaded && <Skeleton><SkeletonLines /></Skeleton>}
           {prefs && <NotificationSettings prefs={prefs} onSaved={saved} onClose={close} />}
         </section>
         {/* 알림 설정을 못 읽었을 때만 창이 닫기를 따로 둔다. 읽었으면 닫기·설정 저장이 알림 설정 맨 아래 한 줄에 있다 */}

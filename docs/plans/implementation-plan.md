@@ -696,6 +696,15 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 - [x] 티켓 링크는 창으로(A-237): 알림 `티켓으로 이동`·티켓 멘션 칩 → `TicketLinkDialog`(`features/tickets/TicketDetailPage.tsx`, `main.tsx`)
 - [ ] 새 탭 대신 창의 남은 후보(O-111): 비교 표의 실험·배합표의 원료 등록, 결정 뒤 구현
 
+#### T57. 스켈레톤 로딩 화면
+
+- **요구사항:** NFR-006, A-238~A-240, D-94~D-98, O-112·O-113, AT-277~AT-287 · **선행:** T56 · **설계:** [T57 명세](../design/t57-skeleton-spec.md)
+- **경로(프론트만):** `features/feedback/Skeleton.tsx`(새), `styles.css`(토큰 2개·스켈레톤 블록), `DESIGN.md`, 화면 파일(홈·머리줄·사이드바, 보고서·찾기·열람·의견·검토·알림·추출 창, 실험·배합·원료·첨부·비교·템플릿·측정, 티켓·프로젝트·권한·인계 창·변경 이력·서버·백업·전체 보기)
+- **시험 파일:** vitest `src/design/skeleton.test.ts`, e2e `skeleton-base.spec.ts`·`skeleton-records.spec.ts`·`skeleton-work.spec.ts`, 도우미 `tests/e2e/skeleton-helpers.ts`
+- [x] 묶음 0 공용 부품·토큰·정적 검사 ①
+- [x] 묶음 1~4 화면(읽는 중 빈 상태 문장이 먼저 보이던 곳 포함)
+- [x] 묶음 5 정적 검사 ②·③, 문서
+
 ## 8. 개발 순서와 병렬화 경계
 
 T01→T02→T03→T04를 기본 기반으로 삼고, T05는 권한 계약 이후 독립 작업 가능하다. T06 원본 보관과 T07~T09 노트 흐름은 파일·권한 계약을 먼저 고정한다. 검색·내보내기는 불변 버전 모델이 나온 뒤 만든다. T13 복구는 MVP 출시 전에 반드시 완료한다.

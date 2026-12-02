@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { banner, celebrate, showError } from "../feedback/feedback";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { Bone, Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { PageHead } from "../nav/PageHead";
 import { Facts } from "../nav/Facts";
 import { decide, experimentsLine, getReview, InboxItem, listInbox, ReviewDetail } from "./api";
@@ -12,13 +13,15 @@ import { decide, experimentsLine, getReview, InboxItem, listInbox, ReviewDetail 
 /** 검토함: 지정된 정확한 개정본만 보여주고, 열었던 그 버전에 대해서만 승인·반려한다. */
 export function ReviewInbox() {
   const [items, setItems] = useState<InboxItem[]>([]);
+  const [loaded, setLoaded] = useState(false); // 첫 응답(성공·실패)이 오기 전에는 빈 상태 문장을 그리지 않는다
+  const [opening, setOpening] = useState(false);
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [returning, setReturning] = useState(false);
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false); // 암호 확인이 없어 연타되면 두 번째 요청이 409로 보이지 않게
 
-  const reload = () => listInbox().then(setItems, (e) => setError(showError(e)));
+  const reload = () => listInbox().then(setItems, (e) => setError(showError(e))).finally(() => setLoaded(true));
   useEffect(() => {
     reload();
   }, []);
@@ -26,11 +29,14 @@ export function ReviewInbox() {
   async function open(id: string) {
     setError("");
     setResult("");
+    setOpening(true);
 
     try {
       setDetail(await getReview(id));
     } catch (e) {
       setError(showError(e));
+    } finally {
+      setOpening(false);
     }
   }
 
@@ -63,7 +69,8 @@ export function ReviewInbox() {
       <PageHead title="검토하기" coach="검토를 요청받은 보고서예요." />
       {result && <p role="status" aria-label="검토 결과">{result}</p>}
       <section className="panel">
-        {items.length === 0 && <p>지정된 검토 요청이 없어요.</p>}
+        {!loaded && <Skeleton><SkeletonLines /></Skeleton>}
+        {loaded && items.length === 0 && <p>지정된 검토 요청이 없어요.</p>}
         <ul className="pick-list">
           {items.map((i) => (
             <li key={i.id}>
@@ -72,6 +79,14 @@ export function ReviewInbox() {
           ))}
         </ul>
       </section>
+      {opening && !detail && (
+        <Skeleton className="panel">
+          <Bone kind="heading" short />
+          <Bone />
+          <Bone />
+          <Bone />
+        </Skeleton>
+      )}
       {detail && snap && (
         <section aria-label="검토 대상" className="panel">
           <h2>{snap.display_number} v{detail.revision.revision_no} · {snap.title}</h2>

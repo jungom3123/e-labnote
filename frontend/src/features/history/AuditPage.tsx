@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { listProjects, Project } from "../projects/api";
 import { showError } from "../feedback/feedback";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { PageHead } from "../nav/PageHead";
 import { seoulDay, seoulTime } from "../dates/seoul";
 import { actionLabel, targetLabel } from "./auditLabels";
@@ -14,6 +15,7 @@ export function AuditPage() {
   const [scope, setScope] = useState("");
   const [events, setEvents] = useState<Event[]>([]);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false); // 첫 응답(성공·실패)이 왔는가. 범위를 바꿔 다시 읽을 때는 옛 표를 둔다
 
   useEffect(() => {
     listProjects().then(setProjects, () => setProjects([]));
@@ -21,8 +23,8 @@ export function AuditPage() {
   useEffect(() => {
     setError("");
     api.get<{ items: Event[] }>(`/audit-events${scope ? `?project_id=${scope}` : ""}`).then(
-      (r) => setEvents(r.items),
-      (e) => { setEvents([]); setError(showError(e)); },
+      (r) => { setEvents(r.items); setLoaded(true); },
+      (e) => { setEvents([]); setError(showError(e)); setLoaded(true); },
     );
   }, [scope]);
 
@@ -44,6 +46,7 @@ export function AuditPage() {
         <div className="scroll-x" role="region" aria-label="기록 표" tabIndex={0}>
         <table className="data" aria-label="감사 이벤트">
           <thead><tr><th>시각</th><th>행위자</th><th>동작</th><th>대상</th><th className="fill">사유</th></tr></thead>
+          {!loaded ? <SkeletonRows cols={5} /> : (
           <tbody>
             {events.map((e, i) => (
               <Fragment key={e.id}>
@@ -59,6 +62,7 @@ export function AuditPage() {
               </Fragment>
             ))}
           </tbody>
+          )}
         </table>
         </div>
       </section>

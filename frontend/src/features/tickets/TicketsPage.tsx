@@ -27,6 +27,8 @@ const savedView = (): View => (localStorage.getItem(VIEW_KEY) === "board" ? "boa
 /** 티켓(T52·T54·T55): 프로젝트 > 세부 업무 > 티켓 트리와 상태 보드. 거르기는 프로젝트·상태·담당자, 보드는 세부 업무도. 제목을 누르면 상세 창. */
 export function TicketsPage({ canWrite, isManager, userId, userName }: { canWrite: boolean; isManager: boolean; userId: string; userName: string }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loaded, setLoaded] = useState(false); // 첫 reload()가 끝났는가(성공·실패)
+  const [projectsDone, setProjectsDone] = useState(false); // 프로젝트 목록 첫 응답이 왔는가
   const [projects, setProjects] = useState<Project[]>([]);
   const [areas, setAreas] = useState<WorkArea[]>([]);
   const [fields, setFields] = useState<TicketField[]>([]);
@@ -52,10 +54,10 @@ export function TicketsPage({ canWrite, isManager, userId, userName }: { canWrit
   const { run, busy, error } = useRun(reload);
 
   useEffect(() => {
-    Promise.all([listProjects(), listAssignees()]).then(([p, a]) => { setProjects(p.filter((x) => x.status === "ACTIVE")); setPeople(a); }, showError);
+    Promise.all([listProjects(), listAssignees()]).then(([p, a]) => { setProjects(p.filter((x) => x.status === "ACTIVE")); setPeople(a); }, showError).finally(() => setProjectsDone(true));
   }, []);
 
-  useEffect(() => { reload().catch(showError); }, [boardProject, status, assignee, board]);
+  useEffect(() => { reload().catch(showError).finally(() => { if (!board || boardProject) setLoaded(true); }); }, [boardProject, status, assignee, board]);
 
   const choose = (v: View) => {
     localStorage.setItem(VIEW_KEY, v);
@@ -64,6 +66,8 @@ export function TicketsPage({ canWrite, isManager, userId, userName }: { canWrit
     if (v === "board" && !project && projects[0]) setProject(projects[0].id);
   };
 
+  // 표의 줄은 프로젝트별로 그리므로 프로젝트 목록도 기다린다. 보드인데 프로젝트가 없으면 티켓은 읽을 것이 없다
+  const loading = !projectsDone || (!loaded && !(board && !boardProject));
   const close = () => setDialog(null);
   const shown = projects.filter((p) => !project || p.id === project);
 
@@ -121,8 +125,8 @@ export function TicketsPage({ canWrite, isManager, userId, userName }: { canWrit
           </div>
         )}
         {board
-          ? <TicketBoard tickets={boardTickets} canWrite={canWrite} busy={busy} onMove={(t, st, before) => { run(() => moveTicket(t, st, before)); }} onOpen={(t) => setOpened(t.key)} />
-          : <TicketTree projects={shown} areas={areas} tickets={tickets} fields={fields} canWrite={canWrite} busy={busy} act={act} />}
+          ? <TicketBoard loading={loading} tickets={boardTickets} canWrite={canWrite} busy={busy} onMove={(t, st, before) => { run(() => moveTicket(t, st, before)); }} onOpen={(t) => setOpened(t.key)} />
+          : <TicketTree loading={loading} projects={shown} areas={areas} tickets={tickets} fields={fields} canWrite={canWrite} busy={busy} act={act} />}
       </section>
       {error && !dialog && <p role="alert">{error}</p>}
       {dialog?.kind === "ticket" && (

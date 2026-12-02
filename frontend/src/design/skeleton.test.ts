@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -40,5 +40,33 @@ describe("Skeleton 부품 마크업", () => {
     expect(html.match(/role="status"/g)).toHaveLength(1);
     expect(html.match(/<tr/g)).toHaveLength(2);
     expect(html.match(/<tr aria-hidden="true"/g)).toHaveLength(1);
+  });
+});
+
+// AT-287 ②·③: 주소마다 그리는 화면이 스켈레톤을 쓰고, 옛 `불러오는 중` 글자가 남지 않는다
+const main = readFileSync(join(__dirname, "..", "main.tsx"), "utf8");
+const screenFor = /const screenFor = [\s\S]*?\n  \};\n/.exec(main)?.[0] ?? "";
+
+describe("화면마다 스켈레톤(AT-287 ②·③)", () => {
+  it("screenFor가 그리는 화면 파일은 모두 Skeleton을 쓰거나 loading을 넘긴다", () => {
+    const names = [...new Set([...screenFor.matchAll(/return <([A-Z]\w+)/g)].map((m) => m[1]))];
+
+    const missing = names.filter((n) => {
+      const from = new RegExp(String.raw`import \{[^}]*\b${n}\b[^}]*\} from "\./(features/[^"]+)"`).exec(main)?.[1];
+      const src = from ? readFileSync(join(__dirname, "..", `${from}.tsx`), "utf8") : "";
+
+      return !/feedback\/Skeleton|loading=\{/.test(src);
+    });
+
+    expect(names.length).toBeGreaterThanOrEqual(18);
+    expect(missing).toEqual([]);
+  });
+
+  it("옛 읽는 중 글자가 없다", () => {
+    const src = join(__dirname, "..");
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"));
+    const left = files.filter((f) => /불러오는 중…|불러오는 중<\/p>/.test(readFileSync(join(src, f), "utf8")));
+
+    expect(left).toEqual([]);
   });
 });

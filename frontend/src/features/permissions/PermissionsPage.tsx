@@ -6,6 +6,7 @@ import { api, ApiError, newRequestKey } from "../../api/client";
 import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { HandoverDialog } from "./HandoverDialog";
 import { FormDialog } from "../feedback/FormDialog";
 
@@ -98,6 +99,7 @@ export function PermissionsPage() {
         <div className="scroll-x">
           <table className="data" aria-label="사용자">
             <thead><tr><th className="fill">이름</th><th>로그인 아이디</th><th>이니셜</th><th>역할</th><th className="row-act"><span className="sr-only">편집</span></th></tr></thead>
+            {!view && !error ? <SkeletonRows cols={5} /> : (
             <tbody>
               {view?.users.map((u) => (
                 <tr key={u.id}>
@@ -109,6 +111,7 @@ export function PermissionsPage() {
                 </tr>
               ))}
             </tbody>
+            )}
           </table>
         </div>
       </section>

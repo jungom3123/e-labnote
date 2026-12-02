@@ -50,7 +50,7 @@ FR/NFR → 작업(T) → 인수 시험(AT) 연결표. 요구사항·작업·시�
 | NFR-003 | T09, T10, T13, T37 | AT-027, AT-029, AT-031, AT-032, AT-034, AT-045, AT-145 |
 | NFR-004 | T07, T08, T09, T16, T39 | AT-015, AT-018, AT-019, AT-028, AT-029, AT-063, AT-156 |
 | NFR-005 | T11, T15 | AT-037, AT-053 |
-| NFR-006 | T07, T08, T14, T34, T37, T38, T39, T40, T41, T42, T44, T45, T46, T47, T48, T49, T50 | AT-020, AT-133, AT-136, AT-147, AT-148, AT-149~AT-171, AT-174, AT-175, AT-176~AT-180, AT-182, AT-183, AT-184, AT-186~AT-190, AT-192~AT-201, AT-219~AT-222 |
+| NFR-006 | T07, T08, T14, T34, T37, T38, T39, T40, T41, T42, T44, T45, T46, T47, T48, T49, T50, T57 | AT-020, AT-133, AT-136, AT-147, AT-148, AT-149~AT-171, AT-174, AT-175, AT-176~AT-180, AT-182, AT-183, AT-184, AT-186~AT-190, AT-192~AT-201, AT-219~AT-222, AT-277~AT-287(T57) |
 | NFR-007 | T06, T13 | AT-047 |
 | NFR-008 | T01, T13, T15, T28, T29, T30, T31, T32, T36 | AT-048, AT-055(A-105로 폐지), AT-097, AT-100, AT-107, AT-111, AT-117, AT-138·AT-143(A-105로 폐지) |
 
@@ -102,3 +102,5 @@ AT-149~AT-167은 T38~T42(플랫 디자인·화면 공통 UX, [T38~T42 명세](..
 **T55(2026-12-02, 티켓 화면 정리)**: 보드 한 줄 카드·세부 업무 거르기, 제목을 누르면 상세 창, 이름 붙인 정보 줄, 목록 시작일 열, 우선순위 `-` 기본, 상세 저장 한 번(FR-036, AT-262~AT-265). 서버 시험 `backend/tests/integration/test_ticket_ux.py`(AT-264·AT-265), 화면 시험 `frontend/tests/e2e/tickets.spec.ts`·`ticket-board.spec.ts`(AT-262~AT-264). 결정 A-225·A-226.
 
 **T56(2026-12-02, 화면 의견 반영)**: `-` 기본값·열 제목 정렬·칩 크기·내 보고서 상태·개정본 드롭박스·이름 붙인 정보 줄·보고서 찾기 = 내 보고서 표·묶음 안 홈 순서 변경·바로 가기 고르기·프로필 사진·티켓 링크는 창으로(A-227~A-237, D-93, AT-266~AT-276). 서버 시험 `backend/tests/integration/test_home_layout.py`(AT-274)·`test_avatar.py`(AT-275)·`test_reports.py`, 화면 시험 `tickets.spec.ts`(AT-266)·`home-launcher.spec.ts`(AT-267·AT-273)·`report-page.spec.ts`(AT-268)·`history.spec.ts`(AT-269~AT-271)·`search.spec.ts`(AT-272)·`tab-sidebar.spec.ts`(AT-274)·`avatar.spec.ts`(AT-275)·`tickets.spec.ts`(AT-276). 새 탭 대신 창의 남은 후보는 O-111(결정 필요). 설계 [T56 명세](../design/t56-ui-feedback-spec.md).
+
+**T57(2026-12-02, 스켈레톤 로딩 화면)**: 전용 FR 없이 NFR-006에 건다. 서버 변경 없음. 공용 부품 `frontend/src/features/feedback/Skeleton.tsx`, 토큰 `--motion-skeleton`·`--motion-skeleton-delay`(A-238~A-240, D-94~D-98, O-112·O-113). 시험: vitest `src/design/skeleton.test.ts`(AT-287), e2e `skeleton-base.spec.ts`(AT-278·AT-279·AT-286)·`skeleton-records.spec.ts`·`skeleton-work.spec.ts`(AT-277·AT-280~AT-285, 화면 몫을 나눔). 설계 [T57 명세](../design/t57-skeleton-spec.md).

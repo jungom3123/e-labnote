@@ -1,6 +1,7 @@
 import { LauncherIcon } from "./icons";
-import { LAUNCHER_GROUPS, type Block, type LauncherItem } from "./registry";
+import { LAUNCHER, LAUNCHER_GROUPS, type Block, type LauncherItem } from "./registry";
 import { useFirstRender } from "../feedback/useFirstRender";
+import { Skeleton, SkeletonCard } from "../feedback/Skeleton";
 
 export type Unread = { unread: number; show_badge: boolean };
 
@@ -61,5 +62,21 @@ export function LauncherGrid({ items, current, compact, badge, block, onBlocked,
         </section>
       )) : tiles(items, compact ? "launcher launcher-compact" : "launcher")}
     </nav>
+  );
+}
+
+/** 홈 배치·권한을 읽는 동안의 런처 자리. 묶음 제목은 실제로 그리고 타일 수는 묶음의 화면 수(숨김이 없다, A-45)와 같다. */
+export function LauncherSkeleton() {
+  return (
+    <Skeleton className="launcher-edit">
+      {LAUNCHER_GROUPS.map((g) => (
+        <section key={g} className="launcher-group">
+          <h2>{g}</h2>
+          <div className="launcher launcher-wide">
+            {LAUNCHER.filter((i) => i.group === g).map((i) => <SkeletonCard key={i.id} frame="launcher-tile" lines={1} icon />)}
+          </div>
+        </section>
+      ))}
+    </Skeleton>
   );
 }

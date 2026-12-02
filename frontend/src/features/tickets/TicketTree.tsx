@@ -1,5 +1,6 @@
 import { useEffect, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import type { Project } from "../projects/api";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { assigneeText, isOverdue, PRIORITY_LABEL, STATUS_LABEL, type Ticket, type TicketField, type WorkArea } from "./api";
 
 export type TreeActions = {
@@ -12,7 +13,7 @@ export type TreeActions = {
   openTicket: (t: Ticket) => void;
 };
 
-type Props = { projects: Project[]; areas: WorkArea[]; tickets: Ticket[]; fields: TicketField[]; canWrite: boolean; busy: boolean; act: TreeActions };
+type Props = { loading?: boolean; projects: Project[]; areas: WorkArea[]; tickets: Ticket[]; fields: TicketField[]; canWrite: boolean; busy: boolean; act: TreeActions };
 
 type Drag = { kind: "ticket"; t: Ticket } | { kind: "area"; a: WorkArea };
 
@@ -24,7 +25,7 @@ const FOLD_KEY = "eln:tickets:folded";
 const savedFolded = () => new Set<string>(JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]"));
 
 /** 티켓 트리(T54, A-221): 프로젝트 > 세부 업무 > 티켓. 행 우클릭(또는 `⋯`·Shift+F10)으로 추가 메뉴, 끌어다 놓아 순서를 바꾼다. */
-export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, act }: Props) {
+export function TicketTree({ loading, projects, areas, tickets, fields, canWrite, busy, act }: Props) {
   const [folded, setFolded] = useState(savedFolded);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -101,6 +102,7 @@ export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, a
             {fields.map((f) => <th key={f.id} scope="col">{f.name}</th>)}
           </tr>
         </thead>
+        {loading ? <SkeletonRows cols={cols} /> : (
         <tbody>
           {projects.flatMap((p) => {
             const list = areasOf(p);
@@ -201,6 +203,7 @@ export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, a
             })];
           })}
         </tbody>
+        )}
       </table>
       {menu && (
         <div className="row-menu" role="menu" aria-label={`${menu.title} 메뉴`} style={{ left: menu.x, top: menu.y }}>

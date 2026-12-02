@@ -11,6 +11,7 @@ import { useRun } from "../feedback/useRun";
 import { IconButton } from "../nav/IconButton";
 import { LauncherIcon } from "../home/icons";
 import { useSuggestions } from "../search/useSuggestions";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 
 const searchAll = (q: string) => searchItems(q, true); // 사용 중지된 항목도: 같은 이름을 다시 만들지 않게
 
@@ -21,26 +22,28 @@ type Busy = { busy: boolean };
 export function MeasurementTemplatesPanel({ canWrite = true }: { canWrite?: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
+  const [loaded, setLoaded] = useState(false); // 항목·템플릿 첫 응답(성공·실패)이 왔는가
 
   const reload = () => Promise.all([listItems().then(setItems), listTemplates().then(setTemplates)]);
   const { run, busy, error, setError } = useRun(reload);
-  useEffect(() => { reload().catch((e) => setError(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error))); }, []);
+  useEffect(() => { reload().catch((e) => setError(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error))).finally(() => setLoaded(true)); }, []);
 
   return (
     <>
-      <ItemList items={items} canWrite={canWrite} run={run} />
-      <TemplateList templates={templates} canWrite={canWrite} run={run} busy={busy} />
+      <ItemList items={items} loaded={loaded} canWrite={canWrite} run={run} />
+      <TemplateList templates={templates} loaded={loaded} canWrite={canWrite} run={run} busy={busy} />
       {error && <p role="alert">{error}</p>}
     </>
   );
 }
 
-function ItemList({ items, canWrite, run }: { items: Item[]; canWrite: boolean; run: Run }) {
+function ItemList({ items, loaded, canWrite, run }: { items: Item[]; loaded: boolean; canWrite: boolean; run: Run }) {
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
     <section aria-label="측정 항목" className="panel">
       <h2>측정 항목 <Hint kind="info" text="실험 결과 표의 열 하나예요(이름·단위·종류). 연구실 공통으로 써요." /></h2>
+      {!loaded && <Skeleton><SkeletonLines /></Skeleton>}
       <ul aria-label="측정 항목 목록">
         {items.map((i) => (
           <li key={i.id}>
@@ -118,7 +121,7 @@ function ItemCreate({ run }: { run: Run }) {
   );
 }
 
-function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateSummary[]; canWrite: boolean; run: Run } & Busy) {
+function TemplateList({ templates, loaded, canWrite, run, busy }: { templates: TemplateSummary[]; loaded: boolean; canWrite: boolean; run: Run } & Busy) {
   const submit = useSubmitKey();
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -139,6 +142,7 @@ function TemplateList({ templates, canWrite, run, busy }: { templates: TemplateS
   return (
     <section aria-label="측정 템플릿" className="panel">
       <h2>측정 템플릿 <Hint kind="info" text="측정 항목을 순서대로 묶은 세트예요. 실험 결과 표의 열 구성이 되고, 고치면 새 버전이 돼요." /></h2>
+      {!loaded && <Skeleton><SkeletonLines /></Skeleton>}
       <ul aria-label="측정 템플릿 목록">
         {templates.map((t) => (
           <li key={t.id}>
@@ -182,7 +186,7 @@ function VersionEditor({ id, run, busy, onDone }: { id: string; run: Run; onDone
     return () => { live = false; };
   }, [id]);
 
-  if (!rows) return <p role="status">불러오는 중</p>;
+  if (!rows) return <Skeleton><SkeletonLines rows={3} /></Skeleton>;
 
   const move = (i: number, d: number) => {
     const next = [...rows];

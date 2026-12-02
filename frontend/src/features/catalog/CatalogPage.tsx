@@ -3,6 +3,7 @@ import { api, JsonBody } from "../../api/client";
 import { AssetsPanel } from "../assets/AssetsPanel";
 import { ExperimentsPanel } from "../experiments/ExperimentsPanel";
 import { isFieldError, showError } from "../feedback/feedback";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { Wizard } from "../feedback/Wizard";
 import { useSubmitKey } from "../measurements/api";
 import { Hint } from "../nav/Hint";
@@ -15,15 +16,19 @@ type Lot = { id: string; supplier_lot_code: string; received_date: string | null
 
 type Formulation = { id: string; code: string; name: string; latest_version: number | null };
 
-function useLoad<T>(path: string | null): [T[], () => void] {
+/** loaded: 이 경로의 첫 응답(성공·실패)이 왔는가. 경로가 바뀌면 다시 false, 저장 뒤 다시 읽기(tick)는 그대로 둔다. */
+function useLoad<T>(path: string | null): [T[], () => void, boolean] {
   const [items, setItems] = useState<T[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [tick, setTick] = useState(0);
+
+  useEffect(() => { setLoaded(false); }, [path]);
   useEffect(() => {
-    if (path) api.get<T[]>(path).then(setItems, () => setItems([]));
+    if (path) api.get<T[]>(path).then((r) => { setItems(r); setLoaded(true); }, () => { setItems([]); setLoaded(true); });
     else setItems([]);
   }, [path, tick]);
 
-  return [items, () => setTick((t) => t + 1)];
+  return [items, () => setTick((t) => t + 1), loaded];
 }
 
 /** 등록 창: 칸 이름 앞이 opt_이면 선택 입력. 입력 오류는 창 안에, 그 밖의 오류는 창을 닫고 배너로 알린다 */
@@ -80,9 +85,9 @@ function Panel({ title, hint, action, children }: { title: string; hint?: string
 }
 
 export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean }) {
-  const [materials, reloadMaterials] = useLoad<Material>("/materials");
+  const [materials, reloadMaterials, materialsLoaded] = useLoad<Material>("/materials");
   const [materialId, setMaterialId] = useState("");
-  const [lots, reloadLots] = useLoad<Lot>(materialId ? `/material-lots?material_id=${materialId}` : null);
+  const [lots, reloadLots, lotsLoaded] = useLoad<Lot>(materialId ? `/material-lots?material_id=${materialId}` : null);
   const [formulations] = useLoad<Formulation>("/formulations");
   const [dialog, setDialog] = useState<"material" | "lot" | null>(null);
   const mat = useSort<Material, "code" | "name" | "supplier">(materials, (m, k) => ({ code: m.code, name: m.name, supplier: m.supplier_name })[k]);
@@ -108,6 +113,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
                 <SortTh k="supplier" sort={mat.sort} onToggle={mat.toggle}>공급사</SortTh>
               </tr>
             </thead>
+            {!materialsLoaded ? <SkeletonRows cols={4} /> : (
             <tbody>
               {mat.sorted.map((m) => (
                 <tr key={m.id}>
@@ -117,6 +123,7 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
               ))}
               {materials.length === 0 && <tr><td className="empty" colSpan={4}>원료가 없어요.</td></tr>}
             </tbody>
+            )}
           </table>
         </div>
       </Panel>
@@ -130,10 +137,12 @@ export function CatalogPage({ canWrite }: { userId: string; canWrite: boolean })
                   <SortTh k="date" sort={lot.sort} onToggle={lot.toggle}>입고일</SortTh>
                 </tr>
               </thead>
+              {!lotsLoaded ? <SkeletonRows cols={2} /> : (
               <tbody>
                 {lot.sorted.map((l) => <tr key={l.id}><td className="fill">{l.supplier_lot_code}</td><td>{l.received_date ?? ""}</td></tr>)}
                 {lots.length === 0 && <tr><td className="empty" colSpan={2}>로트가 없어요.</td></tr>}
               </tbody>
+              )}
             </table>
           </div>
         </Panel>

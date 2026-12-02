@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { Skeleton, SkeletonCard } from "../feedback/Skeleton";
 import { isOverdue, PRIORITY_LABEL, STATUSES, STATUS_LABEL, type Ticket, type TicketStatus } from "./api";
 
-type Props = { tickets: Ticket[]; canWrite: boolean; busy: boolean; onMove: (t: Ticket, status: TicketStatus, beforeKey: string | null) => void; onOpen: (t: Ticket) => void };
+type Props = { tickets: Ticket[]; loading?: boolean; canWrite: boolean; busy: boolean; onMove: (t: Ticket, status: TicketStatus, beforeKey: string | null) => void; onOpen: (t: Ticket) => void };
 
 /** 티켓 보드(T52-d, A-217): 상태 세 열. 카드를 끌어 다른 열·카드 앞에 놓고, 끌기 대신 카드의 상태 메뉴를 쓸 수 있다. */
-export function TicketBoard({ tickets, canWrite, busy, onMove, onOpen }: Props) {
+export function TicketBoard({ tickets, loading, canWrite, busy, onMove, onOpen }: Props) {
   const [dragging, setDragging] = useState<Ticket | null>(null);
   const [over, setOver] = useState<TicketStatus | null>(null);
 
@@ -23,6 +24,19 @@ export function TicketBoard({ tickets, canWrite, busy, onMove, onOpen }: Props) 
     e.preventDefault();
     setOver(status);
   };
+
+  if (loading) {
+    return (
+      <Skeleton className="board">
+        {STATUSES.map((s) => (
+          <div key={s} className="board-col">
+            <h3>{STATUS_LABEL[s]}</h3>
+            <div className="board-cards"><SkeletonCard frame="board-card" lines={1} /><SkeletonCard frame="board-card" lines={1} /></div>
+          </div>
+        ))}
+      </Skeleton>
+    );
+  }
 
   return (
     <div className="board">

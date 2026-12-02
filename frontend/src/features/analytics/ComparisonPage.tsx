@@ -14,6 +14,7 @@ import {
   type Comparison, type ComparisonRow, type Definition, type Pivot, type PivotColumn,
 } from "./api";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { SkeletonRows } from "../feedback/Skeleton";
 
 type Manual = Definition["manual_rows"][number];
 
@@ -65,6 +66,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   const [manualSent, setManualSent] = useState<Manual[]>([]); // 포커스를 잃을 때 서버에 알린 직접 입력 행
   const [labels, setLabels] = useState<Record<string, string>>({}); // 배합·항목 ID → 이름
   const [pivot, setPivot] = useState<Pivot | null>(null);
+  const [pivotDone, setPivotDone] = useState<string | null>(null); // 읽기가 끝난(성공·실패) 마지막 pivotKey. 저장 오류를 지워도 스켈레톤이 다시 돌지 않게
   const [showSummary, setShowSummary] = useState(readSummaryPref); // 보는 사람마다 이 브라우저에 기억한다
   const [alert, setAlert] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -97,6 +99,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
   useEffect(() => {
     if (formulationIds.length === 0 && itemIds.length === 0 && manualSent.length === 0) {
       setPivot(null);
+      setPivotDone(pivotKey);
 
       return;
     }
@@ -107,12 +110,18 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
       if (!ok) return;
 
       setPivot(p);
+      setPivotDone(pivotKey);
       setAlert("");
       setLabels((l) => ({
         ...l, ...Object.fromEntries(p.formulations.map((f) => [f.formulation_id, f.code])),
         ...Object.fromEntries([...p.columns, ...p.available_items].map((c) => [c.item_id, head(c)])),
       }));
-    }, (e) => ok && setAlert(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error)));
+    }, (e) => {
+      if (!ok) return;
+
+      setPivotDone(pivotKey);
+      setAlert(errorText(/* SAFETY: api()는 항상 Error(ApiError 포함)를 던진다. */ e as Error));
+    });
 
     return () => { ok = false; };
     // formulationIds·itemIds·manualSent는 pivotKey에 이미 들어 있다
@@ -318,6 +327,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
                   <th scope="col">동작</th>
                 </tr>
               </thead>
+              {pivot === null && pivotDone !== pivotKey ? <SkeletonRows cols={columns.length + 4} /> : (
               <tbody>
                 {(pivot?.formulations ?? []).map((f) => (f.row_count === 0 ? (
                   <tr key={f.formulation_id}><td colSpan={columns.length + 4}>{f.code} · 보이는 실험 행이 없어요.</td></tr>
@@ -372,6 +382,7 @@ export function ComparisonPage({ userId, canWrite }: { userId: string; canWrite:
                   );
                 })}
               </tbody>
+              )}
               {showSummary && pivot && (pivot.rows.length > 0 || manual.length > 0) && (
                 <tfoot>
                   {([["개수", "count"], ["최소", "min"], ["최대", "max"], ["평균", "mean"]] as const).map(([t, k]) => (

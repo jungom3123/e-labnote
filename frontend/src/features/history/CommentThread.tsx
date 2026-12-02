@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { useRun } from "../feedback/useRun";
 import { Avatar } from "../nav/Avatar";
 import { Hint } from "../nav/Hint";
@@ -28,6 +29,7 @@ type Props = {
 /** 의견·댓글: 오래된 것부터 쌓이는 SNS식 스레드. 맨 아래에 입력칸(A-111). 멘션 백링크는 칩 + 고정 문구이고 고칠 수 없다(D-90). */
 export function CommentThread({ path, userId, userName, revisions, noun = "의견", primary = true }: Props) {
   const [items, setItems] = useState<CommentRow[] | null>(null);
+  const [failed, setFailed] = useState(false); // 첫 읽기가 실패하면 스켈레톤을 끝낸다(오류는 배너가 알린다)
   const sent = useRef(false);
   const [text, setText] = useState("");
   const [target, setTarget] = useState("");
@@ -36,7 +38,7 @@ export function CommentThread({ path, userId, userName, revisions, noun = "의�
   const [historyOf, setHistoryOf] = useState<{ id: string; rows: { version: number; text: string }[] } | null>(null);
   const list = useRef<HTMLOListElement>(null);
 
-  const reload = () => api.get<CommentRow[]>(path).then(setItems, (e) => { showError(e); });
+  const reload = () => api.get<CommentRow[]>(path).then(setItems, (e) => { showError(e); setFailed(true); });
   const { run, error } = useRun(reload);
   useEffect(() => {
     reload();
@@ -54,6 +56,7 @@ export function CommentThread({ path, userId, userName, revisions, noun = "의�
   return (
     <section aria-label={noun} className="panel">
       <h2>{noun}{revisions && <> <Hint kind="info" text="확정 본문과 별도로 남아요." /></>}</h2>
+      {!items && !failed && <Skeleton><SkeletonLines rows={2} avatar /></Skeleton>}
       <ol className="comments" aria-label={`${noun} 목록`} ref={list}>
         {(items ?? []).map((c) => (
           <li key={c.id}>

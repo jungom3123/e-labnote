@@ -3,6 +3,7 @@ import { api, newRequestKey } from "../../api/client";
 import type { Draft, DraftResponse } from "../daily-notes/api";
 import { showError } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 
 type Segment = { id: string; locator: string; text: string; cells?: string[] };
 
@@ -64,6 +65,7 @@ export function ExtractionDialog(props: {
       <a href={`/api/v1/assets/${attachment.asset_id}/versions/${attachment.asset_version_id}/download`}>
         원본 내려받아 비교하기(내려받기 권한 필요)
       </a>
+      {!data && !error && <Skeleton><SkeletonLines /></Skeleton>}
       {data && data.status !== "SUCCEEDED" && <p role="status">{STATUS.get(data.status) ?? data.status}</p>}
       {data?.status === "SUCCEEDED" && (
         <fieldset className="listbox">

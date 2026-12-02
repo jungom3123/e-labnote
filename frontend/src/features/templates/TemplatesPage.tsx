@@ -5,6 +5,7 @@ import type { LegacyBody } from "../body/doc";
 import { MeasurementTemplatesPanel } from "../measurements/MeasurementTemplatesPanel";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { PageHead } from "../nav/PageHead";
 
 type Template = { id: string; name: string; active: boolean; is_default: boolean; latest_version_no: number | null };
@@ -17,11 +18,12 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
   const [templates, setTemplates] = useState<Template[]>([]);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false); // 첫 응답(성공·실패)이 왔는가
 
   const reload = () => api.get<Template[]>("/templates").then(setTemplates);
   const { run, busy, error } = useRun(reload);
   useEffect(() => {
-    reload().catch(() => setTemplates([]));
+    reload().catch(() => setTemplates([])).finally(() => setLoaded(true));
   }, []);
 
   return (
@@ -29,6 +31,7 @@ export function TemplatesPage({ canWrite = true, isManager = false }: { canWrite
       <PageHead title="템플릿" coach="보고서 틀과 측정 항목을 만들고 고쳐요." />
       <section aria-label="보고서 템플릿" className="panel">
         <h2>보고서 템플릿 <Hint kind="info" text="새 보고서에 미리 채울 본문과 입력 칸이에요. 고치면 새 버전이 되고, 이미 쓴 보고서는 그대로예요." /></h2>
+        {!loaded && <Skeleton><SkeletonLines /></Skeleton>}
         <ul aria-label="보고서 템플릿 목록">
           {templates.map((t) => (
             <li key={t.id}>

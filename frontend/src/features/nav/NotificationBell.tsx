@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { showError } from "../feedback/feedback";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { LauncherIcon } from "../home/icons";
 import { UnreadBadge, type Unread } from "../home/LauncherGrid";
 import { NOTIFICATIONS_CHANGED, NotificationLine, type Item } from "../notifications/NotificationLine";
@@ -80,6 +81,7 @@ export function NotificationBell({ hash, badge }: { hash: string; badge: Unread 
       {open && (
         <div id="notification-popover" className="notification-popover" role="group" aria-label="안 읽은 알림"
           onClick={(e) => { if (e.target instanceof Element && e.target.closest("a")) setOpen(false); }}>
+          {!items && <Skeleton><SkeletonLines /></Skeleton>}
           {items && items.length > 0 && (
             <ul className="check-list">
               {items.map((n) => <li key={n.id}><NotificationLine n={n} busy={pending.includes(n.id)} onRead={() => read(n.id)} /></li>)}

@@ -8,6 +8,7 @@ import { LauncherIcon } from "../home/icons";
 import { PageHead } from "../nav/PageHead";
 import { seoulDay } from "../dates/seoul";
 import { useFirstRender } from "../feedback/useFirstRender";
+import { SkeletonRows } from "../feedback/Skeleton";
 
 export const STATE = new Map(Object.entries({ DRAFT: "작성 중", SUBMITTED: "제출", FINALIZED: "승인", RETURNED: "반려" })); // 반려는 예외라 남긴다(T56)
 
@@ -145,6 +146,16 @@ export function ReportsPage({ canWrite }: { canWrite: boolean }) {
       {error && <p role="alert">{error}</p>}
       <section className="panel">
         <h2>보고서</h2>
+      {!shown && (
+        <div className="scroll-x">
+        <table className="data" aria-label="보고서">
+          <thead>
+            <tr><th className="fill">이름</th><th>상태</th><th>작성자</th><th>만든 날</th><th>고친 날</th></tr>
+          </thead>
+          <SkeletonRows cols={5} />
+        </table>
+        </div>
+      )}
       {shown && shown.length === 0 && !error && !failed && <p>{filtered ? "조건에 맞는 보고서가 없어요." : "보고서가 없어요. ‘새 보고서’로 시작하세요."}</p>}
       {shown && shown.length > 0 && (
         <div className="scroll-x">

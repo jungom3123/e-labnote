@@ -4,6 +4,7 @@ import { issueResetLink, ResetLink, ResetLinkBox } from "../auth/ResetLinkBox";
 import { NotificationSettings, type Prefs } from "./NotificationSettings";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { showError, snackbar } from "../feedback/feedback";
+import { Bone, Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { UnreadBadge } from "../home/LauncherGrid";
 import { LauncherIcon } from "../home/icons";
 import { IconButton } from "../nav/IconButton";
@@ -15,13 +16,14 @@ const STATE = new Map(Object.entries({ ACTION_NEEDED: "", PROCESSED: "이미 처
 /** 앱 내 알림: 시스템·보고서·완료 구역, 처리됨·이전 버전 구분, 읽음·설정은 사용자별. 접근권한이 사라진 노트는 제목·번호 없이 표시. */
 export function NotificationsPage() {
   const [items, setItems] = useState<Item[]>([]);
+  const [loaded, setLoaded] = useState(false); // 첫 응답(성공·실패)이 오기 전에는 빈 상태 문장을 그리지 않는다
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [settings, setSettings] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [pending, setPending] = useState(new Set<string>()); // 읽음 요청 중인 알림: 두 번 누름 방지
   const [links, setLinks] = useState<Record<string, ResetLink>>({}); // 발급한 재설정 링크: 알림이 완료 구역으로 옮겨 가도 남는다
   // 목록이 바뀌는 모든 길(읽음·설정 저장·링크 발급)에서 상단 종 숫자도 다시 읽게 한다
-  const load = () => api.get<Item[]>("/notifications").then(setItems, () => setItems([]));
+  const load = () => api.get<Item[]>("/notifications").then(setItems, () => setItems([])).finally(() => setLoaded(true));
   const reload = () => load().then(() => { window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED, { detail: "page" })); });
   useEffect(() => {
     void reload();
@@ -63,6 +65,12 @@ export function NotificationsPage() {
         {prefs && <IconButton label="설정" icon={<LauncherIcon id="settings" />} popup="dialog" onClick={() => setSettings(true)} />}
       </PageHead>
       <div className="sections">
+        {!loaded && (
+          <Skeleton className="panel">
+            <Bone kind="heading" short />
+            <SkeletonLines />
+          </Skeleton>
+        )}
         {sections.flatMap(({ name, list, markable }) => {
           if (list.length === 0) return [];
 
@@ -91,7 +99,7 @@ export function NotificationsPage() {
             </section>
           );
         })}
-        {items.length === 0 && <p>알림이 없어요.</p>}
+        {loaded && items.length === 0 && <p>알림이 없어요.</p>}
       </div>
       {settings && prefs && <SettingsDialog prefs={prefs} onSaved={(p) => { setPrefs(p); void reload(); snackbar("알림 설정을 저장했어요."); }} onClose={() => setSettings(false)} />}
       {clearing && (

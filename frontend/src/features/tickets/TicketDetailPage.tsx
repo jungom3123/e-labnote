@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { showError, snackbar } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
 import { useRun } from "../feedback/useRun";
+import { Bone, Skeleton, SkeletonField } from "../feedback/Skeleton";
 import { CommentThread } from "../history/CommentThread";
 import { PageHead } from "../nav/PageHead";
 import { Facts } from "../nav/Facts";
@@ -107,6 +108,7 @@ function TicketDetail({ ticketKey, canWrite, userId, userName, inDialog, onDelet
   const [areas, setAreas] = useState<WorkArea[]>([]);
   const [fields, setFields] = useState<TicketField[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const [failed, setFailed] = useState(false); // 첫 읽기가 실패했다(스켈레톤을 끝낸다)
   const tab = useTab();
   const headId = useId();
 
@@ -114,11 +116,26 @@ function TicketDetail({ ticketKey, canWrite, userId, userName, inDialog, onDelet
   const { run, busy, error } = useRun(load);
 
   useEffect(() => {
-    load().catch(showError);
+    load().catch((e) => { setFailed(true); showError(e); });
     Promise.all([listAssignees(), listAreas(), listFields()]).then(([p, a, f]) => { setPeople(p); setAreas(a); setFields(f); }, showError);
   }, [ticketKey]);
 
-  if (!t || !draft) return <div className="page" aria-busy="true" />;
+  if (!t || !draft) {
+    if (failed) return <div className="page" />;
+
+    return (
+      <div className="page">
+        <Skeleton>
+          <Bone kind={inDialog ? "heading" : "title"} short />
+          <Bone kind="label" />
+          <div className="ticket-detail">
+            <section className="panel"><SkeletonField /><Bone /><Bone /><Bone /></section>
+            <section className="panel"><div className="stack">{Array.from({ length: 6 }, (_, i) => <SkeletonField key={i} />)}</div></section>
+          </div>
+        </Skeleton>
+      </div>
+    );
+  }
 
   const head = (meta?: ReactNode, actions?: ReactNode) => (inDialog
     ? <header className="page-head"><h2>{t.title}</h2>{meta}{actions && <div className="actions">{actions}</div>}</header>

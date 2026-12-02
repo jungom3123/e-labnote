@@ -5,6 +5,7 @@ import { createExperiment, ExperimentSummary, listExperiments } from "./api";
 import { ExperimentCombobox, expNo } from "./ExperimentCombobox";
 import { isFieldError, showError } from "../feedback/feedback";
 import { Wizard } from "../feedback/Wizard";
+import { SkeletonRows } from "../feedback/Skeleton";
 import { SortTh, useSort } from "../table/sort";
 import { seoulDay } from "../dates/seoul";
 
@@ -63,6 +64,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<ExperimentSummary[]>([]);
   const [listError, setListError] = useState("");
+  const [loaded, setLoaded] = useState(false); // 첫 응답(성공·실패)이 왔는가
   const [creating, setCreating] = useState(false);
 
   const { sorted, sort, toggle } = useSort<ExperimentSummary, "no" | "title" | "date" | "owner" | "status" | "runs">(rows, (x, k) => ({
@@ -74,8 +76,8 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
     let live = true; // 늦게 온 옛 응답이 새 필터의 결과를 덮지 않게
 
     const t = setTimeout(() => listExperiments({ projectId: filterProject, q: q.trim() }).then(
-      (r) => { if (live) { setRows(r); setListError(""); } },
-      () => { if (live) { setRows([]); setListError("실험 목록을 불러오지 못했어요."); } },
+      (r) => { if (live) { setRows(r); setListError(""); setLoaded(true); } },
+      () => { if (live) { setRows([]); setListError("실험 목록을 불러오지 못했어요."); setLoaded(true); } },
     ), 200);
 
     return () => { live = false; clearTimeout(t); };
@@ -109,6 +111,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
               <SortTh k="runs" sort={sort} onToggle={toggle} className="num">시험 수</SortTh>
             </tr>
           </thead>
+          {!loaded ? <SkeletonRows cols={6} /> : (
           <tbody>
             {sorted.map((x) => (
               <tr key={x.id}>
@@ -119,6 +122,7 @@ export function ExperimentsPanel({ canWrite }: { canWrite: boolean }) {
             ))}
             {rows.length === 0 && !listError && <tr><td className="empty" colSpan={6}>실험이 없어요.</td></tr>}
           </tbody>
+          )}
         </table>
       </div>
       {creating && <NewExperimentDialog projects={projects} onClose={() => setCreating(false)} />}

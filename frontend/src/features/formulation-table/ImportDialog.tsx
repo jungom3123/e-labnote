@@ -5,6 +5,7 @@ import { Project } from "../projects/api";
 import { getTable, insertIntoNote, Table } from "./api";
 import { showError } from "../feedback/feedback";
 import { Wizard, WizardStep } from "../feedback/Wizard";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 
 // 배합표에서 행·열을 골라 노트 본문 끝에 고정 표로 넣는다(원본 전체를 붙이지 않음).
 export function ImportDialog(props: {
@@ -24,7 +25,7 @@ export function ImportDialog(props: {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setTable(null); setRows(new Set()); setCols(new Set());
+    setTable(null); setRows(new Set()); setCols(new Set()); setError("");
 
     if (!projectId) return;
 
@@ -71,6 +72,7 @@ export function ImportDialog(props: {
         <select aria-label="배합표 프로젝트" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           {props.projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
         </select>
+        {projectId && !table && !error && <Skeleton><SkeletonLines rows={1} /></Skeleton>}
         {table && saved.length === 0 && <p>이 프로젝트 배합표에 저장된 배합이 없어요.</p>}
       </>
     ) },

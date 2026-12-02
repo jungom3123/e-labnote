@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, newRequestKey } from "../../api/client";
 import { KIND } from "../notifications/NotificationLine";
+import { Skeleton, SkeletonLines } from "../feedback/Skeleton";
 import { LauncherIcon } from "./icons";
 import type { LauncherId } from "./registry";
 
@@ -83,7 +84,7 @@ export function RecentNotifications() {
           <p role="alert">알림을 불러오지 못했어요.</p>
           <div><button type="button" onClick={load}>다시 시도</button></div>
         </div>
-      ) : items && (items.length === 0 ? <p>알림이 없어요.</p> : (
+      ) : !items ? <Skeleton><SkeletonLines /></Skeleton> : (items.length === 0 ? <p>알림이 없어요.</p> : (
         <ul className="recent-list">
           {items.map((n) => {
             const href = target(n);

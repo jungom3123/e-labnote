@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useHeaderHeight } from "../nav/useHeaderHeight";
 import { ConnectionSignal } from "../connection/ConnectionSignal";
 import { LauncherEditor } from "./LauncherEditor";
-import { LauncherGrid, type Unread } from "./LauncherGrid";
+import { LauncherGrid, LauncherSkeleton, type Unread } from "./LauncherGrid";
 import type { useHomeLayout } from "./layout";
 import { RecentNotifications } from "./RecentNotifications";
+import { Skeleton, SkeletonCard } from "../feedback/Skeleton";
 import { useTodayCounts } from "./counts";
 import { orderedItems, type Block, type LauncherItem } from "./registry";
 
@@ -60,15 +61,21 @@ export function HomePage({ reviewOnly, badge, layout, ready, block, onBlocked, m
       <main className="page home">
         <div className="home-launcher">
           {/* 오늘 할 일 요약(A-198): 기존 API 숫자, 못 읽은 숫자(권한 없음)는 칩을 그리지 않는다. 아래 타일과 같은 칸·높이(T56) */}
-          <nav className="today-chips launcher-wide" aria-label="할 일 요약">
-            {!reviewOnly && counts.drafts !== null && <a className="chip" href="#/daily">작성 중 보고서 <b>{counts.drafts}</b></a>}
-            {counts.reviews !== null && <a className="chip" href="#/reviews">검토 대기 <b>{counts.reviews}</b></a>}
-            {badge && <a className="chip" href="#/notifications">안 읽은 알림 <b>{badge.unread}</b></a>}
-          </nav>
+          {counts.loading ? (
+            <Skeleton className="today-chips launcher-wide">
+              {Array.from({ length: reviewOnly ? 2 : 3 }, (_, k) => <SkeletonCard key={k} frame="chip" lines={1} />)}
+            </Skeleton>
+          ) : (
+            <nav className="today-chips launcher-wide" aria-label="할 일 요약">
+              {!reviewOnly && counts.drafts !== null && <a className="chip" href="#/daily">작성 중 보고서 <b>{counts.drafts}</b></a>}
+              {counts.reviews !== null && <a className="chip" href="#/reviews">검토 대기 <b>{counts.reviews}</b></a>}
+              {badge && <a className="chip" href="#/notifications">안 읽은 알림 <b>{badge.unread}</b></a>}
+            </nav>
+          )}
           {editing && !reviewOnly ? (
             <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
           ) : (
-            ready && <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} grouped status={status} />
+            ready ? <LauncherGrid items={orderedItems(layout.layout)} badge={badge} block={block} onBlocked={onBlocked} grouped status={status} /> : <LauncherSkeleton />
           )}
           {/* 늘 두어야 저장 안내가 읽힌다 */}
           <p role="status" className="launcher-saved">{saved}</p>

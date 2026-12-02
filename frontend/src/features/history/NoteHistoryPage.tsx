@@ -13,6 +13,7 @@ import { Facts } from "../nav/Facts";
 import { useTab } from "../workspace/Workspace";
 import { showError, banner, snackbar } from "../feedback/feedback";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { Bone, Skeleton, SkeletonField } from "../feedback/Skeleton";
 import { CommentThread } from "./CommentThread";
 
 type Diff = {
@@ -33,6 +34,7 @@ const DECISION = new Map(Object.entries({ APPROVE: "승인", RETURN: "반려" })
 export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOnly = false }: { noteId: string; userId: string; userName: string; revisionId?: string; reviewOnly?: boolean }) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [selected, setSelected] = useState<Revision | null>(null);
+  const [loaded, setLoaded] = useState(false); // 첫 읽기(개정본 목록·고른 개정본)가 끝났다(성공·실패). 개정본을 바꿔 읽을 때는 옛 내용을 둔다
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [diff, setDiff] = useState<Diff | null>(null);
@@ -98,7 +100,7 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       const target = revisionId ?? revs[revs.length - 1]?.id;
 
       if (target) setSelected(await api.get<Revision>(`/notes/${noteId}/revisions/${target}`));
-    }, () => banner("이 보고서를 볼 수 없어요.")).catch((e) => showError(e));
+    }, () => banner("이 보고서를 볼 수 없어요.")).catch((e) => showError(e)).finally(() => setLoaded(true));
   }, [noteId, revisionId]);
 
   async function compare() {
@@ -115,6 +117,19 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
   const tab = useTab();
 
   useEffect(() => { tab?.setTitle("보고서"); }, []); // 예전에 저장된 탭 이름(보고서 번호)을 바꾼다
+
+  // 첫 읽기 동안은 머리까지 스켈레톤 상자 안에 그린다(300ms 지연·빈 h1·data-coach 없음)
+  if (!loaded) {
+    return (
+      <div className="page">
+        <Skeleton>
+          <Bone kind="title" short />
+          <Bone kind="label" />
+          <section className="panel"><SkeletonField /><Bone /><Bone /><Bone /></section>
+        </Skeleton>
+      </div>
+    );
+  }
 
   return (
     <div className="page">

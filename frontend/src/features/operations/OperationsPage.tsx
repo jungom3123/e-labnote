@@ -6,6 +6,7 @@ import { useTab } from "../workspace/Workspace";
 import { showError } from "../feedback/feedback";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { LoadingButton } from "../feedback/LoadingButton";
+import { Bone, Skeleton, SkeletonCard, SkeletonField, SkeletonLines } from "../feedback/Skeleton";
 import { LauncherIcon } from "../home/icons";
 import { IconButton } from "../nav/IconButton";
 import { PageHead } from "../nav/PageHead";
@@ -192,6 +193,7 @@ const LABEL: Record<Status, string> = { OK: "✔ 정상", WARN: "▲ 경고", FA
 export function OperationsPage() {
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoaded, setJobsLoaded] = useState(false); // 작업 목록 첫 응답(성공·실패)이 왔는가
   const [backups, setBackups] = useState<Backups | null>(null);
   const [target, setTarget] = useState("");
   const [starting, setStarting] = useState(false);
@@ -220,9 +222,11 @@ export function OperationsPage() {
     try {
       await loadStatus();
       setJobs(await api.get<Job[]>("/operations/jobs"));
+      setJobsLoaded(true);
       setBackups(await api.get<Backups>("/operations/backups"));
     } catch (e) {
       setError(showError(e));
+      setJobsLoaded(true);
     }
   }
 
@@ -306,11 +310,29 @@ export function OperationsPage() {
     }
   }
 
-  if (!dash) return <div className="page">{error && <p role="alert">{error}</p>}</div>;
+  const head = <PageHead title="서버·백업" coach="서버 상태와 백업을 관리해요."><a className="button" href="#/overview">전체 보기</a></PageHead>;
+
+  if (!dash && error) return <div className="page"><p role="alert">{error}</p></div>;
+
+  if (!dash) {
+    return (
+      <div className="page">
+        {head}
+        <Skeleton>
+          <Bone />
+          <Bone kind="label" />
+          <section className="panel">
+            <h2>상태</h2>
+            <div className="status-grid">{Array.from({ length: 4 }, (_, i) => <SkeletonCard key={i} frame="status-card" />)}</div>
+          </section>
+        </Skeleton>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
-      <PageHead title="서버·백업" coach="서버 상태와 백업을 관리해요."><a className="button" href="#/overview">전체 보기</a></PageHead>
+      {head}
       {/* 맨 위 요약 띠(A-211): 전체 상태 + 상태별 수 + 문제 칸 이름. 문제가 있으면 경고 띠 */}
       {(() => {
         const bad = dash.cards.filter((c) => c.status !== "OK");
@@ -338,6 +360,12 @@ export function OperationsPage() {
         ))}
         </div>
       </section>
+      {!backups && !error && (
+        <section aria-label="백업 실행" className="panel">
+          <h2>백업 실행</h2>
+          <Skeleton><SkeletonField /><SkeletonLines /></Skeleton>
+        </section>
+      )}
       {backups && (() => {
         // 서버가 준 저장 위치 문자열을 그대로 되돌려 보낸다(정규화 금지)
         const chosen = backups.targets.some((t) => t.root === target) ? target : (backups.targets[0]?.root ?? "");
@@ -395,7 +423,8 @@ export function OperationsPage() {
       })()}
       <section aria-label="작업 목록" className="panel">
         <h2>대기·실패 작업</h2>
-        {jobs.length === 0 && <p>없어요.</p>}
+        {!jobsLoaded && <Skeleton><SkeletonLines /></Skeleton>}
+        {jobsLoaded && jobs.length === 0 && <p>없어요.</p>}
         <ul>
           {jobs.map((j) => (
             <li key={j.id}>
