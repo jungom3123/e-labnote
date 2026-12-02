@@ -199,10 +199,9 @@ test("보고서에 제출한 실험을 발췌해 넣고 제출·승인·정정�
   await expect(page.getByRole("article")).toContainText("제출됨 · v2 검토 대기");
 
   await page.goto(`/#/notes/${new URL(page.url()).hash.split("/")[2]}`);
-  const list = page.getByRole("list", { name: "개정본" });
+  const list = page.getByRole("combobox", { name: "개정본" }).locator("option");
 
-  await expect(list).toContainText("v1 · 승인");
-  await expect(list).toContainText("v2 · 검토 대기");
+  await expect(list).toHaveText([/^v1 · 승인/, /^v2 · 검토 대기/]);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("코팅 점도 정리"); // 이름은 h1(A-206) // 제목은 개정본 줄이 아니라 h2에(A-170)
 
   // 둘째 보고서는 같은 이니셜·같은 날이면 번호가 이어지고, 남의 초안은 다른 사용자 목록에 없다

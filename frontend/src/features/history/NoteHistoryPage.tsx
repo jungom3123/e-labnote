@@ -146,15 +146,13 @@ export function NoteHistoryPage({ noteId, userId, userName, revisionId, reviewOn
       {selected && snap && (
         <section ref={shown} aria-label="선택한 개정본" className="panel">
           {/* 개정본 구역 대신 버전 이름 자리의 드롭박스(T56). 개정본이 하나면 잠근다 */}
-          <div data-view-only>
-            <select aria-label="개정본" value={selected.id} disabled={revisions.length < 2} data-coach="개정본을 고르면 그 내용을 봐요." onChange={(e) => pick(e.target.value)}>
-              {revisions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {[`v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select aria-label="개정본" className="revision-select" data-view-only value={selected.id} disabled={revisions.length < 2} data-coach="개정본을 고르면 그 내용을 봐요." onChange={(e) => pick(e.target.value)}>
+            {revisions.map((r) => (
+              <option key={r.id} value={r.id}>
+                {[`v${r.revision_no}`, REVIEW.get(r.review_status ?? ""), seoulDateTime(r.submitted_at), r.amendment_reason && `정정: ${r.amendment_reason}`].filter(Boolean).join(" · ")}
+              </option>
+            ))}
+          </select>
           <p>{experimentsLine(snap)}</p>
           <p>결과: {snap.result_summary}</p>
           <BodyView body={snap.body_json} />
