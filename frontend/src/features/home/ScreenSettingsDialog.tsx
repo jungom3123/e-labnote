@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { banner, showError, snackbar } from "../feedback/feedback";
 import { Avatar, saveAvatar, useAvatar } from "../nav/Avatar";
+import { Hint } from "../nav/Hint";
 import { AvatarCropDialog } from "../nav/AvatarCropDialog";
 import { NotificationSettings, type Prefs } from "../notifications/NotificationSettings";
 import { followsDark, setFollowDark } from "../theme/theme";
@@ -110,8 +111,7 @@ export function ScreenSettingsDialog({ me, failed, layout, onShortcuts, anchor, 
           <div className="settings-actions"><button type="button" onClick={onReorder} disabled={failed}>홈 아이콘 순서 변경</button></div>
         </section>
         <section className="settings-section" aria-labelledby="settings-shortcuts">
-          <h2 id="settings-shortcuts">바로 가기</h2>
-          <p className="caption">사이드바에 5개까지 보여요.</p>
+          <h2 id="settings-shortcuts">바로 가기 <Hint kind="info" text="사이드바에 5개까지 보여요." /></h2>
           <div className="shortcut-picks">
             {orderedItems(layout).map((i) => {
               const on = picked.includes(i.id);

@@ -649,7 +649,7 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 /* 사진 자르기 창(T56): 240px 칸에서 끌어 고르고, 동그라미 밖은 어둡게 */
 .avatar-crop { position: relative; justify-self: center; width: 240px; height: 240px; overflow: hidden; touch-action: none; cursor: grab; background: var(--c-line); }
 .avatar-crop img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; user-select: none; pointer-events: none; }
-.avatar-crop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 240px var(--c-shade); pointer-events: none; }
+.avatar-crop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle closest-side, transparent 99%, var(--c-shade) 100%); pointer-events: none; }
 .avatar-crop:focus-visible { outline: 2px solid var(--c-point); outline-offset: 2px; }
 .shortcut-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-md); }
 .settings-actions.split { justify-content: space-between; } /* 닫기 왼쪽, 설정 저장 오른쪽 끝(A-152) */
