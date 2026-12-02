@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { type Page } from "@playwright/test";
 import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
 async function submitted(page: Page, reviewerId: string, title: string) {
@@ -9,6 +8,7 @@ async function submitted(page: Page, reviewerId: string, title: string) {
 
   await submitVia(page, c.note_id, s.draft_version, reviewerId);
 
+  // SAFETY: POST /notes 응답의 draft.display_number는 문자열이다.
   return c.draft.display_number as string;
 }
 
