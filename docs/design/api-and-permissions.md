@@ -1,6 +1,6 @@
 # API 계약·권한 명세
 
-> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author + A-61 Author·Approver 배타 + T28 측정 항목·템플릿 + T31 결과 표 + T32 보고서 + T33 비교 표 + T36 정리 + T37 표 서식 반영) · 갱신: 2026-11-13 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T36 정리 명세](t36-a56-cleanup-spec.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md), [T28 측정 항목 명세](t28-measurement-items-spec.md)
+> 상태: 설계 제안 v0.3(T35 권한 최소화 + A-57 시스템 Author + A-61 Author·Approver 배타 + T28 측정 항목·템플릿 + T31 결과 표 + T32 보고서 + T33 비교 표 + T36 정리 + T37 표 서식 반영) · 갱신: 2026-12-02 · 기준: [PRD](../product/prd.md), [데이터 모델](data-model.md), [T36 정리 명세](t36-a56-cleanup-spec.md), [T35 권한 최소화 명세](t35-minimal-permissions-spec.md), [T28 측정 항목 명세](t28-measurement-items-spec.md)
 
 이 문서는 구현 전 계약으로 시작했고, 구현된 경로는 각 T 작업 기록([구현 계획](../plans/implementation-plan.md))을 함께 본다. 2026-11-10 T35로 2장 권한 체계와 관련 끝점이 바뀌었다. 2026-11-11 A-57(D-31)로 Author가 프로젝트별 역할에서 시스템 전체 역할이 됐고, 같은 날 A-61(D-32)로 모든 계정이 Author로 시작하며 Author·Approver는 계정마다 하나만 갖는다(구현 진행 중, [T35 명세 11·12장](t35-minimal-permissions-spec.md)). 2026-11-11 T28로 측정 항목·측정 템플릿 끝점과 action `measurements.manage`가 추가됐다(4장 끝, [T28 명세 5장](t28-measurement-items-spec.md)). 2026-11-13 T36으로 제출·승인의 서명·재인증, 초안 체크포인트, 복사 한 노트 제한, 프로젝트 `CLOSED`, 자료 묶음이 없어졌다(A-101~A-104, D-41, [T36 명세 5장](t36-a56-cleanup-spec.md)).
 
@@ -95,7 +95,9 @@ T36(2026-11-13, A-102)으로 `CLOSED`(종료) 열을 지웠다. 프로젝트 상
 | ~~POST~~ | ~~/auth/reauthenticate~~ | ~~현재 사용자 재인증, auth_event_id 발급~~ T36(A-101)으로 삭제(404). 재인증 오류(`ReauthRequiredError`)도 없어졌다 |
 | GET | /me | 사용자·세션 모드·만료 정보. T32: `initials` 포함 |
 | GET | /me/capabilities | `{policy_version, authz_epoch, roles: {manager, approver, author}}`(T35, A-57·D-31. 2026-11-10 계약의 `author_project_ids[]`는 `author` bool로 바뀜). `grants` 키 없음. 활성 사용자는 `author`·`approver` 중 정확히 하나가 true(A-61) |
-| GET·PUT | /me/home-layout | 홈 런처 아이콘 순서·숨김(A-44, D-25). A-45 뒤 프론트는 `hidden`을 무시하고 항상 `[]`로 저장한다(서버 계약은 그대로). GET은 로그인한 누구나(REVIEW_ONLY 포함), `{order, hidden}`이며 `order`에는 레지스트리 전체 ID가 항상 들어 있다(`no-store`). PUT은 CSRF + `Idempotency-Key`, 본문 `{order, hidden}` 전체 교체. 알 수 없는 ID·중복·알 수 없는 키는 422 `VALIDATION_FAILED`. 감사기록 없음. 권한을 바꾸지 않는다 |
+| GET·PUT | /me/home-layout | 홈 런처 아이콘 순서·숨김(A-44, D-25). A-45 뒤 프론트는 `hidden`을 무시하고 항상 `[]`로 저장한다(서버 계약은 그대로). GET은 로그인한 누구나(REVIEW_ONLY 포함), `{order, hidden}`이며 `order`에는 레지스트리 전체 ID가 항상 들어 있다(`no-store`). PUT은 CSRF + `Idempotency-Key`, 본문 `{order, hidden}` 전체 교체. 알 수 없는 ID·중복·알 수 없는 키는 422 `VALIDATION_FAILED`. 감사기록 없음. 권한을 바꾸지 않는다. T56(A-235): 응답에 `shortcuts`(사이드바 바로 가기 ID 목록, null = 홈 앞 5개). PUT 본문의 `shortcuts`는 선택이며 없으면 저장된 값을 그대로 두고, null이면 기본으로, 목록은 0~5개·알려진 ID·중복 없음(아니면 422 `shortcuts`) |
+| PUT | /me/avatar | T56(A-236·D-93) 내 프로필 사진. 본문 `{image}` — PNG·JPEG·WebP data URL(바이트가 형식과 맞고 32KB 이하, SVG 거부, 아니면 422 `image`) 또는 null(지움). CSRF + `Idempotency-Key`. REVIEW_ONLY 403 `MODE_RESTRICTED`. 감사기록 없음. 응답 `{image}` |
+| GET | /avatars | T56 로그인한 누구나. 사진이 있는 사용자 전원(비활성 포함) `{사용자 ID: data URL}`. 의견·사이드바 동그라미가 사용자로 찾는다 |
 | GET / POST | /users | Manager. 사용자 목록/초기 계정·초대 발급. 새 계정은 **Author로 시작**한다(A-61, D-32; 응답 모양은 그대로). 계정 추가 UI는 사용자·권한 화면(A-59). T32: 요청에 선택 `initials`(서버가 대문자로 저장), 응답·목록에 `initials`(없으면 `""`). 형식(영문 2~5자)·중복(대소문자 무시, 비활성 포함)·동시 입력 충돌은 422 |
 | PATCH | /users/{id} | Manager, CSRF, Idempotency-Key. T32(A-84): `{initials, reason}` — 사유는 본문 `reason`(역할 변경과 같은 방식), 없으면 422. 형식·중복 422, 넣은 뒤 빈 값 422, 사용자 없음 404. 감사기록 `user.initials_changed`(전 → 후, 값이 같으면 없음). 바꿔도 이미 발급한 번호는 그대로 |
 | POST | /users/{id}/deactivate | Manager. reason, Idempotency-Key. 계정 비활성화·세션 회수·감사기록. UI는 사용자·권한 화면(A-59) |
@@ -135,7 +137,7 @@ T36(2026-11-13, A-102)으로 `CLOSED`(종료) 열을 지웠다. 프로젝트 상
 
 | Method | 경로 | 계약 |
 |---|---|---|
-| GET | /notes?scope=all\|mine&q=&author_id=&date_from=&date_to= | T32 보고서 목록(A-86). 보이는 행 = 제출 개정본이 있는 노트(로그인 전원) ∪ 내가 작성자·담당자인 노트, `VOID` 제외. 남의 노트는 마지막 제출본의 제목·개정번호. `q`(200자 이하) = 번호·제목 부분 일치 또는 본문 글자(기존 검색 색인의 가시성 규칙), `date_*` = 만든 날(O-46). 항목 `{note_id, display_number, name, title, workflow_state, revision_no, has_my_draft, author, created_date, updated_at}` — `has_my_draft`는 내가 현재 담당자일 때만 true. 정렬: 내 노트는 작업 초안 `updated_at`, 남의 노트는 마지막 제출 시각, 내림차순 200건. 날짜 형식·극단 날짜·`q` 초과 422. ~~`work_date`·`project_id`·`state` 쿼리~~ 없음 |
+| GET | /notes?scope=all\|mine&q=&author_id=&date_from=&date_to= | T32 보고서 목록(A-86). 보이는 행 = 제출 개정본이 있는 노트(로그인 전원) ∪ 내가 작성자·담당자인 노트, `VOID` 제외. 남의 노트는 마지막 제출본의 제목·개정번호. `q`(200자 이하) = 번호·제목 부분 일치 또는 본문 글자(기존 검색 색인의 가시성 규칙), `date_*` = 만든 날(O-46). 항목 `{note_id, display_number, name, title, workflow_state, revision_no, has_my_draft, author, created_date, updated_at, submitted_at}` — `submitted_at`은 마지막 제출 시각(없으면 null, T56 보고서 찾기의 제출한 날). `has_my_draft`는 내가 현재 담당자일 때만 true. 정렬: 내 노트는 작업 초안 `updated_at`, 남의 노트는 마지막 제출 시각, 내림차순 200건. 날짜 형식·극단 날짜·`q` 초과 422. ~~`work_date`·`project_id`·`state` 쿼리~~ 없음 |
 | POST | /notes | T32: `{work_date?, template_version_id?}`로 **프로젝트 없는** 보고서 초안 생성(Author). `project_id`는 받지 않는다. 번호 `{이니셜}-{yymmdd}-{n}`(A-84), 이니셜 없으면 422 `initials`. Idempotency-Key 필수 |
 | GET | /notes/{id} | 메타데이터, 현재/확정 버전 포인터, 허용 동작 |
 | GET | /notes/{id}/draft | 편집 가능한 초안 표현과 strong ETag |

@@ -1,6 +1,6 @@
 # 요구사항 추적표
 
-> 상태: 검토본 v0.1 · 갱신: 2026-11-25 · 요구사항: [PRD](../product/prd.md#6-기능-요구사항) · 작업: [구현 계획](implementation-plan.md) · 시험: [인수 시험](../testing/acceptance-and-operations.md#2-인수-시험-목록)
+> 상태: 검토본 v0.1 · 갱신: 2026-12-02 · 요구사항: [PRD](../product/prd.md#6-기능-요구사항) · 작업: [구현 계획](implementation-plan.md) · 시험: [인수 시험](../testing/acceptance-and-operations.md#2-인수-시험-목록)
 
 FR/NFR → 작업(T) → 인수 시험(AT) 연결표. 요구사항·작업·시험 중 하나를 추가·변경하면 이 표도 같은 변경에서 갱신한다.
 
@@ -40,7 +40,7 @@ FR/NFR → 작업(T) → 인수 시험(AT) 연결표. 요구사항·작업·시�
 | FR-030 | T30, T31, T34, T37 | AT-104, AT-105, AT-106, AT-107, AT-108, AT-109, AT-110, AT-112, AT-113, AT-114, AT-115, AT-116, AT-136, AT-145 |
 | FR-031 | T32, T37 | AT-117, AT-118, AT-119, AT-120, AT-121, AT-122, AT-123, AT-124, AT-144, AT-145, AT-147, AT-148 |
 | FR-032 | T31, T32, T33 | AT-114, AT-121, AT-125, AT-126, AT-127, AT-128, AT-129, AT-130, AT-131 |
-| FR-033 | T34, T41, T50 | AT-132, AT-133, AT-134, AT-135, AT-165, AT-202~AT-207(T50) |
+| FR-033 | T34, T41, T50, T56 | AT-132, AT-133, AT-134, AT-135, AT-165, AT-202~AT-207(T50), AT-273·AT-274(T56) |
 | FR-034 | T52 | AT-240~AT-247 |
 | FR-035 | T53 | AT-248~AT-253 |
 | FR-036 | T54, T55 | AT-254~AT-261, AT-262~AT-265(T55) |
@@ -100,3 +100,5 @@ AT-149~AT-167은 T38~T42(플랫 디자인·화면 공통 UX, [T38~T42 명세](..
 **T54(2026-11-25, 티켓 트리)**: 프로젝트 > 세부 업무 > 티켓 트리, 우클릭 추가·끌어다 놓기, 대표·공동 담당자와 완료·이전 권한, 담당자 알림, 관리자 추가 열(FR-036, AT-254~AT-261). 서버 시험 `backend/tests/integration/test_ticket_tree.py`(AT-254~AT-260), 화면 시험 `frontend/tests/e2e/tickets.spec.ts`(AT-261). 설계 [T54 명세](../design/t54-ticket-tree-spec.md), 결정 A-221~A-224·D-91·D-92·O-109·O-110.
 
 **T55(2026-12-02, 티켓 화면 정리)**: 보드 한 줄 카드·세부 업무 거르기, 제목을 누르면 상세 창, 이름 붙인 정보 줄, 목록 시작일 열, 우선순위 `-` 기본, 상세 저장 한 번(FR-036, AT-262~AT-265). 서버 시험 `backend/tests/integration/test_ticket_ux.py`(AT-264·AT-265), 화면 시험 `frontend/tests/e2e/tickets.spec.ts`·`ticket-board.spec.ts`(AT-262~AT-264). 결정 A-225·A-226.
+
+**T56(2026-12-02, 화면 의견 반영)**: `-` 기본값·열 제목 정렬·칩 크기·내 보고서 상태·개정본 드롭박스·이름 붙인 정보 줄·보고서 찾기 = 내 보고서 표·묶음 안 홈 순서 변경·바로 가기 고르기·프로필 사진(A-227~A-236, D-93, AT-266~AT-275). 서버 시험 `backend/tests/integration/test_home_layout.py`(AT-274)·`test_avatar.py`(AT-275)·`test_reports.py`, 화면 시험 `tickets.spec.ts`(AT-266)·`home-launcher.spec.ts`(AT-267·AT-273)·`report-page.spec.ts`(AT-268)·`history.spec.ts`(AT-269~AT-271)·`search.spec.ts`(AT-272)·`tab-sidebar.spec.ts`(AT-274)·`avatar.spec.ts`(AT-275). 새 탭 대신 창은 O-111(결정 필요). 설계 [T56 명세](../design/t56-ui-feedback-spec.md).

@@ -1,6 +1,6 @@
 # 데이터 모델·버전·무결성 명세
 
-> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-11-19 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md) · 보고서: [T32 명세](t32-report-page-spec.md) · 묶음·서명·체크포인트 정리: [T36 명세](t36-a56-cleanup-spec.md) · 보고서 표 서식: [T37 명세](t37-result-table-format-spec.md)
+> 상태: 설계 제안 v0.1(논리 모델) · 갱신: 2026-12-02 · 기준: [PRD](../product/prd.md) · 동작: [기능 명세](../product/functional-spec.md) · 인터페이스: [API](api-and-permissions.md) · 권한 모델 변경: [T35 명세](t35-minimal-permissions-spec.md) · 측정 항목·템플릿: [T28 명세](t28-measurement-items-spec.md) · 보고서: [T32 명세](t32-report-page-spec.md) · 묶음·서명·체크포인트 정리: [T36 명세](t36-a56-cleanup-spec.md) · 보고서 표 서식: [T37 명세](t37-result-table-format-spec.md)
 
 물리 DB 마이그레이션은 아직 작성하지 않았다. 아래 이름은 구현 시 사용할 제안 이름이며, 실제 저장소를 분석한 결과가 아니다.
 
@@ -48,7 +48,7 @@ P1 ImportSnapshot ── 원본 버전·선택 범위·선택된 값
 
 | 엔터티 | 주요 필드 | 제약·설명 |
 |---|---|---|
-| User | id, login_name, display_name, password_hash, is_active, authz_epoch, initials | 로그인명 유일. 암호는 검증된 인증 모듈 처리. 사용자 삭제 대신 비활성화. `initials`(T32, A-84): 영문 대문자 2~5자, 기본 `""`(아직 없음), 빈 값이 아닌 것끼리 UNIQUE(`uniq_user_initials`, 서비스가 대문자로 저장해 대소문자 무시, 비활성 계정 포함 O-45). Manager가 추가·수정(`users.manage`), 바꿔도 이미 발급한 보고서 번호는 그대로 |
+| User | id, login_name, display_name, password_hash, is_active, authz_epoch, initials, avatar | 로그인명 유일. `avatar`(T56, D-93): 프로필 사진 data URL, 기본 `""`(첫 글자), 32KB 이하 그림만(서비스 검증), 감사 대상 아님. 암호는 검증된 인증 모듈 처리. 사용자 삭제 대신 비활성화. `initials`(T32, A-84): 영문 대문자 2~5자, 기본 `""`(아직 없음), 빈 값이 아닌 것끼리 UNIQUE(`uniq_user_initials`, 서비스가 대문자로 저장해 대소문자 무시, 비활성 계정 포함 O-45). Manager가 추가·수정(`users.manage`), 바꿔도 이미 발급한 보고서 번호는 그대로 |
 | UserSession | id, user_id, mode, authenticated_at, reauthenticated_at, expires_at, revoked_at | mode=WORKSPACE/REVIEW_ONLY. 사용자와 세션 활성 여부를 요청마다 검사 |
 | AuthenticationEvent | id, user_id, kind, occurred_at, session_ref | 서명 재인증 근거. 암호·토큰 본문 저장 금지. **T36(A-101): 읽기 전용 보존** — 재인증이 없어져 새 행이 생기지 않고 스키마도 그대로다 |
 | Folder | id, name, parent_id, display_order | 순환 금지. 권한 상속 없음 |
@@ -56,7 +56,7 @@ P1 ImportSnapshot ── 원본 버전·선택 범위·선택된 값
 | ~~ProjectMembership~~ | ~~project_id, user_id, active~~ | T35(A-56)로 참여자 관리 끝점·서비스를 없앴고, **T36(`projects/0004`)에서 모델·테이블을 삭제했다**(D-29 → D-41 ⑩). 참여자 변경 감사기록은 남는다 |
 | PermissionGrant | id, user_id, action, scope_type, scope_id, ownership_scope | T35(A-52)부터 **역할 3종만** 저장한다: `role.author`/SYSTEM, `role.approver`/SYSTEM, `role.manager`/SYSTEM (ownership은 항상 ANY, scope_id는 NULL). `role.author`는 처음 PROJECT/project_id 행이었으나 A-57(D-31, 2026-11-11)로 SYSTEM 한 행이 됐다(후속 마이그레이션이 합침, 되돌림 불가). 기능 코드별 행·COLLECTION 범위는 마이그레이션 `0004_roles`가 지웠다. T36(`authorization/0005`)은 `grant_scope_shape`에서 `COLLECTION`을 뺐다. 판정은 이 행 + 소유자(`created_by`·`responsible_user` 등) 검사. **역할 불변 조건(A-61, D-32)**: 모든 사용자는 `role.author`·`role.approver` 중 **정확히 하나**를 갖는다(계정 생성 시 Author, Manager가 `PUT /users/{id}/roles`로 토글). `role.manager`는 독립(0 또는 1행). DB 제약이 아니라 서비스(`set_roles`·계정 생성)와 마이그레이션(`0004_roles`·후속 이관)이 지키며, 둘 다 있는 잔존 데이터는 Approver로 본다 |
 | ResponsibilityTransfer | id, object_type, object_id, from_user_id, to_user_id, reason, at | 작성자 ID를 변경하지 않고 현재 담당자를 인계 |
-| HomeLayout | user_id(PK), order, hidden, updated_at | 사용자 1:1(`apps.accounts`, D-25). `order`·`hidden`은 화면 ID 문자열 JSON 목록이며 허용 ID는 서버 레지스트리(`LAUNCHER_IDS`)가 정한다. 레지스트리 검증·정규화는 서비스가 하고 DB 제약은 아니다. 권한·표시 조건과 무관한 UI 설정이라 감사 대상이 아니다. 행이 없으면 기본 배치 |
+| HomeLayout | user_id(PK), order, hidden, shortcuts, updated_at | 사용자 1:1(`apps.accounts`, D-25). `shortcuts`(T56, A-235): 사이드바 바로 가기 화면 ID 0~5개 JSON 목록, NULL = 홈 앞 5개(이관 `accounts 0006`; `avatar`는 `0007`). `order`·`hidden`은 화면 ID 문자열 JSON 목록이며 허용 ID는 서버 레지스트리(`LAUNCHER_IDS`)가 정한다. 레지스트리 검증·정규화는 서비스가 하고 DB 제약은 아니다. 권한·표시 조건과 무관한 UI 설정이라 감사 대상이 아니다. 행이 없으면 기본 배치 |
 
 PermissionGrant의 DB 제약(`grant_scope_shape`·`grant_ownership`)은 SYSTEM/PROJECT·SELF/ANY를 허용하지만(T36에서 `COLLECTION` 삭제), 서비스는 `role.*` 세 행(모두 SYSTEM)만 만든다. 역할은 Manager가 `PUT /users/{id}/roles`로 전체 교체하며 Author·Approver 중 하나만 고를 수 있다(둘 다 또는 둘 다 아님은 422, A-61). 역할 없는 사용자 상태는 없다. 프로젝트 생성은 역할을 바꾸지 않는다(A-57·D-31). 숨은 다단계 상속은 없다.
 
