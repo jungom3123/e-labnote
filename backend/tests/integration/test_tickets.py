@@ -47,7 +47,7 @@ def test_defaults_and_detail_fields(make_user, project):
     u = make_user()
     key = make(u, project, title="  경도 재측정  ")["key"]
     t = svc().get_ticket(actor_for(u), key)
-    assert (t["title"], t["status"], t["priority"], t["assignee"], t["reporter"]["id"]) == ("경도 재측정", "TODO", "MEDIUM", svc()._person(u), str(u.id))
+    assert (t["title"], t["status"], t["priority"], t["assignee"], t["reporter"]["id"]) == ("경도 재측정", "TODO", "NONE", svc()._person(u), str(u.id))
     assert t["project"]["code"] == "TK1" and t["row_version"] == 0 and t["deleted"] is False
 
 

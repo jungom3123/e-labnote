@@ -20,7 +20,7 @@ from apps.tickets.models import PRIORITIES, STATUSES, Ticket, TicketCounter
 MAX_TITLE = 200
 MAX_CO_ASSIGNEES = 20
 RANK_STEP = 1024
-EDITABLE = {"title", "status", "priority", "assignee_id", "co_assignee_ids", "start_date", "due_date", "description", "custom"}
+EDITABLE = {"work_area_id", "title", "status", "priority", "assignee_id", "co_assignee_ids", "start_date", "due_date", "description", "custom"}
 SORTS = {"key", "due", "priority", "assignee", "status", "updated", "rank", "tree"}
 NEED_ASSIGNEE = "담당자를 정하세요."
 
@@ -241,7 +241,7 @@ def create_ticket(actor: ActorContext, data: dict, meta: CommandMeta) -> dict:
         raise ValidationFailedError(fields={"work_area_id": "고른 프로젝트의 세부 업무가 아니에요."})
     _writable(project)
     title = _title(data.get("title"))
-    priority = _choice(data.get("priority") or "MEDIUM", PRIORITIES, "priority")
+    priority = _choice(data.get("priority") or "NONE", PRIORITIES, "priority")
     assignee = _assignee(data.get("assignee_id"))
     co = [u for u in _co_assignees(data.get("co_assignee_ids")) if u.id != assignee.id]
     custom = merged_values(data.get("custom") or {}, {})
@@ -290,6 +290,11 @@ def update_ticket(actor: ActorContext, key: str, changes: dict, expected_version
     if unknown:
         raise ValidationFailedError(fields={k: "바꿀 수 없는 항목이에요." for k in unknown})
     clean = {}
+    if "work_area_id" in changes:  # 한 번에 저장(A-226): 세부 업무도 같이 바꾸고 그 업무의 끝에 놓는다
+        area = area_of(changes["work_area_id"])
+        if area.project_id != t.project_id:
+            raise ValidationFailedError(fields={"work_area_id": "같은 프로젝트의 세부 업무여야 해요."})
+        clean["work_area"] = area
     if "title" in changes:
         clean["title"] = _title(changes["title"])
     if "status" in changes:
@@ -322,6 +327,8 @@ def update_ticket(actor: ActorContext, key: str, changes: dict, expected_version
             clean["custom_values"] = merged_values(changes["custom"], locked.custom_values)
         if clean.get("status", locked.status) != locked.status:
             locked.board_rank = _end_rank(locked.project_id, clean["status"], exclude=locked.id)
+        if "work_area" in clean and clean["work_area"].id != locked.work_area_id:
+            locked.tree_rank = _end_tree_rank(clean["work_area"].id)
         before = locked.description_json
         for k, v in clean.items():
             setattr(locked, k, v)

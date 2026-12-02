@@ -5,7 +5,7 @@ from django.db import models
 from django.db.models import F, Q
 
 STATUSES = ["TODO", "DOING", "DONE"]  # A-217
-PRIORITIES = ["HIGHEST", "HIGH", "MEDIUM", "LOW"]  # D-86, 높은 것부터
+PRIORITIES = ["HIGHEST", "HIGH", "MEDIUM", "LOW", "NONE"]  # D-86, 높은 것부터. NONE은 선택 안 함(A-225), 정렬 맨 뒤
 FIELD_KINDS = ["TEXT", "NUMBER", "DATE", "SELECT"]  # A-224
 
 
@@ -51,7 +51,7 @@ class Ticket(models.Model):
     seq = models.IntegerField()
     title = models.CharField(max_length=200)
     status = models.CharField(max_length=5, default="TODO")
-    priority = models.CharField(max_length=7, default="MEDIUM")
+    priority = models.CharField(max_length=7, default="NONE")
     work_area = models.ForeignKey(WorkArea, on_delete=models.PROTECT, related_name="tickets")
     tree_rank = models.IntegerField(default=0)
     # 대표 담당자(A-223). 새 티켓은 반드시 있다. T54 전 티켓만 비어 있을 수 있다
