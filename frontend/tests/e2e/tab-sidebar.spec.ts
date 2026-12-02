@@ -459,6 +459,7 @@ test("설정 창은 설정 버튼 위 말풍선으로 열리고 닫을 때 줄�
 
     expect(d.y + d.height, `접힘 ${folded}`).toBeLessThanOrEqual(b.y); // 버튼 바로 위
     expect(b.y - (d.y + d.height)).toBeLessThanOrEqual(16);
+    expect(d.y, `접힘 ${folded}`).toBeGreaterThanOrEqual(0); // 구역이 늘어도 창 위가 화면 안(T56)
     expect(d.x).toBeLessThanOrEqual(b.x + b.width / 2); // 버튼 쪽에서 오른쪽으로 펼쳐진다
     expect(Math.abs(tail.x + tail.width / 2 - (b.x + b.width / 2))).toBeLessThanOrEqual(2); // 꼬리는 버튼 가운데를 가리킨다
     expect(tail.y).toBeGreaterThan(d.y + d.height - tail.height);

@@ -1,4 +1,4 @@
-import { arrow, autoUpdate, computePosition, offset, shift } from "@floating-ui/dom";
+import { arrow, autoUpdate, computePosition, offset, shift, size } from "@floating-ui/dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { banner, showError, snackbar } from "../feedback/feedback";
@@ -35,7 +35,14 @@ export function ScreenSettingsDialog({ me, failed, layout, onShortcuts, anchor, 
 
     if (!anchor) return;
 
-    const place = () => computePosition(anchor, el, { placement: "top-start", strategy: "fixed", middleware: [offset(12), shift({ padding: 8 }), arrow({ element: tail.current! })] }).then(({ x, y, middlewareData }) => {
+    // 설정 버튼 위 남은 높이 안에서 안쪽만 스크롤한다(구역이 늘어 창 위가 화면 밖으로 나가지 않게, T56)
+    const fit = size({ padding: 8, apply: ({ availableHeight }) => {
+      const pad = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom);
+
+      el.querySelector<HTMLElement>(".settings-scroll")!.style.maxHeight = `${Math.max(0, availableHeight - pad)}px`;
+    } });
+
+    const place = () => computePosition(anchor, el, { placement: "top-start", strategy: "fixed", middleware: [offset(12), shift({ padding: 8 }), fit, arrow({ element: tail.current! })] }).then(({ x, y, middlewareData }) => {
       const ax = middlewareData.arrow?.x ?? 0;
 
       Object.assign(el.style, { left: `${x}px`, top: `${y}px`, transformOrigin: `${ax + 6}px bottom` });
