@@ -88,7 +88,7 @@ test("티켓 상세는 #/tickets/키 주소로 열리고 제목·설명·세부 
   const save = page.locator(".page-head").getByRole("button", { name: "저장", exact: true });
 
   await expect(info.getByLabel("우선순위")).toHaveValue("NONE"); // 기본은 `-`
-  await expect(info.getByLabel("공동 담당자 더하기").locator("option:checked")).toHaveText("없음");
+  await expect(info.getByLabel("공동 담당자 더하기").locator("option:checked")).toHaveText("-");
   await expect(page.getByRole("button", { name: /^(제목|설명) 저장$/ })).toHaveCount(0);
   await expect(save).toBeDisabled(); // 고친 것이 없으면 누를 수 없다
 

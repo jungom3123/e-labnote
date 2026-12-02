@@ -32,7 +32,7 @@ test("폴더·프로젝트를 만들고 이동해도 코드가 유지되며 보�
 
   await table.getByRole("button", { name: /E2E001/ }).click();
   const detail = page.getByRole("region", { name: "프로젝트 상세" });
-  await detail.getByLabel("폴더").selectOption({ label: "미분류" });
+  await detail.getByLabel("폴더").selectOption({ label: "-" });
   await detail.getByRole("button", { name: "폴더 이동" }).click();
   await expect(row.getByRole("cell").nth(2)).toHaveText("미분류");
   await expect(detail).toContainText("E2E001");

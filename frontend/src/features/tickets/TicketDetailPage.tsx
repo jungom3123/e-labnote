@@ -164,7 +164,7 @@ function TicketDetail({ ticketKey, canWrite, userId, userName, inDialog, onDelet
               })}
               {canWrite && t.can.co_assignees && (
                 <select aria-label="공동 담당자 더하기" value="" disabled={busy} onChange={(e) => set({ co_ids: [...draft.co_ids, e.target.value] })}>
-                  <option value="">없음</option>
+                  <option value="">-</option>
                   {people.filter((p) => p.id !== draft.assignee_id && !draft.co_ids.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               )}
@@ -198,7 +198,7 @@ function CustomField({ f, value, disabled, onChange }: { f: TicketField; value: 
     return (
       <label>{f.name}
         <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-          <option value="">—</option>
+          <option value="">-</option>
           {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
           {value && !f.options.includes(value) && <option value={value}>{value}</option>}
         </select>

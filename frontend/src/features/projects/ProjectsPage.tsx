@@ -114,7 +114,7 @@ export function ProjectsPage({ isManager }: { isManager: boolean }) {
             <label>
               생성 위치
               <select name="folder_id" defaultValue="">
-                <option value="">미분류</option>
+                <option value="">-</option>
                 {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
             </label>
@@ -143,7 +143,7 @@ function ProjectDetail({ project, folders, run, isManager }: { project: Project;
         <label>
           폴더
           <select value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-            <option value="">미분류</option>
+            <option value="">-</option>
             {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </label>

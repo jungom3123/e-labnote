@@ -42,7 +42,7 @@ export function NotificationSettings({ prefs, onSaved, onCancel, onClose }: { pr
       <div className="field">
         <span className="label-row"><label htmlFor="hide-read-days">읽은 알림 숨기기</label><Hint kind="info" text="숨긴 알림도 기록은 지우지 않아요. 이메일·메신저로는 보내지 않아요." /></span>
         <select id="hide-read-days" value={draft.hide_read_after_days ?? ""} onChange={(e) => set({ hide_read_after_days: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">숨기지 않음</option><option value="7">7일 뒤</option><option value="30">30일 뒤</option><option value="90">90일 뒤</option>
+          <option value="">-</option><option value="7">7일 뒤</option><option value="30">30일 뒤</option><option value="90">90일 뒤</option>
         </select>
       </div>
       <label className="wide">

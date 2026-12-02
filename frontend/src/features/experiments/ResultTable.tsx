@@ -49,7 +49,7 @@ export function ResultTable({ exp, writable, working, onColumns, onCell }: Props
 
                 onColumns((cur) => ({ template_version_id: vid, extra_item_ids: extraOf(cur) }));
               }}>
-              <option value="">측정 템플릿 없음</option>
+              <option value="">-</option>
               {tpl && !options.some((t) => t.id === tpl.template_id) && <option value={tpl.template_id}>{tpl.name}</option>}
               {options.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
