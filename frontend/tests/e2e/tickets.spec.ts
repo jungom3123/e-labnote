@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "./e2e-user";
-import { apiCall, createProject, createTicket, loginAs, openScreen } from "./helpers";
+import { apiCall, createProject, createTicket, loginAs, newReport, openScreen, pasteIntoBody } from "./helpers";
 
 async function area(page: Page, pid: string, name: string): Promise<string> {
   return (await apiCall(page, "POST", "/tickets/areas", { project_id: pid, name })).json.data.id;
@@ -153,4 +153,42 @@ test("티켓 목록의 제목을 누르면 상세 창이 열리고 시작일 열
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(row.getByRole("button", { name: "창에서 고침" })).toBeVisible();
+});
+
+// AT-276: 알림의 `티켓으로 이동`과 티켓 멘션 칩은 탭 대신 티켓 창으로 연다(A-237). 주소로 들어오면 상세 화면 그대로
+test("알림과 멘션의 티켓 링크는 하던 화면 위에 티켓 창으로 열린다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const pid = (await createProject(page, { code: "TKW1", name: "티켓 링크 창" })).json.data.id;
+
+  expect((await createTicket(page, pid, { title: "경도 재측정" })).status).toBe(201);
+  const people = (await apiCall(page, "GET", "/tickets/assignees")).json.data;
+  const other = people.find((p: { name: string }) => p.name !== E2E_USER.display);
+
+  expect(other, JSON.stringify(people)).toBeTruthy();
+  const v = (await apiCall(page, "GET", "/tickets/TKW1-1")).json.data.row_version;
+
+  expect((await apiCall(page, "PATCH", "/tickets/TKW1-1", { assignee_id: other.id, expected_row_version: v })).status).toBe(200); // 이전 알림
+
+  await page.goto("/#/notifications");
+  await page.reload();
+  await page.getByRole("link", { name: "티켓으로 이동" }).first().click();
+
+  const dialog = page.getByRole("dialog", { name: "티켓 TKW1-1" });
+
+  await expect(dialog.getByRole("heading", { name: "경도 재측정" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /TKW1-1/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/notifications$/);
+
+  const card = await newReport(page);
+
+  await pasteIntoBody(page, card, `${new URL(page.url()).origin}/#/tickets/TKW1-1`);
+  await card.locator("a.mention", { hasText: "TKW1-1" }).click();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/#\/reports\//);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/#/tickets/TKW1-1"); // 주소로 열면 상세 화면(탭)
+  await expect(page.getByRole("tab", { name: /TKW1-1/ })).toBeVisible();
 });

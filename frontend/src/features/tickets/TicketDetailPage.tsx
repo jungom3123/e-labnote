@@ -73,6 +73,31 @@ export function TicketDialog({ onClose, ...p }: Props & { onClose: () => void })
   );
 }
 
+/**
+ * 알림·멘션 칩의 티켓 링크(`#/tickets/키`)는 탭 대신 하던 화면 위에 티켓 창으로 연다(A-237).
+ * 주소를 직접 열거나 Ctrl·가운데 단추로 누르면 지금처럼 상세 화면이다.
+ */
+export function TicketLinkDialog(p: Omit<Props, "ticketKey">) {
+  const [key, setKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest("a") : null;
+
+      if (!a?.hash.startsWith("#/tickets/") || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+
+      e.preventDefault();
+      setKey(decodeURIComponent(a.hash.slice("#/tickets/".length)));
+    };
+
+    document.addEventListener("click", on);
+
+    return () => document.removeEventListener("click", on);
+  }, []);
+
+  return key && <TicketDialog key={key} ticketKey={key} {...p} onClose={() => setKey(null)} />;
+}
+
 type DetailProps = Props & { inDialog?: boolean; onDeleted?: () => void };
 
 function TicketDetail({ ticketKey, canWrite, userId, userName, inDialog, onDeleted }: DetailProps) {

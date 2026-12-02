@@ -687,13 +687,14 @@ Python 서비스는 입력 DTO를 검증해 도메인 결과 DTO를 반환한다
 
 #### T56. 화면 의견 반영
 
-- **요구사항:** A-227~A-236, D-93, O-111, AT-266~AT-275 · **선행:** T55 · **설계:** [T56 명세](../design/t56-ui-feedback-spec.md)
+- **요구사항:** A-227~A-237, D-93, O-111, AT-266~AT-276 · **선행:** T55 · **설계:** [T56 명세](../design/t56-ui-feedback-spec.md)
 - **경로(서버):** `backend/apps/accounts/`(`home_layout.py` `shortcuts`, `avatar.py`, `api.py` `me/avatar`·`avatars`, 이관 0006·0007), `backend/apps/notes/services.py`(목록 `submitted_at`)
 - **경로(프론트):** `features/reports/ReportsPage.tsx`(`useReportList`·`ReportFilters`), `features/search/SearchPage.tsx`, `features/history/NoteHistoryPage.tsx`·`CommentThread.tsx`, `features/home/`(`LauncherEditor.tsx`·`registry.ts`·`ScreenSettingsDialog.tsx`·`HomePage.tsx`), `features/nav/`(`Facts.tsx`·`Avatar.tsx`·`AvatarCropDialog.tsx`), `features/workspace/TabSidebar.tsx`, `features/tickets/`, `main.tsx`, `styles.css`
 - **시험 파일:** pytest `backend/tests/integration/test_home_layout.py`·`test_avatar.py`·`test_reports.py`, e2e `tickets.spec.ts`·`home-launcher.spec.ts`·`report-page.spec.ts`·`history.spec.ts`·`experiment-page.spec.ts`·`search.spec.ts`·`tab-sidebar.spec.ts`·`avatar.spec.ts`
 - [x] 서버: 목록 `submitted_at`, 바로 가기 저장, 프로필 사진 저장·읽기
 - [x] 화면: `-` 기본값, 열 제목 정렬, 칩 크기, 내 보고서 상태, 개정본 드롭박스·정보 줄·창 폭·아이콘 테두리, 보고서 찾기 표, 묶음 안 순서 변경, 바로 가기 고르기, 프로필 사진·자르기 창, 설정 창 높이
-- [ ] 새 탭 대신 창(O-111): 후보만 제안, 결정 뒤 구현
+- [x] 티켓 링크는 창으로(A-237): 알림 `티켓으로 이동`·티켓 멘션 칩 → `TicketLinkDialog`(`features/tickets/TicketDetailPage.tsx`, `main.tsx`)
+- [ ] 새 탭 대신 창의 남은 후보(O-111): 비교 표의 실험·배합표의 원료 등록, 결정 뒤 구현
 
 ## 8. 개발 순서와 병렬화 경계
 

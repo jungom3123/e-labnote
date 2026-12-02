@@ -31,7 +31,7 @@ import { HomePage } from "./features/home/HomePage";
 import { ScreenSettingsDialog } from "./features/home/ScreenSettingsDialog";
 import { useHomeLayout } from "./features/home/layout";
 import { blockOf, LAUNCHER, orderedItems, shortcutItems, type LauncherItem, type Roles } from "./features/home/registry";
-import { TicketDetailPage } from "./features/tickets/TicketDetailPage";
+import { TicketDetailPage, TicketLinkDialog } from "./features/tickets/TicketDetailPage";
 import { TicketsPage } from "./features/tickets/TicketsPage";
 import { tabTitle, TopBar } from "./features/nav/TopBar";
 import { SidebarDrawer } from "./features/nav/SidebarDrawer";
@@ -161,11 +161,12 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
     location.hash = i.href;
   }
 
+  const anyRole = rolesOf(caps).author || rolesOf(caps).approver || rolesOf(caps).manager; // tickets.write(D-87)
+
   // 화면 고르기. 열린 탭마다 자기 주소로 부른다(T34). 검토 전용 세션이 작성·관리 주소를 열면 안내만 한다(편의, 서버가 다시 거부)
   const screenFor = (h: string) => {
     const blocked = reviewOnly && (LAUNCHER.some((i) => i.href === h && !i.review) || h.startsWith("#/experiments/") || h.startsWith("#/reports/"));
     const author = rolesOf(caps).author;
-    const anyRole = author || rolesOf(caps).approver || rolesOf(caps).manager; // tickets.write(D-87)
 
     if (blocked) return <div className="page"><p>이 화면은 검토 전용 모드에서 열 수 없어요.</p></div>;
 
@@ -254,6 +255,7 @@ function Signed({ me, hash, onLogout }: { me: Me; hash: string; onLogout: () => 
       {settings && !reviewOnly && (
         <ScreenSettingsDialog me={me} failed={layout.failed} layout={layout.layout} onShortcuts={(ids) => layout.save({ order: layout.layout.order, hidden: [], shortcuts: ids })} anchor={ws.narrow ? null : document.querySelector<HTMLElement>('#tab-sidebar [data-foot="settings"]')} onReorder={reorder} onClose={closeSettings} />
       )}
+      <TicketLinkDialog canWrite={!reviewOnly && anyRole} userId={me.id} userName={me.display_name} />
       {tour && createPortal(<CoachMarks root={tour} onClose={() => { setTour(null); refocus("help"); }} />, document.body)}
       <Snackbar />
     </>
