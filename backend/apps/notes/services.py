@@ -290,6 +290,7 @@ def list_reports(actor: ActorContext, params: dict, limit=MAX_REPORTS) -> list:
             "author": {"id": str(n.author_user_id), "display_name": n.author_user.display_name},
             "created_date": timezone.localtime(n.created_at, SEOUL).date().isoformat(),
             "updated_at": (n.draft.updated_at if mine else rev["submitted_at"] if rev else n.created_at).isoformat(),
+            "submitted_at": rev["submitted_at"].isoformat() if rev else None,  # 마지막 제출(보고서 찾기의 제출한 날, T56)
         })
     return out
 

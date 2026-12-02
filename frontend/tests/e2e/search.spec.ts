@@ -1,54 +1,61 @@
 import { expect, test } from "@playwright/test";
 import { E2E_MEMBER, E2E_USER } from "./e2e-user";
-import { apiCall, createProject, loginAs, openScreen } from "./helpers";
+import { type Page } from "@playwright/test";
+import { apiCall, loginAs, openScreen, setRoles, submitVia } from "./helpers";
 
-test("번호 정확 일치가 먼저 나오고 역할이 없는 사용자는 제출본만 보고 남의 초안은 보지 못한다", async ({ page, browser }) => {
+async function submitted(page: Page, reviewerId: string, title: string) {
+  const c = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-01" })).json.data;
+  const s = (await apiCall(page, "PATCH", `/notes/${c.note_id}/draft`, { __ifMatch: c.etag, title, result_summary: "점도 1200 cP", no_experiments: true })).json.data;
+
+  await submitVia(page, c.note_id, s.draft_version, reviewerId);
+
+  return c.draft.display_number as string;
+}
+
+// AT-272(T56): 보고서 찾기는 내 보고서와 같은 조건(검색어·작성자·상태·만든 날)과 같은 표. 검색 전후로 구역이 바뀌지 않고, 작성 중인 보고서는 보이지 않는다
+test("보고서 찾기는 제출된 보고서를 표로 보이고 조건을 바꾸면 같은 표가 걸러진다", async ({ page, browser }) => {
   await loginAs(page, E2E_USER);
-  const projectId = (await createProject(page, { code: "SRCH1", name: "검색" })).json.data.id;
-  const created = (await apiCall(page, "POST", "/experiments", { project_id: projectId, work_date: "2026-06-01", title: "검색 실험" })).json.data;
-  const exp = created.id;
-  const code: string = created.code; // 번호는 서버가 붙인다(A-63)
-  // 제출한 실험만 보고서에 넣을 수 있다(A-85). 목록에만 넣는다(parts 빈 배열)
-  const row_version = (await apiCall(page, "GET", `/experiments/${exp}`)).json.data.row_version;
-  expect((await apiCall(page, "POST", `/experiments/${exp}/submit`, { expected_row_version: row_version })).status).toBe(200);
-  const a = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-01" })).json.data;
-  const titled = (await apiCall(page, "PATCH", `/notes/${a.note_id}/draft`, { __ifMatch: a.etag, title: "번호로 연결한 기록" })).json.data;
-  expect((await apiCall(page, "POST", `/notes/${a.note_id}/excerpts`, { expected_draft_version: titled.draft_version, experiment_id: exp, parts: [], run_ids: null, insert_at: null })).status).toBe(200);
-  const b = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-01" })).json.data;
-  await apiCall(page, "PATCH", `/notes/${b.note_id}/draft`, { __ifMatch: b.etag, title: "본문에 언급", result_summary: `${code} 실험 참고` });
+  await setRoles(page, E2E_MEMBER.login, { approver: true });
+  const m = (await apiCall(page, "GET", "/users")).json.data.find((u: { login_name: string }) => u.login_name === E2E_MEMBER.login);
+  const no = await submitted(page, m.id, "찾기 표 첫 보고서");
+  const draft = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-01" })).json.data;
 
+  await apiCall(page, "PATCH", `/notes/${draft.note_id}/draft`, { __ifMatch: draft.etag, title: "찾기 표 작성 중" });
   await openScreen(page, "보고서 찾기");
-  await page.getByLabel("검색어").fill(code);
-  await page.getByRole("button", { name: "검색", exact: true }).click();
-  const results = page.getByRole("region", { name: "검색 결과" });
-  await expect(results.getByRole("status")).toHaveText("총 2건");
-  await expect(results.getByRole("listitem").first()).toContainText("번호로 연결한 기록");
-  await expect(results.getByRole("listitem").first()).toContainText("번호 일치");
 
+  const table = page.getByRole("table", { name: "보고서" });
+  const row = table.getByRole("row", { name: new RegExp(no) });
+
+  await expect(row).toContainText("찾기 표 첫 보고서");
+  await expect(row.locator(".badge")).toHaveText("제출");
+  await expect(row).toContainText(/\d{4}-\d{2}-\d{2}\s*\d{4}-\d{2}-\d{2}$/); // 만든 날·제출한 날
+  await expect(table.getByRole("columnheader")).toHaveText(["고르기", "이름", "상태", "작성자", "만든 날", "제출한 날"]);
+  await expect(table).not.toContainText("찾기 표 작성 중");
+  // 프로젝트 칸·검색 버튼·검색어 툴팁 없이 검색어 안 안내 글자
+  await expect(page.getByLabel("프로젝트")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "검색", exact: true })).toHaveCount(0);
+  await expect(page.locator(".page .hint")).toHaveCount(0);
+  await expect(page.getByLabel("검색어")).toHaveAttribute("placeholder", "제목·번호·본문");
+  await expect(page.getByLabel("상태").locator("option")).toHaveText(["전체", "제출", "승인", "반려"]);
+
+  await page.getByLabel("검색어").fill("없는글자없는글자");
+  await expect(page.getByText("조건에 맞는 보고서가 없어요.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "보고서" })).toBeVisible(); // 같은 구역 그대로
+  await page.getByLabel("검색어").fill("첫 보고서");
+  await expect(row).toBeVisible();
+  await page.getByLabel("작성자").selectOption({ label: E2E_USER.display });
+  await expect(row).toBeVisible();
+  await page.getByLabel("상태").selectOption({ label: "승인" });
+  await expect(row).toHaveCount(0);
+  await page.getByLabel("상태").selectOption({ label: "전체" });
+  await page.getByLabel("만든 날 시작").fill("2099-01-01");
+  await expect(row).toHaveCount(0);
+
+  // 역할이 없는 사용자도 제출본은 보고 남의 작성 중 보고서는 보지 못한다(AT-086)
   const other = await (await browser.newContext()).newPage();
+
   await loginAs(other, E2E_MEMBER);
   await openScreen(other, "보고서 찾기");
-  await other.getByLabel("검색어").fill(code);
-  await other.getByRole("button", { name: "검색", exact: true }).click();
-  await expect(other.getByRole("region", { name: "검색 결과" }).getByRole("status")).toHaveText("총 0건"); // 두 노트 모두 초안이다(A-29). 제출·승인된 기록은 로그인 사용자 모두 검색한다(AT-086);
-});
-
-// A-196: 검색 전에는 최근 보고서 5개(기존 목록 API), 검색하면 결과로 바뀐다
-test("검색 전에는 최근 보고서를 보이고 검색하면 결과로 바뀐다", async ({ page }) => {
-  await loginAs(page, E2E_USER);
-
-  const a = (await apiCall(page, "POST", "/notes", { work_date: "2026-06-03" })).json.data;
-
-  await apiCall(page, "PATCH", `/notes/${a.note_id}/draft`, { __ifMatch: a.etag, title: "최근 시작점" });
-  await page.goto("/#/search");
-
-  const recent = page.getByRole("region", { name: "최근 보고서" });
-
-  await expect(recent.getByRole("link")).not.toHaveCount(0);
-  expect(await recent.getByRole("link").count()).toBeLessThanOrEqual(5);
-  await expect(page.locator(".page .hint")).toHaveAccessibleDescription("번호·제목·본문으로 찾아요.");
-  await page.getByLabel("검색어").fill("최근 시작점");
-  await page.getByRole("button", { name: "검색", exact: true }).click();
-  await expect(page.getByRole("region", { name: "검색 결과" })).toBeVisible();
-  await expect(recent).toHaveCount(0);
+  await expect(other.getByRole("table", { name: "보고서" }).getByRole("row", { name: new RegExp(no) })).toBeVisible();
+  await expect(other.getByRole("table", { name: "보고서" })).not.toContainText("찾기 표 작성 중");
 });

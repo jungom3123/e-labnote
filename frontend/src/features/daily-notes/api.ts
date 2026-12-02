@@ -38,6 +38,7 @@ export const etagOf = (d: Draft) => `"draft-${d.note_id}-${d.draft_version}"`;
 export type ReportRow = {
   note_id: string; display_number: string; name: string; title: string; workflow_state: string; revision_no: number | null;
   has_my_draft: boolean; author: { id: string; display_name: string }; created_date: string; updated_at: string;
+  submitted_at: string | null; // 마지막 제출, 없으면 아직 제출 전
 };
 
 export type ReportQuery = { mine: boolean; q: string; authorId: string; dateFrom: string; dateTo: string };

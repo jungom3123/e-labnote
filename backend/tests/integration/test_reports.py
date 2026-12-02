@@ -607,7 +607,9 @@ def test_list_reports_filters(world):
     rows = notes().list_reports(reader, {})
     assert [r["title"] for r in rows] == ["확정 후보"] and rows[0]["name"] == "확정 후보_V1" and rows[0]["revision_no"] == 1
     assert rows[0]["created_date"] == DAY.isoformat() and rows[0]["author"]["display_name"]
+    assert rows[0]["submitted_at"]  # 보고서 찾기의 제출한 날(T56)
     mine_rows = notes().list_reports(actor_for(world.writer), {})
+    assert next(r for r in mine_rows if r["title"] == "내 초안")["submitted_at"] is None
     assert {r["title"] for r in mine_rows} == {"내 초안", "확정 후보"} and next(r for r in mine_rows if r["title"] == "내 초안")["has_my_draft"]
     assert [r["title"] for r in notes().list_reports(actor_for(world.writer), {"scope": "mine"})] and \
         len(notes().list_reports(reader, {"scope": "mine"})) == 0
