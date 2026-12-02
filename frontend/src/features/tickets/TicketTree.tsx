@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import type { Project } from "../projects/api";
-import { assigneeText, isOverdue, PRIORITY_LABEL, STATUS_LABEL, ticketHref, type Ticket, type TicketField, type WorkArea } from "./api";
+import { assigneeText, isOverdue, PRIORITY_LABEL, STATUS_LABEL, type Ticket, type TicketField, type WorkArea } from "./api";
 
 export type TreeActions = {
   addArea: (p: Project) => void;
@@ -9,6 +9,7 @@ export type TreeActions = {
   deleteArea: (a: WorkArea) => void;
   placeTicket: (t: Ticket, areaId: string, beforeKey: string | null) => void;
   moveArea: (a: WorkArea, beforeId: string | null) => void;
+  openTicket: (t: Ticket) => void;
 };
 
 type Props = { projects: Project[]; areas: WorkArea[]; tickets: Ticket[]; fields: TicketField[]; canWrite: boolean; busy: boolean; act: TreeActions };
@@ -65,7 +66,7 @@ export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, a
     setMenu("clientX" in e && e.clientX ? { x: e.clientX, y: e.clientY, title, items } : { x: r.left + 24, y: r.bottom, title, items });
   };
 
-  const cols = 5 + fields.length;
+  const cols = 6 + fields.length;
   const areasOf = (p: Project) => areas.filter((a) => a.project_id === p.id).sort((x, y) => x.rank - y.rank);
   const ticketsOf = (a: WorkArea) => tickets.filter((t) => t.work_area.id === a.id).sort((x, y) => x.tree_rank - y.tree_rank);
 
@@ -94,6 +95,7 @@ export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, a
             <th scope="col" className="fill">이름</th>
             <th scope="col">상태</th>
             <th scope="col">담당자</th>
+            <th scope="col">시작일</th>
             <th scope="col">마감일</th>
             <th scope="col">우선순위</th>
             {fields.map((f) => <th key={f.id} scope="col">{f.name}</th>)}
@@ -165,7 +167,7 @@ export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, a
               return [areaRow, ...rows.map((t) => {
                 const items: MenuItem[] = [
                   { label: "티켓 추가", run: () => act.addTicket(a) },
-                  { label: "열기", run: () => { location.hash = ticketHref(t.key); } },
+                  { label: "열기", run: () => act.openTicket(t) },
                   ...(sibling(rows, t, -1) ? [{ label: "위로 옮기기", run: () => act.placeTicket(t, a.id, sibling(rows, t, -1).key) }] : []),
                   ...(sibling(rows, t, 1) ? [{ label: "아래로 옮기기", run: () => act.placeTicket(t, a.id, sibling(rows, t, 2)?.key ?? null) }] : []),
                 ];
@@ -184,11 +186,12 @@ export function TicketTree({ projects, areas, tickets, fields, canWrite, busy, a
                     }}>
                     <td className="fill">
                       <span className="tree-indent" /><span className="tree-indent" />
-                      <a href={ticketHref(t.key)}>{t.key}</a> {t.title}
+                      <button type="button" className="ticket-open" onClick={() => act.openTicket(t)}>{t.title}</button> <span className="key">{t.key}</span>
                       {canWrite && <button type="button" className="text row-menu-button" aria-label={`${t.key} 메뉴`} aria-haspopup="menu" disabled={busy} onClick={open(t.key, items)}>⋯</button>}
                     </td>
                     <td>{STATUS_LABEL[t.status]}</td>
                     <td>{assigneeText(t)}</td>
+                    <td>{t.start_date ?? "—"}</td>
                     <td>{t.due_date ?? "—"}{isOverdue(t) && <> <span className="badge danger">기한 지남</span></>}</td>
                     <td>{PRIORITY_LABEL[t.priority]}</td>
                     {fields.map((f) => <td key={f.id}>{t.custom[f.id] ?? "—"}</td>)}

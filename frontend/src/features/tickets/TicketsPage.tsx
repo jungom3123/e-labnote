@@ -10,6 +10,7 @@ import { PageHead } from "../nav/PageHead";
 import { listProjects, type Project } from "../projects/api";
 import { FieldsDialog } from "./FieldsDialog";
 import { TicketBoard } from "./TicketBoard";
+import { TicketDialog } from "./TicketDetailPage";
 import { TicketTree, type TreeActions } from "./TicketTree";
 import {
   createArea, createTicket, deleteArea, listAreas, listAssignees, listFields, listTickets, moveArea, moveTicket, placeTicket, PRIORITIES,
@@ -23,8 +24,8 @@ type Dialog = { kind: "ticket"; area?: WorkArea } | { kind: "area"; project: Pro
 const VIEW_KEY = "eln:tickets:view";
 const savedView = (): View => (localStorage.getItem(VIEW_KEY) === "board" ? "board" : "tree");
 
-/** 티켓(T52·T54): 프로젝트 > 세부 업무 > 티켓 트리와 상태 보드. 거르기는 프로젝트·상태·담당자. */
-export function TicketsPage({ canWrite, isManager, userId }: { canWrite: boolean; isManager: boolean; userId: string }) {
+/** 티켓(T52·T54·T55): 프로젝트 > 세부 업무 > 티켓 트리와 상태 보드. 거르기는 프로젝트·상태·담당자, 보드는 세부 업무도. 제목을 누르면 상세 창. */
+export function TicketsPage({ canWrite, isManager, userId, userName }: { canWrite: boolean; isManager: boolean; userId: string; userName: string }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [areas, setAreas] = useState<WorkArea[]>([]);
@@ -33,6 +34,8 @@ export function TicketsPage({ canWrite, isManager, userId }: { canWrite: boolean
   const [project, setProject] = useState("");
   const [status, setStatus] = useState("");
   const [assignee, setAssignee] = useState("");
+  const [area, setArea] = useState(""); // 보드의 세부 업무 거르기(A-225). 빈 값은 전체
+  const [opened, setOpened] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [view, setView] = useState<View>(savedView);
   const board = view === "board";
@@ -71,7 +74,11 @@ export function TicketsPage({ canWrite, isManager, userId }: { canWrite: boolean
     deleteArea: (a) => setDialog({ kind: "delete", area: a }),
     placeTicket: (t, areaId, before) => { run(() => placeTicket(t, areaId, before)); },
     moveArea: (a, before) => { run(() => moveArea(a.id, before)); },
+    openTicket: (t) => setOpened(t.key),
   };
+
+  const boardAreas = areas.filter((a) => a.project_id === boardProject).sort((x, y) => x.rank - y.rank);
+  const boardTickets = area && boardAreas.some((a) => a.id === area) ? tickets.filter((t) => t.work_area.id === area) : tickets;
 
   return (
     <div className="page">
@@ -107,8 +114,14 @@ export function TicketsPage({ canWrite, isManager, userId }: { canWrite: boolean
             </label>
           </div>
         </div>
+        {board && boardAreas.length > 0 && (
+          <div className="group area-filter" role="group" aria-label="세부 업무">
+            <button type="button" aria-pressed={!area} onClick={() => setArea("")}>전체</button>
+            {boardAreas.map((a) => <button key={a.id} type="button" aria-pressed={area === a.id} onClick={() => setArea(a.id)}>{a.name}</button>)}
+          </div>
+        )}
         {board
-          ? <TicketBoard tickets={tickets} canWrite={canWrite} busy={busy} onMove={(t, st, before) => { run(() => moveTicket(t, st, before)); }} />
+          ? <TicketBoard tickets={boardTickets} canWrite={canWrite} busy={busy} onMove={(t, st, before) => { run(() => moveTicket(t, st, before)); }} onOpen={(t) => setOpened(t.key)} />
           : <TicketTree projects={shown} areas={areas} tickets={tickets} fields={fields} canWrite={canWrite} busy={busy} act={act} />}
       </section>
       {error && !dialog && <p role="alert">{error}</p>}
@@ -126,6 +139,8 @@ export function TicketsPage({ canWrite, isManager, userId }: { canWrite: boolean
           onConfirm={async () => { await run(() => deleteArea(dialog.area.id)); }} onClose={close} />
       )}
       {dialog?.kind === "fields" && <FieldsDialog fields={fields} onChanged={reload} onClose={close} />}
+      {opened && <TicketDialog key={opened} ticketKey={opened} canWrite={canWrite} userId={userId} userName={userName}
+        onClose={() => { setOpened(null); reload().catch(showError); }} />}
     </div>
   );
 }
@@ -177,7 +192,7 @@ function NewTicketDialog({ projects, areas, people, userId, start, busy, error, 
             </select>
           </label>
           <label>우선순위
-            <select name="priority" defaultValue="MEDIUM">
+            <select name="priority" defaultValue="NONE">
               {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
             </select>
           </label>

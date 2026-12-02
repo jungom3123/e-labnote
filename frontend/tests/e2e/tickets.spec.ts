@@ -20,7 +20,7 @@ test("티켓 트리: 우클릭으로 세부 업무·티켓을 더하고, 끌어�
 
   const tree = page.getByRole("treegrid", { name: "티켓" });
   const row = (text: string) => tree.getByRole("row").filter({ hasText: text });
-  const tickets = () => tree.locator("tr.tree-level-3 td.fill a").allTextContents();
+  const tickets = () => tree.locator("tr.tree-level-3 td.fill .key").allTextContents();
 
   await expect(row("원료 이원화")).toHaveAttribute("aria-level", "2");
   await expect.poll(tickets).toEqual(["TKL1-1", "TKL1-2"]);
@@ -65,44 +65,82 @@ test("휴대폰 폭(390px)에서 티켓 트리는 표 상자 안에서만 가로
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-// AT-245·AT-243(화면) — T52-c 상세: 주소로 열리고, 칸을 바꾸면 바로 저장되며 탭 이름은 키다
-test("티켓 상세는 #/tickets/키 주소로 열리고 상태·담당자·마감일을 바로 저장한다", async ({ page }) => {
+// AT-245·AT-243(화면) — T52-c 상세, T55(A-225·A-226): 주소로 열면 화면, 고친 칸은 저장 버튼 하나로 한 번에 보낸다
+test("티켓 상세는 #/tickets/키 주소로 열리고 제목·설명·세부 설정을 저장 한 번으로 반영한다", async ({ page }) => {
   await loginAs(page, E2E_USER);
   const pid = (await createProject(page, { code: "TKD1", name: "티켓 상세 시험" })).json.data.id;
 
   expect((await createTicket(page, pid, { title: "상세 작업" })).status).toBe(201);
   const field = (await apiCall(page, "POST", "/tickets/fields", { name: "시료 수", kind: "NUMBER" })).json.data.id; // 관리자가 더한 열(A-224)
 
-  await openScreen(page, "티켓");
-  await expect(page.getByRole("treegrid", { name: "티켓" }).getByRole("columnheader", { name: "시료 수" })).toBeVisible();
-  await page.getByRole("link", { name: "TKD1-1" }).click();
-  await expect(page).toHaveURL(/#\/tickets\/TKD1-1$/);
+  await page.goto("/#/tickets/TKD1-1");
   await expect(page.getByRole("heading", { level: 1, name: "상세 작업" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /TKD1-1/ })).toBeVisible();
 
+  // 누가 언제 낸 티켓인지 이름을 붙여 적는다
+  const facts = page.locator(".ticket-facts");
+
+  for (const [k, v] of [["코드", "TKD1-1"], ["프로젝트", "TKD1 · 티켓 상세 시험"], ["발행한 사람", ""], ["발행 시간", ""]]) {
+    await expect(facts.locator("div", { has: page.locator("dt", { hasText: k }) }).locator("dd")).toContainText(v);
+  }
+
   const info = page.getByRole("region", { name: "티켓 정보" });
-  const saved = () => page.waitForResponse((r) => r.url().includes("/api/v1/tickets/TKD1-1") && r.request().method() === "PATCH" && r.ok());
+  const save = page.locator(".page-head").getByRole("button", { name: "저장", exact: true });
 
-  await Promise.all([saved(), info.getByLabel("상태").selectOption({ label: "진행 중" })]);
-  await Promise.all([saved(), info.getByLabel("마감일").fill("2020-03-04")]);
-  await expect(page.locator(".page-head").getByText("기한 지남")).toBeVisible();
-  await Promise.all([saved(), info.getByLabel("상태").selectOption({ label: "완료" })]);
-  await expect(page.locator(".page-head").getByText("기한 지남")).toHaveCount(0); // 완료면 기한 지남이 아니다
+  await expect(info.getByLabel("우선순위")).toHaveValue("NONE"); // 기본은 `-`
+  await expect(info.getByLabel("공동 담당자 더하기").locator("option:checked")).toHaveText("없음");
+  await expect(page.getByRole("button", { name: /^(제목|설명) 저장$/ })).toHaveCount(0);
+  await expect(save).toBeDisabled(); // 고친 것이 없으면 누를 수 없다
 
-  await expect(info.getByLabel("대표 담당자")).toBeEnabled(); // 대표 담당자는 넘길 수 있다
-  await Promise.all([saved(), info.getByLabel("시료 수").fill("12").then(() => info.getByLabel("시료 수").blur())]);
+  await page.getByRole("textbox", { name: "제목" }).fill("고친 제목");
+  await info.getByLabel("상태").selectOption({ label: "완료" });
+  await info.getByLabel("우선순위").selectOption({ label: "높음" });
+  await info.getByLabel("마감일").fill("2020-03-04");
+  await info.getByLabel("시료 수").fill("12");
+
+  const patches: string[] = [];
+
+  page.on("request", (r) => { if (r.method() === "PATCH" && r.url().includes("/api/v1/tickets/TKD1-1")) patches.push(r.url()); });
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok()), save.click()]);
+  await expect(page.getByRole("heading", { level: 1, name: "고친 제목" })).toBeVisible();
+  expect(patches).toHaveLength(1); // 요청 한 번
 
   const got = (await apiCall(page, "GET", "/tickets/TKD1-1")).json.data;
 
-  expect([got.status, got.due_date, got.row_version, got.custom[field]]).toEqual(["DONE", "2020-03-04", 4, "12"]);
-
-  await page.getByRole("textbox", { name: "제목" }).fill("고친 제목");
-  await page.getByRole("button", { name: "제목 저장" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "고친 제목" })).toBeVisible();
+  expect([got.title, got.status, got.priority, got.due_date, got.row_version, got.custom[field]]).toEqual(["고친 제목", "DONE", "HIGH", "2020-03-04", 1, "12"]);
+  await expect(save).toBeDisabled();
 
   await page.locator(".page-head").getByRole("button", { name: "삭제" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "삭제" }).click();
   await expect(page.getByRole("tab", { name: /TKD1-1/ })).toHaveCount(0); // 상세 탭이 닫힌다
   await expect(page.getByText("TKD1-1 티켓을 삭제했어요.")).toBeVisible();
   expect((await apiCall(page, "GET", "/tickets/TKD1-1")).json.data.deleted).toBe(true);
+});
+
+// T55(A-225): 목록에서 제목은 글자로 먼저, 코드는 뒤에. 누르면 상세 창이 뜨고, 저장하고 닫으면 목록이 바뀐다. 시작일 열이 있다
+test("티켓 목록의 제목을 누르면 상세 창이 열리고 시작일 열이 보인다", async ({ page }) => {
+  await loginAs(page, E2E_USER);
+  const pid = (await createProject(page, { code: "TKM1", name: "창 시험" })).json.data.id;
+
+  expect((await createTicket(page, pid, { title: "창 작업", start_date: "2026-03-02" })).status).toBe(201);
+
+  await openScreen(page, "티켓");
+  await page.getByLabel("프로젝트").selectOption({ label: "TKM1 · 창 시험" });
+  const tree = page.getByRole("treegrid", { name: "티켓" });
+  const row = tree.locator("tr.tree-level-3");
+
+  await expect(tree.getByRole("columnheader", { name: "시작일" })).toBeVisible();
+  await expect(row).toContainText("2026-03-02");
+  await expect(row.getByRole("link")).toHaveCount(0); // 링크 모양 없음
+  await expect(row.locator("td.fill")).toHaveText(/창 작업\s*TKM1-1/); // 제목 다음 코드
+
+  await row.getByRole("button", { name: "창 작업" }).click();
+  const dialog = page.getByRole("dialog", { name: "티켓 TKM1-1" });
+
+  await expect(page).not.toHaveURL(/#\/tickets\/TKM1-1$/); // 화면을 옮기지 않는다
+  await dialog.getByRole("textbox", { name: "제목" }).fill("창에서 고침");
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok()), dialog.getByRole("button", { name: "저장", exact: true }).click()]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(row.getByRole("button", { name: "창에서 고침" })).toBeVisible();
 });

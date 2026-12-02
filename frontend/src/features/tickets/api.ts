@@ -4,12 +4,12 @@ import { seoulDay } from "../dates/seoul";
 
 export type TicketStatus = "TODO" | "DOING" | "DONE";
 
-export type Priority = "HIGHEST" | "HIGH" | "MEDIUM" | "LOW";
+export type Priority = "HIGHEST" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
 
 export const STATUSES: TicketStatus[] = ["TODO", "DOING", "DONE"];
-export const PRIORITIES: Priority[] = ["HIGHEST", "HIGH", "MEDIUM", "LOW"];
+export const PRIORITIES: Priority[] = ["NONE", "HIGHEST", "HIGH", "MEDIUM", "LOW"]; // 고르는 칸은 `-`(선택 안 함)가 맨 위(A-225)
 export const STATUS_LABEL: Record<TicketStatus, string> = { TODO: "할 일", DOING: "진행 중", DONE: "완료" };
-export const PRIORITY_LABEL: Record<Priority, string> = { HIGHEST: "매우 높음", HIGH: "높음", MEDIUM: "보통", LOW: "낮음" };
+export const PRIORITY_LABEL: Record<Priority, string> = { NONE: "-", HIGHEST: "매우 높음", HIGH: "높음", MEDIUM: "보통", LOW: "낮음" };
 
 export type Person = { id: string; name: string; initials: string };
 
@@ -53,7 +53,7 @@ export type TicketSort = "key" | "due" | "priority" | "assignee" | "status" | "u
 export type TicketQuery = { project?: string; status?: string; assignee?: string; sort?: TicketSort; dir?: "asc" | "desc" };
 
 export type TicketChanges = Partial<{
-  title: string; status: TicketStatus; priority: Priority; assignee_id: string; co_assignee_ids: string[];
+  work_area_id: string; title: string; status: TicketStatus; priority: Priority; assignee_id: string; co_assignee_ids: string[];
   start_date: string | null; due_date: string | null; description: DocNode | null; custom: Record<string, string | null>;
 }>;
 

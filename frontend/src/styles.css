@@ -882,6 +882,19 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 .ticket-detail .field-row > .fill { flex: 1 1 auto; }
 @media (min-width: 768px) { .ticket-detail { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 
+/* T55(A-225): 누가 언제 낸 티켓인지 이름 붙여 한 줄씩 띄운다. 제목은 링크 모양 없이 글자로, 누르면 상세 창 */
+.ticket-facts { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-xl); margin: calc(-1 * var(--space-md)) 0 0; font-size: var(--font-label); line-height: var(--line-label); }
+.ticket-facts > div { display: flex; gap: var(--space-md); }
+.ticket-facts dt { color: var(--c-text-sub); }
+.ticket-facts dd { margin: 0; }
+button.ticket-open { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--c-text); font: inherit; text-align: left; cursor: pointer; }
+button.ticket-open:hover { background: transparent; }
+.ticket-tree .key, .board-line .key { color: var(--c-text-sub); }
+dialog.modal.ticket-dialog { width: min(1024px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+.ticket-dialog .modal-body { overflow-y: auto; }
+.ticket-dialog .page-head h2 { font-size: var(--font-title); line-height: var(--line-title); }
+@media (min-width: 768px) { select.compact { min-height: 32px; padding: 0 var(--space-md); font-size: var(--font-label); } }
+
 /* 티켓 보드(T52-d): 상태 세 열, 휴대폰은 열 하나가 화면 폭이고 가로로 넘긴다 */
 /* 티켓 트리(T54): 단계마다 들여쓰기 한 칸, 우클릭 메뉴는 누른 자리에 뜬다 */
 .ticket-tree tr[tabindex]:focus-visible { outline: 2px solid var(--c-point); outline-offset: -2px; }
@@ -902,7 +915,10 @@ table.data th button.sort { display: inline-flex; align-items: center; gap: var(
 .board-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-md); }
 .board-card { display: grid; gap: var(--space-xs); padding: var(--space-md); border: 1px solid var(--c-line); border-radius: var(--radius); background: var(--c-bg); }
 .board-card[draggable="true"] { cursor: grab; }
-.board-card .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
+.board-line { display: flex; align-items: baseline; gap: var(--space-md); min-width: 0; white-space: nowrap; font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
+.board-line .ticket-open { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--font-body); } /* 길면 제목만 줄인다 */
+.board-card .compact { justify-self: start; }
+.area-filter { display: flex; flex-wrap: wrap; gap: var(--space-md); } /* 보드의 세부 업무 거르기(A-225) */
 @media (max-width: 767px) {
   .board { grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
   .board-col { scroll-snap-align: start; }
