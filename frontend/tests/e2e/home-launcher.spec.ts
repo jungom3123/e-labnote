@@ -21,6 +21,12 @@ test("홈 그리드에서 화면을 열고 홈 버튼으로 돌아온다", async
 
   await expect(chips.getByRole("link", { name: /^작성 중 보고서 \d+$/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: /^안 읽은 알림 \d+$/ })).toBeVisible();
+  // AT-267: 요약 칩은 아래 런처 타일과 같은 폭·높이(T56)
+  const chipBox = (await chips.getByRole("link").first().boundingBox())!;
+  const tileBox = (await page.getByRole("navigation", { name: "모든 화면" }).getByRole("link").first().boundingBox())!;
+
+  expect(Math.abs(chipBox.width - tileBox.width)).toBeLessThan(1);
+  expect(Math.abs(chipBox.height - tileBox.height)).toBeLessThan(1);
   await chips.getByRole("link", { name: /^작성 중 보고서/ }).click();
   await expect(page).toHaveURL(/#\/daily$/);
   await page.getByRole("link", { name: "홈", exact: true }).click();

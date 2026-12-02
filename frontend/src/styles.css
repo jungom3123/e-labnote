@@ -579,9 +579,9 @@ button.small[aria-busy="true"]::before, button.text[aria-busy="true"]::before { 
 /* 홈(SC-14): 머리줄 + 2열(런처 | 최근 알림), 767px 이하 1열 */
 .home-head h1 { font-size: var(--font-title); line-height: var(--line-title); }
 .home-head .home-date { font-size: var(--font-label); line-height: var(--line-label); color: var(--c-text-sub); }
-/* 할 일 요약 칩(A-198): 누르면 그 화면. 6px 상자(알약 아님) */
-.page.home > .today-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-md); }
-.chip { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 40px; padding: 0 var(--space-12); border: 1px solid var(--c-line); border-radius: var(--radius); background: var(--c-bg); color: var(--c-text); font-size: var(--font-label); text-decoration: none; }
+/* 할 일 요약 칩(A-198): 누르면 그 화면. 런처 왼쪽 칸 맨 위에 아래 타일과 같은 칸 폭·높이·둥글기(T56) */
+.home-launcher > .today-chips { display: grid; flex: none; gap: var(--space-12); }
+.chip { display: flex; align-items: center; gap: var(--space-sm); min-height: 72px; padding: var(--space-12) var(--space-lg); border: 1px solid var(--c-line); border-radius: var(--radius-lg); background: var(--c-bg); color: var(--c-text); font-size: var(--font-body); line-height: var(--line-body); text-decoration: none; }
 .chip:hover { border-color: var(--c-control); }
 .chip b { font-weight: 600; color: var(--c-point); }
 .home-head .home-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }

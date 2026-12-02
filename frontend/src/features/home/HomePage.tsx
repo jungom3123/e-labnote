@@ -58,13 +58,13 @@ export function HomePage({ reviewOnly, badge, layout, ready, block, onBlocked, m
       </header>
       {layout.failed && <p className="notice info">화면 설정을 불러오지 못해 기본 배치로 보여 줘요.</p>}
       <main className="page home">
-        {/* 오늘 할 일 요약(A-198): 기존 API 숫자, 못 읽은 숫자(권한 없음)는 칩을 그리지 않는다 */}
-        <nav className="today-chips" aria-label="할 일 요약">
-          {!reviewOnly && counts.drafts !== null && <a className="chip" href="#/daily">작성 중 보고서 <b>{counts.drafts}</b></a>}
-          {counts.reviews !== null && <a className="chip" href="#/reviews">검토 대기 <b>{counts.reviews}</b></a>}
-          {badge && <a className="chip" href="#/notifications">안 읽은 알림 <b>{badge.unread}</b></a>}
-        </nav>
         <div className="home-launcher">
+          {/* 오늘 할 일 요약(A-198): 기존 API 숫자, 못 읽은 숫자(권한 없음)는 칩을 그리지 않는다. 아래 타일과 같은 칸·높이(T56) */}
+          <nav className="today-chips launcher-wide" aria-label="할 일 요약">
+            {!reviewOnly && counts.drafts !== null && <a className="chip" href="#/daily">작성 중 보고서 <b>{counts.drafts}</b></a>}
+            {counts.reviews !== null && <a className="chip" href="#/reviews">검토 대기 <b>{counts.reviews}</b></a>}
+            {badge && <a className="chip" href="#/notifications">안 읽은 알림 <b>{badge.unread}</b></a>}
+          </nav>
           {editing && !reviewOnly ? (
             <LauncherEditor layout={layout.layout} block={block} onSave={layout.save} onExit={(message) => { setEditing(false); setSaved(message); }} />
           ) : (
