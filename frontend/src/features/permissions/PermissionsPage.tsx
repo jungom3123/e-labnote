@@ -192,12 +192,9 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
       {off && <p><span className="badge">비활성</span></p>}
       <div className="field-row">
         <label className="check-label"><input type="checkbox" aria-label={`${name} 관리자`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> 관리자</label>
-        <div role="radiogroup" aria-label={`${name} 역할`} className="field-row">
+        <div role="group" aria-label={`${name} 역할`} className="group">
           {([["작성자", false], ["검토자", true]] as const).map(([label, value]) => (
-            <label key={label} className="check-label">
-              <input type="radio" name={`role-${user.id}`} aria-label={`${name} ${label}`} checked={approver === value} disabled={off}
-                onChange={() => setApprover(value)} /> {label}
-            </label>
+            <button key={label} type="button" aria-label={`${name} ${label}`} aria-pressed={approver === value} disabled={off} onClick={() => setApprover(value)}>{label}</button>
           ))}
         </div>
       </div>

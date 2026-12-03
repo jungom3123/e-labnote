@@ -78,7 +78,8 @@ test("필수 칸의 라벨 뒤에 빨간 *가 붙고 칸 이름에는 섞이지 
   await dialog.getByRole("button", { name: "취소" }).click();
 
   // 표 단위
-  await expect(page.getByLabel("단위")).toHaveAttribute("aria-required", "true");
+  await expect(page.getByRole("group", { name: "단위", exact: true })).toHaveAttribute("data-required", "true");
+  expect(await page.locator("#table-unit-label").evaluate((el) => getComputedStyle(el, "::after").content)).toContain("*");
 
   // 보고서의 제목·결과 요약
   const card = await newReport(page);

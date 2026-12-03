@@ -19,7 +19,7 @@ test("기존 배합 표를 붙여넣어 이관하고, 행을 추가한 뒤, 고�
   await openScreen(page, "배합표");
   await page.getByRole("combobox", { name: /^프로젝트/ }).selectOption({ label: "TBL1 · 배합표" });
   await page.getByLabel("붙여넣을 표").fill(PASTE);
-  await page.getByLabel("단위").selectOption("g"); // 표 단위는 한 번만 고르고 붙여넣기에서 다시 묻지 않는다
+  await page.getByRole("group", { name: "단위", exact: true }).getByRole("button", { name: "g", exact: true }).click(); // 표 단위는 한 번만 고르고 붙여넣기에서 다시 묻지 않는다
   await page.getByRole("button", { name: "미리보기" }).click();
   const preview = page.getByRole("region", { name: "붙여넣기 미리보기" });
   await expect(preview.getByLabel("배합번호 열")).toHaveValue("1"); // 날짜 열이 맨 앞이어도 번호 열을 찾는다

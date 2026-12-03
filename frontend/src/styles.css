@@ -163,7 +163,7 @@ button:disabled, button.primary:disabled, button.danger:disabled, button.text:di
 
 /* 화면 머리와 버튼 줄: 묶음 사이 24px, 버튼 사이 12px. 순서는 위험 → 보조 → 주요(맨 오른쪽) */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12) var(--space-xl); }
-.actions .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.actions .group, .group[role="group"] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
 .page-head .actions { margin-left: auto; }
 
 /* 긴 설명 툴팁(Hint): 물음표 버튼에 hover·포커스·터치하면 보이고 Esc로 닫힌다 */

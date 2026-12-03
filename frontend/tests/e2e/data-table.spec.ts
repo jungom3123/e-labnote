@@ -86,7 +86,7 @@ test("배합표의 자료 표 규칙과 도구 줄이 PC 폭에서 지켜진다"
 
   // 도구 줄: 단위 · 열 추가 · 행 추가 · 저장이 한 줄, 표 바로 위, 저장 오른쪽 끝 = 구역 안쪽 오른쪽 끝(= 표 오른쪽 끝, 구역은 흰 면 + 안쪽 24px, A-195)
   const section = page.getByRole("region", { name: "배합 구성" });
-  const unit = (await section.getByLabel("단위").boundingBox())!;
+  const unit = (await section.getByRole("group", { name: "단위", exact: true }).boundingBox())!;
   const add = (await section.getByRole("button", { name: "열 추가", exact: true }).boundingBox())!;
   const row = (await section.getByRole("button", { name: "행 추가" }).boundingBox())!;
   const save = (await section.getByRole("button", { name: "저장", exact: true }).boundingBox())!;

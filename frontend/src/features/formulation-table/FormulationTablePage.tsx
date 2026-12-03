@@ -448,15 +448,14 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
       )}
       <div className="field-row">
         <div className="field">
-          <label>
-            단위
-            <select aria-required="true" value={table.unit} disabled={!writable || off} aria-invalid={(writable && noUnit) || undefined} aria-describedby="table-unit-msg"
-              onChange={(e) => run(() => setUnit(table, e.target.value))}>
-              {noUnit && <option value="" disabled>선택</option>}
-              <option value="%">%</option>
-              <option value="g">g</option>
-            </select>
-          </label>
+          <span className="label-row"><label id="table-unit-label">단위</label></span>
+          {/* 둘 중 하나를 고르는 토글(티켓 목록·보드와 같은 모양, A-241). 고르기 전에는 아무것도 눌려 있지 않다 */}
+          <div className="group" role="group" aria-labelledby="table-unit-label" aria-describedby="table-unit-msg" data-required>
+            {["%", "g"].map((u) => (
+              <button key={u} type="button" aria-pressed={table.unit === u} disabled={!writable || off}
+                onClick={() => { if (table.unit !== u) run(() => setUnit(table, u)); }}>{u}</button>
+            ))}
+          </div>
           <p id="table-unit-msg" className="field-msg" aria-live="polite">{writable && noUnit ? "단위를 먼저 고르세요." : ""}</p>
         </div>
         {writable && (
