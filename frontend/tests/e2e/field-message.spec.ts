@@ -81,7 +81,7 @@ test("실험 검색과 배합번호 검색의 일치 없음도 같은 안내 자
   const entry = page.getByRole("combobox", { name: "배합번호" });
   await expect(entry).toBeVisible(); // 앞 화면이 아니라 측정 결과 화면에서 잰다
   await page.waitForLoadState("networkidle"); // 화면 목록이 다 그려진 뒤 높이를 잰다
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished))); // 화면 전환(A-212)이 끝난 자리에서 잰다
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))); // 화면 전환(A-212)이 끝난 자리에서 잰다. 스켈레톤(T57)의 취소·끝없는 애니메이션은 건너뛴다
   const height = await pageHeight(page);
 
   await entry.fill("없는배합zz");

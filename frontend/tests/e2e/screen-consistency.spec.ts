@@ -136,7 +136,9 @@ type Metrics = {
 
 async function measure(page: Page): Promise<Metrics> {
   // 화면 전환(A-212)이 끝난 뒤 잰다: 진행 중인 애니메이션의 finished를 기다린다(시간으로 기다리지 않는다)
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  // 스켈레톤(T57)이 사라지며 취소된 애니메이션은 finished가 거부되고, 끝없는 맥박은 끝나지 않으므로 둘 다 건너뛴다
+  await expect(page.locator(".skeleton")).toHaveCount(0);
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
 
   return page.evaluate(() => {
     // 보고서 작성 머리 위의 경로 줄(A-203)은 머리 높이에서 뺀다: 줄 높이 + 줄 사이 + 아래 여백(음수)

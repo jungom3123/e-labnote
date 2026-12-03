@@ -1,6 +1,10 @@
 # 변경 기록
 
-> 상태: 운영 중인 기록 · 갱신: 2026-12-02 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+> 상태: 운영 중인 기록 · 갱신: 2026-12-03 · 관련 문서: [구현 계획](docs/plans/implementation-plan.md), [시험 증빙](docs/release-evidence/2026-10-19-mvp-local.md)
+
+## 2026-12-03
+
+- 고침(시험): 화면 배치 시험이 애니메이션 끝을 기다릴 때 스켈레톤이 사라지며 취소된 애니메이션 때문에 실패하던 것을 고쳤다.
 
 ## 2026-12-02
 
