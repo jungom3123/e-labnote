@@ -163,7 +163,7 @@ button:disabled, button.primary:disabled, button.danger:disabled, button.text:di
 
 /* 화면 머리와 버튼 줄: 묶음 사이 24px, 버튼 사이 12px. 순서는 위험 → 보조 → 주요(맨 오른쪽) */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12) var(--space-xl); }
-.actions .group, .group[role="group"] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.actions .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
 .page-head .actions { margin-left: auto; }
 
 /* 긴 설명 툴팁(Hint): 물음표 버튼에 hover·포커스·터치하면 보이고 Esc로 닫힌다 */
@@ -786,6 +786,23 @@ html:has(dialog.coach[open]) [data-coach] { scroll-margin: 0; } /* 사용 방법
 
 /* T44 공통 클래스(A-130): 인라인 스타일을 대신한다 */
 .check-label { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; }
+
+/* 토글 스위치(A-242): 누르는 상자는 행 높이(44px), 트랙 24px·동그라미 16px은 ::before·::after로 그린다 */
+.switch-row { display: inline-flex; align-items: center; gap: var(--space-md); }
+.switch-row + .switch-row { margin-left: var(--space-lg); } /* 나란한 스위치 둘은 묶음 사이(24px)만큼 띄운다 */
+.switch-side { color: var(--c-text-sub); cursor: pointer; user-select: none; }
+.switch-side[data-picked] { color: var(--c-text); font-weight: 600; }
+button.switch { position: relative; flex: none; width: calc(var(--space-xxl) + var(--space-12)); height: var(--row-h); min-height: var(--row-h); padding: 0; border: 0; background: none; overflow: visible; }
+button.switch:hover:not(:disabled), button.switch:disabled { background: none; }
+button.switch::before { content: ""; position: absolute; inset: calc((var(--row-h) - var(--space-xl)) / 2) 0; border-radius: calc(var(--space-xl) / 2); background: var(--c-control); }
+button.switch::after { content: ""; position: absolute; top: calc((var(--row-h) - var(--space-lg)) / 2); left: var(--space-xs); width: var(--space-lg); height: var(--space-lg); border-radius: 50%; background: var(--c-bg); }
+button.switch[aria-checked="true"]::before, button.switch[data-pair]::before { background: var(--c-point); }
+button.switch[aria-checked="true"]::after { transform: translateX(calc(var(--space-xl) - var(--space-xs))); }
+button.switch[data-state="unset"]::before { background: var(--c-line); }
+button.switch[data-state="unset"]::after { background: var(--c-control); transform: translateX(calc((var(--space-xl) - var(--space-xs)) / 2)); }
+button.switch:disabled::before { background: var(--c-line); }
+button.switch:disabled::after { background: var(--c-control); }
+@media (prefers-reduced-motion: no-preference) { button.switch::after { transition: transform var(--motion-screen); } }
 .chip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 .combo { position: relative; }
 .combo-list { list-style: none; margin: 0; padding: 0; position: absolute; z-index: 10; left: 0; right: 0; background: var(--c-bg); border: 1px solid var(--c-control); border-radius: var(--radius); }

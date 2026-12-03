@@ -68,14 +68,19 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   const switcher = page.getByLabel("배합표 선택");
   await expect(switcher.locator("option:checked")).toHaveText("U · 상도") // 이름과 같은 역할은 한 번만(A-170);
 
-  // 표 단위는 %·g 토글이고(A-241), 정하기 전에는 아무것도 눌려 있지 않고 행·열 추가가 막힌다
-  await expect(page.getByRole("group", { name: "단위", exact: true }).getByRole("button", { pressed: true })).toHaveCount(0);
+  // 표 단위는 % ↔ g 스위치이고(A-242), 정하기 전에는 회색·가운데이며 행·열 추가가 막힌다
+  await expect(page.getByRole("switch", { name: "g", exact: true })).toHaveAttribute("data-state", "unset");
   await expect(page.getByRole("button", { name: "행 추가" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "열 추가", exact: true })).toBeDisabled();
   await expect(page.getByText("단위를 먼저 고르세요.")).toBeVisible();
-  await page.getByRole("group", { name: "단위", exact: true }).getByRole("button", { name: "g", exact: true }).click();
+  await page.getByRole("switch", { name: "g", exact: true }).click();
   await expect(page.locator("#table-unit-msg")).toHaveText("");
-  await expect(page.getByRole("button", { name: "g", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("switch", { name: "g", exact: true })).toBeChecked();
+  // 스위치 옆 이름을 눌러도 그 값을 고른다(A-242)
+  await page.locator(".switch-side", { hasText: "%" }).click();
+  await expect(page.getByRole("switch", { name: "g", exact: true })).toHaveAttribute("data-state", "off");
+  await page.locator(".switch-side", { hasText: "g" }).click();
+  await expect(page.getByRole("switch", { name: "g", exact: true })).toBeChecked();
   await expect(page.getByRole("button", { name: "행 추가" })).toBeEnabled();
 
   // 열 추가는 표 위 도구 줄의 버튼 → 창(AT-234). 표 머리에는 없다
@@ -132,7 +137,7 @@ test("배합표를 만들고 원료 열·새 행·복사·표 전환으로 번�
   await makeTable(page, "하도", "L", "하도");
   await expect(switcher.locator("option:checked")).toHaveText("L · 하도");
   await expect(grid(page).getByRole("rowheader", { name: /COAT1-/ })).toHaveCount(0);
-  await page.getByRole("group", { name: "단위", exact: true }).getByRole("button", { name: "g", exact: true }).click();
+  await page.getByRole("switch", { name: "g", exact: true }).click();
   await page.getByRole("button", { name: "행 추가" }).click();
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(grid(page).getByRole("rowheader", { name: "COAT1-L-001" })).toBeVisible();
@@ -175,7 +180,7 @@ test("새 행은 일련번호를 고쳐 가며 표의 저장 하나로 한꺼번
   await createProject(page, { code: "ROW1", name: "행 시험" });
   await openProject(page, "ROW1 · 행 시험");
   await makeTable(page, "행", "R");
-  await page.getByRole("group", { name: "단위", exact: true }).getByRole("button", { name: "g", exact: true }).click();
+  await page.getByRole("switch", { name: "g", exact: true }).click();
   await addNamedColumn(page, "점도");
 
   const save = page.getByRole("button", { name: "저장", exact: true });
@@ -256,7 +261,7 @@ test("저장된 행은 잠겨 있고 수정으로 풀어 저장하면 새 버전
   await createProject(page, { code: "LOCK1", name: "잠금 시험" });
   await openProject(page, "LOCK1 · 잠금 시험");
   await makeTable(page, "잠금", "K");
-  await page.getByRole("group", { name: "단위", exact: true }).getByRole("button", { name: "g", exact: true }).click();
+  await page.getByRole("switch", { name: "g", exact: true }).click();
   await addNamedColumn(page, "점도");
   await page.getByRole("button", { name: "행 추가" }).click();
   await grid(page).getByLabel("새 행 1 점도").fill("10");

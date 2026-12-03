@@ -1,5 +1,6 @@
 import { Hint } from "../nav/Hint";
 import { PageHead } from "../nav/PageHead";
+import { Switch } from "../nav/Switch";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { useEffect, useId, useState } from "react";
 import { api, ApiError, newRequestKey } from "../../api/client";
@@ -191,12 +192,8 @@ function UserRoles({ user, initials, issuing, deactivating, onIssue, onDeactivat
     <section aria-label={`${name} 역할`} className="panel quiet">
       {off && <p><span className="badge">비활성</span></p>}
       <div className="field-row">
-        <label className="check-label"><input type="checkbox" aria-label={`${name} 관리자`} checked={manager} disabled={off} onChange={(e) => setManager(e.target.checked)} /> 관리자</label>
-        <div role="group" aria-label={`${name} 역할`} className="group">
-          {([["작성자", false], ["검토자", true]] as const).map(([label, value]) => (
-            <button key={label} type="button" aria-label={`${name} ${label}`} aria-pressed={approver === value} disabled={off} onClick={() => setApprover(value)}>{label}</button>
-          ))}
-        </div>
+        <Switch label={`${name} 관리자`} on="관리자" value={manager} disabled={off} onChange={setManager} />
+        <Switch label={`${name} 검토자`} off="작성자" on="검토자" value={approver} disabled={off} onChange={setApprover} />
       </div>
       {!off && <div className="field-row"><InitialsInput label={`${name} 이니셜`} value={ini} onChange={setIni} />{iniError && <p role="alert">{iniError}</p>}</div>}
       {!off && (

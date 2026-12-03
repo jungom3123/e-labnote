@@ -170,7 +170,7 @@ async function measure(page: Page): Promise<Metrics> {
 
     const iconProblems = [...main.querySelectorAll<HTMLElement>("button, a.button, a.icon-button")]
       .flatMap((e) => {
-        if (!visible(e) || e.matches("button.hint, button.fab")) return [];
+        if (!visible(e) || e.matches("button.hint, button.fab, button.switch")) return [];
 
         const tip = e.querySelector('[role="tooltip"]');
         const text = [...e.childNodes].reduce((acc, n) => (n === tip ? acc : acc + (n.textContent ?? "")), "").trim();

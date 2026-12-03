@@ -9,6 +9,7 @@ import { MaterialCombobox } from "./MaterialCombobox";
 import { Hint } from "../nav/Hint";
 import { IconButton } from "../nav/IconButton";
 import { PageHead } from "../nav/PageHead";
+import { Switch } from "../nav/Switch";
 import { LauncherIcon } from "../home/icons";
 import { startFormulationDrag } from "../workspace/formulationDrag";
 import { useTab } from "../workspace/Workspace";
@@ -449,12 +450,10 @@ function TableSection({ table, run, busy, canWrite, writable, notify, reload, on
       <div className="field-row">
         <div className="field">
           <span className="label-row"><label id="table-unit-label">단위</label></span>
-          {/* 둘 중 하나를 고르는 토글(티켓 목록·보드와 같은 모양, A-241). 고르기 전에는 아무것도 눌려 있지 않다 */}
-          <div className="group" role="group" aria-labelledby="table-unit-label" aria-describedby="table-unit-msg" data-required>
-            {["%", "g"].map((u) => (
-              <button key={u} type="button" aria-pressed={table.unit === u} disabled={!writable || off}
-                onClick={() => { if (table.unit !== u) run(() => setUnit(table, u)); }}>{u}</button>
-            ))}
+          {/* % ↔ g 스위치(A-242). 고르기 전에는 회색이고 동그라미가 가운데다 */}
+          <div role="group" aria-labelledby="table-unit-label" aria-describedby="table-unit-msg" data-required>
+            <Switch label="g" off="%" on="g" value={noUnit ? null : table.unit === "g"} disabled={!writable || off}
+              onChange={(g) => run(() => setUnit(table, g ? "g" : "%"))} />
           </div>
           <p id="table-unit-msg" className="field-msg" aria-live="polite">{writable && noUnit ? "단위를 먼저 고르세요." : ""}</p>
         </div>

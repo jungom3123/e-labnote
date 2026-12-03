@@ -11,8 +11,8 @@ test("Manager가 사유와 함께 Approver로 바꾸고 새로고침 뒤에도 �
   const card = await openUser(page, E2E_MEMBER.display); // 사람 한 줄 표 → 편집 창(A-210)
   const save = card.getByRole("button", { name: `${E2E_MEMBER.display} 저장` });
 
-  await card.getByRole("button", role("검토자")).click();
-  await expect(card.getByRole("button", role("작성자"))).toHaveAttribute("aria-pressed", "false");
+  await card.getByRole("switch", role("검토자")).click();
+  await expect(card.getByRole("switch", role("검토자"))).toBeChecked();
   await expect(save).toBeDisabled(); // 사유 필수
   await card.getByLabel(`${E2E_MEMBER.display} 변경 사유`).fill("검토 담당");
   await save.click();
@@ -21,8 +21,7 @@ test("Manager가 사유와 함께 Approver로 바꾸고 새로고침 뒤에도 �
   await page.reload();
   await openScreen(page, "사용자·권한");
   const again = await openUser(page, E2E_MEMBER.display);
-  await expect(again.getByRole("button", role("검토자"))).toHaveAttribute("aria-pressed", "true");
-  await expect(again.getByRole("button", role("작성자"))).toHaveAttribute("aria-pressed", "false");
+  await expect(again.getByRole("switch", role("검토자"))).toBeChecked();
 });
 
 test("Manager가 아닌 사용자는 권한 관리 메뉴가 흐리게 막혀 있고 API도 거부된다", async ({ page }) => {
@@ -41,7 +40,7 @@ test("마지막 Manager의 Manager 해제는 서버 문구로 막힌다", async 
   await openScreen(page, "사용자·권한");
   const card = await openUser(page, E2E_USER.display);
 
-  await card.getByRole("checkbox", { name: `${E2E_USER.display} 관리자` }).uncheck();
+  await card.getByRole("switch", { name: `${E2E_USER.display} 관리자` }).click();
   await card.getByLabel(`${E2E_USER.display} 변경 사유`).fill("해제 시도");
   await card.getByRole("button", { name: `${E2E_USER.display} 저장` }).click();
   await expect(page.getByRole("alert")).toContainText("마지막 관리자");
@@ -62,14 +61,14 @@ test("Manager가 계정을 추가하고 비활성화하며, 자기 자신·마�
   await expect(page.getByRole("table", { name: "사용자" }).getByRole("row", { name: /추가된사용자/ })).toContainText("작성자"); // 역할 배지
   const card = await openUser(page, "추가된사용자");
   await expect(card).toBeVisible();
-  await expect(card.getByRole("button", { name: "추가된사용자 작성자" })).toHaveAttribute("aria-pressed", "true"); // 새 계정은 Author
+  await expect(card.getByRole("switch", { name: "추가된사용자 검토자" })).not.toBeChecked(); // 새 계정은 Author
 
   await card.getByRole("button", { name: "추가된사용자 비활성화" }).click();
   await page.getByRole("dialog", { name: /추가된사용자\(e2e-added\) 계정을 비활성화할까요/ }).getByLabel("비활성화 사유").fill("퇴사");
   await page.getByRole("dialog", { name: /계정을 비활성화할까요/ }).getByRole("button", { name: "비활성화" }).click();
   await expect(page.getByRole("status").filter({ hasText: "비활성화했어요." })).toBeVisible();
   await expect(card).toContainText("비활성");
-  await expect(card.getByRole("button", { name: "추가된사용자 작성자" })).toBeDisabled();
+  await expect(card.getByRole("switch", { name: "추가된사용자 검토자" })).toBeDisabled();
 
   await page.keyboard.press("Escape");
   const self = await openUser(page, E2E_USER.display);
@@ -153,9 +152,9 @@ test("이니셜 설명은 물음표 툴팁에만 있고 한 줄 입력칸의 아
   await expect(card).not.toContainText("이니셜 없음");
 
 
-  const centers = await card.locator("input[type=checkbox], [role=group] > button").evaluateAll((l) => l.map((e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2));
+  const centers = await card.locator("[role=switch]").evaluateAll((l) => l.map((e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2));
 
-  expect(centers).toHaveLength(3);
+  expect(centers).toHaveLength(2);
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(2);
   expect(await card.evaluate((e) => getComputedStyle(e).borderLeftWidth)).toBe("0px");
 });
